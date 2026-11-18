@@ -288,11 +288,7 @@ nav#starlight__sidebar {
 	margin-block: 1.8rem 0.7rem;
 }
 
-/* Figures/illustrations: hairline frame, centered */
-.sl-markdown-content :is(img, video, figure) {
-	border: 1px solid var(--dddu-border);
-	border-radius: 4px;
-}
+/* Figures/illustrations: clean, no frame (images ship their own framing) */
 .sl-markdown-content img {
 	margin-inline: auto;
 }
