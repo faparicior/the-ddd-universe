@@ -9,7 +9,10 @@ prerequisites:
   - "01-foundations/what-is-ddd"
 sidebar:
   order: 3
+aiPractice: true
 ---
+import PromptBox from '../../../components/PromptBox.astro';
+
 One vocabulary shared by domain experts and code, so models stop drifting from meaning.
 
 :::caution[Draft]
@@ -17,3 +20,8 @@ Scaffold stub — content to migrate from the old site: `glossary seeds from old
 See `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Extract a glossary"} prompt={"Act as a domain-interview partner. Ask me about my [DOMAIN] product, one question at a time. Build a ubiquitous-language glossary: term, definition, example sentence, rejected synonyms. Then show me where this code violates the glossary."} />

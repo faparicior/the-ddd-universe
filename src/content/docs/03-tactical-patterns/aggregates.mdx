@@ -12,7 +12,10 @@ cards:
   - "primary/aggregate-root"
 sidebar:
   order: 4
+aiPractice: true
 ---
+import PromptBox from '../../../components/PromptBox.astro';
+
 Consistency boundaries, invariants, roots, and deliberate transaction scope.
 
 :::caution[Draft]
@@ -20,3 +23,8 @@ Scaffold stub — content to migrate from the old site: `cards primary/aggregate
 See `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Size the aggregate"} prompt={"Given this consistency requirement: [RULE]. Design the aggregate: root, members, invariants that must hold in one transaction, and what must live outside. Justify every inclusion against the aggregate card rules."} />

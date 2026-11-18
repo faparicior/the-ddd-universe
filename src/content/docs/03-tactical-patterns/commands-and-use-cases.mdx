@@ -15,7 +15,10 @@ cards:
 workshop: "05-workshops/use-case-responsibilities"
 sidebar:
   order: 5
+aiPractice: true
 ---
+import PromptBox from '../../../components/PromptBox.astro';
+
 Intent made explicit: commands, the use cases that handle them, and who plays each role.
 
 :::caution[Draft]
@@ -23,3 +26,8 @@ Scaffold stub — content to migrate from the old site: `4 primary cards + /reso
 See `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Design the command flow"} prompt={"From this user story: [STORY]. Design the Command, the command use case that handles it, the aggregate method it calls, and the Response (cards: primary/command, command-use-case, command-controller, response). Keep the domain free of framework types."} />

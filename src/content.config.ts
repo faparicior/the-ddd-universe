@@ -22,6 +22,8 @@ export const collections = {
 				cards: z.array(z.string()).default([]),
 				/** Slug of the practice workshop for this lesson. */
 				workshop: z.string().optional(),
+				/** Lesson includes an AI-practice block (prompt + card). */
+				aiPractice: z.boolean().default(false),
 				/** Optional companion video. */
 				videoUrl: z.string().url().optional(),
 			}),

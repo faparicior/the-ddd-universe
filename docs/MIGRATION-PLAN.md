@@ -79,7 +79,26 @@ LEARNING PATH (linear, pedagogical)      REFERENCE (browse, the game assets)
 04 Architecture (middle→advanced)
 05 Workshops (practice)                    About / Changelog
 06 Advanced Topics (advanced)
+07 AI + DDD (capstone)
 ```
+
+### 2.0 The AI + DDD fusion (product objective)
+
+The site's stated objective is **teaching DDD *with* AI** — three principles the whole
+structure encodes:
+
+1. **Cards are machine-readable specs.** Each card encodes intent, rules, and typical
+   misuse — paste them into prompts as acceptance criteria. The schema's `cards:` field
+   makes every lesson's card set explicit and prompt-ready.
+2. **The ubiquitous language is the system prompt.** The glossary and per-context
+   glossaries are the highest-leverage AI asset; lessons teach attaching them to every
+   session (project rules files, context attachments).
+3. **AI proposes, the model disposes.** Every AI-assisted exercise is paired with a
+   review discipline: invariants first, card-rule compliance tables, tests before trust.
+
+Implemented as: module **07 · AI + DDD** (capstone), `aiPractice: true` lessons with
+`PromptBox` prompt panels across strategy/tactical/architecture lessons, and an
+"AI-assisted modeling" entry on the landing. (Scaffolded in this repo — see commits.)
 
 - **The path** teaches DDD in dependency order; every page belongs to exactly one module and has an `order`.
 - **The reference** keeps the game-card universe intact — cards stay grouped by category for game use and get *linked from* the path lessons that teach them (a lesson "uses" cards, it isn't a card).
@@ -291,6 +310,7 @@ Priority assets: `img/cards/**` (card headers + anatomy), `logo-universe*.png`, 
 | **P4 — Workshops** (½ day) | Migrate 6 workshops; wire lesson `workshop:` links + `WorkshopCallout` | Every tactical lesson shows its practice step |
 | **P5 — Path UX** (1 day) | `PathProgress` (prev/next by `module`+`order`), `LevelBadge` in sidebar badges, "estMinutes" on module headers | Progress footer on every path page |
 | **P6 — Cutover** (½ day) | 301 redirects file, sitemap, GA/Plausible, deploy; 301s from old Hugo kept ≥ 12 months | Old URLs 301; no 404s in Search Console |
+| **P7 — AI layer** (done as scaffold) | Module 07 · AI + DDD (EN/ES), `PromptBox` component, `aiPractice` prompts wired into 9 core lessons × 2 locales | Every module has at least one AI-practice exercise with its card spec |
 
 ---
 

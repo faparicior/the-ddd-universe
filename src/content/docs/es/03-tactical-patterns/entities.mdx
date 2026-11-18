@@ -12,7 +12,10 @@ cards:
 workshop: "05-workshops/modeling-domain-entities"
 sidebar:
   order: 2
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 Identidad a través del tiempo, igualdad por id, y cuándo *no* usar una entidad.
 
 :::caution[Borrador]
@@ -20,3 +23,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `carta antigua +
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"¿Entidad o falsa entidad?"} prompt={"Revisa mi clase [ENTIDAD]: ¿su identidad es real (ciclo de vida, igualdad por id) o es un objeto de valor disfrazado? Propón su identificador, sus invariantes y el conjunto mínimo de métodos que pueden modificarla."} />

@@ -12,7 +12,10 @@ cards:
 workshop: "05-workshops/the-power-of-value-objects"
 sidebar:
   order: 3
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 Inmutabilidad, igualdad por valor, autovalidación — el patrón con mayor retorno en DDD.
 
 :::caution[Borrador]
@@ -20,3 +23,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `carta primary/v
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Mina objetos de valor"} prompt={"Toma estos campos crudos de [MODELO]: [campos]. Propón Objetos de Valor con invariantes aplicadas en el constructor, igualdad por valor e inmutabilidad (carta: primary/value-object). Marca cada primitiva que siga trabajando desnuda."} />

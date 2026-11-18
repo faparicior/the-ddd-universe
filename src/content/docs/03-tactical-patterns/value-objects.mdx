@@ -12,7 +12,10 @@ cards:
 workshop: "05-workshops/the-power-of-value-objects"
 sidebar:
   order: 3
+aiPractice: true
 ---
+import PromptBox from '../../../components/PromptBox.astro';
+
 Immutability, equality by value, self-validation — the highest ROI pattern in DDD.
 
 :::caution[Draft]
@@ -20,3 +23,8 @@ Scaffold stub — content to migrate from the old site: `card primary/value-obje
 See `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Mine value objects"} prompt={"Take these raw fields from [MODEL]: [fields]. Propose Value Objects with invariants enforced in the constructor, equality by value, and immutability (card: primary/value-object). Flag every primitive still doing naked work."} />

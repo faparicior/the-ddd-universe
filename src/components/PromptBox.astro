@@ -1,0 +1,57 @@
+---
+/**
+ * PromptBox — copy-ready AI prompt panel, styled as hairline
+ * media panels: hairline borders, uppercase accent label, mono body.
+ */
+const { label = 'Try with AI', title, prompt } = Astro.props;
+---
+
+<aside class="dddu-prompt">
+	<div class="dddu-prompt__head">
+		<span>⌘ {label}</span>
+		<span>{title}</span>
+	</div>
+	<pre class="dddu-prompt__body"><code>{prompt}</code></pre>
+</aside>
+
+<style is:global>
+.dddu-prompt {
+	border: 1px solid var(--dddu-border);
+	border-radius: 4px;
+	background: var(--dddu-surface);
+	margin: 1.5rem 0;
+	overflow: hidden;
+}
+.dddu-prompt__head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 16px;
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--dddu-border);
+	color: var(--dddu-soft);
+	font-size: 0.68rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	font-family: var(--dddu-font-mono);
+}
+.dddu-prompt__head span:first-child {
+	color: var(--dddu-accent);
+}
+.dddu-prompt__body {
+	margin: 0;
+	padding: 16px;
+	background: var(--dddu-bg);
+	overflow-x: auto;
+}
+.dddu-prompt__body code {
+	font-family: var(--dddu-font-mono);
+	font-size: 0.8rem;
+	line-height: 1.7;
+	background: none;
+	border: none;
+	padding: 0;
+	white-space: pre-wrap;
+	color: var(--dddu-text);
+}
+</style>

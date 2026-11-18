@@ -10,7 +10,10 @@ prerequisites:
 workshop: "05-workshops/refactor-to-hexagonal-architecture"
 sidebar:
   order: 4
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 Puertos y adaptadores como consecuencia estructural de un modelo de dominio limpio.
 
 :::caution[Borrador]
@@ -18,3 +21,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `territory/domai
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Puerta a hexagonal"} prompt={"Porta mi [MÓDULO] a arquitectura hexagonal: puertos primarios y secundarios, adaptadores y el servicio de aplicación que los orquesta. Ningún import de framework dentro del dominio — tras el refactor, verifica la regla y pruébala con el grafo de imports."} />

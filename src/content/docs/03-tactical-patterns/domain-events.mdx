@@ -10,7 +10,10 @@ prerequisites:
 workshop: "05-workshops/domain-events"
 sidebar:
   order: 7
+aiPractice: true
 ---
+import PromptBox from '../../../components/PromptBox.astro';
+
 Capture what happened in past tense; use them inside aggregates, across contexts, and eventually for integration.
 
 :::caution[Draft]
@@ -18,3 +21,8 @@ Scaffold stub — content to migrate from the old site: `/resources/workshops/do
 See `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Event inventory"} prompt={"List the domain events for [SCENARIO] in past-tense business language. For each event give: the causing command, the minimal payload, and the subscribers or policies. Mark which events stay inside the aggregate and which cross contexts."} />

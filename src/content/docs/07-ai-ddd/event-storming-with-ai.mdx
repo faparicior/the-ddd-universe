@@ -1,0 +1,16 @@
+---
+title: "Event storming with AI"
+description: "Event storming with AI"
+level: middle
+module: "07-ai-ddd"
+order: 4
+estMinutes: 12
+aiPractice: true
+sidebar:
+  order: 4
+---
+import PromptBox from '../../../components/PromptBox.astro';
+
+Use AI as a storming partner, not an oracle: you own the domain truth, it accelerates discovery — asking the next question, proposing candidate events in past tense, spotting missing policies and hotspots.
+
+<PromptBox label="Try with AI" title="Storm a scenario" prompt={`Let's event-storm the [SCENARIO] journey. I play the domain expert; you ask one question at a time and record orange events (past tense), blue commands, yellow policies and red hotspots. Mark ambiguities as hotspots; never invent business facts — ask.`} />

@@ -13,7 +13,10 @@ cards:
   - "territory/infrastructure-layer"
 sidebar:
   order: 2
+aiPractice: true
 ---
+import PromptBox from '../../../components/PromptBox.astro';
+
 Three territories, one dependency rule: everything points toward the domain.
 
 :::caution[Draft]
@@ -21,3 +24,8 @@ Scaffold stub — content to migrate from the old site: `3 territory cards`.
 See `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Dependency-rule audit"} prompt={"Audit this folder structure against the dependency rule (cards: territory/domain-layer, application-layer, infrastructure-layer): everything must point toward the domain. List every violation and the smallest refactor that fixes it."} />

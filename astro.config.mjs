@@ -60,6 +60,11 @@ export default defineConfig({
 					items: [{ autogenerate: { directory: '06-advanced' } }],
 				},
 				{
+					label: '07 · AI + DDD',
+					translations: { es: '07 · IA + DDD' },
+					items: [{ autogenerate: { directory: '07-ai-ddd' } }],
+				},
+				{
 					label: 'Reference',
 					translations: { es: 'Referencia' },
 					items: [{ autogenerate: { directory: 'reference' } }],

@@ -10,7 +10,10 @@ prerequisites:
 workshop: "05-workshops/domain-events"
 sidebar:
   order: 7
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 Captura lo que sucedió en tiempo pasado; úsalos dentro de agregados, entre contextos y, eventualmente, para integrar.
 
 :::caution[Borrador]
@@ -18,3 +21,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `/resources/work
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Inventario de eventos"} prompt={"Lista los eventos de dominio de [ESCENARIO] en lenguaje de negocio en tiempo pasado. Para cada evento: comando que lo provoca, payload mínimo y suscriptores o políticas. Marca qué eventos quedan dentro del agregado y cuáles cruzan contextos."} />

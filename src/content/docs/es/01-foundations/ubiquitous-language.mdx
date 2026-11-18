@@ -9,7 +9,10 @@ prerequisites:
   - "es/01-foundations/what-is-ddd"
 sidebar:
   order: 3
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 Un solo vocabulario compartido por expertos de dominio y código, para que los modelos dejen de alejarse del significado.
 
 :::caution[Borrador]
@@ -17,3 +20,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `semillas de glo
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Extrae un glosario"} prompt={"Actúa como socio de entrevista de dominio. Hazme preguntas sobre mi producto [DOMINIO], una a una. Construye un glosario de lenguaje ubicuo: término, definición, frase de ejemplo, sinónimos rechazados. Luego muéstrame dónde este código viola el glosario."} />

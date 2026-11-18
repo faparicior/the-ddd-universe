@@ -1,0 +1,18 @@
+---
+title: "El glosario es tu system prompt"
+description: "El glosario es tu system prompt"
+level: middle
+module: "07-ai-ddd"
+order: 3
+estMinutes: 12
+cards:
+  - "transversal/bounded-context"
+aiPractice: true
+sidebar:
+  order: 3
+---
+import PromptBox from '../../../../components/PromptBox.astro';
+
+Tu [glosario](/es/reference/glossary/) y tu lenguaje ubicuo son el activo de IA de mayor palanca que posees. Aliméntalos en cada sesión — como archivos de reglas del proyecto o contexto adjunto — y la revisión de desviaciones se vuelve mecánica.
+
+<PromptBox label="Pruébalo con IA" title="Construye el glosario primero" prompt={`Actúa como socio de entrevista de dominio. Hazme preguntas sobre mi producto [DOMINIO], una a una. Construye un glosario de lenguaje ubicuo: término, definición, frase de ejemplo, sinónimos rechazados. Luego muéstrame dónde este código viola el glosario.`} />

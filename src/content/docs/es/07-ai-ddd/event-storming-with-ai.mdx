@@ -1,0 +1,16 @@
+---
+title: "Event storming con IA"
+description: "Event storming con IA"
+level: middle
+module: "07-ai-ddd"
+order: 4
+estMinutes: 12
+aiPractice: true
+sidebar:
+  order: 4
+---
+import PromptBox from '../../../../components/PromptBox.astro';
+
+Usa la IA como socio de tormenta, no como oráculo: tú posees la verdad del dominio, ella acelera el descubrimiento — haciendo la siguiente pregunta, proponiendo candidatos a evento en tiempo pasado, detectando políticas y puntos calientes que faltan.
+
+<PromptBox label="Pruébalo con IA" title="Tormenta un escenario" prompt={`Hagamos event storming del recorrido [ESCENARIO]. Yo soy el experto en el dominio; tú haces una pregunta a la vez y registras eventos naranjas (pasado), comandos azules, políticas amarillas y puntos calientes rojos. Marca ambigüedades como hotspots; nunca inventes hechos de negocio — pregunta.`} />

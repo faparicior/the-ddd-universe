@@ -1,0 +1,18 @@
+---
+title: "The glossary is your system prompt"
+description: "The glossary is your system prompt"
+level: middle
+module: "07-ai-ddd"
+order: 3
+estMinutes: 12
+cards:
+  - "transversal/bounded-context"
+aiPractice: true
+sidebar:
+  order: 3
+---
+import PromptBox from '../../../components/PromptBox.astro';
+
+Your [glossary](/reference/glossary/) and ubiquitous language are the highest-leverage AI asset you own. Feed them to every assistant session — as project rules files or context attachments — and code-review drift becomes mechanical.
+
+<PromptBox label="Try with AI" title="Build the glossary first" prompt={`Act as a domain-interview partner. Ask me about my [DOMAIN] product, one question at a time. Build a ubiquitous-language glossary: term, definition, example sentence, rejected synonyms. Then show me where this code violates the glossary.`} />

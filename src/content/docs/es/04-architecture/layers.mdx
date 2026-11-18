@@ -13,7 +13,10 @@ cards:
   - "territory/infrastructure-layer"
 sidebar:
   order: 2
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 Tres territorios, una regla de dependencias: todo apunta hacia el dominio.
 
 :::caution[Borrador]
@@ -21,3 +24,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `3 cartas territ
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Auditoría de la regla de dependencias"} prompt={"Audita esta estructura de carpetas contra la regla de dependencias (cartas: territory/domain-layer, application-layer, infrastructure-layer): todo debe apuntar hacia el dominio. Lista cada violación y el refactor más pequeño que la corrige."} />

@@ -15,7 +15,10 @@ cards:
 workshop: "05-workshops/use-case-responsibilities"
 sidebar:
   order: 5
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 La intención hecha explícita: comandos, los casos de uso que los gestionan y quién juega cada rol.
 
 :::caution[Borrador]
@@ -23,3 +26,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `4 cartas primar
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Diseña el flujo del comando"} prompt={"De esta historia de usuario: [HISTORIA]. Diseña el Comando, el caso de uso de comando que lo gestiona, el método del agregado que invoca y la Respuesta (cartas: primary/command, command-use-case, command-controller, response). Mantén el dominio libre de tipos de framework."} />

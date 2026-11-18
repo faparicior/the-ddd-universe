@@ -1,0 +1,19 @@
+---
+title: "Cards as machine-readable specs"
+description: "Cards as machine-readable specs"
+level: middle
+module: "07-ai-ddd"
+order: 5
+estMinutes: 12
+cards:
+  - "primary/value-object"
+  - "primary/aggregate"
+aiPractice: true
+sidebar:
+  order: 5
+---
+import PromptBox from '../../../components/PromptBox.astro';
+
+Each card encodes intent, rules, and typical misuse — exactly what a generation prompt needs. Paste the card's rules verbatim and demand compliance line by line. The card becomes a checklist the AI must satisfy before you read a line of code.
+
+<PromptBox label="Try with AI" title="Generate against the card" prompt={`Implement [CONCEPT] following exactly these card rules: [paste card rules]. After the code, output a table: rule → how it is satisfied. If any rule cannot be satisfied, stop and explain why before generating anything.`} />

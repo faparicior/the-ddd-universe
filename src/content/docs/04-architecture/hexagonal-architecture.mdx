@@ -10,7 +10,10 @@ prerequisites:
 workshop: "05-workshops/refactor-to-hexagonal-architecture"
 sidebar:
   order: 4
+aiPractice: true
 ---
+import PromptBox from '../../../components/PromptBox.astro';
+
 Ports and adapters as the structural consequence of a clean domain model.
 
 :::caution[Draft]
@@ -18,3 +21,8 @@ Scaffold stub — content to migrate from the old site: `territory/domain-model 
 See `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Port to hexagonal"} prompt={"Port my [MODULE] to hexagonal architecture: driving and driven ports, adapters, and the application service that orchestrates them. No framework imports inside the domain — after the refactor, verify the rule and prove it with the import graph."} />

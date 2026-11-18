@@ -1,0 +1,19 @@
+---
+title: "Cartas como especificaciones legibles por máquina"
+description: "Cartas como especificaciones legibles por máquina"
+level: middle
+module: "07-ai-ddd"
+order: 5
+estMinutes: 12
+cards:
+  - "primary/value-object"
+  - "primary/aggregate"
+aiPractice: true
+sidebar:
+  order: 5
+---
+import PromptBox from '../../../../components/PromptBox.astro';
+
+Cada carta codifica intención, reglas y uso indebido típico — justo lo que necesita un prompt de generación. Pega sus reglas al pie de la letra y exige cumplimiento línea por línea. La carta se convierte en una lista de verificación que la IA debe satisfacer antes de que leas una línea de código.
+
+<PromptBox label="Pruébalo con IA" title="Genera contra la carta" prompt={`Implementa [CONCEPTO] siguiendo exactamente estas reglas de la carta: [pegar reglas de la carta]. Después del código, entrega una tabla: regla → cómo se cumple. Si alguna regla no se puede satisfacer, detente y explica por qué antes de generar nada.`} />

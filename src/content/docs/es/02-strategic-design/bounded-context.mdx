@@ -11,7 +11,10 @@ cards:
   - "transversal/bounded-context"
 sidebar:
   order: 2
+aiPractice: true
 ---
+import PromptBox from '../../../../components/PromptBox.astro';
+
 Una frontera explícita dentro de la cual un lenguaje y un modelo son válidos — el patrón estratégico más importante.
 
 :::caution[Borrador]
@@ -19,3 +22,8 @@ Boceto del scaffold — contenido por migrar del sitio antiguo: `/game-cards/car
 Ver `docs/MIGRATION-PLAN.md` §6.
 :::
 
+
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Encuentra mis contextos delimitados"} prompt={"Aquí están mi glosario y la descripción del sistema. Propón candidatos a contextos delimitados: responsabilidades, términos compartidos y en conflicto, y relaciones (cliente/suministrador, capa anticorrupción…). Cuestiona cada frontera: ¿dónde filtraría un modelo al otro?"} />
