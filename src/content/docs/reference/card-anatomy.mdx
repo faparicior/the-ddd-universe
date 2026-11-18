@@ -1,9 +1,157 @@
 ---
 title: "Card anatomy"
-description: "How to read a card: intent, rules, misuse, related."
+description: "How to read a game card: name, mission phrase, characteristics, related cards, complexity and real-world mapping."
+cards:
+  - meta/card-anatomy
+estMinutes: 12
 ---
-:::caution[Draft]
-Scaffold stub — content to migrate from the old site: `/game-cards/cards/card-structure/`.
-See `docs/MIGRATION-PLAN.md` §6.
-:::
 
+import PromptBox from '../../../components/PromptBox.astro';
+
+Cards differ from each other by **type**, **color**, and **content**. The type is
+defined by its back, the color defines its territory, and the content gives it a
+soul and a function.
+
+At the content level, a card carries information at several depths. Depending on
+how much DDD knowledge you already have, you'll use more or less of it.
+
+## Anatomy of a card
+
+![Card anatomy](/img/cards/card-anatomy/card-anatomy.png)
+
+**Name:** the canonical name of our DDD building block. Card names are in English
+to stay faithful to the concepts in their original language.
+
+**Cyclomatic complexity:** a hint of how hard this card's functionality is to
+implement. The higher the value, the more complex and heavy the piece. The scale
+runs from 1 to 10, where 10 is the hardest. You'll also see cards with value 0:
+they have no real code to develop, but they serve a purpose we'll see later.
+Don't confuse cyclomatic complexity with *amount of work* — they're related but
+different: complexity measures how hard the code will be to **maintain**. A task
+with many fields can be simple: low complexity, high workload. Both kinds of task
+can consume a lot of time — just in different ways.
+
+**Piece of the overall map:** a cropped fragment of the general map, so you can
+identify the card's type graphically and find it more easily in the full diagram.
+
+**Mission phrase:** a single sentence that captures its main function — with
+personality. Reading only this line, you should grasp its mission in the flow.
+This can feel confusing at first: it takes some imagination, entering a fantasy
+world where every object has its own personality and mind. Only then can you
+internalize what each element does and how it relates to the rest — and it makes
+it much easier to know *who does what* in your code later.
+
+**Characteristics:** the subtleties that refine the mission phrase. If the phrase
+was the primal idea, here you write the rules that govern its behavior, aligned
+with DDD's rules — without forgetting that you are defining a **personality**, not
+a piece of software.
+
+**Related:** our objects relate to other objects naturally. Here we list the most
+important ones it comes into contact with, so it's easier to place them during
+the activity and you can see how the flow assembles itself.
+
+---
+
+## The basic layer of a card
+
+To start a fast game, focus on the most basic aspects of the card: the **Name**,
+its **Mission phrase**, and its **Related** cards.
+
+![Card basic layer](/img/cards/card-anatomy/card-anatomy-1.png)
+
+The name tells you *who it is* — the most important thing. In DDD, this name is
+what deepens your technical documentation. The mission phrase captures the
+card's intent; it usually corresponds to its activity in the use-case flow.
+
+## Interpreting the "Related" section
+
+The Related section is open to interpretation. It tries to capture which cards it
+touches, given the flow and the board.
+
+A card with three related slots makes a good example:
+
+![Related section](/img/cards/card-anatomy/card-anatomy-related.png)
+
+Here, on its left it expects to touch only the **Command** card; on its right it
+may meet **Application services** or **Domain services**… and downward (third
+row) it can touch the **Persistence** ability card.
+
+Cards try to be as specific as possible, but you must still interpret *which* of
+the possible cards is the right one per use case. If your use case mutates the
+domain state, it's more natural to lean on Application or Domain services; a
+simple use case might just generate an **Aggregate root** with no supporting
+card at all.
+
+## Going deeper: where it lives in the general scheme
+
+Once you master the board and card placement, you can go to the next layer of
+information: where the card sits in your Bounded Context map. Use the piece shown
+in the photo and find it in the general scheme — this tells you which part of the
+Bounded Context's schema the card represents.
+
+![Placement in the general scheme](/img/cards/card-anatomy/card-anatomy-2.png)
+
+## Discovering your cards' behavior
+
+You know its canonical DDD name, its generic mission, where it sits in the
+Bounded Context map… If you had to turn this card into code — **what basic rules
+would govern its behavior?** The Characteristics section highlights what matters
+most.
+
+The best part of this section is that it's where the most intense team debate
+appears when you play. If the team misses something important, or agrees to add a
+characteristic, the right move is to **reprint the card** with the changes so it
+reflects how *your* Bounded Context actually works.
+
+![Characteristics section](/img/cards/card-anatomy/card-anatomy-3.png)
+
+## Into implementation details
+
+One layer remains, aimed at the most technical players: the cyclomatic complexity
+and how this card is expressed in the real world.
+
+![Implementation layer](/img/cards/card-anatomy/card-anatomy-4.png)
+
+### Cyclomatic complexity
+
+The goal of the cyclomatic complexity number on these cards is to show where the
+weight sits in our flow. It is not a measured value — it gives you a feel for
+where development can get hairy to maintain as variations arrive.
+
+A quick way to estimate it: count the **IFs in the object, plus one**. A simple
+object scores 1; an object with two decisions scores 3.
+
+The card's value is indicative, and in code it's advisable not to exceed it.
+Like characteristics, it can be changed to reflect the reality of the
+development or the trade-offs the team has agreed on.
+
+### How it is expressed in the real world
+
+Cards give you a feel for how DDD works conceptually — behaviors, responsibility
+weights — but it remains to define how the card is articulated in code… or not
+articulated at all, when the card is a pure concept. For that, the small items in
+the diagram:
+
+| Item | Meaning |
+| --- | --- |
+| <img src="/img/cards/card-item-interface.png" alt="Interface" width="20" /> | An **interface** in our code |
+| <img src="/img/cards/card-item-class.png" alt="Class" width="20" /> | A real **class** in our code |
+| <img src="/img/cards/card-item-library.png" alt="Library" width="20" /> | A **third-party library** |
+| <img src="/img/cards/card-item-folder.png" alt="Folder" width="20" /> | A **folder** in our file structure |
+| <img src="/img/cards/card-item-concept.png" alt="Concept" width="20" /> | No real representation — it represents a **concept** |
+
+<PromptBox
+  label="Try with AI"
+  title="Print a new card"
+  prompt={`Act as a DDD game-card designer. Print a card for the concept: {CONCEPT}.
+
+Follow exactly this anatomy (one section per field):
+- Name: canonical English DDD name.
+- Mission phrase: one sentence with personality; reading only it, I must grasp its mission in the use-case flow.
+- Characteristics: the rules governing its behavior, written as DDD rules — a personality, not a piece of software.
+- Related: the most important cards it touches (left = input, right = support services, down = ability cards).
+- Cyclomatic complexity: 1-10 estimate using "count of IFs + 1"; use 0 for pure concepts.
+- Real-world item: one of interface / class / library / folder / concept.
+
+After the card, output a self-review table: anatomy field → satisfied? → evidence.`}
+/>

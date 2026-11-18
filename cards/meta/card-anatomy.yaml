@@ -1,0 +1,33 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+# Registry entry: the card-meta card that defines how every other card is printed.
+# Consumers: website lessons (prose + PromptBox), sdlc-skills (validation gates),
+# export-training-set (instruction/eval pairs). Rules are the single source of truth.
+id: meta/card-anatomy
+category: meta
+level: beginner
+intent: Define the anatomy every game card must follow, so cards stay machine-readable and printable.
+rules:
+  - Name is the canonical DDD name, written in English.
+  - Mission phrase is one sentence with personality; alone it conveys the card's mission in the use-case flow.
+  - Characteristics are the behavior rules, written as DDD rules — a personality, not a piece of software.
+  - Related lists the most important cards it touches: left = input, right = support services, down = ability cards.
+  - Piece of the overall map shows the cropped fragment of the Bounded Context scheme it represents.
+  - Cyclomatic complexity is a 1-10 maintenance-difficulty estimate via "count of IFs + 1"; 0 for pure concepts.
+  - Cyclomatic complexity is not amount of work; it measures difficulty of maintenance under variation.
+  - Real-world item is one of: interface, class, library, folder, concept.
+  - When the team agrees a card is wrong, reprint the card; the deck reflects how THIS bounded context works.
+misuse:
+  - Writing characteristics as implementation/API specs instead of behavioral rules.
+  - Reading the complexity number as effort or story points.
+  - Treating the Related section as exhaustive; it requires per-use-case interpretation.
+tests:
+  - Card renders all six anatomy fields (name, map piece, mission, characteristics, related, complexity+item).
+  - Mission phrase is a single sentence.
+  - Complexity value is an integer in 0..10.
+  - Real-world item belongs to the fixed set {interface, class, library, folder, concept}.
+promptTemplate: >
+  Act as a DDD game-card designer. Print a card for the concept: {CONCEPT}.
+  Follow the card-anatomy rules exactly (one section per field); self-review with a
+  table: anatomy field → satisfied? → evidence.
+related: [transversal/domain, primary/entity, primary/aggregate-root]
+source: https://theddduniverse.com/game-cards/cards/card-structure/
