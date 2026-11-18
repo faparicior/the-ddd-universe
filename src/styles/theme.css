@@ -196,7 +196,7 @@ nav#starlight__sidebar {
 	font-feature-settings: 'ss01' 1;
 }
 nav#starlight__sidebar a {
-	font-size: 0.8125rem;
+	font-size: 0.875rem;
 	line-height: 1.55;
 }
 nav#starlight__sidebar .group-label .large {
@@ -221,12 +221,12 @@ right-sidebar starlight-toc :is(a, summary) {
 	font-family: var(--dddu-font-mono);
 }
 right-sidebar starlight-toc a {
-	font-size: 0.8125rem;
+	font-size: 0.875rem;
 	line-height: 1.55;
 	letter-spacing: -0.01em;
 }
 right-sidebar starlight-toc :is(summary, h2, .head) {
-	font-size: 0.8125rem;
+	font-size: 0.875rem;
 	font-weight: 600;
 	letter-spacing: -0.01em;
 }
@@ -240,8 +240,8 @@ nav#starlight__sidebar {
    code voice    = mono (code, prompts, inline code below) */
 .sl-markdown-content {
 	font-family: var(--dddu-font-sans);
-	font-size: 1.0625rem;
-	line-height: 1.78;
+	font-size: 1.125rem;
+	line-height: 1.75;
 	color: var(--dddu-prose);
 	max-width: 46rem;
 }
@@ -269,7 +269,7 @@ nav#starlight__sidebar {
 	color: var(--dddu-text);
 }
 .sl-markdown-content h1 {
-	font-size: 2.1rem;
+	font-size: 2.2rem;
 	letter-spacing: -0.025em;
 	margin-block: 0 1.4rem;
 }
@@ -328,7 +328,7 @@ starlight-page-title h1,
 h1#_top,
 .sl-styled-heading h1 {
 	font-family: var(--dddu-font-sans);
-	font-size: 2.1rem;
+	font-size: 2.2rem;
 	font-weight: 650;
 	letter-spacing: -0.028em;
 	line-height: 1.15;
