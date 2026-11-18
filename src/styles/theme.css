@@ -141,3 +141,37 @@ nav#starlight__sidebar {
 .sl-markdown-content a:not(:where(.not-docs *)):hover {
 	text-decoration: underline;
 }
+
+/* ---------- Badges: quiet outlined labels, never solid pills ---------- */
+.sl-badge {
+	background: transparent !important;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+	color: var(--dddu-soft) !important;
+	font-size: 0.625rem !important;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	padding: 0.05rem 0.4rem !important;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+.sl-badge.success {
+	color: var(--dddu-accent) !important;
+}
+.sl-badge.caution {
+	color: #c9973f !important;
+}
+.sl-badge.danger {
+	color: #d97757 !important;
+}
+/* Keep sidebar rows on one line; badge floats to the right edge */
+nav#starlight__sidebar a {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 8px;
+}
+nav#starlight__sidebar a .sl-badge {
+	margin-left: auto;
+}

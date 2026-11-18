@@ -21,7 +21,6 @@ export default defineConfig({
 			sidebar: [
 				{
 					label: 'Start Here',
-					badge: { text: 'Start', variant: 'success' },
 					items: [{ autogenerate: { directory: '00-start-here' } }],
 				},
 				{
@@ -43,17 +42,14 @@ export default defineConfig({
 				},
 				{
 					label: '05 · Workshops',
-					badge: { text: 'Practice', variant: 'default' },
 					items: [{ autogenerate: { directory: '05-workshops' } }],
 				},
 				{
 					label: '06 · Advanced',
-					badge: { text: 'Advanced', variant: 'caution' },
 					items: [{ autogenerate: { directory: '06-advanced' } }],
 				},
 				{
 					label: 'Reference',
-					badge: { text: 'Cards', variant: 'note' },
 					items: [{ autogenerate: { directory: 'reference' } }],
 				},
 				{
