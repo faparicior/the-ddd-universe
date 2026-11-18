@@ -3,38 +3,151 @@
  * Landing — custom dark editorial layout:
  * hairline-bordered grid sections, accent eyebrows, tight-tracking
  * display headings, numbered steps, feature rows, FAQ, final CTA.
+ *
+ * lang: 'en' | 'es'
  */
+const { lang = 'en' } = Astro.props;
+const base = lang === 'es' ? '/es' : '';
 const githubUrl = 'https://github.com/';
+
+const t = {
+	en: {
+		eyebrow: 'Domain-driven design, one universe',
+		h1: 'The DDD universe for modelers and builders.',
+		desc: 'Learn strategy and tactical patterns in one place—ubiquitous language, bounded contexts, aggregates, and domain events—with guides you can apply to real codebases the same day.',
+		ctaStart: 'Start the Learning Path',
+		ctaCards: 'Browse the Cards',
+		ctaGithub: 'Star on GitHub',
+		meta: 'Strategy · Tactics · Event modeling · Open source',
+		note: 'An independent learning universe for Domain-Driven Design.',
+		mediaHead: ['The DDD universe', 'Ubiquitous language'],
+		mediaCaption: 'Model the domain, then let the code follow.',
+		trust: ['Strategy first', 'Bounded contexts', 'Aggregates & entities', 'Domain events'],
+		s1index: '01 / Inside',
+		s1h2: 'See the model, not just the code.',
+		s1p: 'The four pillars the universe revolves around, explained with diagrams, examples, and honest trade-offs.',
+		pillars: [
+			['Language', 'Ubiquitous language', 'One vocabulary shared by experts and code, so models stop drifting from meaning.'],
+			['Strategy', 'Bounded contexts', 'Explicit boundaries where a model is valid, and context maps between them.'],
+			['Tactics', 'Aggregates', 'Consistency boundaries with invariants, roots, and deliberate transaction scope.'],
+			['Flow', 'Domain events', 'Capture what happened, replay intent, and integrate contexts without coupling.'],
+		],
+		s2index: '02 / Start',
+		s2h2: 'Understand the universe in three deliberate steps.',
+		s2p: 'No 400-page prerequisite. Read, sketch, and apply—one bounded context at a time.',
+		steps: [
+			['Read the intro', 'Get the mental model: why models, boundaries, and language come before code.', `${base}/00-start-here/`],
+			['Follow a guide', 'Work through a real modeling scenario from event storming to aggregates.', `${base}/01-foundations/`],
+			['Apply to your domain', 'Bring one painful module and refactor it toward an explicit model.'],
+		],
+		stepsGuideLink: 'Open the complete guide',
+		s3index: '03 / Topics',
+		s3h2: 'The useful parts of a modeling workflow, kept close.',
+		s3p: 'Built for people shipping real systems—not for squeezing an academic textbook onto a screen.',
+		topics: [
+			['Strategic design', 'Context mapping, core domains, and where to invest modeling effort.', `${base}/02-strategic-design/`],
+			['Tactical patterns', 'Entities, value objects, aggregates, repositories, and services—with limits.', `${base}/03-tactical-patterns/`],
+			['Legacy boundaries', 'Anti-corruption layers and strangler patterns for existing systems.', `${base}/04-architecture/adapters/`],
+			['Event modeling', 'Event storming, event sourcing, and sagas, explained without the hype.', `${base}/03-tactical-patterns/domain-events/`],
+			['Architecture', 'Hexagonal and clean architecture as consequences of the model, not dogma.', `${base}/04-architecture/hexagonal-architecture/`],
+		],
+		howToUse: 'How to use it',
+		s4index: '04 / Relationship',
+		s4h2: 'Built on Evans. Not a replacement for the book.',
+		s4p: 'The DDD universe is an independent, community-maintained guide. It distills the classic ideas and years of practice into something you can actually finish reading—and apply on Monday.',
+		s4link: 'Read the original Blue Book',
+		s5index: '05 / FAQ',
+		s5h2: 'Before you start.',
+		s5p: 'The practical details about scope, prerequisites, and contribution.',
+		faq: [
+			['Do I need prior DDD experience?', 'No. The Start Here path assumes curiosity and one codebase you wish were cleaner. Strategy comes before tactics, always.'],
+			['Which languages do the examples use?', 'Concepts are language-agnostic; snippets lean on familiar object-oriented syntax so they translate easily.'],
+			['Is this event-sourcing evangelism?', 'No. Event sourcing and sagas are presented as tools with costs—not default architectures.'],
+			['How can I contribute?', 'The site is open source. Guides, diagrams, and corrections are all welcome via pull requests on GitHub.'],
+		],
+		finalEyebrow: 'Ready when your domain is.',
+		finalH2: 'Model your next bounded context with confidence.',
+		finalP: 'Start with the introduction, follow a guide, then visit GitHub to inspect the source and help shape what comes next.',
+	},
+	es: {
+		eyebrow: 'Domain-Driven Design, un universo',
+		h1: 'El universo del DDD para modeladores y constructores.',
+		desc: 'Aprende estrategia y patrones tácticos en un solo lugar — lenguaje ubicuo, contextos delimitados, agregados y eventos de dominio — con guías que puedes aplicar a proyectos reales desde el primer día.',
+		ctaStart: 'Comienza la ruta de aprendizaje',
+		ctaCards: 'Explora las cartas',
+		ctaGithub: 'Estrella en GitHub',
+		meta: 'Estrategia · Táctica · Modelado de eventos · Código abierto',
+		note: 'Un universo de aprendizaje independiente sobre Domain-Driven Design.',
+		mediaHead: ['El universo del DDD', 'Lenguaje ubicuo'],
+		mediaCaption: 'Modela el dominio y deja que el código lo siga.',
+		trust: ['Estrategia primero', 'Contextos delimitados', 'Agregados y entidades', 'Eventos de dominio'],
+		s1index: '01 / Contenido',
+		s1h2: 'Ve el modelo, no solo el código.',
+		s1p: 'Los cuatro pilares alrededor de los que gira el universo, explicados con diagramas, ejemplos y compensaciones honestas.',
+		pillars: [
+			['Lenguaje', 'Lenguaje ubicuo', 'Un vocabulario compartido entre expertos y código, para que los modelos dejen de alejarse del significado.'],
+			['Estrategia', 'Contextos delimitados', 'Fronteras explícitas donde un modelo es válido, y mapas de contexto entre ellas.'],
+			['Táctica', 'Agregados', 'Fronteras de consistencia con invariantes, raíces y un alcance de transacción deliberado.'],
+			['Flujo', 'Eventos de dominio', 'Captura lo que sucedió, reproduce la intención e integra contextos sin acoplamiento.'],
+		],
+		s2index: '02 / Empieza',
+		s2h2: 'Entiende el universo en tres pasos deliberados.',
+		s2p: 'Sin prerrequisito de 400 páginas. Lee, dibuja y aplica — un contexto delimitado a la vez.',
+		steps: [
+			['Lee la introducción', 'Obtén el modelo mental: por qué los modelos, las fronteras y el lenguaje van antes que el código.', `${base}/00-start-here/`],
+			['Sigue una guía', 'Recorre un escenario de modelado real, desde event storming hasta agregados.', `${base}/01-foundations/`],
+			['Aplícalo a tu dominio', 'Toma un módulo doloroso y refactorízalo hacia un modelo explícito.'],
+		],
+		stepsGuideLink: 'Abre la guía completa',
+		s3index: '03 / Temas',
+		s3h2: 'Las partes útiles del modelado, siempre a mano.',
+		s3p: 'Pensado para personas que construyen sistemas reales — no para comprimir un libro académico en una pantalla.',
+		topics: [
+			['Diseño estratégico', 'Mapas de contexto, dominios núcleo y dónde invertir el esfuerzo de modelado.', `${base}/02-strategic-design/`],
+			['Patrones tácticos', 'Entidades, objetos de valor, agregados, repositorios y servicios — con sus límites.', `${base}/03-tactical-patterns/`],
+			['Fronteras con legado', 'Capas anticorrupción y patrones strangler para sistemas existentes.', `${base}/04-architecture/adapters/`],
+			['Modelado de eventos', 'Event storming, event sourcing y sagas, explicados sin humo.', `${base}/03-tactical-patterns/domain-events/`],
+			['Arquitectura', 'Arquitectura hexagonal y limpia como consecuencia del modelo, no como dogma.', `${base}/04-architecture/hexagonal-architecture/`],
+		],
+		howToUse: 'Cómo usarlo',
+		s4index: '04 / Relación',
+		s4h2: 'Construido sobre Evans. No un reemplazo del libro.',
+		s4p: 'El universo del DDD es una guía independiente mantenida por la comunidad. Destila las ideas clásicas y años de práctica en algo que sí puedes terminar de leer — y aplicar el lunes.',
+		s4link: 'Lee el Blue Book original',
+		s5index: '05 / FAQ',
+		s5h2: 'Antes de empezar.',
+		s5p: 'Los detalles prácticos sobre alcance, prerrequisitos y contribución.',
+		faq: [
+			['¿Necesito experiencia previa con DDD?', 'No. La ruta "Empieza aquí" asume curiosidad y un código que te gustaría ver más limpio. La estrategia siempre va antes que la táctica.'],
+			['¿Qué lenguajes usan los ejemplos?', 'Los conceptos son independientes del lenguaje; los fragmentos usan sintaxis orientada a objetos familiar para que los traduzcas fácil.'],
+			['¿Es evangelismo de event sourcing?', 'No. Event sourcing y sagas se presentan como herramientas con costes — no como arquitecturas por defecto.'],
+			['¿Cómo puedo contribuir?', 'El sitio es de código abierto. Guías, diagramas y correcciones son bienvenidos mediante pull requests en GitHub.'],
+		],
+		finalEyebrow: 'Listo cuando tu dominio lo esté.',
+		finalH2: 'Modela tu próximo contexto delimitado con confianza.',
+		finalP: 'Empieza por la introducción, sigue una guía y visita GitHub para inspeccionar el código y ayudar a dar forma a lo que viene.',
+	},
+}[lang] ?? undefined;
 ---
 
 <div class="dddu-landing">
 	<header class="dddu-hero">
 		<div class="dddu-hero__copy">
-			<p class="dddu-eyebrow">Domain-driven design, one universe</p>
-			<h1>The DDD universe for modelers and builders.</h1>
-			<p class="dddu-hero__desc">
-				Learn strategy and tactical patterns in one place—ubiquitous
-				language, bounded contexts, aggregates, and domain events—with
-				guides you can apply to real codebases the same day.
-			</p>
+			<p class="dddu-eyebrow">{t.eyebrow}</p>
+			<h1>{t.h1}</h1>
+			<p class="dddu-hero__desc">{t.desc}</p>
 			<div class="dddu-actions">
-				<a class="dddu-btn dddu-btn--primary" href="/00-start-here/">
-					Start the Learning Path
-				</a>
-				<a class="dddu-btn" href="/reference/">Browse the Cards</a>
-				<a class="dddu-btn" href={githubUrl} target="_blank" rel="noopener noreferrer">
-					Star on GitHub
-				</a>
+				<a class="dddu-btn dddu-btn--primary" href={`${base}/00-start-here/`}>{t.ctaStart}</a>
+				<a class="dddu-btn" href={`${base}/reference/`}>{t.ctaCards}</a>
+				<a class="dddu-btn" href={githubUrl} target="_blank" rel="noopener noreferrer">{t.ctaGithub}</a>
 			</div>
-			<p class="dddu-meta">Strategy · Tactics · Event modeling · Open source</p>
-			<p class="dddu-note">
-				An independent learning universe for Domain-Driven Design.
-			</p>
+			<p class="dddu-meta">{t.meta}</p>
+			<p class="dddu-note">{t.note}</p>
 		</div>
 		<figure class="dddu-hero__media">
 			<div class="dddu-hero__media-head">
-				<span>The DDD universe</span>
-				<span>Ubiquitous language</span>
+				<span>{t.mediaHead[0]}</span>
+				<span>{t.mediaHead[1]}</span>
 			</div>
 			<div class="dddu-hero__media-body">
 				<pre><code>class Order extends AggregateRoot &#123;
@@ -45,162 +158,113 @@ const githubUrl = 'https://github.com/';
   &#125;
 &#125;</code></pre>
 			</div>
-			<figcaption>Model the domain, then let the code follow.</figcaption>
+			<figcaption>{t.mediaCaption}</figcaption>
 		</figure>
 	</header>
 
-	<section class="dddu-trust" aria-label="Product facts">
-		<span>Strategy first</span>
-		<span>Bounded contexts</span>
-		<span>Aggregates &amp; entities</span>
-		<span>Domain events</span>
+	<section class="dddu-trust" aria-label={lang === 'es' ? 'Datos del producto' : 'Product facts'}>
+		{t.trust.map((item) => <span>{item}</span>)}
 	</section>
 
 	<section class="dddu-section">
 		<div class="dddu-section__intro">
-			<p class="dddu-index">01 / Inside</p>
+			<p class="dddu-index">{t.s1index}</p>
 			<div>
-				<h2>See the model, not just the code.</h2>
-				<p>
-					The four pillars the universe revolves around, explained with
-					diagrams, examples, and honest trade-offs.
-				</p>
+				<h2>{t.s1h2}</h2>
+				<p>{t.s1p}</p>
 			</div>
 		</div>
 		<div class="dddu-gallery">
-			<article class="dddu-gallery__item">
-				<span>Language</span>
-				<h3>Ubiquitous language</h3>
-				<p>One vocabulary shared by experts and code, so models stop drifting from meaning.</p>
-			</article>
-			<article class="dddu-gallery__item">
-				<span>Strategy</span>
-				<h3>Bounded contexts</h3>
-				<p>Explicit boundaries where a model is valid, and context maps between them.</p>
-			</article>
-			<article class="dddu-gallery__item">
-				<span>Tactics</span>
-				<h3>Aggregates</h3>
-				<p>Consistency boundaries with invariants, roots, and deliberate transaction scope.</p>
-			</article>
-			<article class="dddu-gallery__item">
-				<span>Flow</span>
-				<h3>Domain events</h3>
-				<p>Capture what happened, replay intent, and integrate contexts without coupling.</p>
-			</article>
+			{t.pillars.map(([tag, title, desc]) => (
+				<article class="dddu-gallery__item">
+					<span>{tag}</span>
+					<h3>{title}</h3>
+					<p>{desc}</p>
+				</article>
+			))}
 		</div>
 	</section>
 
 	<section class="dddu-section">
 		<div class="dddu-section__intro">
-			<p class="dddu-index">02 / Start</p>
+			<p class="dddu-index">{t.s2index}</p>
 			<div>
-				<h2>Understand the universe in three deliberate steps.</h2>
-				<p>
-					No 400-page prerequisite. Read, sketch, and apply—one bounded
-					context at a time.
-				</p>
+				<h2>{t.s2h2}</h2>
+				<p>{t.s2p}</p>
 			</div>
 		</div>
 		<ol class="dddu-steps">
-			<li>
-				<span class="dddu-steps__num">01</span>
-				<h3>Read the intro</h3>
-				<p>Get the mental model: why models, boundaries, and language come before code.</p>
-				<code>/00-start-here/</code>
-			</li>
-			<li>
-				<span class="dddu-steps__num">02</span>
-				<h3>Follow a guide</h3>
-				<p>Work through a real modeling scenario from event storming to aggregates.</p>
-				<code>/01-foundations/</code>
-			</li>
-			<li>
-				<span class="dddu-steps__num">03</span>
-				<h3>Apply to your domain</h3>
-				<p>Bring one painful module and refactor it toward an explicit model.</p>
-				<a href="/05-workshops/">Open the complete guide</a>
-			</li>
+			{t.steps.map(([title, desc], i) => (
+				<li>
+					<span class="dddu-steps__num">{String(i + 1).padStart(2, '0')}</span>
+					<h3>{title}</h3>
+					<p>{desc}</p>
+					{t.steps[i][2] ? <code>{t.steps[i][2]}</code> : <a href={`${base}/05-workshops/`}>{t.stepsGuideLink}</a>}
+				</li>
+			))}
 		</ol>
 	</section>
 
 	<section class="dddu-section">
 		<div class="dddu-section__intro">
-			<p class="dddu-index">03 / Topics</p>
+			<p class="dddu-index">{t.s3index}</p>
 			<div>
-				<h2>The useful parts of a modeling workflow, kept close.</h2>
-				<p>
-					Built for people shipping real systems—not for squeezing an
-					academic textbook onto a screen.
-				</p>
+				<h2>{t.s3h2}</h2>
+				<p>{t.s3p}</p>
 			</div>
 		</div>
 		<div class="dddu-features">
-			<article><span>01</span><h3>Strategic design</h3><div><p>Context mapping, core domains, and where to invest modeling effort.</p><a href="/02-strategic-design/">How to use it</a></div></article>
-			<article><span>02</span><h3>Tactical patterns</h3><div><p>Entities, value objects, aggregates, repositories, and services—with limits.</p><a href="/03-tactical-patterns/">How to use it</a></div></article>
-			<article><span>03</span><h3>Legacy boundaries</h3><div><p>Anti-corruption layers and strangler patterns for existing systems.</p><a href="/04-architecture/adapters/">How to use it</a></div></article>
-			<article><span>04</span><h3>Event modeling</h3><div><p>Event storming, event sourcing, and sagas, explained without the hype.</p><a href="/03-tactical-patterns/domain-events/">How to use it</a></div></article>
-			<article><span>05</span><h3>Architecture</h3><div><p>Hexagonal and clean architecture as consequences of the model, not dogma.</p><a href="/04-architecture/hexagonal-architecture/">How to use it</a></div></article>
+			{t.topics.map(([title, desc, href], i) => (
+				<article>
+					<span>{String(i + 1).padStart(2, '0')}</span>
+					<h3>{title}</h3>
+					<div>
+						<p>{desc}</p>
+						<a href={href}>{t.howToUse}</a>
+					</div>
+				</article>
+			))}
 		</div>
 	</section>
 
 	<section class="dddu-section dddu-relationship">
 		<div>
-			<p class="dddu-index">04 / Relationship</p>
-			<h2>Built on Evans. Not a replacement for the book.</h2>
+			<p class="dddu-index">{t.s4index}</p>
+			<h2>{t.s4h2}</h2>
 		</div>
 		<div>
-			<p>
-				The DDD universe is an independent, community-maintained guide.
-				It distills the classic ideas and years of practice into
-				something you can actually finish reading—and apply on Monday.
-			</p>
-			<a href="https://domainlanguage.com/ddd/" target="_blank" rel="noopener noreferrer">
-				Read the original Blue Book
-			</a>
+			<p>{t.s4p}</p>
+			<a href="https://domainlanguage.com/ddd/" target="_blank" rel="noopener noreferrer">{t.s4link}</a>
 		</div>
 	</section>
 
 	<section class="dddu-section">
 		<div class="dddu-section__intro">
-			<p class="dddu-index">05 / FAQ</p>
+			<p class="dddu-index">{t.s5index}</p>
 			<div>
-				<h2>Before you start.</h2>
-				<p>The practical details about scope, prerequisites, and contribution.</p>
+				<h2>{t.s5h2}</h2>
+				<p>{t.s5p}</p>
 			</div>
 		</div>
 		<div class="dddu-faq">
-			<details>
-				<summary>Do I need prior DDD experience?</summary>
-				<p>No. The Start Here path assumes curiosity and one codebase you wish were cleaner. Strategy comes before tactics, always.</p>
-			</details>
-			<details>
-				<summary>Which languages do the examples use?</summary>
-				<p>Concepts are language-agnostic; snippets lean on familiar object-oriented syntax so they translate easily.</p>
-			</details>
-			<details>
-				<summary>Is this event-sourcing evangelism?</summary>
-				<p>No. Event sourcing and sagas are presented as tools with costs—not default architectures.</p>
-			</details>
-			<details>
-				<summary>How can I contribute?</summary>
-				<p>The site is open source. Guides, diagrams, and corrections are all welcome via pull requests on GitHub.</p>
-			</details>
+			{t.faq.map(([q, a]) => (
+				<details>
+					<summary>{q}</summary>
+					<p>{a}</p>
+				</details>
+			))}
 		</div>
 	</section>
 
 	<section class="dddu-final">
 		<div>
-			<p class="dddu-index">Ready when your domain is.</p>
-			<h2>Model your next bounded context with confidence.</h2>
-			<p>
-				Start with the introduction, follow a guide, then visit GitHub
-				to inspect the source and help shape what comes next.
-			</p>
+			<p class="dddu-index">{t.finalEyebrow}</p>
+			<h2>{t.finalH2}</h2>
+			<p>{t.finalP}</p>
 		</div>
 		<div class="dddu-actions dddu-actions--compact">
-			<a class="dddu-btn dddu-btn--primary" href="/00-start-here/">Start the Learning Path</a>
-			<a class="dddu-btn" href={githubUrl} target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+			<a class="dddu-btn dddu-btn--primary" href={`${base}/00-start-here/`}>{t.ctaStart}</a>
+			<a class="dddu-btn" href={githubUrl} target="_blank" rel="noopener noreferrer">{t.ctaGithub}</a>
 		</div>
 	</section>
 </div>
@@ -314,7 +378,6 @@ const githubUrl = 'https://github.com/';
 	background: var(--dddu-surface);
 	grid-template-rows: auto 1fr auto;
 	min-width: 0;
-	margin: 0;
 	display: grid;
 }
 .dddu-hero__media-head,

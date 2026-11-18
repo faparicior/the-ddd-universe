@@ -12,6 +12,10 @@ export default defineConfig({
 				'Domain-driven design, one universe — a guided learning path from strategy to tactical patterns, architecture, and hands-on workshops.',
 			customCss: ['./src/styles/theme.css'],
 			defaultLocale: 'root',
+			locales: {
+				root: { label: 'English', lang: 'en' },
+				es: { label: 'Español', lang: 'es', fallback: 'src/content/docs' },
+			},
 			lastUpdated: true,
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/' }],
 			components: {
