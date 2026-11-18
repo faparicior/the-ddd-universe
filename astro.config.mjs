@@ -25,39 +25,48 @@ export default defineConfig({
 			sidebar: [
 				{
 					label: 'Start Here',
+					translations: { es: 'Empieza aquí' },
 					items: [{ autogenerate: { directory: '00-start-here' } }],
 				},
 				{
 					label: '01 · Foundations',
+					translations: { es: '01 · Fundamentos' },
 					collapsed: false,
 					items: [{ autogenerate: { directory: '01-foundations' } }],
 				},
 				{
 					label: '02 · Strategic Design',
+					translations: { es: '02 · Diseño estratégico' },
 					items: [{ autogenerate: { directory: '02-strategic-design' } }],
 				},
 				{
 					label: '03 · Tactical Patterns',
+					translations: { es: '03 · Patrones tácticos' },
 					items: [{ autogenerate: { directory: '03-tactical-patterns' } }],
 				},
 				{
 					label: '04 · Architecture',
+					translations: { es: '04 · Arquitectura' },
 					items: [{ autogenerate: { directory: '04-architecture' } }],
 				},
 				{
 					label: '05 · Workshops',
+					translations: { es: '05 · Talleres' },
 					items: [{ autogenerate: { directory: '05-workshops' } }],
 				},
 				{
 					label: '06 · Advanced',
+					translations: { es: '06 · Avanzado' },
 					items: [{ autogenerate: { directory: '06-advanced' } }],
 				},
 				{
 					label: 'Reference',
+					translations: { es: 'Referencia' },
 					items: [{ autogenerate: { directory: 'reference' } }],
 				},
 				{
 					label: 'About',
+					translations: { es: 'Acerca de' },
 					collapsed: true,
 					items: [{ autogenerate: { directory: 'meta' } }],
 				},
