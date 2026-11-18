@@ -1,0 +1,124 @@
+---
+/**
+ * PathProgress — Starlight Footer override.
+ * On learning-path pages (those with `module` + `order` frontmatter) renders
+ * a progress bar with Previous / Next across the whole ordered path.
+ * Everywhere else falls back to the default Starlight footer.
+ */
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import { getCollection } from 'astro:content';
+
+const pathPages = (await getCollection('docs', ({ data }) => data.module && data.order))
+	.sort((a, b) =>
+		a.data.module!.localeCompare(b.data.module!) || a.data.order! - b.data.order!
+	);
+
+const current = pathPages.findIndex((e) => {
+	const slug = e.id.replace(/\/index$/, '').replace(/\.mdx?$/, '');
+	const path = decodeURIComponent(Astro.url.pathname).replace(/^\/|\/$/g, '');
+	return slug === path;
+});
+
+const LEVEL_LABEL = {
+	beginner: 'Beginner',
+	middle: 'Middle',
+	advanced: 'Advanced',
+} as const;
+---
+
+{current === -1 ? (
+	<DefaultFooter />
+) : (
+	<nav class="path-progress" aria-label="Lesson progress">
+		<div class="path-progress__meta">
+			<span>
+				Lesson {current + 1} of {pathPages.length}
+				{pathPages[current].data.level && (
+					<span class={`path-progress__badge path-progress__badge--${pathPages[current].data.level}`}>
+						{LEVEL_LABEL[pathPages[current].data.level]}
+					</span>
+				)}
+			</span>
+			<span>{pathPages[current].data.estMinutes} min</span>
+		</div>
+		<div class="path-progress__nav">
+			{current > 0 && (
+				<a class="path-progress__link" href={`/${pathPages[current - 1].id.replace(/\/index$/, '').replace(/\.mdx?$/, '')}/`}>
+					<span class="path-progress__dir">← Previous</span>
+					<span class="path-progress__title">{pathPages[current - 1].data.title}</span>
+				</a>
+			)}
+			{current < pathPages.length - 1 && (
+				<a class="path-progress__link path-progress__link--next" href={`/${pathPages[current + 1].id.replace(/\/index$/, '').replace(/\.mdx?$/, '')}/`}>
+					<span class="path-progress__dir">Next →</span>
+					<span class="path-progress__title">{pathPages[current + 1].data.title}</span>
+				</a>
+			)}
+		</div>
+	</nav>
+)}
+
+<style is:global>
+.path-progress {
+	margin-top: 3rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--dddu-border);
+	font-family: var(--dddu-font-mono);
+}
+.path-progress__meta {
+	display: flex;
+	justify-content: space-between;
+	color: var(--dddu-soft);
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	margin-bottom: 1rem;
+}
+.path-progress__badge {
+	margin-left: 0.5rem;
+	color: var(--dddu-accent);
+}
+.path-progress__nav {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+.path-progress__link {
+	border: 1px solid var(--dddu-border);
+	border-radius: 4px;
+	padding: 14px 16px;
+	text-decoration: none;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	transition: border-color 0.16s, background-color 0.16s;
+}
+.path-progress__link:hover {
+	border-color: var(--dddu-accent);
+	background: var(--dddu-surface);
+}
+.path-progress__link--next {
+	text-align: right;
+	align-items: flex-end;
+}
+.path-progress__dir {
+	color: var(--dddu-accent);
+	font-size: 0.72rem;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.path-progress__title {
+	color: var(--dddu-text);
+	font-size: 0.9rem;
+	font-weight: 600;
+}
+@media (max-width: 640px) {
+	.path-progress__nav {
+		grid-template-columns: 1fr;
+	}
+	.path-progress__link--next {
+		text-align: left;
+		align-items: flex-start;
+	}
+}
+</style>
