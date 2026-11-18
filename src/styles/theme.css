@@ -1,9 +1,32 @@
 /* The DDD universe — custom dark theme
-   Warm near-black + mint accent, monospace everywhere, hairline borders, 4px radius. */
+   Warm near-black + mint accent, hairline borders, 4px radius.
+   One monospace family everywhere (JetBrains Mono for reading,
+   system mono fallback), tuned metrics for long-form docs. */
+
+@font-face {
+	font-family: 'JetBrains Mono Variable';
+	font-style: normal;
+	font-weight: 100 800;
+	font-display: swap;
+	src: url('/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+		U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+		U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: 'JetBrains Mono Variable';
+	font-style: italic;
+	font-weight: 100 800;
+	font-display: swap;
+	src: url('/fonts/jetbrains-mono-latin-wght-italic.woff2') format('woff2-variations');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+		U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+		U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 :root {
-	--dddu-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-		"Liberation Mono", "Courier New", monospace;
+	--dddu-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular,
+		Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 	--sl-font: var(--dddu-font-mono);
 	--sl-font-system: var(--dddu-font-mono);
 }
@@ -13,6 +36,7 @@
 [data-theme="dark"] {
 	/* palette */
 	--dddu-bg: #131111;
+	--dddu-prose: #ded9d9;
 	--dddu-surface: #191717;
 	--dddu-surface-strong: #201d1d;
 	--dddu-text: #f2eded;
@@ -55,6 +79,7 @@
 /* ---------- Light ---------- */
 [data-theme="light"] {
 	--dddu-bg: #f4f0f0;
+	--dddu-prose: #241f1f;
 	--dddu-surface: #ebe6e6;
 	--dddu-surface-strong: #e2dcdc;
 	--dddu-text: #1b1818;
@@ -116,12 +141,70 @@ nav#starlight__sidebar {
 	border-right: 1px solid var(--dddu-border);
 }
 
-/* Headings: tight editorial tracking */
-.sl-markdown-content h1,
-.sl-markdown-content h2,
+/* ---------- Prose typography: one mono family, reading-grade metrics ---------- */
+.sl-markdown-content {
+	font-size: 1.05rem;
+	line-height: 1.8;
+	color: var(--dddu-prose);
+	max-width: 46rem;
+}
+
+.sl-markdown-content :is(p, ul, ol) {
+	margin-block: 1.1rem;
+}
+.sl-markdown-content li::marker {
+	font-size: 0.9em;
+}
+.sl-markdown-content :is(ul, ol) li {
+	margin-block: 0.35rem;
+}
+.sl-markdown-content strong {
+	font-weight: 650;
+	color: var(--dddu-text);
+}
+
+/* Headings: bold mono, editorial tracking; h2 keeps the accent bar */
+.sl-markdown-content :is(h1, h2, h3, h4) {
+	letter-spacing: -0.03em;
+	line-height: 1.25;
+	font-weight: 700;
+	color: var(--dddu-text);
+}
+.sl-markdown-content h1 {
+	font-size: 2.1rem;
+	letter-spacing: -0.025em;
+	margin-block: 0 1.4rem;
+}
+.sl-markdown-content h2 {
+	font-size: 1.5rem;
+	border-left: 0.22rem solid var(--sl-color-accent);
+	padding-left: 0.7rem;
+	margin-block: 3rem 1.1rem;
+}
 .sl-markdown-content h3 {
-	letter-spacing: -0.035em;
-	line-height: 1.12;
+	font-size: 1.2rem;
+	margin-block: 2.2rem 0.9rem;
+}
+.sl-markdown-content h4 {
+	font-size: 1.05rem;
+	margin-block: 1.8rem 0.7rem;
+}
+
+/* Figures/illustrations: hairline frame, centered */
+.sl-markdown-content :is(img, video, figure) {
+	border: 1px solid var(--dddu-border);
+	border-radius: 4px;
+}
+.sl-markdown-content img {
+	margin-inline: auto;
+}
+
+/* Tables read as part of the prose, keep mono only for cells' code */
+.sl-markdown-content table {
+	font-size: 0.98rem;
+}
+.sl-markdown-content :is(code, pre, kbd, samp) {
+	font-family: var(--dddu-font-mono);
 }
 
 /* Inline code + code blocks get hairline borders */
@@ -140,6 +223,22 @@ nav#starlight__sidebar {
 }
 .sl-markdown-content a:not(:where(.not-docs *)):hover {
 	text-decoration: underline;
+}
+
+/* Page title (frontmatter) is rendered outside .sl-markdown-content */
+starlight-page-title h1,
+h1#_top,
+.sl-styled-heading h1 {
+	font-size: 2rem;
+	font-weight: 700;
+	letter-spacing: -0.035em;
+	line-height: 1.15;
+	color: var(--dddu-text);
+}
+
+/* Landing must not inherit the wider prose measure */
+.sl-markdown-content:has(.dddu-landing) {
+	max-width: none;
 }
 
 /* ---------- Badges: quiet outlined labels, never solid pills ---------- */
