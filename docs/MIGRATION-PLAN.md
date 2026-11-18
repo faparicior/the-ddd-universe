@@ -322,3 +322,9 @@ Priority assets: `img/cards/**` (card headers + anatomy), `logo-universe*.png`, 
 4. **Progress tracking:** v1 none, or localStorage "mark as done" checkboxes (cheap) vs real auth/account (out of scope).
 5. **Old Hugo repo:** do you have access to the source? Migrating from the Git repo is 10× faster than scraping the live site.
 ```
+
+---
+
+## 8. Parked items
+
+- **English redraws for text-bearing diagrams.** All annotated diagrams ship with Spanish labels on both locales until redrawn. Mechanism is ready (`LocalizedImg` — pass `srcEn` once the `.en.png` exists; see `src/components/LocalizedImg.astro`). Redraw scope so far: the 6 card-anatomy diagrams (annotation labels only — the printed card itself stays Spanish, it is the physical artifact). Suggested approach: PIL script re-compositing translated overlay labels on the originals; build it once enough diagrams have accumulated to justify the pipeline. Track TODOs via `altEn="... (English redraw pending)"` in each page.
