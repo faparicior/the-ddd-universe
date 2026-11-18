@@ -297,6 +297,16 @@ nav#starlight__sidebar {
 	margin-inline: auto;
 }
 
+/* LocalizedImg: show only the variant matching the page language.
+   Starlight sets <html lang="en|es"> per locale. */
+.dddu-i18n-img {
+	display: block;
+}
+html[lang^='es'] .dddu-i18n-img img.lang-en,
+html:not([lang^='es']) .dddu-i18n-img img.lang-es {
+	display: none;
+}
+
 /* Tables read as part of the prose, keep mono only for cells' code */
 .sl-markdown-content table {
 	font-size: 0.98rem;

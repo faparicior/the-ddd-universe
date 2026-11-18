@@ -1,0 +1,41 @@
+---
+/**
+ * LocalizedImg — language-aware image for docs pages.
+ *
+ * Renders both variants; theme.css shows the one matching <html lang>
+ * (Starlight sets lang="en" / lang="es" per locale). When an English
+ * redraw of a Spanish diagram does not exist yet, pass only srcEs and
+ * both slots resolve to it — swap by adding the English file and
+ * passing srcEn later, with no structural page changes.
+ *
+ * Convention: keep localized versions side by side, e.g.
+ *   /img/cards/card-anatomy/card-anatomy.png        (es, original)
+ *   /img/cards/card-anatomy/card-anatomy.en.png     (en, redraw TODO)
+ */
+interface Props {
+	/** Spanish source (the original artwork). Required. */
+	srcEs: string;
+	/** English redraw; falls back to srcEs until it exists. */
+	srcEn?: string;
+	alt: string;
+	altEn?: string;
+	width?: number | string;
+	height?: number | string;
+	class?: string;
+}
+
+const {
+	srcEs,
+	srcEn = srcEs,
+	alt,
+	altEn = alt,
+	width,
+	height,
+	class: className = '',
+} = Astro.props;
+---
+
+<span class={`dddu-i18n-img ${className}`}>
+	<img class="lang-es" src={srcEs} alt={alt} width={width} height={height} />
+	<img class="lang-en" src={srcEn} alt={altEn} width={width} height={height} />
+</span>

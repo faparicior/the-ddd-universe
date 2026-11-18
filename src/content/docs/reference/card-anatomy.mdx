@@ -7,6 +7,7 @@ estMinutes: 12
 ---
 
 import PromptBox from '../../../components/PromptBox.astro';
+import LocalizedImg from '../../../components/LocalizedImg.astro';
 
 Cards differ from each other by **type**, **color**, and **content**. The type is
 defined by its back, the color defines its territory, and the content gives it a
@@ -17,7 +18,12 @@ how much DDD knowledge you already have, you'll use more or less of it.
 
 ## Anatomy of a card
 
-![Card anatomy](/img/cards/card-anatomy/card-anatomy.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy.png"
+  alt="Anatomía de una carta (diagrama en español)"
+  altEn="Card anatomy diagram (Spanish original — English redraw pending)"
+/>
 
 **Name:** the canonical name of our DDD building block. Card names are in English
 to stay faithful to the concepts in their original language.
@@ -57,7 +63,12 @@ the activity and you can see how the flow assembles itself.
 To start a fast game, focus on the most basic aspects of the card: the **Name**,
 its **Mission phrase**, and its **Related** cards.
 
-![Card basic layer](/img/cards/card-anatomy/card-anatomy-1.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-1.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-1.png"
+  alt="Capa básica de una carta"
+  altEn="Basic card layer (Spanish original — English redraw pending)"
+/>
 
 The name tells you *who it is* — the most important thing. In DDD, this name is
 what deepens your technical documentation. The mission phrase captures the
@@ -70,7 +81,12 @@ touches, given the flow and the board.
 
 A card with three related slots makes a good example:
 
-![Related section](/img/cards/card-anatomy/card-anatomy-related.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-related.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-related.png"
+  alt="Sección de relacionados"
+  altEn="Related cards section (Spanish original — English redraw pending)"
+/>
 
 Here, on its left it expects to touch only the **Command** card; on its right it
 may meet **Application services** or **Domain services**… and downward (third
@@ -89,7 +105,12 @@ information: where the card sits in your Bounded Context map. Use the piece show
 in the photo and find it in the general scheme — this tells you which part of the
 Bounded Context's schema the card represents.
 
-![Placement in the general scheme](/img/cards/card-anatomy/card-anatomy-2.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-2.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-2.png"
+  alt="Ubicación en el esquema general"
+  altEn="Placement in the general scheme (Spanish original — English redraw pending)"
+/>
 
 ## Discovering your cards' behavior
 
@@ -103,14 +124,24 @@ appears when you play. If the team misses something important, or agrees to add 
 characteristic, the right move is to **reprint the card** with the changes so it
 reflects how *your* Bounded Context actually works.
 
-![Characteristics section](/img/cards/card-anatomy/card-anatomy-3.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-3.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-3.png"
+  alt="Sección de características"
+  altEn="Characteristics section (Spanish original — English redraw pending)"
+/>
 
 ## Into implementation details
 
 One layer remains, aimed at the most technical players: the cyclomatic complexity
 and how this card is expressed in the real world.
 
-![Implementation layer](/img/cards/card-anatomy/card-anatomy-4.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-4.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-4.png"
+  alt="Capa de implementación"
+  altEn="Implementation layer (Spanish original — English redraw pending)"
+/>
 
 ### Cyclomatic complexity
 

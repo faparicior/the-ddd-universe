@@ -7,6 +7,7 @@ estMinutes: 12
 ---
 
 import PromptBox from '../../../../components/PromptBox.astro';
+import LocalizedImg from '../../../../components/LocalizedImg.astro';
 
 Las cartas se diferencian entre ellas por su **tipo**, su **color** y su
 **contenido**. El tipo viene definido por su reverso, el color define su
@@ -18,7 +19,12 @@ mismas.
 
 ## Anatomía de una carta
 
-![Anatomía de una carta](/img/cards/card-anatomy/card-anatomy.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy.png"
+  alt="Anatomía de una carta"
+  altEn="Card anatomy diagram (Spanish original — English redraw pending)"
+/>
 
 **Nombre:** es el nombre que se le da de forma canónica a nuestro componente en
 DDD. Están en inglés para ser más acordes con los conceptos en su idioma original.
@@ -65,7 +71,12 @@ ubicarlos a la hora de hacer la actividad, y veremos cómo se monta el flujo.
 Para empezar una partida rápida, nos centraremos en los aspectos más básicos de la
 carta, que son el **Nombre**, su **Frase resumida** y sus **Relacionados**.
 
-![Capa básica de una carta](/img/cards/card-anatomy/card-anatomy-1.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-1.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-1.png"
+  alt="Capa básica de una carta"
+  altEn="Basic card layer (Spanish original — English redraw pending)"
+/>
 
 El nombre nos dice quién es. Es lo más importante. En DDD este nombre te servirá
 para profundizar más en los documentos técnicos. La frase resumida intenta plasmar
@@ -80,7 +91,12 @@ tablero.
 
 Un ejemplo de una carta con tres relacionados nos servirá de apoyo.
 
-![Sección de relacionados](/img/cards/card-anatomy/card-anatomy-related.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-related.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-related.png"
+  alt="Sección de relacionados"
+  altEn="Related cards section (Spanish original — English redraw pending)"
+/>
 
 En este caso, a su izquierda espera solamente entrar en contacto con la carta
 "Command"; a su derecha se puede encontrar con la carta "Application services" o
@@ -104,7 +120,12 @@ Para ello nos fijaremos en la pieza descrita en la foto y la buscaremos en el
 esquema general. Esto nos dará una idea de qué parte del esquema de un Bounded
 Context representa la carta.
 
-![Ubicación en el esquema general](/img/cards/card-anatomy/card-anatomy-2.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-2.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-2.png"
+  alt="Ubicación en el esquema general"
+  altEn="Placement in the general scheme (Spanish original — English redraw pending)"
+/>
 
 ## Descubriendo el comportamiento de nuestras cartas
 
@@ -119,14 +140,24 @@ intenso en el equipo al usarlas. Si el equipo echa en falta algo importante o ha
 consenso para agregarle una característica, lo ideal sería **reimprimir la carta**
 con los cambios para reflejar cómo funciona nuestro Bounded Context.
 
-![Sección de características](/img/cards/card-anatomy/card-anatomy-3.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-3.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-3.png"
+  alt="Sección de características"
+  altEn="Characteristics section (Spanish original — English redraw pending)"
+/>
 
 ## Entrando en detalles de implementación
 
 Solo nos queda un nivel más, orientado a los más técnicos: la complejidad
 ciclomática y cómo expresar esta carta en el mundo real.
 
-![Capa de implementación](/img/cards/card-anatomy/card-anatomy-4.png)
+<LocalizedImg
+  srcEs="/img/cards/card-anatomy/card-anatomy-4.png"
+  srcEn="/img/cards/card-anatomy/card-anatomy-4.png"
+  alt="Capa de implementación"
+  altEn="Implementation layer (Spanish original — English redraw pending)"
+/>
 
 ### Complejidad ciclomática
 
