@@ -1,0 +1,143 @@
+/* The DDD universe — custom dark theme
+   Warm near-black + mint accent, monospace everywhere, hairline borders, 4px radius. */
+
+:root {
+	--dddu-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		"Liberation Mono", "Courier New", monospace;
+	--sl-font: var(--dddu-font-mono);
+	--sl-font-system: var(--dddu-font-mono);
+}
+
+/* ---------- Dark (default) ---------- */
+:root,
+[data-theme="dark"] {
+	/* palette */
+	--dddu-bg: #131111;
+	--dddu-surface: #191717;
+	--dddu-surface-strong: #201d1d;
+	--dddu-text: #f2eded;
+	--dddu-muted: #b8b2b2;
+	--dddu-soft: #858080;
+	--dddu-border: #343030;
+	--dddu-accent: #78e5c1;
+	--dddu-accent-low: #102e25;
+	--dddu-accent-high: #c8f7e7;
+	--dddu-accent-text: #0c1713;
+
+	/* Starlight mapping */
+	--sl-color-white: #f2eded;
+	--sl-color-gray-1: #c9c3c3;
+	--sl-color-gray-2: #a49e9e;
+	--sl-color-gray-3: #858080;
+	--sl-color-gray-4: #6f6969;
+	--sl-color-gray-5: #343030;
+	--sl-color-gray-6: #191717;
+	--sl-color-gray-7: #131111;
+	--sl-color-black: #0c1713;
+
+	--sl-color-accent: #78e5c1;
+	--sl-color-accent-low: #102e25;
+	--sl-color-accent-high: #c8f7e7;
+	--sl-color-text-accent: #78e5c1;
+
+	--sl-color-bg: #131111;
+	--sl-color-bg-nav: #191717;
+	--sl-color-bg-sidebar: #191717;
+	--sl-color-bg-inline-code: #201d1d;
+	--sl-color-bg-accent: #78e5c1;
+	--sl-color-hairline: #343030;
+	--sl-color-hairline-light: #343030;
+	--sl-color-hairline-shade: #131111;
+
+	--sl-backdrop-color: rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- Light ---------- */
+[data-theme="light"] {
+	--dddu-bg: #f4f0f0;
+	--dddu-surface: #ebe6e6;
+	--dddu-surface-strong: #e2dcdc;
+	--dddu-text: #1b1818;
+	--dddu-muted: #5f5959;
+	--dddu-soft: #696262;
+	--dddu-border: #cbc4c4;
+	--dddu-accent: #0f6f53;
+	--dddu-accent-low: #cdebdf;
+	--dddu-accent-high: #0c4938;
+	--dddu-accent-text: #ffffff;
+
+	--sl-color-white: #1b1818;
+	--sl-color-gray-1: #5f5959;
+	--sl-color-gray-2: #696262;
+	--sl-color-gray-3: #8a8484;
+	--sl-color-gray-4: #a49e9e;
+	--sl-color-gray-5: #cbc4c4;
+	--sl-color-gray-6: #e2dcdc;
+	--sl-color-gray-7: #f4f0f0;
+	--sl-color-black: #1b1818;
+
+	--sl-color-accent: #0f6f53;
+	--sl-color-accent-low: #cdebdf;
+	--sl-color-accent-high: #0c4938;
+	--sl-color-text-accent: #0f6f53;
+
+	--sl-color-bg: #f4f0f0;
+	--sl-color-bg-nav: #ebe6e6;
+	--sl-color-bg-sidebar: #ebe6e6;
+	--sl-color-bg-inline-code: #e2dcdc;
+	--sl-color-bg-accent: #0f6f53;
+	--sl-color-hairline: #cbc4c4;
+	--sl-color-hairline-light: #cbc4c4;
+	--sl-color-hairline-shade: #f4f0f0;
+}
+
+/* ---------- Starlight feel tweaks ---------- */
+/* Crisp 4px geometry everywhere Starlight rounds things */
+* {
+	--sl-border-radius: 4px;
+}
+
+button,
+summary,
+.card,
+.sl-markdown-content :is(img, video, figure) {
+	border-radius: 4px;
+}
+
+/* Hairline feel on nav and sidebar */
+site-header header {
+	border-bottom: 1px solid var(--dddu-border);
+	box-shadow: none !important;
+}
+right-sidebar {
+	border-left: 1px solid var(--dddu-border);
+}
+nav#starlight__sidebar {
+	border-right: 1px solid var(--dddu-border);
+}
+
+/* Headings: tight editorial tracking */
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3 {
+	letter-spacing: -0.035em;
+	line-height: 1.12;
+}
+
+/* Inline code + code blocks get hairline borders */
+.sl-markdown-content code {
+	border-radius: 4px;
+}
+.sl-markdown-content pre {
+	border: 1px solid var(--dddu-border);
+	border-radius: 4px;
+}
+
+/* Links: accent, underlined on hover only */
+.sl-markdown-content a:not(:where(.not-docs *)) {
+	text-decoration: none;
+	text-underline-offset: 4px;
+}
+.sl-markdown-content a:not(:where(.not-docs *)):hover {
+	text-decoration: underline;
+}
