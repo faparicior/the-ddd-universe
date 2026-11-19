@@ -9,18 +9,92 @@ import CardGallery from '../../../../../components/CardGallery.astro';
 
 Primary cards are the protagonists of your use case. In the flow of the deck, information passes between these pieces, transforming until it becomes what the User needs.
 
+### The actors
+
+They kick off activity in the Domain.
+
 <CardGallery
   hero="/img/cards/primary/primary-reverse-header.png"
   heroAlt="The DDD universe map — primary territory"
+  items={[
+    { src: '/img/cards/primary/user/primary-user.png', alt: 'User card', comingSoon: true },
+    { src: '/img/cards/primary/user/primary-system-process.png', alt: 'System process / User card', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/user/primary-external-system.png', alt: 'External system card', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### The message and its journey to the Controller
+
+Requests travel inward as transport-agnostic messages before any protocol touches them.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/http-message/primary-http-message.png', alt: 'HTTP message card', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/http1/primary-http1.png', alt: 'HTTP/1.1 card', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/http2/primary-http2.png', alt: 'HTTP/2 card', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/rest/primary-rest.png', alt: 'REST card', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/graphql/primary-graphql.png', alt: 'GraphQL card', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/grpc/primary-grpc.png', alt: 'gRPC card', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### The entry points to the application
+
+They own access control and the security layer.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/controller/primary-query-controller.png', alt: 'Query controller card', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/controller/primary-command-controller.png', alt: 'Command controller card', comingSoon: true },
+    { src: '/img/cards/primary/controller/primary-console-command.png', alt: 'Console command card', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### The message for the Domain
+
+Commands and queries are the only sanctioned ways to knock on the Domain's door.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/command/primary-command.png', alt: 'Command card', comingSoon: true },
+    { src: '/img/cards/primary/query/primary-query.png', alt: 'Query card', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### The Domain's response
+
+What comes back — shaped for the ask, never leaking the model.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/response/primary-response.png', alt: 'Response card', comingSoon: true },
+    { src: '/img/cards/primary/read-model/primary-read-model.png', alt: 'Read model card', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### The flow orchestrators
+
+Use cases compose the pieces; they don't contain business rules.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/command-use-case/primary-command-use-case.png', alt: 'Command use case card', comingSoon: true },
+    { src: '/img/cards/primary/query-use-case/primary-query-use-case.png', alt: 'Query use case card', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### The pieces of the Domain
+
+The two ways a thing in the Domain can exist: **by value** (a measurement, fully interchangeable) or **by identity** (a thread of continuity with a lifecycle).
+
+<CardGallery
   items={[
     { src: '/img/cards/primary/value-object/primary-value-object.png', href: '/reference/cards/primary/value-object/', alt: 'Value object card' },
     { src: '/img/cards/primary/entity/primary-entity.png', href: '/reference/cards/primary/entity/', alt: 'Entity card' },
   ]}
 />
 
-They are the two ways a thing in the Domain can exist: **by value** (a measurement, fully interchangeable) or **by identity** (a thread of continuity with a lifecycle).
-
-## The units of consistency
+### The units of consistency
 
 Objects rarely live alone. An Aggregate draws a boundary around related pieces; an Aggregate root is the single door in and the guardian of what's inside.
 

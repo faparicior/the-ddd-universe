@@ -8,8 +8,12 @@
  */
 interface Card {
 	src: string;
-	href: string;
+	href?: string;
 	alt: string;
+	/** Unpublished card: shown stamped, not linked. */
+	comingSoon?: boolean;
+	/** Set false when the printed prototype already carries a baked-in COMING SOON stamp. */
+	stamp?: boolean;
 }
 interface Props {
 	items: Card[];
@@ -40,10 +44,16 @@ const { items, hero, heroAlt = 'Category banner', banner, bannerAlt = 'Category 
 		)
 	}
 	<div class="dddu-card-gallery">
-		{items.map((c) => (
-			<a href={c.href} title={c.alt}>
-				<img src={c.src} alt={c.alt} width="300" loading="lazy" />
-			</a>
-		))}
+		{items.map((c) =>
+			c.comingSoon || !c.href ? (
+				<div class="dddu-coming-soon" class:list={{ 'no-stamp': c.stamp === false }} title={c.alt}>
+					<img src={c.src} alt={c.alt} width="300" loading="lazy" />
+				</div>
+			) : (
+				<a href={c.href} title={c.alt}>
+					<img src={c.src} alt={c.alt} width="300" loading="lazy" />
+				</a>
+			),
+		)}
 	</div>
 </div>

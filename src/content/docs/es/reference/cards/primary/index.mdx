@@ -9,18 +9,92 @@ import CardGallery from '../../../../../../components/CardGallery.astro';
 
 Las cartas primarias son las protagonistas de tu caso de uso. En el flujo del mazo, la información pasa entre estas piezas, transformándose hasta convertirse en lo que el User necesita.
 
+### Los actores
+
+Son los que inician la actividad en el Domain.
+
 <CardGallery
   hero="/img/cards/primary/primary-reverse-header.png"
   heroAlt="El mapa del universo DDD — territorio primary"
+  items={[
+    { src: '/img/cards/primary/user/primary-user.png', alt: 'Carta User', comingSoon: true },
+    { src: '/img/cards/primary/user/primary-system-process.png', alt: 'Carta System process / User', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/user/primary-external-system.png', alt: 'Carta External system', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### El mensaje y su recorrido hasta el controller
+
+Las peticiones viajan hacia dentro como mensajes agnósticos del transporte antes de que ningún protocolo las toque.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/http-message/primary-http-message.png', alt: 'Carta HTTP message', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/http1/primary-http1.png', alt: 'Carta HTTP/1.1', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/http2/primary-http2.png', alt: 'Carta HTTP/2', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/rest/primary-rest.png', alt: 'Carta REST', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/graphql/primary-graphql.png', alt: 'Carta GraphQL', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/grpc/primary-grpc.png', alt: 'Carta gRPC', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### Los puntos de entrada a la aplicación
+
+Controlan los accesos y la capa de seguridad.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/controller/primary-query-controller.png', alt: 'Carta Query controller', comingSoon: true, stamp: false },
+    { src: '/img/cards/primary/controller/primary-command-controller.png', alt: 'Carta Command controller', comingSoon: true },
+    { src: '/img/cards/primary/controller/primary-console-command.png', alt: 'Carta Console command', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### El mensaje para el Domain
+
+Commands y queries son las únicas formas autorizadas de llamar a la puerta del Domain.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/command/primary-command.png', alt: 'Carta Command', comingSoon: true },
+    { src: '/img/cards/primary/query/primary-query.png', alt: 'Carta Query', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### La respuesta del dominio
+
+Lo que vuelve — moldeado para la petición, sin filtrar el modelo.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/response/primary-response.png', alt: 'Carta Response', comingSoon: true },
+    { src: '/img/cards/primary/read-model/primary-read-model.png', alt: 'Carta Read model', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### Los orquestadores de flujo
+
+Los casos de uso componen las piezas; no contienen reglas de negocio.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/command-use-case/primary-command-use-case.png', alt: 'Carta Command use case', comingSoon: true },
+    { src: '/img/cards/primary/query-use-case/primary-query-use-case.png', alt: 'Carta Query use case', comingSoon: true, stamp: false },
+  ]}
+/>
+
+### Las piezas del Domain
+
+Las dos formas que tiene una cosa del Domain de existir: **por valor** (una medida, totalmente intercambiable) o **por identidad** (un hilo de continuidad con ciclo de vida).
+
+<CardGallery
   items={[
     { src: '/img/cards/primary/value-object/primary-value-object.png', href: '/es/reference/cards/primary/value-object/', alt: 'Carta Value object' },
     { src: '/img/cards/primary/entity/primary-entity.png', href: '/es/reference/cards/primary/entity/', alt: 'Carta Entity' },
   ]}
 />
 
-Son las dos formas que tiene una cosa del Domain de existir: **por valor** (una medida, totalmente intercambiable) o **por identidad** (un hilo de continuidad con ciclo de vida).
-
-## Las unidades de consistencia
+### Las unidades de consistencia
 
 Los objetos rara vez viven solos. Un Aggregate traza un límite alrededor de piezas relacionadas; un Aggregate root es la única puerta de entrada y el guardián de lo que hay dentro.
 

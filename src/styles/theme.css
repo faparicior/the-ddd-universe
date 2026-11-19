@@ -347,6 +347,40 @@ html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 	filter: brightness(1.06);
 }
 
+/* Unpublished cards — diagonal stamp over the printed art,
+   echoing the physical COMING SOON prototypes in the box. */
+.dddu-coming-soon {
+	position: relative;
+}
+.dddu-coming-soon img {
+	width: 100%;
+	height: auto;
+	display: block;
+}
+.dddu-coming-soon::after {
+	content: 'COMING SOON';
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font-family: var(--sl-font-mono, monospace);
+	font-weight: 700;
+	font-size: clamp(1.05rem, 3.4vw, 1.55rem);
+	letter-spacing: 0.06em;
+	color: rgb(255 255 255 / 0.94);
+	text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+	transform: rotate(-24deg);
+	pointer-events: none;
+	white-space: nowrap;
+}
+html[lang^='es'] .dddu-coming-soon::after {
+	content: '¡PRÓXIMAMENTE!';
+}
+/* The physical prototype already shows its stamp — don't double it. */
+.dddu-coming-soon.no-stamp::after {
+	content: none;
+}
+
 /* Tables read as part of the prose, keep mono only for cells' code */
 .sl-markdown-content table {
 	font-size: 0.98rem;
