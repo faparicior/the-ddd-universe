@@ -1,0 +1,84 @@
+---
+title: "Command use case"
+description: "The orchestrator of the write flow: it knows the tools and the Domain, and keeps consistency."
+cards:
+  - primary/command-use-case
+level: advanced
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+Its goal is similar to the *Query use case*, but in this case it **changes** information instead of offering it.
+
+## Specifications
+
+![Command use case](/img/cards/primary/command-use-case/primary-command-use-case.png)
+![Primary reverse](/img/cards/primary/command-use-case/primary-command-use-case-reverse.png)
+
+A lot of cooking happens here, so complexity can get high. Being the flow orchestrator, it sometimes has to deal with complicated situations. We give it a **complexity** of 6.
+
+Its **main** mission is to be the orchestrator of the write use case.
+
+More concrete **characteristics**: the *Command use case* knows what is needed to achieve the goal of changing *Domain* information. To that end it knows the tools and the *Domain* well. To shed responsibilities it leans on *Domain services*. And since it is a *Domain* modification, it needs to be **transactional** so *Domain* elements stay consistent.
+
+It is **related to** *Commands* and *Domain services*.
+
+**Observation**: the *Command use case* needs to be transactional, but — as we saw with the *Bus* — we can delegate that task to the *Command Bus* through middlewares.
+
+## What value does implementing a *Command use case* bring?
+
+![Mr. Wolf handles the problem](/img/cards/primary/mr_wolf.webp)
+
+The *Command use case* is the flow orchestrator par excellence of the use case. It knows every service it needs and uses them to fulfill the goal of the *Command* it handles.
+
+This layer must be very simple: managing flow only.
+
+We must push the things that do not belong to the flow — usually business rules — into the *Domain* layer elements: *Domain services*, *Aggregates*, or *Value objects*.
+
+This way we will not lose the purpose of the use case.
+
+## How is this card expressed in the real world?
+
+As the top-left icon indicates, it corresponds to a class.
+
+```php
+final class SignUpUserCommandUseCase implements CommandUseCase
+{
+    public function __construct(
+        private UniqueIdProvider $uniqueUuidProviderService,
+        private UserCreator $userCreator,
+        private UserRepository $userRepository
+    ) {
+    }
+
+    /**
+     * @throws DomainException
+     * @throws PasswordInvalidByPolicyRulesException
+     * @throws UserInvalidException
+     * @throws UserNameInvalidByPolicyRulesException
+     */
+    public function __invoke(SignUpUserCommand $command): void
+    {
+        $userId = $this->uniqueUuidProviderService->generate();
+
+        $user = $this->userCreator->signUp(
+            UserId::fromString($userId),
+            UserName::build($command->username()),
+            Email::build($command->email()),
+            Password::build($command->password())
+        );
+
+        $this->userRepository->store($user);
+    }
+}
+```
+
+Inspect the example with a magnifier: zero business `if`s — the rules live in `UserCreator` (a *Domain service* we met in [Domain services](/reference/cards/support/domain-services/)) and in the *Value objects*. The use case only conducts the orchestra.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Send the rules back home"
+  prompt="This write use case: [CODE]. Analyze it as a Command use case: it should only orchestrate flow and be transactional. Flag business if/else, computations, or validations that are not flow, and propose which Aggregate, Value object, or Domain service each should move to (card: primary/command-use-case)."
+/>

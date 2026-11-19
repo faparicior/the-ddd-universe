@@ -1,0 +1,8 @@
+name: "Console command"
+kind: controller
+aka: "Console command"
+aka_es: "Comando de consola"
+definition: >-
+  Entry point for the Privileged user: repairs, synchronizations, scheduler-driven actions. Only orchestrates entry; business lives in use cases.
+relations:
+  flow: [console-command]

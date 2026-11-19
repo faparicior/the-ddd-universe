@@ -1,0 +1,68 @@
+---
+title: "Query"
+description: "El mensaje que entiende el dominio para pedir información sin alterar su contenido."
+cards:
+  - primary/query
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+Se diferencia del *Command* solo en la intención del *Use case* que lo va a gestionar. En este caso, las *Querys* buscan información del dominio **sin alterar su contenido**.
+
+![Query](/img/cards/primary/query/primary-query.png)
+![Primary reverse](/img/cards/primary/query/primary-query-reverse.png)
+
+Tiene una **complejidad** tirando a nula, pero le ponemos un 1, ya que es el valor mínimo.
+
+Como **principal cometido**, representa la información que el usuario ha solicitado al dominio.
+
+Sus **características**: es un DTO — carece de lógica, contiene solo datos primitivos y es inmutable.
+
+Se **relaciona** con el *Query controller*, que es el que la crea, y el *Query use case*, que es el que la recibe.
+
+Como **observación**: siempre necesita tener un *Query use case* que la pueda gestionar en exclusiva. Si hubiera más de uno, nuestra aplicación debería fallar.
+
+## ¿Qué valor me aporta implementar una *Query*?
+
+- Como DTO, establecerá las reglas principales a nivel de valores primitivos y la cantidad de información que necesita el mensaje para ser útil al *Domain*. Jugará un papel clave a la hora de que el *Query use case* pueda hacer su trabajo.
+- Habilita la posibilidad de usar un *Bus* para agregarle funcionalidad al *Query use case* a través de *middlewares*, como logging.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de arriba a la izquierda, corresponde a una clase.
+
+```php
+final class LoginUserQuery
+{
+    private function __construct(
+        private readonly string $username,
+        private readonly string $password
+    ) {}
+
+    public static function build(string $username, string $password): LoginUserQuery
+    {
+        return new LoginUserQuery($username, $password);
+    }
+
+    public function username(): string
+    {
+        return $this->username;
+    }
+
+    public function password(): string
+    {
+        return $this->password;
+    }
+}
+```
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Consultas con nombre y apellidos"
+  prompt={`Estos endpoints de lectura: [ENDPOINTS]. Propón una Query con nombre de negocio por cada consulta real (nada de "GetEverythingQuery"), primitivos puros e inmutabilidad, y un único Query use case por Query (carta: primary/query).`}
+/>

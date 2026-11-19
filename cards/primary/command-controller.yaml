@@ -1,0 +1,8 @@
+name: "Command controller"
+kind: controller
+aka: "Command controller"
+aka_es: "Controlador de command"
+definition: >-
+  Entry point that turns the request into a Command the Domain understands. When possible does not wait for the Domain: 2XX and move on.
+relations:
+  flow: [command-controller]

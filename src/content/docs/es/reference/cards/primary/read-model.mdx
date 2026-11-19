@@ -1,0 +1,30 @@
+---
+title: "Read model"
+description: "Una proyección del dominio pensada para una lectura concreta. Útil aunque trabajoso."
+cards:
+  - primary/read-model
+level: advanced
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Read model](/img/cards/primary/read-model/primary-read-model.png)
+![Primary reverse](/img/cards/primary/read-model/primary-read-model-reverse.png)
+
+Un *Read model* es una **proyección del dominio optimizada para una lectura concreta**: la pantalla de listado, el panel de métricas, el buscador. En lugar de forzar al *Domain model* a servir consultas que no fue diseñado para responder, el *Read model* las materializa donde rinden.
+
+Su **complejidad es 3**: no contiene reglas de negocio, pero sí decisiones de proyección — qué se desnormaliza, qué se cachea, con qué frecuencia se refresca.
+
+Se **relaciona** con *Query use case* (que lo consulta) y, vía eventos o consultas directas, con *Aggregate root / Domain services*.
+
+Es la puerta de entrada al mundo CQRS: cuando la lectura y la escritura dejan de compartir modelo, cada una escala por su cuenta. La carta lo advierte con honestidad: **útil aunque trabajoso** — cada proyección es un artefacto más que mantener, con su propia frescura y sus propios fallos.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="¿Proyección o abuso?"
+  prompt={`Estas consultas de lectura lentas o complejas: [CONSULTAS]. Para cada una, decide si basta con un Query use case sobre el modelo de dominio o si justifica un Read model dedicado; en ese caso define su fuente de verdad, cómo se refresca (event-driven vs on-demand) y su presupuesto de frescura (carta: primary/read-model).`}
+/>

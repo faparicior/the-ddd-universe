@@ -1,0 +1,84 @@
+---
+title: "Command use case"
+description: "El orquestador del flujo de escritura: conoce las herramientas y el Domain, y mantiene la coherencia."
+cards:
+  - primary/command-use-case
+level: advanced
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+Su objetivo es similar al del *Query use case*, pero en este caso **modifica** información en lugar de ofrecerla.
+
+## Especificaciones
+
+![Command use case](/img/cards/primary/command-use-case/primary-command-use-case.png)
+![Primary reverse](/img/cards/primary/command-use-case/primary-command-use-case-reverse.png)
+
+Aquí se cuecen muchas cosas, con lo que la complejidad puede llegar a ser alta. Al ser el orquestador del flujo, a veces tiene que lidiar con situaciones complicadas. Le damos de **complejidad** un 6.
+
+Su misión **principal** es ser el orquestador del caso de uso de escritura.
+
+Como **características** más concretas, el *Command use case* conoce lo necesario para conseguir el objetivo de cambiar la información del *Domain*. Para ello conoce bien las herramientas y el *Domain*. Para liberar responsabilidades, se sirve de *Domain services*. Y, al ser una modificación del *Domain*, necesita ser **transaccional** para que los elementos del *Domain* mantengan la coherencia.
+
+Se **relaciona** con los *Commands* y los *Domain services*.
+
+Como **observación**: el *Command use case* necesita ser transaccional, pero — como vimos con el *Bus* — podemos delegar esa tarea al *Command Bus* mediante middlewares.
+
+## ¿Qué valor me aporta implementar un *Command use case*?
+
+![Mr. Wolf se encarga del problema](/img/cards/primary/mr_wolf.webp)
+
+El *Command use case* es el orquestador de flujo por excelencia del caso de uso. Conoce todos los servicios que necesita y hace uso de ellos para cumplir el objetivo del *Command* que maneja.
+
+Esta capa tiene que ser muy sencilla: solo gestionar flujo.
+
+Debemos empujar las cosas que no pertenezcan al flujo — que suelen ser reglas de negocio — a los elementos de la capa de *Domain*: *Domain services*, *Aggregates* o *Value objects*.
+
+De esta forma no perderemos el objetivo del caso de uso.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de arriba a la izquierda, corresponde a una clase.
+
+```php
+final class SignUpUserCommandUseCase implements CommandUseCase
+{
+    public function __construct(
+        private UniqueIdProvider $uniqueUuidProviderService,
+        private UserCreator $userCreator,
+        private UserRepository $userRepository
+    ) {
+    }
+
+    /**
+     * @throws DomainException
+     * @throws PasswordInvalidByPolicyRulesException
+     * @throws UserInvalidException
+     * @throws UserNameInvalidByPolicyRulesException
+     */
+    public function __invoke(SignUpUserCommand $command): void
+    {
+        $userId = $this->uniqueUuidProviderService->generate();
+
+        $user = $this->userCreator->signUp(
+            UserId::fromString($userId),
+            UserName::build($command->username()),
+            Email::build($command->email()),
+            Password::build($command->password())
+        );
+
+        $this->userRepository->store($user);
+    }
+}
+```
+
+Mira el ejemplo con lupa: cero `if` de negocio — las reglas viven en `UserCreator` (un *Domain service* que vimos en [Domain services](/es/reference/cards/support/domain-services/)) y en los *Value objects*. El use case solo ordena la orquesta.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Devuelve las reglas a su casa"
+  prompt="Este use case de escritura: [CÓDIGO]. Analízalo como Command use case: debe solo orquestar flujo y ser transaccional. Señala if/else de negocio, cálculos o validaciones que no sean del flujo, y propón a qué Aggregate, Value object o Domain service debería mudarse cada una (carta: primary/command-use-case)."
+/>

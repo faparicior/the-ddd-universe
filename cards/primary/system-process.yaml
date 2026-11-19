@@ -1,0 +1,8 @@
+name: "System process / User"
+kind: actor
+aka: "System process / User"
+aka_es: "Usuario de proceso"
+definition: >-
+  A user that exists at server level and launches specialized commands. The clock is a user: cron jobs enter through Console commands, with the same rules as humans.
+relations:
+  flow: [system-process]

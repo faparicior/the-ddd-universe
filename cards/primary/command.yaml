@@ -1,0 +1,8 @@
+name: "Command"
+kind: input
+aka: "Command"
+aka_es: "Command"
+definition: >-
+  The message the domain understands for changing state: an immutable DTO of primitives with one exclusive use case.
+relations:
+  flow: [command]

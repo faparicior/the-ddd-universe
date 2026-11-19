@@ -1,0 +1,39 @@
+---
+title: "User"
+description: "The protagonist of the game. It needs information from the Domain, and every activity takes it into account."
+cards:
+  - primary/user
+level: beginner
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+This card represents the user concept from a security standpoint — but we will see how part of it is also considered in the *Domain*.
+
+![User](/img/cards/primary/user/primary-user.png)
+![Primary reverse](/img/cards/primary/user/primary-user-reverse.png)
+
+In DDD, a *User* usually refers to an actor or role interacting with the system under development. Users are not only individuals: they can also represent other systems, devices, or external services (see [External system](/reference/cards/primary/external-system/)) interacting with the system in question. The key is to identify and define these users based on their roles and responsibilities within the domain.
+
+Users are often associated with specific use cases or user stories describing their interactions with the system.
+
+It is **related to** *HTTP Message* or, skipping ahead in the flow chain to where we start creating content, to *Command controller* and *Query controller*.
+
+## The duality of the *User* as a concept
+
+Two big concepts have their responsibility on the shoulders of the *User* figure:
+
+- **Identity & Access** — identifying a user and their characteristics: this is the card we are looking at, living in the security layer.
+- **Business rule** — a "moderator" role may edit a "post": concrete, specific characteristics of a user within the business.
+
+With this in mind, the *Bounded context* only needs to know certain attributes of the *User* used in the *User Interface* layer to apply the domain's *Business rules* — not the full detail the security layer offers about the user.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Actor inventory"
+  prompt="From these use cases: [USE CASES]. List the User/roles interacting with the system, the attributes the domain actually needs from each (identity & access vs business rules), and flag where the security model leaks too far into the Bounded context (card: primary/user)."
+/>

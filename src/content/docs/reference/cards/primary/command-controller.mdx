@@ -1,0 +1,42 @@
+---
+title: "Command controller"
+description: "Entry point that turns the request from a User or External system into a Command the Domain understands."
+cards:
+  - primary/command-controller
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+It is just like the *Query controller*, but with one big difference: its **intent**. Here we are not coming to consult — we are coming to change something.
+
+## Specifications
+
+![Command controller](/img/cards/primary/controller/primary-command-controller.png)
+![Primary reverse](/img/cards/primary/controller/primary-command-controller-reverse.png)
+
+It has a **complexity of 2** in normal cases.
+
+Its **main intent** is to receive the request from a *User* or *External system* and transform it into a *Command* our *Domain* understands.
+
+It does not matter which protocol or message the user sends: at this point the framework has done its job and hands us an object with the relevant information.
+
+It is **related to** the *User*, *System process / User*, *External system*, and the *Command* it builds.
+
+When possible, it **does not wait for a response from the Domain**. It simply assumes the action was received and returns a 2XX HTTP status. This matters a lot: it buys us room to change strategies and optimize resources under heavy traffic — today the *Command use case* is synchronous; tomorrow it can go through a *Bus* and nobody will notice.
+
+## What value does implementing a *Command controller* bring?
+
+The same value any *Controller* card brings:
+
+- It separates outside requests and their possible variability.
+- As an entry point, it interprets the request and transforms it into a message the domain understands (a DTO).
+- Here you establish request-validity rules, access security, and controlled error handling — responsibilities that fall outside the domain.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Thin controller, honest Command"
+  prompt="This write controller: [CODE]. Review it as a Command controller: does it only translate request to Command and return 2XX? Flag business logic, domain validation, or responses that filter the model, and propose which layer each belongs to (card: primary/command-controller)."
+/>

@@ -1,0 +1,8 @@
+name: "Read model"
+kind: output
+aka: "Read model"
+aka_es: "Modelo de lectura"
+definition: >-
+  A projection of the domain tuned for one specific read. Useful, if laborious: every projection is one more artifact with its own freshness budget.
+relations:
+  flow: [read-model]

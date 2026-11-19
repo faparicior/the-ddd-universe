@@ -1,0 +1,8 @@
+name: "User"
+kind: actor
+aka: "User"
+aka_es: "Usuario"
+definition: >-
+  The protagonist of the game: the actor needing information from the Domain. Security is a different layer; the Bounded context consumes only a few attributes.
+relations:
+  flow: [user,system-process]

@@ -1,0 +1,53 @@
+---
+title: "Command"
+description: "El mensaje que entiende el dominio para modificar información. Un DTO inmutable, sin lógica, con una intención clara."
+cards:
+  - primary/command
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+Se diferencia de la *Query* solo en la intención del *Use case* que lo va a gestionar. En este caso, los *Commands* buscan **modificar** información del dominio.
+
+![Command](/img/cards/primary/command/primary-command.png)
+![Primary reverse](/img/cards/primary/command/primary-command-reverse.png)
+
+Tiene una **complejidad** tirando a nula, pero le ponemos un 1, ya que es el valor mínimo si tiene código.
+
+Como **principal cometido**, representa la información que el usuario ha solicitado modificar en el dominio.
+
+Si tuviéramos que comentar sus **características** más concretas, diríamos que es un DTO. Eso implica que carece de lógica, contiene datos primitivos (*Integer*, *Float*, *String*, *Boolean*, ...) y es inmutable.
+
+Se **relaciona** con el *Command controller*, que es el que lo crea, y el *Command use case*, que es el que lo recibe.
+
+Como **observación**: siempre necesita tener un *Use case* que lo pueda gestionar en exclusiva. Si hubiera más de uno, nuestra aplicación debería fallar.
+
+## ¿Qué valor me aporta implementar un *Command*?
+
+- Como DTO, establecerá las reglas principales a nivel de valores primitivos y la cantidad de información que necesita el mensaje para ser útil al *Domain*. Jugará un papel clave a la hora de que el *Command use case* pueda hacer su trabajo.
+- Habilita la posibilidad de usar un *Bus* para agregarle funcionalidad o liberar de responsabilidad al *Command use case* a través de *middlewares*, como logging o transaccionalidad.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de arriba a la izquierda, corresponde a una clase.
+
+```php
+final readonly class AddFlatCommand
+{
+    public function __construct(
+        public string $id,
+        public string $description,
+    ) {}
+}
+```
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Audita tus Commands"
+  prompt={`Estos Commands: [CÓDIGO]. Verifica que son DTO puros: primitivos, inmutables, sin lógica. Señala objetos de valor complejos que deberían ser Value objects del dominio, campos sobrantes y Commands sin un único use case que los gestione (carta: primary/command).`}
+/>

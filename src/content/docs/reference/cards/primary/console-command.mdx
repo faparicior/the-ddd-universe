@@ -1,0 +1,34 @@
+---
+title: "Console command"
+description: "Entry point for the Privileged user: repairs, synchronizations, and scheduler-driven actions."
+cards:
+  - primary/console-command
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+The *Console command* is a somewhat special card. It groups all those things launched manually as a *Privileged user* or from a scheduler: fixing information, syncing with other systems, triggering an action on a defined date.
+
+## Specifications
+
+![Console command](/img/cards/primary/controller/primary-console-command.png)
+![Primary reverse](/img/cards/primary/controller/primary-console-command-reverse.png)
+
+It has a **complexity of 2**, or even a bit higher than a normal *User interface* element: console commands usually need some extra care in that layer (parameters, retries, human-readable output).
+
+Its **main characteristic**: executing *Privileged user* actions or actions scheduled by a scheduler.
+
+More concretely: it runs through the console, usually modifies information, and is launched by *Users* with privileged access to the server.
+
+Its **relations** are clear: *User*, *System process / User*, *Command* and — to a lesser degree, since here we come to alter the *Domain* — *Query*.
+
+The golden rule is the same as in HTTP controllers: the command **only orchestrates the entry**; the business lives in the use cases. A `bin/console app:repair-data` that contains business rules is a second parallel system disguised as a script.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Scripts without business rules"
+  prompt="These console commands and scripts: [SCRIPTS]. Flag the ones containing business rules or direct repository access, and redesign their correct path: parameters → Command → Command use case (card: primary/console-command)."
+/>

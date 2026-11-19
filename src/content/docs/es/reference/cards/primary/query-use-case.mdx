@@ -1,0 +1,63 @@
+---
+title: "Query use case"
+description: "El orquestador del flujo de lectura: obtiene información del Domain sin alterar su contenido."
+cards:
+  - primary/query-use-case
+level: advanced
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+Su objetivo es similar al del *Command use case*, pero en este caso **extrae** información en lugar de modificarla.
+
+## Especificaciones
+
+![Query use case](/img/cards/primary/query-use-case/primary-query-use-case.png)
+![Primary reverse](/img/cards/primary/query-use-case/primary-query-use-case-reverse.png)
+
+Aquí se cuecen muchas cosas, con lo que la complejidad puede llegar a ser alta. Al ser el orquestador del flujo, a veces tiene que lidiar con situaciones complejas. Le damos de **complejidad** un 6.
+
+Como **principal cometido**, representa el caso de uso de lectura de información del dominio.
+
+Como **características** más concretas, el *Query use case* conoce lo necesario para conseguir el objetivo de obtener información del *Domain*. Para liberar responsabilidades, se sirve de *Domain services* y *Application services*. Y, al ser una consulta, **no necesita ser transaccional**.
+
+Se **relaciona** con las *Queries*, los *Application services* y los *Domain services*.
+
+## ¿Qué valor me aporta implementar un *Query use case*?
+
+El *Query use case* es el orquestador de flujo por excelencia del caso de uso. Conoce todos los servicios que necesita y hace uso de ellos para cumplir el objetivo de la *Query* que maneja.
+
+Esta capa tiene que ser muy sencilla: solo gestionar flujo, y empujar las cosas que no pertenezcan al flujo a *Application services* o *Domain services*.
+
+De esta forma no perderemos el objetivo del caso de uso.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de arriba a la izquierda, corresponde a una clase.
+
+```php
+final class GetUserNameQueryUseCase implements QueryUseCase
+{
+    public function __construct(private UserRepository $userRepository) {
+    }
+
+    public function __invoke(GetUserNameQuery $query): UserNamePresenter
+    {
+        $user = $this->userRepository->findById(
+            UserId::fromString($query->userId())
+        );
+
+        return UserNamePresenter::write($user);
+    }
+}
+```
+
+*(En el ejemplo original el `__invoke` recibía un Command por error tipográfico del borrador; aquí está corregido a su Query.)*
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Lecturas sin efectos secundarios"
+  prompt="Estos use cases de lectura: [CÓDIGO]. Verifica que no modifican el dominio ni se esconden transacciones, que delegan lo que no es flujo en services, y que devuelven una Presenter/Response en lugar de entidades. Señala las excepciones y su capa correcta (carta: primary/query-use-case)."
+/>

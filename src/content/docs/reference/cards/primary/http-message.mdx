@@ -1,0 +1,30 @@
+---
+title: "HTTP message"
+description: "I am the user's message: Headers and Body. Before any protocol touches it, it is already a message with intent."
+cards:
+  - primary/http-message
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![HTTP message](/img/cards/primary/http-message/primary-http-message.png)
+![Primary reverse](/img/cards/primary/http-message/primary-http-message-reverse.png)
+
+It is the purest shape of the request: a message with **Headers** (metadata, authentication, content hints) and a **Body** (the payload). The *User* or the *External system* emits it; the protocols ([HTTP/1.1](/reference/cards/primary/http1/) and [HTTP/2](/reference/cards/primary/http2/)) only decide how it travels.
+
+Its **complexity is 1**: it contains no business logic — it is the envelope of the message, not the message the domain understands.
+
+It is **related to** *User* and *External system* (who emit it) and the transport layers that channel it toward the *Command controller* / *Query controller*.
+
+The lesson of this card is the direction of the flow: first the **intent** exists (the message), then the **transport** (the protocol), and very late the **domain** (Command/Query). Confusing that order is the root of much accidental coupling.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Separate message from transport"
+  prompt="This sample HTTP request: [REQUEST]. Break down what belongs to the message (intent headers, data-carrying body), what belongs to transport (protocol, versioning, compression), and what should become a Command/Query once it reaches the controller (card: primary/http-message)."
+/>

@@ -1,0 +1,30 @@
+---
+title: "HTTP message"
+description: "Soy el mensaje del usuario: Headers y Body. Antes de que ningún protocolo lo toque, ya es un mensaje con intención."
+cards:
+  - primary/http-message
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![HTTP message](/img/cards/primary/http-message/primary-http-message.png)
+![Primary reverse](/img/cards/primary/http-message/primary-http-message-reverse.png)
+
+Es la forma más pura de la petición: un mensaje con **Headers** (metadatos, autenticación, contenido) y **Body** (la carga). El *User* o el *External system* lo emiten; los protocolos ([HTTP/1.1](/es/reference/cards/primary/http1/) y [HTTP/2](/es/reference/cards/primary/http2/)) solo deciden cómo viaja.
+
+Su **complejidad es 1**: no contiene lógica de negocio — es el envoltorio del mensaje, no el mensaje que entiende el dominio.
+
+Se **relaciona** con *User*, *External system* (quienes lo emiten) y las capas de transporte que lo canalizan hacia el *Command controller* / *Query controller*.
+
+La lección de esta carta es la dirección del flujo: primero existe la **intención** (el mensaje), después el **transporte** (el protocolo), y muy al final el **dominio** (Command/Query). Confundir el orden es la raíz de buena parte del acoplamiento accidental.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Separa mensaje de transporte"
+  prompt={`Esta petición HTTP de ejemplo: [PETICIÓN]. Descompón qué pertenece al mensaje (headers de intención, body con datos), qué pertenece al transporte (protocolo, versionado, compresión) y qué debería convertirse en Command/Query al llegar al controller (carta: primary/http-message).`}
+/>

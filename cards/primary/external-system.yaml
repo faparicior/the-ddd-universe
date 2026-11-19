@@ -1,0 +1,8 @@
+name: "External system"
+kind: actor
+aka: "External system"
+aka_es: "Sistema externo"
+definition: >-
+  A machine as actor: an automated request that must still enter through the domain doors — same use cases, dedicated contract.
+relations:
+  flow: [external-system]

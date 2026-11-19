@@ -1,0 +1,30 @@
+---
+title: "HTTP/1.1"
+description: "I am the transport layer: the protocol definition and its methods — GET, PUT, PATCH, POST..."
+cards:
+  - primary/http1
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![HTTP/1.1](/img/cards/primary/http1/primary-http1.png)
+![Primary reverse](/img/cards/primary/http1/primary-http1-reverse.png)
+
+It is the **transport layer**: the definition of a communication protocol and its methods — GET, POST, PUT, PATCH, DELETE... A port with a clear specification any adapter (webserver, framework, client) must honor.
+
+Its **complexity is 0** on our board: it is not our code, it is an external standard we inhabit. It exists so we know how to name it when it is time to debug between message, protocol, and domain.
+
+It is **related to** *HTTP message* (what it carries) and to the conventions that lean on it, like REST or GraphQL — and, further in, to the *Controllers* where everything lands.
+
+The virtue of holding this card in your hand: when something breaks between "the user sent X" and "the domain received X", you know exactly which link in the chain to inspect — and who owns each link.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Method or intent?"
+  prompt="These endpoints: [ENDPOINTS]. Flag uses where the HTTP method (PUT vs PATCH vs POST) is carrying business intent instead of transport semantics, and suggest where that intent should move (Command/Query) so changing protocol does not hurt (card: primary/http1)."
+/>

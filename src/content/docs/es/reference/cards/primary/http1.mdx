@@ -1,0 +1,30 @@
+---
+title: "HTTP/1.1"
+description: "Soy la capa de transporte: la definición del protocolo y sus métodos — GET, PUT, PATCH, POST..."
+cards:
+  - primary/http1
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![HTTP/1.1](/img/cards/primary/http1/primary-http1.png)
+![Primary reverse](/img/cards/primary/http1/primary-http1-reverse.png)
+
+Es la **capa de transporte**: la definición de un protocolo de comunicación y sus métodos — GET, POST, PUT, PATCH, DELETE... Un puerto con una especificación clara que cualquier adaptador (webserver, framework, cliente) debe cumplir.
+
+Su **complejidad es 0** en nuestro tablero: no es código nuestro, es un estándar externo que habitamos. Existe para que sepamos nombrarlo cuando toque depurar entre mensaje, protocolo y dominio.
+
+Se **relaciona** con *HTTP message* (lo que transporta) y con las convenciones que se apoyan sobre él, como REST o GraphQL — y, más adentro, con los *Controllers* donde todo aterriza.
+
+La virtud de tener esta carta en la mano: cuando algo falla entre "el usuario envió X" y "el dominio recibió X", sabes exactamente en qué eslabón de la cadena buscar — y a quién pertenece cada eslabón.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="¿Método o intención?"
+  prompt={`Estos endpoints: [ENDPOINTS]. Señala los usos donde el método HTTP (PUT vs PATCH vs POST) se está usando para expresar intención de negocio en lugar de semántica de transporte, y sugiere dónde debería moverse esa intención (Command/Query) para que cambiar de protocolo no duela (carta: primary/http1).`}
+/>

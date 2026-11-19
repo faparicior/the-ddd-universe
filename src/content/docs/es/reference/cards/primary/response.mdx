@@ -1,0 +1,63 @@
+---
+title: "Response"
+description: "El Domain es una cosa, y lo que el User necesita ver no siempre es lo mismo."
+cards:
+  - primary/response
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+Si todo ha ido bien, nuestra *Application layer* nos dará una respuesta a nuestra petición. Luego el *Controller* se encargará de mostrar dicha información al *User* en el formato que necesite.
+
+## Especificaciones
+
+![Response](/img/cards/primary/response/primary-response.png)
+![Primary reverse](/img/cards/primary/response/primary-response-reverse.png)
+
+No debería ser muy compleja. Solo debería interpretar la información del *Domain* hacia algo que el *User* necesite. Con una **complejidad** de 1 debería ser suficiente.
+
+Su característica **principal**: transmitir que el *Domain* es una cosa, y lo que el *User* necesita ver no siempre es lo mismo.
+
+Como **características** más concretas: se alimenta de elementos de *Domain* como *Value objects* o *Aggregates*, y decide qué información es relevante para el *User* — con lo que necesita contener cierta lógica.
+
+Se **relaciona** con los *Controllers*, *Console commands* y los *Use cases*.
+
+**Observaciones**: el objeto *Response* debe convertir los objetos de *Domain* a primitivos. Solo debe mostrar lo que el usuario necesita, no toda la entidad.
+
+## ¿Qué valor me aporta implementar una *Response*?
+
+- Establecerá las reglas principales a nivel de valores primitivos y la cantidad de información del *Domain* que se expone al exterior.
+- Habilita construcciones personalizadas usando los objetos de *Domain* que le pasemos, liberando a las otras capas de esta tarea.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de arriba a la izquierda, corresponde a una clase. Si definimos una *Response* como si fuera un *Presenter*, podríamos tener algo parecido a esto:
+
+```php
+final readonly class AddFlatResponse
+{
+    private function __construct(private FlatModel $flat) {}
+
+    public static function write(FlatModel $flat): self
+    {
+        return new AddFlatResponse($flat);
+    }
+
+    public function read(): array
+    {
+        return [
+            'id' => $this->flat->id(),
+            'description' => $this->flat->description(),
+        ];
+    }
+}
+```
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Fugas del modelo al mundo exterior"
+  prompt={`Estos endpoints y sus serializers: [CÓDIGO]. Busca objetos del dominio serializados directamente al usuario: campos internos expuestos, primitivos que no cruzan la frontera, nombres técnicos filtrándose. Propón la Response (Presenter) que falta (carta: primary/response).`}
+/>

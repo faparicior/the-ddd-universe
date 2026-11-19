@@ -1,0 +1,63 @@
+---
+title: "Query use case"
+description: "The orchestrator of the read flow: it gets information from the Domain without altering its content."
+cards:
+  - primary/query-use-case
+level: advanced
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+Its goal is similar to the *Command use case*, but in this case it **extracts** information instead of modifying it.
+
+## Specifications
+
+![Query use case](/img/cards/primary/query-use-case/primary-query-use-case.png)
+![Primary reverse](/img/cards/primary/query-use-case/primary-query-use-case-reverse.png)
+
+A lot of cooking happens here, so complexity can get high. Being the flow orchestrator, it sometimes has to deal with complicated situations. We give it a **complexity** of 6.
+
+Its **main** purpose is to represent the read use case of domain information.
+
+More concrete **characteristics**: the *Query use case* knows what is needed to achieve the goal of obtaining *Domain* information. To shed responsibilities it leans on *Domain services* and *Application services*. And since it is a query, it **does not need to be transactional**.
+
+It is **related to** *Queries*, *Application services*, and *Domain services*.
+
+## What value does implementing a *Query use case* bring?
+
+The *Query use case* is the flow orchestrator par excellence of the use case. It knows every service it needs and uses them to fulfill the goal of the *Query* it handles.
+
+This layer must be very simple: managing flow only, and pushing whatever does not belong to the flow into *Application services* or *Domain services*.
+
+This way we will not lose the purpose of the use case.
+
+## How is this card expressed in the real world?
+
+As the top-left icon indicates, it corresponds to a class.
+
+```php
+final class GetUserNameQueryUseCase implements QueryUseCase
+{
+    public function __construct(private UserRepository $userRepository) {
+    }
+
+    public function __invoke(GetUserNameQuery $query): UserNamePresenter
+    {
+        $user = $this->userRepository->findById(
+            UserId::fromString($query->userId())
+        );
+
+        return UserNamePresenter::write($user);
+    }
+}
+```
+
+*(In the original draft the `__invoke` received a Command by typo; here it is corrected to its Query.)*
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Reads without side effects"
+  prompt="These read use cases: [CODE]. Verify they do not modify the domain or hide transactions, that they delegate non-flow concerns to services, and that they return a Presenter/Response instead of entities. Flag exceptions and their correct layer (card: primary/query-use-case)."
+/>

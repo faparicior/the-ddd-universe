@@ -1,0 +1,68 @@
+---
+title: "Query"
+description: "The message the domain understands for reading information without altering its content."
+cards:
+  - primary/query
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+It differs from the *Command* only in the intent of the *Use case* that will handle it. In this case, *Querys* seek information from the domain **without altering its content**.
+
+![Query](/img/cards/primary/query/primary-query.png)
+![Primary reverse](/img/cards/primary/query/primary-query-reverse.png)
+
+Its **complexity** is next to nil, but we give it a 1, since that is the minimum value.
+
+Its **main purpose** is to represent the information the user asked the domain for.
+
+Its **characteristics**: it is a DTO — no logic, primitive data only, immutable.
+
+It is **related to** the *Query controller*, which creates it, and the *Query use case*, which receives it.
+
+**Observation**: it always needs a *Query use case* able to handle it exclusively. If more than one existed, our application should fail.
+
+## What value does implementing a *Query* bring?
+
+- As a DTO, it sets the main rules at primitive-value level and the amount of information the message needs to be useful to the *Domain*. It plays a key role in letting the *Query use case* do its job.
+- It enables using a *Bus* to add functionality to the *Query use case* through *middlewares*, such as logging.
+
+## How is this card expressed in the real world?
+
+As the top-left icon indicates, it corresponds to a class.
+
+```php
+final class LoginUserQuery
+{
+    private function __construct(
+        private readonly string $username,
+        private readonly string $password
+    ) {}
+
+    public static function build(string $username, string $password): LoginUserQuery
+    {
+        return new LoginUserQuery($username, $password);
+    }
+
+    public function username(): string
+    {
+        return $this->username;
+    }
+
+    public function password(): string
+    {
+        return $this->password;
+    }
+}
+```
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Queries with names and surnames"
+  prompt="These read endpoints: [ENDPOINTS]. Propose one business-named Query per real consultation (no 'GetEverythingQuery'), pure immutable primitives, and a single Query use case per Query (card: primary/query)."
+/>

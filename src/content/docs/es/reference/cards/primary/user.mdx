@@ -1,0 +1,39 @@
+---
+title: "User"
+description: "El protagonista del juego. Necesita información del Domain, y todas las actividades le tienen en cuenta."
+cards:
+  - primary/user
+level: beginner
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+Representa el concepto de usuario desde un punto de vista de seguridad, pero veremos cómo también parte de él se tiene en cuenta en el *Domain*.
+
+![User](/img/cards/primary/user/primary-user.png)
+![Primary reverse](/img/cards/primary/user/primary-user-reverse.png)
+
+En DDD, un *User* generalmente se refiere a un actor o un rol que interactúa con el sistema en desarrollo. Los usuarios no son solo individuos: también pueden representar otros sistemas, dispositivos o servicios externos (véase [External system](/es/reference/cards/primary/external-system/)) que interactúan con el sistema en consideración. La clave es identificar y definir estos usuarios basándose en sus roles y responsabilidades dentro del dominio.
+
+Los usuarios a menudo se asocian con casos de uso específicos o historias de usuario que describen sus interacciones con el sistema.
+
+Está **relacionado** con *HTTP Message* o, si nos saltamos la cadena de flujo hasta donde empezamos a crear contenido, con *Command controller* y *Query controller*.
+
+## La dualidad del *User* como concepto
+
+Existen dos grandes conceptos cuya responsabilidad recae en la figura del *User*:
+
+- **Identity & Access** — identificar un usuario y sus características: es la carta que estamos viendo, vive en la capa de seguridad.
+- **Business rule** — un rol "moderador" puede editar un "post": características concretas y específicas del usuario dentro del negocio.
+
+Teniendo esto en mente, el *Bounded context* solo necesita conocer ciertos atributos del *User* que se usa en la capa de *User Interface* para poder aplicar las *Business rules* del dominio, pero no todo el detalle que nos ofrece la capa de seguridad sobre el usuario.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Inventario de actores"
+  prompt={`A partir de estos casos de uso: [CASOS DE USO]. Enumera los User/roles que interactúan con el sistema, los atributos que el dominio realmente necesita de cada uno (identity & access vs business rules) y marca dónde se está filtrando de más el modelo de seguridad al Bounded context (carta: primary/user).`}
+/>

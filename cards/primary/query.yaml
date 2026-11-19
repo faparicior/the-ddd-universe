@@ -1,0 +1,8 @@
+name: "Query"
+kind: input
+aka: "Query"
+aka_es: "Query"
+definition: >-
+  The message the domain understands for reading, without altering content. One exclusive Query use case per Query.
+relations:
+  flow: [query]

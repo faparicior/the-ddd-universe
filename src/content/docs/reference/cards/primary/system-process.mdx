@@ -1,0 +1,30 @@
+---
+title: "System process / User"
+description: "A user that exists at server level and can launch specialized commands. The clock is a user, too."
+cards:
+  - primary/system-process
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+This kind of *User* has a special characteristic: it exists at server level and can launch specialized commands — cron jobs, schedulers, background processes. The clock, too, is a system user.
+
+## Specifications
+
+![System process / User](/img/cards/primary/user/primary-system-process.png)
+![Primary reverse](/img/cards/primary/user/primary-system-process-reverse.png)
+
+It is a technical *User*: there is no person on the other side, yet the interaction with the *Domain* is identical in shape — it launches *Commands* like any other actor, usually through *Console commands*.
+
+It is **related to** *Console command* exclusively.
+
+Its conceptual value is the same as [User](/reference/cards/primary/user/)'s: if a scheduled process alters the business, it must enter through the same doors as humans — same use cases, same rules, same traceability. No shortcuts "because it is a cron".
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Audit the jobs"
+  prompt="These cron jobs and scheduled tasks: [JOBS]. For each one, identify which domain Command it really launches, whether it enters through the correct door (Console command → use case) or reaches into repositories behind the scenes, and which System process User attributes the domain needs (card: primary/system-process)."
+/>

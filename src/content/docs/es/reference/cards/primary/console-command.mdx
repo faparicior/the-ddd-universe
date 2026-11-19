@@ -1,0 +1,34 @@
+---
+title: "Console command"
+description: "Punto de entrada para el Privileged user: reparaciones, sincronizaciones y acciones agendadas por un scheduler."
+cards:
+  - primary/console-command
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+El *Console command* es una carta algo especial. Agrupa todas esas cosas que se lanzan manualmente como *Privileged user* o desde un scheduler: arreglar información, sincronizar con otros sistemas, disparar una acción en una fecha definida.
+
+## Especificaciones
+
+![Console command](/img/cards/primary/controller/primary-console-command.png)
+![Primary reverse](/img/cards/primary/controller/primary-console-command-reverse.png)
+
+Tiene una **complejidad de 2**, o inclusive algo más alta que un elemento de *User interface* normal: los comandos de consola suelen necesitar algo más de cariño en esa capa (parámetros, reintentos, salidas legibles por humanos).
+
+Su **principal característica**: ejecutar acciones de *Privileged user* o agendadas por un scheduler.
+
+Para especificarlo más: se ejecuta a través de la consola, suele modificar información y lo lanzan *Users* con acceso privilegiado al servidor.
+
+Sus **relaciones** están claras: *User*, *System process / User*, *Command* y — en menor medida, porque aquí se viene a alterar el *Domain* — *Query*.
+
+La regla de oro es la misma que en los controllers HTTP: el comando **solo orquesta la entrada**; el negocio vive en los casos de uso. Un `bin/console app:repair-data` que contiene reglas de negocio es un segundo sistema paralelo disfrazado de script.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Scripts sin reglas de negocio"
+  prompt={`Estos comandos de consola y scripts: [SCRIPTS]. Señala los que contienen reglas de negocio o acceso directo a repositorios, y rediseña su camino correcto: parámetros → Command → Command use case (carta: primary/console-command).`}
+/>

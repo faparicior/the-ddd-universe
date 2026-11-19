@@ -1,0 +1,8 @@
+name: "Query use case"
+kind: use-case
+aka: "Query use case"
+aka_es: "Caso de uso de query"
+definition: >-
+  The orchestrator of the read flow: gets information from the Domain without altering it. No transaction needed.
+relations:
+  flow: [query-use-case]

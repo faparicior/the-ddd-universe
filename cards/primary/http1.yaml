@@ -1,0 +1,8 @@
+name: "HTTP/1.1"
+kind: protocol
+aka: "HTTP/1.1"
+aka_es: "HTTP/1.1"
+definition: >-
+  Transport layer: the protocol definition and its methods GET, PUT, PATCH, POST. An external standard we inhabit; the domain must never notice it.
+relations:
+  flow: [http1]

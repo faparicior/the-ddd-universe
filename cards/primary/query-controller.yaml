@@ -1,0 +1,8 @@
+name: "Query controller"
+kind: controller
+aka: "Query controller"
+aka_es: "Controlador de query"
+definition: >-
+  Entry point that turns the user request into a Query and returns the Response in the right format. GET, REST, no transaction.
+relations:
+  flow: [query-controller]

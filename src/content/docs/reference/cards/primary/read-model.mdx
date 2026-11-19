@@ -1,0 +1,30 @@
+---
+title: "Read model"
+description: "A projection of the domain tuned for one specific read. Useful, if laborious."
+cards:
+  - primary/read-model
+level: advanced
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Read model](/img/cards/primary/read-model/primary-read-model.png)
+![Primary reverse](/img/cards/primary/read-model/primary-read-model-reverse.png)
+
+A *Read model* is a **projection of the domain optimized for one specific read**: the listing screen, the metrics dashboard, the search box. Instead of forcing the *Domain model* to answer queries it was never designed for, the *Read model* materializes them where they perform.
+
+Its **complexity is 3**: it contains no business rules, but it does contain projection decisions — what gets denormalized, what gets cached, how often it refreshes.
+
+It is **related to** the *Query use case* (which consults it) and, via events or direct queries, to *Aggregate root / Domain services*.
+
+It is the gateway into the CQRS world: once reads and writes stop sharing a model, each scales on its own. The card warns honestly: **useful, if laborious** — every projection is one more artifact to maintain, with its own freshness budget and its own failure modes.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Projection or abuse?"
+  prompt="These slow or complex read queries: [QUERIES]. For each, decide whether a Query use case over the domain model suffices or a dedicated Read model is justified; if so, define its source of truth, how it refreshes (event-driven vs on-demand), and its freshness budget (card: primary/read-model)."
+/>

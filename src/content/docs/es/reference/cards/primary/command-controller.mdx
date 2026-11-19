@@ -1,0 +1,42 @@
+---
+title: "Command controller"
+description: "Punto de entrada que transforma la petición de un User o External system en un Command que entiende el Domain."
+cards:
+  - primary/command-controller
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+Es igual que el *Query controller*, pero con una gran diferencia: su **intención**. Aquí no se viene a consultar — se viene a cambiar algo.
+
+## Especificaciones
+
+![Command controller](/img/cards/primary/controller/primary-command-controller.png)
+![Primary reverse](/img/cards/primary/controller/primary-command-controller-reverse.png)
+
+Tiene una **complejidad de 2** en casos normales.
+
+Su **intención principal** es recibir y transformar la petición de un *User* o *External system* en un *Command* que entienda nuestro *Domain*.
+
+Da igual el protocolo utilizado o el mensaje que le envíe el usuario: llegados a este punto, el framework ha hecho su tarea y nos ofrece un objeto con la información relevante.
+
+Se **relaciona** con el *User*, *System process / User*, *External system* y el *Command* que construye.
+
+Si es posible, **no espera una respuesta del Domain**. Simplemente asume que la acción ha sido recibida y devuelve un estado HTTP 2XX. Esto será muy importante para tener margen de cambiar estrategias y optimizar recursos en caso de tráfico elevado — hoy el *Command use case* puede ser síncrono; mañana puede pasar por un *Bus* y nadie se enterará.
+
+## ¿Qué valor me aporta implementar un *Command controller*?
+
+Aporta el mismo valor que cualquier carta de tipo *Controller*:
+
+- Separa las peticiones del exterior y su posible variabilidad.
+- Como punto de entrada, interpreta la petición y la transforma en un mensaje que entiende el dominio (un DTO).
+- Aquí se establecen las reglas de validez de la petición, la seguridad de acceso y la gestión de errores controlados — responsabilidades que recaen fuera del dominio.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Controller delgado, Command honesto"
+  prompt={`Este controller de escritura: [CÓDIGO]. Revísalo como Command controller: ¿solo traduce petición a Command y devuelve 2XX? Señala lógica de negocio, validaciones de dominio o respuestas que filtran el modelo, y propón a qué capa pertenece cada una (carta: primary/command-controller).`}
+/>

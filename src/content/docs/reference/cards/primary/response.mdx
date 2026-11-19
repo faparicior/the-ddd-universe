@@ -1,0 +1,63 @@
+---
+title: "Response"
+description: "The Domain is one thing, and what the User needs to see is not always the same."
+cards:
+  - primary/response
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+If everything went well, our *Application layer* gives us an answer to our request. The *Controller* then takes care of showing that information to the *User* in whatever format they need.
+
+## Specifications
+
+![Response](/img/cards/primary/response/primary-response.png)
+![Primary reverse](/img/cards/primary/response/primary-response-reverse.png)
+
+It should not be very complex. It should only interpret information from the *Domain* into something the *User* needs. A **complexity** of 1 should be enough.
+
+Its **main** trait: conveying that the *Domain* is one thing, and what the *User* needs to see is not always the same.
+
+More concrete **characteristics**: it is fed by *Domain* elements such as *Value objects* or *Aggregates*, and it decides which information is relevant to the *User* — so it needs to hold some logic.
+
+It is **related to** the *Controllers*, *Console commands*, and the *Use cases*.
+
+**Observations**: the *Response* object must convert *Domain* objects into primitives. It should show only what the user needs, not the whole entity.
+
+## What value does implementing a *Response* bring?
+
+- It sets the main rules at primitive-value level and how much *Domain* information is exposed to the outside.
+- It enables custom constructions using the *Domain* objects we pass it, freeing the other layers from this task.
+
+## How is this card expressed in the real world?
+
+As the top-left icon indicates, it corresponds to a class. If we define a *Response* as if it were a *Presenter*, we could have something like this:
+
+```php
+final readonly class AddFlatResponse
+{
+    private function __construct(private FlatModel $flat) {}
+
+    public static function write(FlatModel $flat): self
+    {
+        return new AddFlatResponse($flat);
+    }
+
+    public function read(): array
+    {
+        return [
+            'id' => $this->flat->id(),
+            'description' => $this->flat->description(),
+        ];
+    }
+}
+```
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Leaks from model to world"
+  prompt="These endpoints and their serializers: [CODE]. Look for domain objects serialized straight to the user: internal fields exposed, primitives not crossing the boundary, technical names leaking. Propose the missing Response (Presenter) (card: primary/response)."
+/>

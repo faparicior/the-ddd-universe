@@ -1,0 +1,30 @@
+---
+title: "External system"
+description: "Un User que en realidad es una máquina: una petición automatizada que también debe entrar por las puertas del dominio."
+cards:
+  - primary/external-system
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+Este tipo de *User* representa una petición de una máquina, no un *User* al que estamos acostumbrados: otro sistema llamando a nuestra API, un webhook, un integrador externo.
+
+## Especificaciones
+
+![External system](/img/cards/primary/user/primary-external-system.png)
+![Primary reverse](/img/cards/primary/user/primary-external-system-reverse.png)
+
+Aunque no haya una persona al otro lado, se comporta como cualquier actor: peticiona a través de los mismos *Command REST controller* y *Query REST controller* que los humanos. La diferencia está en las credenciales, los límites de tasa y el formato esperado — no en el flujo del dominio.
+
+Se **relaciona** con *Command controller* y *Query controller*.
+
+Su valor conceptual: tratar una máquina como ciudadana de primera clase del tablero obliga a definir contrato, autenticación y versionado desde el primer día, en lugar de improvisarlos cuando el primer integrador externo llama a la puerta.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Contrato para integradores"
+  prompt={`Esta API pública: [API]. Desde el punto de vista del External system que la consume, revisa: autenticación por cliente (no por humano), rate limiting, versionado y estabilidad del contrato. Señala lo que hoy solo funciona cuando "el usuario es una persona" (carta: primary/external-system).`}
+/>

@@ -1,0 +1,8 @@
+name: "Response"
+kind: output
+aka: "Response"
+aka_es: "Response"
+definition: >-
+  The Domain is one thing; what the User needs to see is another. Converts domain objects to primitives and exposes only what is needed.
+relations:
+  flow: [response]

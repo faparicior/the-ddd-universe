@@ -1,0 +1,8 @@
+name: "HTTP/2"
+kind: protocol
+aka: "HTTP/2"
+aka_es: "HTTP/2"
+definition: >-
+  The other face of transport: same message, better journey. Multiplexing, binary framing, header compression, push.
+relations:
+  flow: [http2]

@@ -1,0 +1,30 @@
+---
+title: "HTTP/2"
+description: "The other face of transport: same message, better journey — multiplexing, binary, server push."
+cards:
+  - primary/http2
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![HTTP/2](/img/cards/primary/http2/primary-http2.png)
+![Primary reverse](/img/cards/primary/http2/primary-http2-reverse.png)
+
+Like its sibling [HTTP/1.1](/reference/cards/primary/http1/), it is the **transport layer**: the same message intent, a different journey — binary framing, multiplexing over a single connection, header compression, and push.
+
+**Complexity 0**: also not our code, but a standard inhabiting this plot of the board. Its presence here carries the same lesson: the domain must never notice which protocol version the request arrived on.
+
+It is **related to** *HTTP message* and to the transport layers and *Controllers* through which it flows.
+
+The definitive design test: a request entering through HTTP/1.1 today must be able to enter through HTTP/2 (or gRPC, or a message queue) tomorrow without a single line of the *Domain* flinching. If it hurts, the transport leaked.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Protocol-indifference test"
+  prompt="This controller and its dependencies: [CODE]. Identify any place where the code knows HTTP/1.1 or HTTP/2 details (transport headers, framing, connection limits) and propose the refactor that makes the domain completely indifferent to the protocol version (card: primary/http2)."
+/>

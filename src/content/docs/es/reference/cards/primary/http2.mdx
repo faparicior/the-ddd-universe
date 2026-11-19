@@ -1,0 +1,30 @@
+---
+title: "HTTP/2"
+description: "La otra cara del transporte: mismo mensaje, mejor viaje — multiplexación, binario, server push."
+cards:
+  - primary/http2
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![HTTP/2](/img/cards/primary/http2/primary-http2.png)
+![Primary reverse](/img/cards/primary/http2/primary-http2-reverse.png)
+
+Como su hermana [HTTP/1.1](/es/reference/cards/primary/http1/), es **capa de transporte**: misma intención de mensaje, distinto viaje — formato binario, multiplexación sobre una sola conexión, compresión de headers y push.
+
+**Complejidad 0**: tampoco es código nuestro, es un estándar que habita esta parcela del tablero. Su presencia aquí tiene la misma lección: el dominio no debe notar nunca en qué versión del protocolo llegó la petición.
+
+Se **relaciona** con *HTTP message* y con las capas de transporte y *Controllers* por donde circula.
+
+El test definitivo del diseño: una petición que entra por HTTP/1.1 hoy debe poder entrar mañana por HTTP/2 (o gRPC, o una cola de mensajes) sin que ninguna línea del *Domain* se inmute. Si duele, el transporte se filtró.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Prueba de indiferencia al protocolo"
+  prompt={`Este controlador y sus dependencias: [CÓDIGO]. Identifica cualquier punto donde el código conozca detalles de HTTP/1.1 o HTTP/2 (headers de transporte, framing, límites de conexión) y propón el refactor para que el dominio sea completamente indiferente a la versión del protocolo (carta: primary/http2).`}
+/>

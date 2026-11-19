@@ -1,0 +1,8 @@
+name: "Command use case"
+kind: use-case
+aka: "Command use case"
+aka_es: "Caso de uso de command"
+definition: >-
+  The orchestrator of the write flow: knows the tools and the Domain, keeps consistency, must be transactional. Flow only — rules go home to the Domain.
+relations:
+  flow: [command-use-case]

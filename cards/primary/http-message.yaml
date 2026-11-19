@@ -1,0 +1,8 @@
+name: "HTTP message"
+kind: protocol
+aka: "HTTP message"
+aka_es: "Mensaje HTTP"
+definition: >-
+  The user message: Headers and Body. Intent exists before transport; first the message, then the protocol, last the domain.
+relations:
+  flow: [http-message]

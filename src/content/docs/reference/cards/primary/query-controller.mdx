@@ -1,0 +1,38 @@
+---
+title: "Query controller"
+description: "Entry point that turns the user request into a Query and returns the Response in the right format."
+cards:
+  - primary/query-controller
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Query controller](/img/cards/primary/controller/primary-query-controller.png)
+![Primary reverse](/img/cards/primary/controller/primary-query-controller-reverse.png)
+
+It has a **complexity of 2** in normal cases.
+
+Its **main intent** is to obtain information from the *Domain*.
+
+Notable **characteristics**: it accepts GET-style HTTP requests, honors the REST standard, and represents the data the *User* sends while expecting a *Response*.
+
+Its **related cards** are the *User*, the *System process / User*, or the *External system* — who make the request — and the *Query*, the message that travels toward the *Domain*.
+
+A key **observation**: since the intent is only to consult and nothing is modified, the *Query use case* behind it does not require transactionality.
+
+## What value does implementing a *Query controller* bring?
+
+- As an entry point, it interprets the request and transforms it into a message the domain understands (a DTO).
+- Here you establish request-validity rules, access security, and controlled error handling — responsibilities that fall outside the domain.
+- It also decides the format in which the *Response* is returned to the requester.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="From URL to Response with no leaks"
+  prompt="This read controller: [CODE]. Review it as a Query controller: does it build the Query, delegate to the use case, and format the Response without leaking domain objects? Flag any entity or Value object that reaches the user as-is (card: primary/query-controller)."
+/>
