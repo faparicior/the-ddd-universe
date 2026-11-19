@@ -7,9 +7,9 @@ sidebar:
 
 import CardGallery from '../../../../../../components/CardGallery.astro';
 
-Las cartas de habilidad son los **superpoderes** del mazo: persistencia, búsqueda, notificaciones, APIs externas y los buses que transportan mensajes y eventos. Todas están impresas con complejidad **0** y el icono **I** — son interfaces. La habilidad es el *Port*; el superpoder vive en el *Adapter*, fuera del tablero, y intercambiar adaptadores es precisamente el sentido del hexágono.
-
 <CardGallery hero="/img/cards/ability/ability-reverse-header.png" heroAlt="El mapa del universo DDD — habilidad" />
+
+Las cartas de habilidad son los **superpoderes** del mazo: persistencia, búsqueda, notificaciones, APIs externas y los buses que transportan mensajes y eventos. Todas están impresas con complejidad **0** y el icono **I** — son interfaces. La habilidad es el *Port*; el superpoder vive en el *Adapter*, fuera del tablero, y intercambiar adaptadores es precisamente el sentido del hexágono.
 
 ### Almacenamiento y lecturas
 
@@ -44,4 +44,4 @@ Mensajeros de commands, queries y eventos.
   ]}
 />
 
-Una carta de habilidad jugada como interfaz mantiene tu Domain libre: el día que cambias Elasticsearch por una vista de base de datos, o SMTP por una cola, el negocio ni se entera.
+Una carta de habilidad jugada como interfaz mantiene tu Domain libre: el día que cambias Elasticsearch por una vista de base de datos, o SMTP por una cola, el negocio ni se entera. Y cada carta de habilidad debe ir acompañada de sus [cartas de estrategia](/es/reference/cards/strategy/) y de [implementación](/es/reference/cards/implementation/).
