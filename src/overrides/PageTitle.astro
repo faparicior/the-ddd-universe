@@ -4,7 +4,10 @@
 import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
 
 const path = Astro.url.pathname;
-const isCardPage = /(^|\/)reference\/(cards\/|card-anatomy\/?$|card-anatomy\/)/.test(path);
+// Only real card pages (with a card slug after cards/) render their own
+// CardHero title. The catalog landing (/reference/cards/) and card-anatomy
+// keep Starlight's <h1>. `cards\/.+` keeps the bare catalog index unsuppressed.
+const isCardPage = /(^|\/)reference\/(cards\/.+|card-anatomy\/?$|card-anatomy\/)/.test(path);
 ---
 
 {isCardPage ? null : <DefaultPageTitle />}
