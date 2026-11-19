@@ -1,0 +1,32 @@
+---
+title: "Search"
+description: "I am the fastest at searching. When persistence is slow or heavy for reads, this ability steps in."
+cards:
+  - ability/search
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Search](/img/cards/ability/search/ability-search.png)
+![Ability reverse](/img/cards/ability/search/ability-search-reverse.png)
+
+Sometimes the *Persistence* card is slow or heavy for retrieving information: queries with complex filters, full text, aggregations. That is what the *Search* ability is for.
+
+Like every ability card, it is an **interface**: a *Port* with **complexity 0**. Its implementation — the *Search Adapter* — lives off the board (Elasticsearch, OpenSearch, a homegrown index...), and that freedom is precisely its advantage: here persistence strategy rules.
+
+Its typical use belongs to *Query use cases* and *Domain services*: they ask the port, and the adapter answers fast even though it is not the source of truth.
+
+It is **related to** *Command use case / Query use case* and *Domain services*, and it leans on persistence strategies.
+
+The key distinction from *Persistence*: that one guards the **consistency** of the *Aggregate*; this one serves **read speed**, in exchange for an explicitly accepted staleness budget (how much index lag is acceptable?). If your search reads from the same place with the same guarantees as the repository, you do not need this card — you are just repeating *Persistence* under another name.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Real search or repository in disguise?"
+  prompt="These search queries from my application: [QUERIES]. Judge whether they justify the Search ability as its own port with a dedicated adapter (index, accepted staleness, refresh strategy) or whether they are Persistence under another name. Propose the port contract without leaking the search engine used (card: ability/search)."
+/>

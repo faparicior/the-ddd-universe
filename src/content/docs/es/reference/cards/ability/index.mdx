@@ -1,0 +1,47 @@
+---
+title: Cartas de habilidad
+description: Los superpoderes del tablero — cada una es un port, nunca la implementación.
+sidebar:
+  order: 6
+---
+
+import CardGallery from '../../../../../../components/CardGallery.astro';
+
+Las cartas de habilidad son los **superpoderes** del mazo: persistencia, búsqueda, notificaciones, APIs externas y los buses que transportan mensajes y eventos. Todas están impresas con complejidad **0** y el icono **I** — son interfaces. La habilidad es el *Port*; el superpoder vive en el *Adapter*, fuera del tablero, y intercambiar adaptadores es precisamente el sentido del hexágono.
+
+<CardGallery hero="/img/cards/ability/ability-reverse-header.png" heroAlt="El mapa del universo DDD — habilidad" />
+
+### Almacenamiento y lecturas
+
+Guardianes de la coherencia y de la velocidad.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/persistence/ability-persistence.png', href: '/es/reference/cards/ability/persistence/', alt: 'Carta Persistence' },
+    { src: '/img/cards/ability/search/ability-search.png', href: '/es/reference/cards/ability/search/', alt: 'Carta Search' },
+  ]}
+/>
+
+### Hablar con el mundo
+
+Canales hacia afuera, sin dejar que el exterior se mude dentro.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/notifications/ability-notifications.png', href: '/es/reference/cards/ability/notifications/', alt: 'Carta Notifications' },
+    { src: '/img/cards/ability/api-connection/ability-api-connection.png', href: '/es/reference/cards/ability/api-connection/', alt: 'Carta API connection' },
+  ]}
+/>
+
+### Los buses
+
+Mensajeros de commands, queries y eventos.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/command-query-bus/ability-command-query-bus.png', href: '/es/reference/cards/ability/command-query-bus/', alt: 'Carta Command / Query bus' },
+    { src: '/img/cards/ability/event-bus/ability-event-bus.png', href: '/es/reference/cards/ability/event-bus/', alt: 'Carta Event bus' },
+  ]}
+/>
+
+Una carta de habilidad jugada como interfaz mantiene tu Domain libre: el día que cambias Elasticsearch por una vista de base de datos, o SMTP por una cola, el negocio ni se entera.

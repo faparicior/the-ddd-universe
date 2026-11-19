@@ -1,0 +1,35 @@
+---
+title: "Notifications"
+description: "The asynchronous way for the Domain to talk to Users: emails, SMS, and anything meant to inform."
+cards:
+  - ability/notifications
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Notifications](/img/cards/ability/notifications/ability-notifications.png)
+![Ability reverse](/img/cards/ability/notifications/ability-notifications-reverse.png)
+
+They are not very complex per se. Everything depends on whether you need something very elaborate at template level. Under normal circumstances we would give it a **complexity of 2**.
+
+Its **main purpose** is sending messages to the outside. Usually to the *User*.
+
+It covers emails, SMS... anything destined to inform a *User* about something.
+
+It is usually **related to** the *Command use case* or *Application services* — who usually initiate the notification — and the *User*, who receives it.
+
+Two observations for playing it right:
+
+- **Nothing blocks the user**: notifying is deferred work. If a synchronous email sits inside the use case, your response time is the email provider's response time.
+- **The what belongs to the domain; the how belongs to the adapter**: the port says "confirm Ana's sign-up"; the template, the language, and the channel (email, SMS, push) belong to the secondary adapter, not to the *Domain*.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Notifications without blocking"
+  prompt="These use cases that send emails or SMS: [CODE]. Review the Notifications card: is delivery deferred/async, does the port contract mention neither channel nor template, and does the domain only decide which message is worth sending? Flag synchronous blocking and template logic leaking into inner layers (card: ability/notifications)."
+/>

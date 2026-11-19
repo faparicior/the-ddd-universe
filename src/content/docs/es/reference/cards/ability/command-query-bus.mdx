@@ -1,0 +1,32 @@
+---
+title: "Command / Query bus"
+description: "Soy el mensajero del usuario: llevo cada Command y Query hasta su use case exclusivo, con middlewares si hace falta."
+cards:
+  - ability/command-query-bus
+level: advanced
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Command / Query bus](/img/cards/ability/command-query-bus/ability-command-query-bus.png)
+![Ability reverse](/img/cards/ability/command-query-bus/ability-command-query-bus-reverse.png)
+
+*Soy el mensajero del usuario.* El *Command controller* construyó el *Command*; la *Query controller* construyó su *Query*. Este *Port* es el que los entrega a su *use case* exclusivo — y nadie más puede tenerlo.
+
+Como habilidad, es una **interfaz con complejidad 0**; el *C/Q Bus Adapter* (un Symfony Messenger, un bus propio, una cola con worker) es quien decide cómo viaja el mensaje.
+
+Se **relaciona** con *Command use case* y *Query use case*, sus únicos destinatarios.
+
+Su verdadero valor son los **middlewares**: logging, transaccionalidad, métricas o reintentos se acoplan alrededor del despacho, y el *Command use case* queda liberado de esa responsabilidad (como veíamos en la carta, donde la transaccionalidad podía delegarse al *Command Bus*).
+
+Y guarda una jugada maestra para el futuro: hoy el despacho es síncrono; mañana puedes encolar el mensaje sin que el *Controller*, el *Command* ni el *use case* cambien una línea. Recuerda que el *Command controller* ya devuelve 2XX sin esperar al dominio — ese margen de maniobra se construye aquí.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Del if al bus"
+  prompt="Este dispatcher de casos de uso (ifs, switch por tipo de mensaje o llamadas directas desde controllers): [CÓDIGO]. Rediseña el camino con la habilidad Command/Query bus: un solo despacho por mensaje, registry que falle si un Command tiene dos use cases, y middlewares para logging y transaccionalidad (carta: ability/command-query-bus)."
+/>

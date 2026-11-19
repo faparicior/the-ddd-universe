@@ -1,0 +1,8 @@
+name: "API connection"
+kind: port
+aka: "API connection"
+aka_es: "Conexión API"
+definition: >-
+  I am a channel to external services. An ability Port (complexity 0) so the application never touches HTTP directly; the API Adapter owns URLs, retries, timeouts and formats.
+relations:
+  flow: [ability:api-connection]

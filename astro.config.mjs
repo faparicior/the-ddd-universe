@@ -103,6 +103,11 @@ export default defineConfig({
 									translations: { es: 'Soporte' },
 									items: [{ autogenerate: { directory: 'reference/cards/support' } }],
 								},
+								{
+									label: 'Ability',
+									translations: { es: 'Habilidad' },
+									items: [{ autogenerate: { directory: 'reference/cards/ability' } }],
+								},
 							],
 						},
 					],

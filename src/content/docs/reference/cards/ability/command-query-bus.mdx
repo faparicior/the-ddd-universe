@@ -1,0 +1,32 @@
+---
+title: "Command / Query bus"
+description: "I am the user's messenger: I deliver every Command and Query to its exclusive use case, with middlewares if needed."
+cards:
+  - ability/command-query-bus
+level: advanced
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Command / Query bus](/img/cards/ability/command-query-bus/ability-command-query-bus.png)
+![Ability reverse](/img/cards/ability/command-query-bus/ability-command-query-bus-reverse.png)
+
+*I am the user's messenger.* The *Command controller* built the *Command*; the *Query controller* built its *Query*. This *Port* is what delivers them to their exclusive *use case* — and nothing else may hold it.
+
+As an ability it is an **interface with complexity 0**; the *C/Q Bus Adapter* (a Symfony Messenger, a custom bus, a queue with a worker) decides how the message travels.
+
+It is **related to** *Command use case* and *Query use case*, its only destinations.
+
+Its true value lies in the **middlewares**: logging, transactionality, metrics, or retries attach around the dispatch, and the *Command use case* is freed from that responsibility (as we saw on that card, where transactionality could be delegated to the *Command Bus*).
+
+And it keeps an endgame move for later: today the dispatch is synchronous; tomorrow you can queue the message without the *Controller*, the *Command*, or the *use case* changing a line. Remember the *Command controller* already returns 2XX without waiting for the domain — that room to maneuver gets built here.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="From if to bus"
+  prompt="This use case dispatcher (ifs, switch on message type, or direct calls from controllers): [CODE]. Redesign the path with the Command/Query bus ability: a single dispatch per message, a registry that fails if a Command has two use cases, and middlewares for logging and transactionality (card: ability/command-query-bus)."
+/>

@@ -1,0 +1,47 @@
+---
+title: Ability cards
+description: The superpowers of the board — every one of them a port, never the implementation.
+sidebar:
+  order: 6
+---
+
+import CardGallery from '../../../../../components/CardGallery.astro';
+
+Ability cards are the **superpowers** of the deck: persistence, search, notifications, external APIs, and the buses that carry messages and events. Every one of them is printed with complexity **0** and the **I** icon — they are interfaces. The ability is the *Port*; the superpower lives in the *Adapter* off the board, and swapping adapters is what the hexagon is for.
+
+<CardGallery hero="/img/cards/ability/ability-reverse-header.png" heroAlt="The DDD universe map — ability" />
+
+### Storage and reads
+
+Guardians of coherence and speed.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/persistence/ability-persistence.png', href: '/reference/cards/ability/persistence/', alt: 'Persistence card' },
+    { src: '/img/cards/ability/search/ability-search.png', href: '/reference/cards/ability/search/', alt: 'Search card' },
+  ]}
+/>
+
+### Talking to the world
+
+Channels out, without letting the outside move in.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/notifications/ability-notifications.png', href: '/reference/cards/ability/notifications/', alt: 'Notifications card' },
+    { src: '/img/cards/ability/api-connection/ability-api-connection.png', href: '/reference/cards/ability/api-connection/', alt: 'API connection card' },
+  ]}
+/>
+
+### The buses
+
+Messengers of commands, queries, and events.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/command-query-bus/ability-command-query-bus.png', href: '/reference/cards/ability/command-query-bus/', alt: 'Command / Query bus card' },
+    { src: '/img/cards/ability/event-bus/ability-event-bus.png', href: '/reference/cards/ability/event-bus/', alt: 'Event bus card' },
+  ]}
+/>
+
+An ability card played as an interface keeps your Domain free: the day you swap Elasticsearch for a database view, or SMTP for a queue, the business never notices.

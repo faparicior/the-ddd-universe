@@ -1,0 +1,32 @@
+---
+title: "Search"
+description: "Soy el más rápido buscando. Cuando persistencia es lenta o pesada para leer, esta habilidad entra en acción."
+cards:
+  - ability/search
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Search](/img/cards/ability/search/ability-search.png)
+![Ability reverse](/img/cards/ability/search/ability-search-reverse.png)
+
+A veces la carta de *Persistence* puede ser lenta o pesada para recuperar información: consultas con filtros complejos, texto completo, agregaciones. Para eso está la habilidad *Search*.
+
+Como todas las cartas de habilidad, es una **interfaz**: un *Port* con **complejidad 0**. Su implementación — el *Search Adapter* — vive fuera del tablero (Elasticsearch, OpenSearch, un índice propio...), y esa libertad es justo su ventaja: aquí la estrategia de persistencia manda.
+
+Su uso típico corre a cargo de *Query use case* y *Domain services*: ellos preguntan al puerto, y el adaptador responde rápido aunque no sea la fuente de verdad.
+
+Se **relaciona** con *Command use case / Query use case* y *Domain services*, y se apoya en las estrategias de persistencia.
+
+La distinción clave con *Persistence*: aquella custodia la **coherencia** del *Aggregate*; esta sirve **velocidad de lectura**, a cambio de aceptación explícita de frescura (¿cuánto retraso del índice es aceptable?). Si tu búsqueda lee del mismo sitio y con las mismas garantías que el repositorio, no necesitas esta carta — solo estás repitiendo *Persistence* con otro nombre.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="¿Búsqueda de verdad o repositorio disfrazado?"
+  prompt="Estas consultas de búsqueda de mi aplicación: [CONSULTAS]. Evalúa si justifican la habilidad Search como port propio con su adaptador (índice, frescura aceptable, estrategia de refresco) o si son Persistence con otro nombre. Propón el contrato del puerto sin filtrar el buscador usado (carta: ability/search)."
+/>

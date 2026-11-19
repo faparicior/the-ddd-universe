@@ -1,0 +1,8 @@
+name: "Notifications"
+kind: port
+aka: "Notifications"
+aka_es: "Notificaciones"
+definition: >-
+  The asynchronous way for the Domain to inform Users: emails, SMS, anything meant to notify. Complexity 2. The what is the domain's; the channel and template are the adapter's.
+relations:
+  flow: [ability:notifications]

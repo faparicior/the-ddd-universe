@@ -1,0 +1,30 @@
+---
+title: "API connection"
+description: "I am a channel to external services: the port that talks to the world without the domain knowing about HTTP."
+cards:
+  - ability/api-connection
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![API connection](/img/cards/ability/api-connection/ability-api-connection.png)
+![Ability reverse](/img/cards/ability/api-connection/ability-api-connection-reverse.png)
+
+*I am a channel to external services.* When the use case needs to confirm a payment, validate a tax ID against a government service, or upload a file to an external service, it does not open an HTTP client by hand: it asks this *Port*.
+
+Like the other abilities, it is an **interface with complexity 0**. Its implementation — the *API Adapter* — is the only piece that knows the vendor's URLs, retries, timeouts, headers, and payload formats.
+
+It is **related to** *Command use case / Query use case* and *Domain services*, who invoke it through the port contract.
+
+The acid test for this card: if tomorrow the vendor switches from REST to gRPC or changes how they bill you, how many lines inside your application change? With the card played well, only the adapter. If `Http\Client` shows up in a *Domain service*, the outside world already lives inside your house.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="The outside world does not move in"
+  prompt="This code consuming external APIs: [CODE]. Audit the API connection ability: is all HTTP (URLs, retries, timeouts, serialization) confined to a secondary adapter behind a port? Flag HTTP clients used directly by use cases or domain services and propose the port contract (card: ability/api-connection)."
+/>

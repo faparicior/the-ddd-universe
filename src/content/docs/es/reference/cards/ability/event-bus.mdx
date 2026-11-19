@@ -1,0 +1,34 @@
+---
+title: "Event bus"
+description: "Soy el enlace de los eventos: el port que publica los Domain events y los lleva a sus suscriptores."
+cards:
+  - ability/event-bus
+level: advanced
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Event bus](/img/cards/ability/event-bus/ability-event-bus.png)
+![Ability reverse](/img/cards/ability/event-bus/ability-event-bus-reverse.png)
+
+*Soy el enlace de los eventos.* El *Aggregate root* decidió que algo ocurrió y emitió un *Domain event*; este *Port* es el que lo publica para que el resto del mundo — dentro y fuera del *Bounded context* — se entere.
+
+Como habilidad es una **interfaz con complejidad 0**; el *Event Bus Adapter* (RabbitMQ, Kafka, SQS, o un simple dispatcher in-process) decide el cómo: orden, reintentos, persistencia del mensaje, entrega.
+
+Se **relaciona** con *Domain event* (lo que transporta) y con el *Console command*, su compañero para tareas de mantenimiento: reprocess, replay y sincronizaciones desde consola.
+
+Reglas del tablero:
+
+- El **evento ya ocurrió**: es pasado, en pasado perfecto, innegable. El bus no negocia la verdad, la distribuye.
+- **Publicar es parte de la transacción**: o el Aggregate se guarda y el evento viaja, o nada de eso pasa. Los adaptadores tipo *outbox* existen para eso.
+- El **receptor es eventual**: nadie dentro del flujo de escritura debe depender de que el suscriptor ya haya actuado.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Publicación atómica, consumo eventual"
+  prompt="Este flujo de publicación de eventos de dominio: [CÓDIGO]. Audita la habilidad Event bus: ¿el publish está atómicamente unido a la transacción del Aggregate (outbox/transactional), el contrato del port no menciona broker, y ningún flujo de escritura depende del resultado del suscriptor? (carta: ability/event-bus)."
+/>

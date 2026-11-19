@@ -1,0 +1,8 @@
+name: "Command / Query bus"
+kind: port
+aka: "Command / Query bus"
+aka_es: "Bus de Command / Query"
+definition: >-
+  I am the user's messenger. The Port that delivers every Command and Query to its exclusive use case, with middlewares for logging and transactionality, keeping the sync-to-async door open.
+relations:
+  flow: [ability:command-query-bus]

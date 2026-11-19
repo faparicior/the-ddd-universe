@@ -1,0 +1,8 @@
+name: "Persistence"
+kind: port
+aka: "Persistence"
+aka_es: "Persistencia"
+definition: >-
+  The domain's filing clerk: an ability Port (complexity 0) used by use cases and domain services to store and retrieve the Domain. The adapter must guarantee transactionality.
+relations:
+  flow: [ability:persistence]

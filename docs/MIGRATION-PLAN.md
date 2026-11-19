@@ -341,10 +341,11 @@ Priority assets: `img/cards/**` (card headers + anatomy), `logo-universe*.png`, 
 | transversal | domain, bounded-context, module | done |
 | territory | application-layer, domain-layer, domain-model, infrastructure-layer, primary-adapters, secondary-adapters, user-interface | done (2026-11-19) |
 | support | domain-services, application-services | done (first publication — Hugo drafts) |
+| primary (rest) | 15 cards: user, system-process, external-system, http-message, http1, http2, query-controller, command-controller, console-command, command, query, response, read-model, command-use-case, query-use-case | done (11 were Hugo drafts; thin stubs written from printed card) |
+| ability | persistence, search, notifications, api-connection, command-query-bus, event-bus | done (5 of 6 were Hugo drafts; 4 stubs written from printed card) |
 
 Remaining:
 
-- **primary (14)**: user, system-process, external-system, http-message, http1, http2, rest, graphql, grpc, query-controller, command-controller, console-command, command, query, response, read-model, command-use-case, query-use-case — most have only card art; several are COMING SOON physical prototypes (baked stamp ⇒ `stamp: false` in galleries)
-- **ability (6)**: persistence, search, notifications, ... (Hugo `cards/ability/`)
+- **primary protocol trio without sources**: rest, graphql, grpc — no `.md` in Hugo; gallery remains stamped until designed (content to be written)
 - **domain-model-kit**: `ubiquitous-language.md` is an empty stub in Hugo (one stray copy-pasted line from the flow card, wrong header image). **Parked**: content must be written from scratch, not migrated. Card art lives in `public/img/cards/domain-modeling-kit/`.
 - **joker / strategy**: no `.md` sources exist in the Hugo repo at all. Parked until designed.

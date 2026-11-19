@@ -1,0 +1,37 @@
+---
+title: "Persistence"
+description: "Todo nuestro trabajo se resume en que el Aggregate root se guarde de forma coherente. Aquí ocurre la magia."
+cards:
+  - ability/persistence
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Persistence](/img/cards/ability/persistence/ability-persistence.png)
+![Persistence ability reverse](/img/cards/ability/persistence/ability-persistence-reverse.png)
+
+Al ser una interfaz, tiene un valor de **complejidad de 0**.
+
+Es una carta de habilidad, lo que le confiere características de *Port* en la filosofía de *Ports and adapters* de la *Hexagonal architecture*.
+
+Solemos decir que su **idea principal** es considerarlo el archivero del dominio.
+
+Como **características** más específicas, es utilizado por los *Use case* (también llamados *Handlers* o *Application services*) y, en ocasiones, por algunos *Domain services*, para guardar o recuperar la información del *Domain*.
+
+Cabe destacar que, aunque el contrato no lo especifica, la implementación requiere que esta habilidad sea capaz de encontrar un *Adapter* que le asegure que va a haber transaccionalidad si vamos a persistir una entidad de dominio.
+
+### Para profundizar más
+
+- [Implementing Domain-Driven Design — Capítulo 4: Architecture (Hexagonal / Ports and Adapters)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Clean Architecture — Capítulo 34: The missing chapter (Ports and adapters)](https://www.goodreads.com/book/show/18043011-clean-architecture)
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Audita tus puertos"
+  prompt="Estos repositorios y su consumo desde los casos de uso: [CÓDIGO]. Revisa la carta de habilidad Persistence: ¿es una interfaz con complejidad 0 cuyo contrato no filtra detalles del adaptador (SQL, ORM, HTTP)? Señala fugas del adaptador al puerto y dónde falta la garantía de transaccionalidad (carta: ability/persistence)."
+/>

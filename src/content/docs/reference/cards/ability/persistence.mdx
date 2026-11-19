@@ -1,0 +1,37 @@
+---
+title: "Persistence"
+description: "All our work comes down to the Aggregate root being stored coherently. This is where the magic happens."
+cards:
+  - ability/persistence
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Persistence](/img/cards/ability/persistence/ability-persistence.png)
+![Persistence ability reverse](/img/cards/ability/persistence/ability-persistence-reverse.png)
+
+Being an interface, it has a **complexity value of 0**.
+
+It is an ability card, which grants it *Port* characteristics in the *Ports and adapters* philosophy of the *Hexagonal architecture*.
+
+We usually say its **main idea** is to be regarded as the domain's filing clerk.
+
+More specific **characteristics**: it is used by *Use cases* (also called *Handlers* or *Application services*) and, occasionally, by some *Domain services*, to store or retrieve information from the *Domain*.
+
+Worth highlighting: even though the contract does not specify it, the implementation requires this ability to be able to find an *Adapter* that guarantees transactionality when we are about to persist a domain entity.
+
+### To dig deeper
+
+- [Implementing Domain-Driven Design — Chapter 4: Architecture (Hexagonal / Ports and Adapters)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Clean Architecture — Chapter 34: The missing chapter (Ports and adapters)](https://www.goodreads.com/book/show/18043011-clean-architecture)
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Audit your ports"
+  prompt="These repositories and their consumption from use cases: [CODE]. Review the Persistence ability card: is it a complexity-0 interface whose contract leaks no adapter details (SQL, ORM, HTTP)? Flag adapter leaks into the port and missing transactional guarantees (card: ability/persistence)."
+/>

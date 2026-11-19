@@ -1,0 +1,34 @@
+---
+title: "Event bus"
+description: "I am the link of the events: the port that publishes Domain events and carries them to their subscribers."
+cards:
+  - ability/event-bus
+level: advanced
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Event bus](/img/cards/ability/event-bus/ability-event-bus.png)
+![Ability reverse](/img/cards/ability/event-bus/ability-event-bus-reverse.png)
+
+*I am the link of the events.* The *Aggregate root* decided something happened and emitted a *Domain event*; this *Port* is what publishes it so the rest of the world — inside and outside the *Bounded context* — finds out.
+
+As an ability it is an **interface with complexity 0**; the *Event Bus Adapter* (RabbitMQ, Kafka, SQS, or a simple in-process dispatcher) decides the how: ordering, retries, message persistence, delivery.
+
+It is **related to** the *Domain event* (what it carries) and the *Console command*, its companion for maintenance work: reprocess, replay, and synchronizations launched from the console.
+
+Rules of the board:
+
+- The **event already happened**: it is past tense, undeniable. The bus does not negotiate the truth, it distributes it.
+- **Publishing is part of the transaction**: either the Aggregate is saved and the event travels, or none of it happens. Outbox-style adapters exist exactly for this.
+- The **receiver is eventual**: no path inside the write flow may depend on the subscriber having already acted.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Atomic publish, eventual consume"
+  prompt="This domain event publishing flow: [CODE]. Audit the Event bus ability: is publish atomically bound to the Aggregate transaction (outbox/transactional), does the port contract mention no broker, and does no write path depend on the subscriber's outcome? (card: ability/event-bus)."
+/>

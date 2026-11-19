@@ -1,0 +1,8 @@
+name: "Event bus"
+kind: port
+aka: "Event bus"
+aka_es: "Bus de eventos"
+definition: >-
+  I am the link of the events. The Port that publishes Domain events; publish is part of the Aggregate transaction (outbox), consumption is always eventual.
+relations:
+  flow: [ability:event-bus]

@@ -1,0 +1,35 @@
+---
+title: "Notifications"
+description: "La manera asíncrona que tiene el Domain de relacionarse con los Users: emails, SMS, y todo lo que informe."
+cards:
+  - ability/notifications
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Notifications](/img/cards/ability/notifications/ability-notifications.png)
+![Ability reverse](/img/cards/ability/notifications/ability-notifications-reverse.png)
+
+En sí no son muy complejas. Todo depende de si necesitas algo muy elaborado a nivel de templates. En circunstancias normales le podríamos dar una **complejidad de 2**.
+
+Su **cometido principal** es enviar mensajes al exterior. Normalmente al *User*.
+
+Englobaría emails, SMS... cualquier cosa que tuviera como destino informar a un *User* de algo.
+
+Se suele **relacionar** con el *Command use case* o los *Application services* — que suelen ser los iniciadores de la notificación — y el *User*, que es el receptor de la misma.
+
+Dos observaciones para jugarla bien:
+
+- **Nada bloquea al usuario**: notificar es trabajo diferido. Si un email síncrono está dentro del caso de uso, tu tiempo de respuesta es el del proveedor de correo.
+- **El "qué" es del dominio; el "cómo" es del adaptador**: el puerto dice "confirma el alta de Ana"; la plantilla, el idioma y el canal (email, SMS, push) pertenecen al adaptador secundario, no al *Domain*.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Notificaciones sin bloqueos"
+  prompt="Estos casos de uso que envían emails o SMS: [CÓDIGO]. Revisa la carta Notifications: ¿el envío es diferido/async, el contrato del puerto no menciona canal ni plantilla, y el dominio solo dice qué mensaje merece la pena? Señala bloqueos síncronos y lógica de templates filtrada a las capas internas (carta: ability/notifications)."
+/>

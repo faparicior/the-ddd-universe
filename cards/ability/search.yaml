@@ -1,0 +1,8 @@
+name: "Search"
+kind: port
+aka: "Search"
+aka_es: "Búsqueda"
+definition: >-
+  I am the fastest at searching. An ability Port for reads where persistence is slow or heavy: full text, complex filters, aggregations. Read speed in exchange for an accepted staleness budget.
+relations:
+  flow: [ability:search]

@@ -1,0 +1,30 @@
+---
+title: "API connection"
+description: "Soy un canal a servicios externos: el port que habla con el mundo sin que el dominio se entere de HTTP."
+cards:
+  - ability/api-connection
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![API connection](/img/cards/ability/api-connection/ability-api-connection.png)
+![Ability reverse](/img/cards/ability/api-connection/ability-api-connection-reverse.png)
+
+*Soy un canal a servicios externos.* Cuando el caso de uso necesita confirmar un pago, validar un CIF contra la Agencia Tributaria o subir un fichero a un servicio externo, no abre un HTTP client a mano: pregunta a este *Port*.
+
+Como el resto de habilidades, es una **interfaz con complejidad 0**. Su implementación — el *API Adapter* — es la única pieza que conoce URLs, reintentos, timeouts, cabeceras y formatos del proveedor.
+
+Se **relaciona** con *Command use case / Query use case* y *Domain services*, que son quienes la invocan a través del contrato del puerto.
+
+La prueba de fuego de esta carta: si mañana el proveedor cambia de REST a gRPC o te facturan distinto, ¿cuántas líneas dentro de tu aplicación cambian? Con la carta bien jugada, solo el adaptador. Si `Http\Client` aparece en un *Domain service*, el mundo exterior ya vive dentro de tu casa.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="El mundo exterior no entra en casa"
+  prompt="Este código que consume APIs externas: [CÓDIGO]. Audita la habilidad API connection: ¿todo HTTP (URLs, reintentos, timeouts, serialización) está confinado a un adaptador secundario detrás de un port? Señala clientes HTTP usados directamente por use cases o domain services y propón el contrato del port (carta: ability/api-connection)."
+/>
