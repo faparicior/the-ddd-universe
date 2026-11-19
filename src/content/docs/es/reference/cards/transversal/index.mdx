@@ -6,13 +6,19 @@ sidebar:
   order: 4
 ---
 
+import CardGallery from '../../../../../../components/CardGallery.astro';
+
 Las cartas transversales son *Territory cards*: no se materializan como una
 clase en una capa; atraviesan el sistema entero como idea (complejidad 0, como
 reza la carta). Responden las preguntas estratégicas antes de que las tácticas
 tengan sentido.
 
-Cartas migradas:
-
-- [Domain](/es/reference/cards/transversal/domain/) — el problem space y su glosario de lenguaje ubícuo
-- [Bounded context](/es/reference/cards/transversal/bounded-context/) — una unidad de negocio indivisible y autosuficiente
-- [Module](/es/reference/cards/transversal/module/) — vertical slicing alrededor de un Aggregate root; screaming architecture
+<CardGallery
+  banner="/img/cards/transversal/territory/transversal-territory-reverse.png"
+  bannerAlt="Reverso de la categoría Territory"
+  items={[
+    { src: '/img/cards/transversal/territory/transversal-territory-domain.png', href: '/es/reference/cards/transversal/domain/', alt: 'Carta Domain' },
+    { src: '/img/cards/transversal/territory/transversal-territory-bounded-context.png', href: '/es/reference/cards/transversal/bounded-context/', alt: 'Carta Bounded context' },
+    { src: '/img/cards/transversal/territory/transversal-territory-module.png', href: '/es/reference/cards/transversal/module/', alt: 'Carta Module' },
+  ]}
+/>

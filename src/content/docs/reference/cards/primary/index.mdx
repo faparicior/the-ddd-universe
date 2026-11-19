@@ -7,17 +7,23 @@ sidebar:
   order: 2
 ---
 
+import CardGallery from '../../../../../components/CardGallery.astro';
+
 Primary cards are the tactical bricks of a *Bounded context*: the pieces your
 code actually instantiates. They start small — a *Value object* guarding one
 rule — and compose upward into *Entities*, *Aggregates*, and the *Aggregate
 root* that guards them all.
 
-Migrated cards:
-
-- [Value object](/reference/cards/primary/value-object/) — smallest piece of the Domain; immutable, validated, equality by value
-- [Entity](/reference/cards/primary/entity/) — identity, lifecycle, and events: the center of the business
-- [Aggregate](/reference/cards/primary/aggregate/) — a unit of related objects behind a consistency boundary
-- [Aggregate root](/reference/cards/primary/aggregate-root/) — the single access point and guardian of invariants
+<CardGallery
+  banner="/img/cards/primary/primary-reverse-header.png"
+  bannerAlt="Primary category card back"
+  items={[
+    { src: '/img/cards/primary/value-object/primary-value-object.png', href: '/reference/cards/primary/value-object/', alt: 'Value object card' },
+    { src: '/img/cards/primary/entity/primary-entity.png', href: '/reference/cards/primary/entity/', alt: 'Entity card' },
+    { src: '/img/cards/primary/aggregate/primary-aggregate.png', href: '/reference/cards/primary/aggregate/', alt: 'Aggregate card' },
+    { src: '/img/cards/primary/aggregate-root/primary-aggregate-root.png', href: '/reference/cards/primary/aggregate-root/', alt: 'Aggregate root card' },
+  ]}
+/>
 
 More cards of this set (command/query family, read models, controllers…)
 follow in the coming migrations.

@@ -6,14 +6,20 @@ sidebar:
   order: 3
 ---
 
+import CardGallery from '../../../../../../components/CardGallery.astro';
+
 Las cartas de flujo son los mensajes que se mueven *en horizontal* por tu
 arquitectura — no viven en una capa, la cruzan. Un *Domain event* lleva un
 hecho desde el *Aggregate root* hacia fuera; una *Exception* lleva un error
 hacia arriba hasta el *Controller* que debe responder al *User*.
 
-Cartas migradas:
-
-- [Domain event](/es/reference/cards/flow/domain-event/) — prueba en pasado de un cambio, publicado solo tras persistir
-- [Domain exception](/es/reference/cards/flow/domain-exception/) — un invariante del Domain violado, como error controlado
-- [Application exception](/es/reference/cards/flow/application-exception/) — fallos esperados del caso de uso, traducidos por el Controller
-- [Infrastructure exception](/es/reference/cards/flow/infrastructure-exception/) — fallos del adaptador, sin filtrar al User
+<CardGallery
+  banner="/img/cards/flow/flow-reverse.png"
+  bannerAlt="Reverso de la categoría Flow"
+  items={[
+    { src: '/img/cards/flow/flow-domain-event.png', href: '/es/reference/cards/flow/domain-event/', alt: 'Carta Domain event' },
+    { src: '/img/cards/flow/flow-domain-exception.png', href: '/es/reference/cards/flow/domain-exception/', alt: 'Carta Domain exception' },
+    { src: '/img/cards/flow/flow-application-exception.png', href: '/es/reference/cards/flow/application-exception/', alt: 'Carta Application exception' },
+    { src: '/img/cards/flow/flow-infrastructure-exception.png', href: '/es/reference/cards/flow/infrastructure-exception/', alt: 'Carta Infrastructure exception' },
+  ]}
+/>

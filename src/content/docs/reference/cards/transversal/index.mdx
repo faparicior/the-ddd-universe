@@ -7,13 +7,19 @@ sidebar:
   order: 4
 ---
 
+import CardGallery from '../../../../../components/CardGallery.astro';
+
 Transversal cards are *Territory cards* — they don't materialize as a class in
 one layer; they span the whole system as an idea (complexity 0, as printed on
 the card). They answer the strategic questions before the tactical ones make
 sense.
 
-Migrated cards:
-
-- [Domain](/reference/cards/transversal/domain/) — the problem space and its ubiquitous-language glossary
-- [Bounded context](/reference/cards/transversal/bounded-context/) — an indivisible, self-sufficient unit of business
-- [Module](/reference/cards/transversal/module/) — vertical slicing around an Aggregate root; screaming architecture
+<CardGallery
+  banner="/img/cards/transversal/territory/transversal-territory-reverse.png"
+  bannerAlt="Territory category card back"
+  items={[
+    { src: '/img/cards/transversal/territory/transversal-territory-domain.png', href: '/reference/cards/transversal/domain/', alt: 'Domain card' },
+    { src: '/img/cards/transversal/territory/transversal-territory-bounded-context.png', href: '/reference/cards/transversal/bounded-context/', alt: 'Bounded context card' },
+    { src: '/img/cards/transversal/territory/transversal-territory-module.png', href: '/reference/cards/transversal/module/', alt: 'Module card' },
+  ]}
+/>

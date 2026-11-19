@@ -1,0 +1,38 @@
+---
+/**
+ * CardGallery — visual card shelf for category index pages.
+ *
+ * Echoes the original catalog: the physical card front IS the link.
+ * Cards are the Spanish printed artifact, so the same image serves
+ * both locales (no LocalizedImg swap needed for card photography).
+ */
+interface Card {
+	src: string;
+	href: string;
+	alt: string;
+}
+interface Props {
+	items: Card[];
+	/** Category card back shown beside the gallery, when one exists. */
+	banner?: string;
+	bannerAlt?: string;
+}
+const { items, banner, bannerAlt = 'Category card back' } = Astro.props;
+---
+
+<div class="dddu-card-shelf">
+	{
+		banner && (
+			<div class="dddu-cat-banner">
+				<img src={banner} alt={bannerAlt} width="340" loading="lazy" />
+			</div>
+		)
+	}
+	<div class="dddu-card-gallery">
+		{items.map((c) => (
+			<a href={c.href} title={c.alt}>
+				<img src={c.src} alt={c.alt} width="300" loading="lazy" />
+			</a>
+		))}
+	</div>
+</div>
