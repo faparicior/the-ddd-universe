@@ -9,13 +9,13 @@ import CardGallery from '../../../../../components/CardGallery.astro';
 
 Flow cards are the messages that move *sideways* through your architecture — they don't live in a layer, they cross them. A *Domain event* carries a fact outward from the *Aggregate root*; an *Exception* carries an error upward to the *Controller* that must answer the *User*.
 
+<CardGallery hero="/img/cards/flow/flow-reverse-header.png" heroAlt="The DDD universe map — flow territory" />
+
 ## The witnesses of failure
 
 Every error has exactly one home layer — the card you play names it. Three exceptions, three territories, three escalation rules.
 
 <CardGallery
-  hero="/img/cards/flow/flow-reverse-header.png"
-  heroAlt="The DDD universe map — flow territory"
   items={[
     { src: '/img/cards/flow/flow-domain-exception.png', href: '/reference/cards/flow/domain-exception/', alt: 'Domain exception card' },
     { src: '/img/cards/flow/flow-application-exception.png', href: '/reference/cards/flow/application-exception/', alt: 'Application exception card' },

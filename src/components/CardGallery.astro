@@ -16,15 +16,12 @@ interface Card {
 	stamp?: boolean;
 }
 interface Props {
-	items: Card[];
+	items?: Card[];
 	/** Full-width category banner (the reverse-header map art). */
 	hero?: string;
 	heroAlt?: string;
-	/** Category card back shown beside the gallery, when one exists. */
-	banner?: string;
-	bannerAlt?: string;
 }
-const { items, hero, heroAlt = 'Category banner', banner, bannerAlt = 'Category card back' } = Astro.props;
+const { items = [], hero, heroAlt = 'Category banner' } = Astro.props;
 ---
 
 {
@@ -35,15 +32,9 @@ const { items, hero, heroAlt = 'Category banner', banner, bannerAlt = 'Category 
 	)
 }
 
-<div class="dddu-card-shelf">
-	{
-		banner && (
-			<div class="dddu-cat-banner">
-				<img src={banner} alt={bannerAlt} width="340" loading="lazy" />
-			</div>
-		)
-	}
-	<div class="dddu-card-gallery">
+{items.length > 0 && (
+	<div class="dddu-card-shelf">
+		<div class="dddu-card-gallery">
 		{items.map((c) =>
 			c.comingSoon || !c.href ? (
 				<div class="dddu-coming-soon" class:list={{ 'no-stamp': c.stamp === false }} title={c.alt}>
@@ -55,5 +46,6 @@ const { items, hero, heroAlt = 'Category banner', banner, bannerAlt = 'Category 
 				</a>
 			),
 		)}
+			</div>
 	</div>
-</div>
+)}

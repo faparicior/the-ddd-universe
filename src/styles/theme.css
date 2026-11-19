@@ -319,10 +319,6 @@ html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 	align-items: flex-start;
 	margin-block: 1.25rem 1.75rem;
 }
-.dddu-cat-banner img {
-	width: min(340px, 46%);
-	height: auto;
-}
 .dddu-card-gallery {
 	flex: 1;
 	min-width: 300px;
