@@ -1,0 +1,11 @@
+---
+interface Props {
+	src: string;
+	alt: string;
+}
+const { src, alt } = Astro.props;
+---
+
+<figure class="dddu-cat-hero">
+	<img src={src} alt={alt} width="997" loading="lazy" />
+</figure>
