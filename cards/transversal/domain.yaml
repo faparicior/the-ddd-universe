@@ -1,0 +1,27 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: transversal/domain
+category: transversal
+level: middle
+complexity: 0
+intent: "Represent everything the business encompasses — the problem space."
+mission: "Represento todo lo que el negocio abarca."
+rules:
+  - The Domain is the problem space: user needs, stakeholders, and application context.
+  - Anything that is business goes inside the Domain without discussion.
+  - Every concept must make sense for the business and appear in the glossary.
+  - The ubiquitous-language glossary is essential: it aligns team and business.
+  - Understanding the domain requires cross-functional collaboration with domain experts.
+  - It is a Territory card: no direct folder/class materialization at code level.
+misuse:
+  - Business terms used with different meanings by different roles.
+  - A glossary that exists but is not used in code or conversations.
+  - Modeling driven by technology vocabulary instead of business vocabulary.
+tests:
+  - Every domain term in code appears in the glossary with a one-sentence definition.
+  - Ambiguous or colliding terms are flagged and resolved.
+promptTemplate: "From this code/README: [SOURCE]. Extract a ubiquitous-language glossary: term, one-sentence business-oriented definition, and flag ambiguous synonyms or colliding terms. A term without a clear definition is a pending question (card: transversal/domain)."
+related:
+  - transversal/bounded-context
+  - territory/domain-layer
+  - territory/domain-model
+source: https://theddduniverse.com/game-cards/cards/transversal/territory/domain/

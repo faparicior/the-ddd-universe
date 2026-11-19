@@ -1,0 +1,24 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: flow/application-exception
+category: flow
+level: middle
+complexity: 1
+intent: "Break the flow with context when an expected application-layer error occurs."
+mission: "Interrumpo el flujo y doy contexto al que lo vigila."
+rules:
+  - An Application exception signals an expected error in use-case orchestration.
+  - It is caught by the Controller, which decides the User-facing response.
+  - Its message carries rich context for logging.
+  - Expected errors are separated from unexpected (system) failures.
+misuse:
+  - Catching application exceptions deep inside the flow.
+  - Leaking application error semantics as Domain exceptions.
+  - Swallowing exceptions with empty catch blocks.
+tests:
+  - Each expected use-case failure has a dedicated exception type.
+  - Controllers map application exceptions to predictable responses.
+promptTemplate: "Given this use case: [USE CASE]. Identify the expected application-layer errors and design one Application exception per each, with the Controller catching and translating them into a predictable response for the User (card: flow/application-exception)."
+related:
+  - flow/domain-exception
+  - flow/infrastructure-exception
+source: https://theddduniverse.com/game-cards/cards/flow/application-exception/ (Hugo draft, first published here)

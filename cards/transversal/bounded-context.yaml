@@ -1,0 +1,28 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: transversal/bounded-context
+category: transversal
+level: middle
+complexity: null
+intent: "Represent an indivisible, self-sufficient unit of business."
+mission: "Soy la unidad indivisible del negocio."
+rules:
+  - A Bounded context is an indivisible unit of business.
+  - It is independent and self-sufficient; its Aggregates stay coherent among themselves.
+  - It communicates with other Bounded contexts through Domain events.
+  - Receiving an outside event does not break self-sufficiency.
+  - Boundaries are discovered with activities like Event storming.
+  - Event flows between contexts are modeled with Bounded Context Canvas and Domain Message Flow Modelling.
+misuse:
+  - Splitting by team convenience or tech rather than business indivisibility.
+  - Sharing databases or Aggregates across contexts.
+  - Synchronous coupling between contexts for core flows.
+tests:
+  - Every cross-context interaction goes through events (or an explicit integration contract).
+  - Each context has its own ubiquitous-language glossary.
+  - A feature's scope can be attributed to exactly one owning context.
+promptTemplate: "Here is my model/feature: [MODEL]. Propose self-sufficient Bounded context candidates, and for each border state which Domain events cross it and whether we are producer or consumer. Reason why each boundary is indivisible (card: transversal/bounded-context)."
+related:
+  - flow/domain-event
+  - transversal/domain
+  - transversal/module
+source: https://theddduniverse.com/game-cards/cards/transversal/territory/bounded-context/

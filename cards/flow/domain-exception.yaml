@@ -1,0 +1,27 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: flow/domain-exception
+category: flow
+level: middle
+complexity: 1
+intent: "Break the flow with context when the Domain rules are not obeyed."
+mission: "Interrumpo el flujo y doy contexto al que lo vigila."
+rules:
+  - A Domain exception signals a violated Domain invariant.
+  - It is a controlled error: expected by the flow, caught at the Controller.
+  - Its message carries rich context (identifiers, values) for logging.
+  - Exceptions are raised, never returned as values.
+  - Escalating or re-wrapping exceptions early can hide the problem's origin.
+misuse:
+  - Catching Domain exceptions below the Controller.
+  - Generic messages without identifiers or violating value.
+  - Using exceptions for expected business outcomes that are valid results.
+tests:
+  - Every invariant violation raises a specific Domain exception type.
+  - Exception messages include the identifiers involved.
+  - Controllers translate Domain exceptions into predictable User responses.
+promptTemplate: "Here is my Aggregate root: [AGGREGATE]. List the invariants that can be violated and design one Domain exception per each: name, context-rich message for logging, and what the Controller catches to answer the User (card: flow/domain-exception)."
+related:
+  - flow/application-exception
+  - flow/infrastructure-exception
+  - primary/aggregate-root
+source: https://theddduniverse.com/game-cards/cards/flow/domain-exception/ (Hugo draft, first published here)

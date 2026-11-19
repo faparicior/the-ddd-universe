@@ -1,0 +1,26 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: transversal/module
+category: transversal
+level: middle
+complexity: 0
+intent: "Slice a Bounded context vertically around an Aggregate root — screaming architecture."
+mission: "Soy una porción vertical del dominio."
+rules:
+  - A Module groups all layers vertically around an Aggregate root (vertical slicing).
+  - Modules apply Low Coupling and High Cohesion: each focuses on one idea/responsibility.
+  - Package by feature when user-facing structure helps; package by component for reusable technical parts.
+  - The architecture should "scream" its purpose (Clean Architecture, ch. 34).
+  - An Aggregate root is a good starting point for a Module boundary, studied case by case.
+misuse:
+  - Pure package-by-layer when the context has outgrown it.
+  - Modules that span several Aggregate roots with no single responsibility.
+  - Copying module boundaries without checking coupling/cohesion.
+tests:
+  - Each module centers on one Aggregate root/feature.
+  - A module can be understood as an autonomous subsystem.
+  - Cross-module dependencies are minimal and explicit.
+promptTemplate: "Given this Bounded context: [MODEL]. Propose Modules as vertical slicing around its Aggregate roots (package by feature), applying Low Coupling / High Cohesion. Justify what each module groups and what stays transversal (card: transversal/module)."
+related:
+  - transversal/bounded-context
+  - primary/aggregate-root
+source: https://theddduniverse.com/game-cards/cards/transversal/territory/module/

@@ -1,0 +1,24 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: flow/infrastructure-exception
+category: flow
+level: middle
+complexity: 1
+intent: "Break the flow with context when the Infrastructure layer fails."
+mission: "Interrumpo el flujo cuando la infraestructura falla."
+rules:
+  - An Infrastructure exception signals failure in a secondary adapter (database, HTTP, queue).
+  - It is managed by the Application layer, translated before reaching the User.
+  - Its message carries technical context for logs, not for the User.
+  - Technical details must not leak through the layers to the User response.
+misuse:
+  - Letting driver-level exceptions (SQL, HTTP client) propagate to outer layers.
+  - Showing raw infrastructure errors to the User.
+  - Treating infrastructure failures as Domain rule violations.
+tests:
+  - Adapter failures are wrapped in typed Infrastructure exceptions.
+  - The Application layer translates them; the User sees a controlled message.
+promptTemplate: "Given this secondary adapter: [ADAPTER]. Design the Infrastructure exceptions for its failures (down, timeout, invalid format) and show how the Application layer handles them without leaking technical details to the User (card: flow/infrastructure-exception)."
+related:
+  - flow/application-exception
+  - ability/persistence
+source: https://theddduniverse.com/game-cards/cards/flow/infrastructure-exception/ (Hugo draft, first published here)

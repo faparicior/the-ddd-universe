@@ -1,0 +1,59 @@
+---
+title: "Domain exception"
+description: "A flow-break card carrying information inside. A Domain exception happens when something in the Domain does not obey the rules."
+cards:
+  - flow/domain-exception
+level: middle
+---
+
+import PromptBox from '../../../../components/PromptBox.astro';
+
+If thrown, it interrupts the flow and sends it back up to the upper layers. A
+*Domain exception* occurs when something in the *Domain* does not comply with the
+rules.
+
+## Specifications
+
+![Domain exception](/img/cards/flow/flow-domain-exception.png)
+
+*Exceptions* by nature are created and at most given values to fill a message, so
+we give it a **complexity of 1**.
+
+An *Exception* has a single **main mission**: interrupt the flow and give context
+to whoever watches over it. What we would call a controlled error.
+
+Its **characteristics** are quite simple. It interrupts the flow and provides
+information to whoever is expecting it. The more complete the *Exception*
+messages are in terms of information, the better it will go for us if we decide
+to log them.
+
+It is **related to** those who usually await its arrival: the *Command / Query
+REST controllers* and the *Console command*.
+
+## How to handle exceptions
+
+There are several strategies for handling a flow break. The ideal is that these
+exceptions are caught by the *Controller*, which acts accordingly to the needs of
+the *User* who started the process.
+
+If caught earlier, be careful: things get complicated with *Exception* escalation
+or behavior changes, so it is better to avoid it — in an escalation of exceptions
+the origin of the problem that started the process can be lost.
+
+## What value does implementing a *Domain exception* bring?
+
+- The real value of an exception is being able to give visibility to an error in a concrete, specific way.
+- An *Exception* gives us the opportunity to offer the *User* more controlled and predictable behavior — separating expected errors from unexpected ones.
+
+## How is this card expressed in the real world?
+
+As the icon in the top-left corner indicates, it corresponds to a class, but also
+to a folder (for example, a folder called *Exceptions* inside the *Domain* folder).
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Design the domain exceptions"
+  prompt={`Here is my Aggregate root: [AGGREGATE]. List the invariants that can be violated and design one Domain exception per each: name, context-rich message for logging, and what the Controller catches to answer the User (card: flow/domain-exception).`}
+/>

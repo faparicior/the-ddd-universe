@@ -1,0 +1,29 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: flow/domain-event
+category: flow
+level: middle
+complexity: 1
+intent: "Attest that a change happened in the Domain and carry it beyond the Bounded context."
+mission: "Doy fe de un cambio ocurrido en el Domain."
+rules:
+  - A Domain event is named in a past tense (OrderConfirmed).
+  - It is generated and stored by the Aggregate root that suffered the change.
+  - It is published only after the Aggregate root was persisted with that change.
+  - Its payload is the minimal information a consumer needs.
+  - Crossing Bounded context borders requires versioning of its structure.
+  - Consumers are other Aggregates, Bounded contexts, or projections via the Event Bus.
+misuse:
+  - Publishing events before the aggregate change is persisted.
+  - Using events as synchronous RPC calls between contexts.
+  - Naming events in imperative mood or as commands.
+  - Putting behavior in the event instead of pure past-tense facts.
+tests:
+  - Each state-changing operation records exactly the events that describe it.
+  - Events are only dispatched after successful persistence.
+  - Event structure changes bump the event version, never mutate v1 semantics.
+promptTemplate: "Given this Aggregate root: [AGGREGATE]. List the state changes that deserve a Domain event (past-tense names), the minimal payload of each, and what versioning you need if the event crosses Bounded context borders (card: flow/domain-event)."
+related:
+  - primary/aggregate-root
+  - ability/event-bus
+  - transversal/bounded-context
+source: https://theddduniverse.com/game-cards/cards/flow/domain-event/ (Hugo draft, first published here)

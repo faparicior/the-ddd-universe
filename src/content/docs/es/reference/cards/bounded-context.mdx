@@ -1,0 +1,41 @@
+---
+title: "Bounded context"
+description: "La carta 'Bounded context' engloba todos los conceptos del resto de la baraja."
+cards:
+  - transversal/bounded-context
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+Es importante tenerla si decidimos usar las cartas para estimar el alcance de una *feature* y decidimos que pertenece a otro *Bounded context* o necesitamos colaborar con él.
+
+## Especificaciones
+
+![Bounded context](/img/cards/transversal/territory/transversal-territory-bounded-context.png)
+![Bounded context reverse](/img/cards/transversal/territory/transversal-territory-bounded-context-reverse.png)
+
+Como **principal** concepto, podemos decir que representa una unidad indivisible de negocio. Lo difícil de un *Bounded context* a veces es descubrir qué es indivisible y qué no lo es. Para descubrirlo debemos recurrir a actividades como el *Event storming*.
+
+Para ayudarnos a decidirlo, podemos recurrir a sus **características** más concretas, que en este caso sería pensar en una unidad que pueda ser independiente del resto y autosuficiente. Su manera de comunicarse con los otros *Bounded context* es a través de eventos de dominio. Cuando algo importante sucede en el *Domain*, un *Domain event* se genera y sale al exterior. Ese *Domain event* puede ser de interés para nuestro *Bounded context*, y a su vez, nuestros *Domain events* pueden interesar a otros *Bounded context*.
+
+Puede sonar extraño juntar el concepto de autosuficiente y que otros eventos alteren el estado de nuestros *Aggregate*. Un evento del exterior puede alterar el estado de alguno de nuestros *Aggregate*, pero eso no quiere decir que en si, nuestro *Bounded context* es autosuficiente, ya que la relación de información de los *Aggregate* que contiene son coherentes entre ellos.
+
+Por eso a veces es complicado a simple vista ver los límites de un contexto.
+
+Para organizar cómo se influencian los eventos entre los *Bounded contexts*, existen métodos como el [**Bounded context canvas**](https://github.com/ddd-crew/bounded-context-canvas) junto con el [**Domain message flow modelling**](https://github.com/ddd-crew/domain-message-flow-modelling?tab=readme-ov-file) que propone Nick Tune.
+
+#### Bounded context canvas example template
+
+![Bounded context canvas](/img/cards/transversal/territory/external/bounded-context-canvas-v5.jpg)
+
+#### Domain message flow modelling example template
+
+![Domain message flow modelling](/img/cards/transversal/territory/external/domain-message-flow.jpg)
+
+## Practica con IA
+
+<PromptBox
+  label="Prueba con IA"
+  title="Descubre límites de contexto"
+  prompt={`Este es mi modelo/feature: [MODEL]. Propón candidatos a Bounded context autosuficientes, y para cada frontera indica qué Domain events cruzan y si somos productor o consumidor. Razona por qué cada límite es indivisible (carta: transversal/bounded-context).`}
+/>
