@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/ability/persistence/ability-persistence-header.png" alt="The board map highlighting where Persistence lives" />
+<CardHero src="/img/cards/ability/persistence/ability-persistence-header.png" alt="The board map highlighting where Persistence lives" title="Persistence" description="All our work comes down to the Aggregate root being stored coherently. This is where the magic happens." level="middle" tag="ability-cards" />
 
 ## Specifications
 
-![Persistence](/img/cards/ability/persistence/ability-persistence.png)
-![Persistence ability reverse](/img/cards/ability/persistence/ability-persistence-reverse.png)
-
+<CardSpread front="/img/cards/ability/persistence/ability-persistence.png" reverse="/img/cards/ability/persistence/ability-persistence-reverse.png" alt="Persistence" />
 Being an interface, it has a **complexity value of 0**.
 
 It is an ability card, which grants it *Port* characteristics in the *Ports and adapters* philosophy of the *Hexagonal architecture*.

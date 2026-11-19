@@ -9,12 +9,9 @@ level: advanced
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="The board map highlighting where Event bus lives" />
+<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="The board map highlighting where Event bus lives" title="Event bus" description="I am the link of the events: the port that publishes Domain events and carries them to their subscribers." level="advanced" tag="ability-cards" />
 
 ## Specifications
-
-![Event bus](/img/cards/ability/event-bus/ability-event-bus.png)
-![Ability reverse](/img/cards/ability/event-bus/ability-event-bus-reverse.png)
 
 *I am the link of the events.* The *Aggregate root* decided something happened and emitted a *Domain event*; this *Port* is what publishes it so the rest of the world — inside and outside the *Bounded context* — finds out.
 

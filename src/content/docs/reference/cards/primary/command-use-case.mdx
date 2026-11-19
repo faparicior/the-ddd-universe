@@ -7,17 +7,16 @@ level: advanced
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.png" alt="The board map highlighting where Command use case lives" />
+<CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.png" alt="The board map highlighting where Command use case lives" title="Command use case" description="The orchestrator of the write flow: it knows the tools and the Domain, and keeps consistency." level="advanced" tag="primary-cards" />
 
 Its goal is similar to the *Query use case*, but in this case it **changes** information instead of offering it.
 
 ## Specifications
 
-![Command use case](/img/cards/primary/command-use-case/primary-command-use-case.png)
-![Primary reverse](/img/cards/primary/command-use-case/primary-command-use-case-reverse.png)
-
+<CardSpread front="/img/cards/primary/command-use-case/primary-command-use-case.png" reverse="/img/cards/primary/command-use-case/primary-command-use-case-reverse.png" alt="Command use case" />
 A lot of cooking happens here, so complexity can get high. Being the flow orchestrator, it sometimes has to deal with complicated situations. We give it a **complexity** of 6.
 
 Its **main** mission is to be the orchestrator of the write use case.

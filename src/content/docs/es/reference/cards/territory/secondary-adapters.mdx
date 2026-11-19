@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-secondary-adapters-header.png" alt="El mapa del tablero con la posición de Secondary adapters" />
+<CardHero src="/img/cards/territory/territory-secondary-adapters-header.png" alt="El mapa del tablero con la posición de Secondary adapters" title="Secondary adapters" description="Como la carta Primary adapters, es una capa conceptual. Aquí existe todo lo que usa el Domain para conseguir sus objetivos en la parte de Infrastructure layer." level="middle" tag="territory-cards" />
 
 ## Especificaciones
 
-![Secondary adapters](/img/cards/territory/territory-secondary-adapters.png)
-![Territory reverse](/img/cards/territory/territory-secondary-adapters-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-secondary-adapters.png" reverse="/img/cards/territory/territory-secondary-adapters-reverse.png" alt="Secondary adapters" />
 Al ser una *Territory card*, su **complejidad es 0**.
 
 De la misma forma que *Primary adapters*, su **misión principal** es algo compleja de explicar, ya que es un concepto poco utilizado al estar muy alejado de lo que estamos acostumbrados a desarrollar, pero es importante saber que existe y poder diferenciarlo.

@@ -1,11 +1,30 @@
 ---
+/**
+ * Card page opener: board-position banner, title, lede and game chips.
+ * Replaces Starlight's default PageTitle on card pages (see src/overrides).
+ */
 interface Props {
 	src: string;
 	alt: string;
+	title: string;
+	description?: string;
+	level?: string;
+	tag?: string;
 }
-const { src, alt } = Astro.props;
+const { src, alt, title, description, level, tag } = Astro.props;
+const levelLabel = level ? `level/${level}` : '';
 ---
 
-<figure class="dddu-cat-hero">
-	<img src={src} alt={alt} width="997" loading="lazy" />
-</figure>
+<header class="dddu-card-hero">
+	<figure class="dddu-card-hero__banner">
+		<img src={src} alt={alt} width="997" height="670" loading="eager" decoding="async" />
+	</figure>
+	<h1 id="_top">{title}</h1>
+	{description && <p class="dddu-card-hero__lede">{description}</p>}
+	{(levelLabel || tag) && (
+		<ul class="dddu-card-hero__chips" role="list">
+			{levelLabel && <li class={`chip chip--${level}`}>{levelLabel}</li>}
+			{tag && <li class="chip chip--tag">{tag}</li>}
+		</ul>
+	)}
+</header>

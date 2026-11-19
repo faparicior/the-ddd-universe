@@ -7,17 +7,16 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/command/primary-command-header.png" alt="El mapa del tablero con la posición de Command" />
+<CardHero src="/img/cards/primary/command/primary-command-header.png" alt="El mapa del tablero con la posición de Command" title="Command" description="El mensaje que entiende el dominio para modificar información. Un DTO inmutable, sin lógica, con una intención clara." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
 Se diferencia de la *Query* solo en la intención del *Use case* que lo va a gestionar. En este caso, los *Commands* buscan **modificar** información del dominio.
 
-![Command](/img/cards/primary/command/primary-command.png)
-![Primary reverse](/img/cards/primary/command/primary-command-reverse.png)
-
+<CardSpread front="/img/cards/primary/command/primary-command.png" reverse="/img/cards/primary/command/primary-command-reverse.png" alt="Command" />
 Tiene una **complejidad** tirando a nula, pero le ponemos un 1, ya que es el valor mínimo si tiene código.
 
 Como **principal cometido**, representa la información que el usuario ha solicitado modificar en el dominio.

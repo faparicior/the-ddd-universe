@@ -7,9 +7,10 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/transversal/territory/transversal-territory-bounded-context-header.png" alt="The board map highlighting where Bounded context lives" />
+<CardHero src="/img/cards/transversal/territory/transversal-territory-bounded-context-header.png" alt="The board map highlighting where Bounded context lives" title="Bounded context" description="The 'Bounded context' card encompasses every concept of the rest of the deck." level="middle" tag="transversal-cards" />
 
 It matters when we decide to use the cards to estimate the scope of a *feature*
 and decide that it belongs to another *Bounded context*, or we need to
@@ -17,9 +18,7 @@ collaborate with it.
 
 ## Specifications
 
-![Bounded context](/img/cards/transversal/territory/transversal-territory-bounded-context.png)
-![Bounded context reverse](/img/cards/transversal/territory/transversal-territory-bounded-context-reverse.png)
-
+<CardSpread front="/img/cards/transversal/territory/transversal-territory-bounded-context.png" reverse="/img/cards/transversal/territory/transversal-territory-bounded-context-reverse.png" alt="Bounded context" />
 As its **main** concept: it represents an indivisible unit of business. What is
 hard about a *Bounded context* is sometimes discovering what is indivisible and
 what is not. To discover it we must resort to activities like *Event storming*.

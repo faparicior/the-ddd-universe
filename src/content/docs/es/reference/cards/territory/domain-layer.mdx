@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="El mapa del tablero con la posición de Domain layer" />
+<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="El mapa del tablero con la posición de Domain layer" title="Domain layer" description="La capa de dominio es donde debe residir la parte más nuclear de nuestra aplicación. Es donde se conforman los Aggregates y las reglas del juego de nuestro negocio." level="middle" tag="territory-cards" />
 
 ## Especificaciones
 
-![Domain layer](/img/cards/territory/territory-domain-layer.png)
-![Territory reverse](/img/cards/territory/territory-domain-layer-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-domain-layer.png" reverse="/img/cards/territory/territory-domain-layer-reverse.png" alt="Domain layer" />
 Al ser una *Territory card*, tiene una **complejidad de 0**.
 
 Su **misión** es representar y contener el negocio.

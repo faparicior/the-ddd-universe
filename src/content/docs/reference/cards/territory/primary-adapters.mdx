@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-primary-adapters-header.png" alt="The board map highlighting where Primary adapters lives" />
+<CardHero src="/img/cards/territory/territory-primary-adapters-header.png" alt="The board map highlighting where Primary adapters lives" title="Primary adapters" description="The Primary adapter is a conceptual layer. The idea is to segment what is asked of the Domain from what the Domain uses to fulfil its purpose." level="middle" tag="territory-cards" />
 
 ## Specifications
 
-![Primary adapters](/img/cards/territory/territory-primary-adapters.png)
-![Territory primary adapters reverse](/img/cards/territory/territory-primary-adapters-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-primary-adapters.png" reverse="/img/cards/territory/territory-primary-adapters-reverse.png" alt="Primary adapters" />
 Notice it has a **complexity of 0**. *Territory cards* have no code, so their complexity is nil.
 
 Its **main mission** is somewhat complex to explain, since it is a little-used concept — very far from what we are used to developing — but it is important to know it exists and to be able to tell it apart.

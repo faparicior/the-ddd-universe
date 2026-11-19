@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="The board map highlighting where Application layer lives" />
+<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="The board map highlighting where Application layer lives" title="Application layer" description="Here we are on our own ground. From here on, we should be framework-agnostic and self-sufficient with our language and our objects." level="middle" tag="territory-cards" />
 
 ## Specifications
 
-![Application layer](/img/cards/territory/territory-application-layer.png)
-![Territory reverse](/img/cards/territory/territory-application-layer-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-application-layer.png" reverse="/img/cards/territory/territory-application-layer-reverse.png" alt="Application layer" />
 Being a *Territory card*, its **complexity is 0**.
 
 Its **main function** is to be the zone of the flow orchestrators.

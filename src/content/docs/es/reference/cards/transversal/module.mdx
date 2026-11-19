@@ -6,17 +6,16 @@ cards:
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/transversal/territory/transversal-territory-module-header.png" alt="El mapa del tablero con la posición de Module" />
+<CardHero src="/img/cards/transversal/territory/transversal-territory-module-header.png" alt="El mapa del tablero con la posición de Module" title="Module" description="La carta 'Module' representa el concepto de 'Vertical slicing' en un 'Bounded context'." tag="transversal-cards" />
 
 Es una **Territory card** transversal. Atraviesa todas las capas y agrupa su contenido alrededor de un **Aggregate root**.
 
 ## Especificaciones
 
-![Module](/img/cards/transversal/territory/transversal-territory-module.png)
-![Module reverse](/img/cards/transversal/territory/transversal-territory-module-reverse.png)
-
+<CardSpread front="/img/cards/transversal/territory/transversal-territory-module.png" reverse="/img/cards/transversal/territory/transversal-territory-module-reverse.png" alt="Module" />
 Al ser una *Territory card*, tiene una **complejidad de 0**.
 
 Su **misión principal**... se encarga de representar un aspecto del **Domain** dentro de un **Bounded context**.

@@ -7,9 +7,10 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="The board map highlighting where Domain lives" />
+<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="The board map highlighting where Domain lives" title="Domain" description="Transversal only at the 'Domain' level, unlike its category mates 'Bounded context' or 'Module'." level="middle" tag="transversal-cards" />
 
 This card is a *Territory card*. It does not materialize as a folder, interface,
 or class at code level, but it is important as an idea to reflect on its own.
@@ -17,9 +18,7 @@ That is why the card exists.
 
 ## Specifications
 
-![Domain](/img/cards/transversal/territory/transversal-territory-domain.png)
-![Domain reverse](/img/cards/transversal/territory/transversal-territory-domain-reverse.png)
-
+<CardSpread front="/img/cards/transversal/territory/transversal-territory-domain.png" reverse="/img/cards/transversal/territory/transversal-territory-domain-reverse.png" alt="Domain" />
 Being a *Territory card*, **its complexity is 0**.
 
 Its **main function** is to represent everything the business encompasses.

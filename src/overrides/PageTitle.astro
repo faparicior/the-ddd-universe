@@ -1,0 +1,10 @@
+---
+// Card pages render their own title inside CardHero (banner-first layout);
+// everywhere else keep Starlight's default <h1>.
+import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const path = Astro.url.pathname;
+const isCardPage = /(^|\/)reference\/(cards\/|card-anatomy\/?$|card-anatomy\/)/.test(path);
+---
+
+{isCardPage ? null : <DefaultPageTitle />}

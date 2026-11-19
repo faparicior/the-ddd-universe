@@ -7,17 +7,16 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-command-controller-header.png" alt="El mapa del tablero con la posición de Command controller" />
+<CardHero src="/img/cards/primary/controller/primary-command-controller-header.png" alt="El mapa del tablero con la posición de Command controller" title="Command controller" description="Punto de entrada que transforma la petición de un User o External system en un Command que entiende el Domain." level="middle" tag="primary-cards" />
 
 Es igual que el *Query controller*, pero con una gran diferencia: su **intención**. Aquí no se viene a consultar — se viene a cambiar algo.
 
 ## Especificaciones
 
-![Command controller](/img/cards/primary/controller/primary-command-controller.png)
-![Primary reverse](/img/cards/primary/controller/primary-command-controller-reverse.png)
-
+<CardSpread front="/img/cards/primary/controller/primary-command-controller.png" reverse="/img/cards/primary/controller/primary-command-controller-reverse.png" alt="Command controller" />
 Tiene una **complejidad de 2** en casos normales.
 
 Su **intención principal** es recibir y transformar la petición de un *User* o *External system* en un *Command* que entienda nuestro *Domain*.

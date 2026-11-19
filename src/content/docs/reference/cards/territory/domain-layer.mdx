@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="The board map highlighting where Domain layer lives" />
+<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="The board map highlighting where Domain layer lives" title="Domain layer" description="The domain layer is where the most nuclear part of your application should live. It is where Aggregates and the business rules of the game take shape." level="middle" tag="territory-cards" />
 
 ## Specifications
 
-![Domain layer](/img/cards/territory/territory-domain-layer.png)
-![Territory reverse](/img/cards/territory/territory-domain-layer-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-domain-layer.png" reverse="/img/cards/territory/territory-domain-layer-reverse.png" alt="Domain layer" />
 Being a *Territory card*, its **complexity is 0**.
 
 Its **mission** is to represent and contain the business.

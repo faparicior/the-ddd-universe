@@ -6,17 +6,16 @@ cards:
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="El mapa del tablero con la posición de Domain" />
+<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="El mapa del tablero con la posición de Domain" title="Domain" description="Es transversal sólo a nivel de 'Domain', no como sus compañeras de categoría como 'Bounded context' o 'Module'." tag="transversal-cards" />
 
 Esta carta es una *Territory card*. No se materializa en carpeta, interfaz o clase a nivel de código, pero es importante como idea a reflejar por sí misma. Por eso existe la carta.
 
 ## Especificaciones
 
-![Domain](/img/cards/transversal/territory/transversal-territory-domain.png)
-![Domain reverse](/img/cards/transversal/territory/transversal-territory-domain-reverse.png)
-
+<CardSpread front="/img/cards/transversal/territory/transversal-territory-domain.png" reverse="/img/cards/transversal/territory/transversal-territory-domain-reverse.png" alt="Domain" />
 Al ser una *Territory card*, su **complejidad es de 0**
 
 Su **función principal** es representar todo lo que engloba el negocio. Lo que sea negocio va dentro de este territorio sin discusión.

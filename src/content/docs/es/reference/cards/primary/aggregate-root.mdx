@@ -8,12 +8,9 @@ cards:
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.png" alt="El mapa del tablero con la posición de Aggregate root" />
+<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.png" alt="El mapa del tablero con la posición de Aggregate root" title="Aggregate root" description="El 'Aggregate root' es la unidad más grande que representa una entidad. En si misma representa una unidad de información completa." tag="primary-cards" />
 
 ## Especificaciones
-
-![Aggregate root](/img/cards/primary/aggregate-root/primary-aggregate-root.png)
-![Primary reverse](/img/cards/primary/aggregate-root/primary-aggregate-root-reverse.png)
 
 Ya que engloba otros *Aggregates* y *Value objects*, no debería ser más complejo que lo que contiene, con lo que le daremos una **complejidad de 3**, equivalente a un *Aggregate* normal. Aunque pude subir de complejidad si la gestión de los eventos también lo es.
 

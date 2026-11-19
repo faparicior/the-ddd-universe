@@ -7,17 +7,16 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="The board map highlighting where External system lives" />
+<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="The board map highlighting where External system lives" title="External system" description="A User that is really a machine: an automated request that must still enter through the domain's doors." level="middle" tag="primary-cards" />
 
 This kind of *User* represents a request from a machine, not the *User* we are used to: another system calling our API, a webhook, an external integrator.
 
 ## Specifications
 
-![External system](/img/cards/primary/user/primary-external-system.png)
-![Primary reverse](/img/cards/primary/user/primary-external-system-reverse.png)
-
+<CardSpread front="/img/cards/primary/user/primary-external-system.png" reverse="/img/cards/primary/user/primary-external-system-reverse.png" alt="External system" />
 Even though no human is on the other side, it behaves like any other actor: it makes requests through the same *Command controllers* and *Query controllers* humans use. The difference lies in credentials, rate limits, and expected format — not in the domain flow.
 
 It is **related to** *Command controller* and *Query controller*.

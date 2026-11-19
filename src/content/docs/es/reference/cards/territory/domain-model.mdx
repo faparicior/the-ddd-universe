@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-domain-model-header.png" alt="El mapa del tablero con la posición de Domain model" />
+<CardHero src="/img/cards/territory/territory-domain-model-header.png" alt="El mapa del tablero con la posición de Domain model" title="Domain model" description="Domain model es una Territory card que existe dentro de Domain layer. Acoge los objetos que representan la realidad del negocio." level="middle" tag="territory-cards" />
 
 ## Especificaciones
 
-![Domain model](/img/cards/territory/territory-domain-model.png)
-![Territory reverse](/img/cards/territory/territory-domain-model-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-domain-model.png" reverse="/img/cards/territory/territory-domain-model-reverse.png" alt="Domain model" />
 Al ser una *Territory card*, tiene una **complejidad de 0**.
 
 Como **función principal**, acoge los objetos que representan la realidad del negocio.

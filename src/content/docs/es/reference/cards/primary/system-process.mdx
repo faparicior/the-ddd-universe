@@ -9,14 +9,11 @@ level: middle
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-system-process-header.png" alt="El mapa del tablero con la posición de System process / User" />
+<CardHero src="/img/cards/primary/user/primary-system-process-header.png" alt="El mapa del tablero con la posición de System process / User" title="System process / User" description="Un usuario que existe a nivel de servidor y puede lanzar comandos especializados. El reloj también es un usuario." level="middle" tag="primary-cards" />
 
 Este tipo de *User* tiene como característica especial que existe a nivel de servidor y puede lanzar comandos especializados: cron jobs, schedulers, procesos en segundo plano. El reloj, también, es un usuario del sistema.
 
 ## Especificaciones
-
-![System process / User](/img/cards/primary/user/primary-system-process.png)
-![Primary reverse](/img/cards/primary/user/primary-system-process-reverse.png)
 
 Es un *User* técnico: no hay persona al otro lado, pero la interacción con el *Domain* es idéntica en forma — lanza *Commands* igual que cualquier otro actor, normalmente a través de *Console commands*.
 

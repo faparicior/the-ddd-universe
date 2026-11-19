@@ -9,12 +9,9 @@ level: middle
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.png" alt="The board map highlighting where Aggregate root lives" />
+<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.png" alt="The board map highlighting where Aggregate root lives" title="Aggregate root" description="The Aggregate root is the largest unit representing an entity. On its own it represents a complete unit of information." level="middle" tag="primary-cards" />
 
 ## Specifications
-
-![Aggregate root](/img/cards/primary/aggregate-root/primary-aggregate-root.png)
-![Primary reverse](/img/cards/primary/aggregate-root/primary-aggregate-root-reverse.png)
 
 Since it encloses other *Aggregates* and *Value objects*, it should not be more
 complex than what it contains, so we give it a **complexity of 3**, equivalent to

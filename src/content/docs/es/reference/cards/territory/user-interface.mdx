@@ -7,17 +7,16 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="El mapa del tablero con la posición de User interface" />
+<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="El mapa del tablero con la posición de User interface" title="User interface" description="Esta ya es una carta que podemos articular en forma de carpeta en nuestro desarrollo. Alberga todos los puntos de acceso para interactuar con el dominio." level="middle" tag="territory-cards" />
 
 Fíjate que la línea discontinua demarca otra zona más pequeña dentro del área de *User interface*. Estaría al mismo nivel que *Application layer*, *Domain layer* e *Infrastructure layer* dentro de nuestra carpeta de [*Module*](/es/reference/cards/transversal/module/) (carta especial que vimos anteriormente).
 
 ## Especificaciones
 
-![User interface](/img/cards/territory/territory-user-interface.png)
-![Territory reverse](/img/cards/territory/territory-user-interface-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-user-interface.png" reverse="/img/cards/territory/territory-user-interface-reverse.png" alt="User interface" />
 Es una *Territory card*. Pertenece a *Primary adapters*, con lo que tiene una **complejidad de 0**.
 
 Idealmente, la capa de UI debería ser independiente de tecnologías y frameworks, permitiendo flexibilidad y una adaptación más sencilla a cambios.

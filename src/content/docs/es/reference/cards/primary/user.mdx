@@ -7,17 +7,16 @@ level: beginner
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-user-header.png" alt="El mapa del tablero con la posición de User" />
+<CardHero src="/img/cards/primary/user/primary-user-header.png" alt="El mapa del tablero con la posición de User" title="User" description="El protagonista del juego. Necesita información del Domain, y todas las actividades le tienen en cuenta." level="beginner" tag="primary-cards" />
 
 ## Especificaciones
 
 Representa el concepto de usuario desde un punto de vista de seguridad, pero veremos cómo también parte de él se tiene en cuenta en el *Domain*.
 
-![User](/img/cards/primary/user/primary-user.png)
-![Primary reverse](/img/cards/primary/user/primary-user-reverse.png)
-
+<CardSpread front="/img/cards/primary/user/primary-user.png" reverse="/img/cards/primary/user/primary-user-reverse.png" alt="User" />
 En DDD, un *User* generalmente se refiere a un actor o un rol que interactúa con el sistema en desarrollo. Los usuarios no son solo individuos: también pueden representar otros sistemas, dispositivos o servicios externos (véase [External system](/es/reference/cards/primary/external-system/)) que interactúan con el sistema en consideración. La clave es identificar y definir estos usuarios basándose en sus roles y responsabilidades dentro del dominio.
 
 Los usuarios a menudo se asocian con casos de uso específicos o historias de usuario que describen sus interacciones con el sistema.

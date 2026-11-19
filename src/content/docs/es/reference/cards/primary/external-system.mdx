@@ -7,17 +7,16 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="El mapa del tablero con la posición de External system" />
+<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="El mapa del tablero con la posición de External system" title="External system" description="Un User que en realidad es una máquina: una petición automatizada que también debe entrar por las puertas del dominio." level="middle" tag="primary-cards" />
 
 Este tipo de *User* representa una petición de una máquina, no un *User* al que estamos acostumbrados: otro sistema llamando a nuestra API, un webhook, un integrador externo.
 
 ## Especificaciones
 
-![External system](/img/cards/primary/user/primary-external-system.png)
-![Primary reverse](/img/cards/primary/user/primary-external-system-reverse.png)
-
+<CardSpread front="/img/cards/primary/user/primary-external-system.png" reverse="/img/cards/primary/user/primary-external-system-reverse.png" alt="External system" />
 Aunque no haya una persona al otro lado, se comporta como cualquier actor: peticiona a través de los mismos *Command REST controller* y *Query REST controller* que los humanos. La diferencia está en las credenciales, los límites de tasa y el formato esperado — no en el flujo del dominio.
 
 Se **relaciona** con *Command controller* y *Query controller*.

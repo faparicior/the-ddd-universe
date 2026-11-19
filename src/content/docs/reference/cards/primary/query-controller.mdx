@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-query-controller-header.png" alt="The board map highlighting where Query controller lives" />
+<CardHero src="/img/cards/primary/controller/primary-query-controller-header.png" alt="The board map highlighting where Query controller lives" title="Query controller" description="Entry point that turns the user request into a Query and returns the Response in the right format." level="middle" tag="primary-cards" />
 
 ## Specifications
 
-![Query controller](/img/cards/primary/controller/primary-query-controller.png)
-![Primary reverse](/img/cards/primary/controller/primary-query-controller-reverse.png)
-
+<CardSpread front="/img/cards/primary/controller/primary-query-controller.png" reverse="/img/cards/primary/controller/primary-query-controller-reverse.png" alt="Query controller" />
 It has a **complexity of 2** in normal cases.
 
 Its **main intent** is to obtain information from the *Domain*.

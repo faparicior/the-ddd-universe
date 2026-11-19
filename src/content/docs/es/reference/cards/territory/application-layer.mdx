@@ -7,15 +7,14 @@ level: middle
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="El mapa del tablero con la posición de Application layer" />
+<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="El mapa del tablero con la posición de Application layer" title="Application layer" description="Aquí ya estamos en nuestro terreno. A partir de aquí, deberíamos ser agnósticos del framework y autosuficientes con el lenguaje y nuestros objetos." level="middle" tag="territory-cards" />
 
 ## Especificaciones
 
-![Application layer](/img/cards/territory/territory-application-layer.png)
-![Territory reverse](/img/cards/territory/territory-application-layer-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-application-layer.png" reverse="/img/cards/territory/territory-application-layer-reverse.png" alt="Application layer" />
 Al ser una *Territory card*, su **complejidad es 0**.
 
 Como **función principal**, es la zona de los orquestadores de flujo.

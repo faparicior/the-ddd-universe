@@ -471,3 +471,70 @@ nav#starlight__sidebar a {
 nav#starlight__sidebar a .sl-badge {
 	margin-left: auto;
 }
+
+/* ── Card page opener (CardHero): banner, title, lede, chips ───────────── */
+.dddu-card-hero {
+	margin: 0;
+}
+/* banner bleeds to the content-panel edges, like the original featured image */
+.dddu-card-hero .dddu-card-hero__banner {
+	margin: -1.5rem calc(-1 * var(--sl-content-pad-x, 1.5rem)) 1.4rem;
+}
+.dddu-card-hero .dddu-card-hero__banner img {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 520px;
+}
+.dddu-card-hero h1 {
+	margin: 0 0 0.75rem;
+	font-size: var(--sl-text-h1);
+	line-height: var(--sl-line-height-headings);
+	font-weight: 600;
+	color: var(--sl-color-white);
+}
+.dddu-card-hero__lede {
+	margin: 0 0 1.1rem;
+	font-size: 1.05rem;
+	line-height: 1.6;
+	color: var(--sl-color-gray-2);
+	max-width: 62ch;
+}
+.dddu-card-hero__chips {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	padding: 0;
+	margin: 0 0 0.5rem;
+}
+.dddu-card-hero__chips .chip {
+	font-family: var(--sl-font-mono);
+	font-size: 0.72rem;
+	line-height: 1;
+	padding: 0.35rem 0.6rem;
+	border-radius: 0.35rem;
+	color: #1c1c1c;
+}
+.chip--beginner { background: #bfe3bf; }
+.chip--middle   { background: #f6d743; }
+.chip--advanced { background: #f6a443; }
+.chip--tag {
+	background: var(--sl-color-gray-6, #333);
+	color: var(--sl-color-white);
+}
+
+/* ── Card spread: front + reverse as one object ─────────────────────────── */
+.dddu-card-spread {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1.25rem;
+	align-items: flex-start;
+	justify-content: flex-start;
+	margin: 1.25rem 0 1.5rem;
+}
+.dddu-card-spread img {
+	width: 300px;
+	max-width: 100%;
+	height: auto;
+}

@@ -1,0 +1,16 @@
+---
+/**
+ * Front + reverse of a card presented side by side, as one object.
+ */
+interface Props {
+	front: string;
+	reverse: string;
+	alt: string;
+}
+const { front, reverse, alt } = Astro.props;
+---
+
+<div class="dddu-card-spread">
+	<img src={front} alt={`${alt} — front`} width="300" loading="lazy" decoding="async" />
+	<img src={reverse} alt={`${alt} — reverse`} width="300" loading="lazy" decoding="async" />
+</div>

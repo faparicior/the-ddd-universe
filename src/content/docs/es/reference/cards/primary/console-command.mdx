@@ -9,14 +9,11 @@ level: middle
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-console-command-header.png" alt="El mapa del tablero con la posición de Console command" />
+<CardHero src="/img/cards/primary/controller/primary-console-command-header.png" alt="El mapa del tablero con la posición de Console command" title="Console command" description="Punto de entrada para el Privileged user: reparaciones, sincronizaciones y acciones agendadas por un scheduler." level="middle" tag="primary-cards" />
 
 El *Console command* es una carta algo especial. Agrupa todas esas cosas que se lanzan manualmente como *Privileged user* o desde un scheduler: arreglar información, sincronizar con otros sistemas, disparar una acción en una fecha definida.
 
 ## Especificaciones
-
-![Console command](/img/cards/primary/controller/primary-console-command.png)
-![Primary reverse](/img/cards/primary/controller/primary-console-command-reverse.png)
 
 Tiene una **complejidad de 2**, o inclusive algo más alta que un elemento de *User interface* normal: los comandos de consola suelen necesitar algo más de cariño en esa capa (parámetros, reintentos, salidas legibles por humanos).
 

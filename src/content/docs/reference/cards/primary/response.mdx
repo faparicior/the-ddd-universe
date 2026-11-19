@@ -9,14 +9,11 @@ level: middle
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/response/primary-response-header.png" alt="The board map highlighting where Response lives" />
+<CardHero src="/img/cards/primary/response/primary-response-header.png" alt="The board map highlighting where Response lives" title="Response" description="The Domain is one thing, and what the User needs to see is not always the same." level="middle" tag="primary-cards" />
 
 If everything went well, our *Application layer* gives us an answer to our request. The *Controller* then takes care of showing that information to the *User* in whatever format they need.
 
 ## Specifications
-
-![Response](/img/cards/primary/response/primary-response.png)
-![Primary reverse](/img/cards/primary/response/primary-response-reverse.png)
 
 It should not be very complex. It should only interpret information from the *Domain* into something the *User* needs. A **complexity** of 1 should be enough.
 

@@ -7,15 +7,14 @@ level: advanced
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/ability/command-query-bus/ability-command-query-bus-header.png" alt="The board map highlighting where Command / Query bus lives" />
+<CardHero src="/img/cards/ability/command-query-bus/ability-command-query-bus-header.png" alt="The board map highlighting where Command / Query bus lives" title="Command / Query bus" description="I am the user's messenger: I deliver every Command and Query to its exclusive use case, with middlewares if needed." level="advanced" tag="ability-cards" />
 
 ## Specifications
 
-![Command / Query bus](/img/cards/ability/command-query-bus/ability-command-query-bus.png)
-![Ability reverse](/img/cards/ability/command-query-bus/ability-command-query-bus-reverse.png)
-
+<CardSpread front="/img/cards/ability/command-query-bus/ability-command-query-bus.png" reverse="/img/cards/ability/command-query-bus/ability-command-query-bus-reverse.png" alt="Command / Query bus" />
 *I am the user's messenger.* The *Command controller* built the *Command*; the *Query controller* built its *Query*. This *Port* is what delivers them to their exclusive *use case* — and nothing else may hold it.
 
 As an ability it is an **interface with complexity 0**; the *C/Q Bus Adapter* (a Symfony Messenger, a custom bus, a queue with a worker) decides how the message travels.

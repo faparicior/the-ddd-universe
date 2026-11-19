@@ -6,17 +6,16 @@ cards:
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/transversal/territory/transversal-territory-bounded-context-header.png" alt="El mapa del tablero con la posición de Bounded context" />
+<CardHero src="/img/cards/transversal/territory/transversal-territory-bounded-context-header.png" alt="El mapa del tablero con la posición de Bounded context" title="Bounded context" description="La carta 'Bounded context' engloba todos los conceptos del resto de la baraja." tag="transversal-cards" />
 
 Es importante tenerla si decidimos usar las cartas para estimar el alcance de una *feature* y decidimos que pertenece a otro *Bounded context* o necesitamos colaborar con él.
 
 ## Especificaciones
 
-![Bounded context](/img/cards/transversal/territory/transversal-territory-bounded-context.png)
-![Bounded context reverse](/img/cards/transversal/territory/transversal-territory-bounded-context-reverse.png)
-
+<CardSpread front="/img/cards/transversal/territory/transversal-territory-bounded-context.png" reverse="/img/cards/transversal/territory/transversal-territory-bounded-context-reverse.png" alt="Bounded context" />
 Como **principal** concepto, podemos decir que representa una unidad indivisible de negocio. Lo difícil de un *Bounded context* a veces es descubrir qué es indivisible y qué no lo es. Para descubrirlo debemos recurrir a actividades como el *Event storming*.
 
 Para ayudarnos a decidirlo, podemos recurrir a sus **características** más concretas, que en este caso sería pensar en una unidad que pueda ser independiente del resto y autosuficiente. Su manera de comunicarse con los otros *Bounded context* es a través de eventos de dominio. Cuando algo importante sucede en el *Domain*, un *Domain event* se genera y sale al exterior. Ese *Domain event* puede ser de interés para nuestro *Bounded context*, y a su vez, nuestros *Domain events* pueden interesar a otros *Bounded context*.

@@ -9,12 +9,9 @@ level: middle
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="The board map highlighting where HTTP message lives" />
+<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="The board map highlighting where HTTP message lives" title="HTTP message" description="I am the user's message: Headers and Body. Before any protocol touches it, it is already a message with intent." level="middle" tag="primary-cards" />
 
 ## Specifications
-
-![HTTP message](/img/cards/primary/http-message/primary-http-message.png)
-![Primary reverse](/img/cards/primary/http-message/primary-http-message-reverse.png)
 
 It is the purest shape of the request: a message with **Headers** (metadata, authentication, content hints) and a **Body** (the payload). The *User* or the *External system* emits it; the protocols ([HTTP/1.1](/reference/cards/primary/http1/) and [HTTP/2](/reference/cards/primary/http2/)) only decide how it travels.
 

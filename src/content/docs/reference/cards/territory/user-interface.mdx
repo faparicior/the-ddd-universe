@@ -7,17 +7,16 @@ level: middle
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="The board map highlighting where User interface lives" />
+<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="The board map highlighting where User interface lives" title="User interface" description="This one is already a card you can articulate as a folder in your development. It hosts every entry point to interact with the domain." level="middle" tag="territory-cards" />
 
 Notice the dashed line demarcates another, smaller zone inside the *User interface* area. It would sit at the same level as *Application layer*, *Domain layer*, and *Infrastructure layer* inside our [*Module*](/reference/cards/transversal/module/) folder (a special card we saw before).
 
 ## Specifications
 
-![User interface](/img/cards/territory/territory-user-interface.png)
-![Territory reverse](/img/cards/territory/territory-user-interface-reverse.png)
-
+<CardSpread front="/img/cards/territory/territory-user-interface.png" reverse="/img/cards/territory/territory-user-interface-reverse.png" alt="User interface" />
 It is a *Territory card*. It belongs to *Primary adapters*, so it has a **complexity of 0**.
 
 Ideally, the UI layer should be independent of technologies and frameworks, allowing flexibility and easier adaptation to change.
