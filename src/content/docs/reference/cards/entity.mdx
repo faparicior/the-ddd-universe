@@ -1,0 +1,187 @@
+---
+title: "Entity"
+description: "The 'Entity' is the center of the business: a piece with its own identity, lifecycle, and events."
+cards:
+  - primary/entity
+level: beginner
+---
+
+import PromptBox from '../../../../components/PromptBox.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Specifications
+
+![Entity](/img/cards/primary/entity/primary-entity.png)
+![Primary reverse](/img/cards/primary/entity/primary-entity-reverse.png)
+
+**"I represent the center of the business"** — if the *Domain* were a kingdom,
+*Entities* would be its protagonists: they are born, change state, remember what
+happened to them, and die. What makes them unmistakable is that **their identity
+persists even when every bit of their data changes**.
+
+We give it a **complexity of 2**: each *Entity* usually delegates detail to the
+*Value objects* it contains, and its main job is orchestrating its own coherence.
+
+Its **characteristics**, exactly as printed on the back of the card:
+
+- I am responsible for myself.
+- I have an identifier that makes me unique.
+- I honor the concept of "using composition before inheritance".
+- I contain other *Value objects*.
+- When something changes in me, an event is produced.
+
+It is **related to** the *Command use cases* and *Query use cases* that request
+it, the *Domain services* that use it, and the *Aggregate root*, *Value objects*,
+and *Domain events* it contains.
+
+## What value does implementing an *Entity* bring?
+
+- The identifier gives you a stable language for talking about the business: "order 42", not "that object with amount 19.99".
+- Being responsible for itself, the rules that span its *Value objects* live inside the *Entity*, not scattered across services.
+- Recording changes as *Domain events* is the raw material of integration: auditing, notifications, projections… it all starts there.
+- Composition over inheritance keeps the model flat and avoids hierarchies that break as they grow.
+
+## How is this card expressed in the real world?
+
+As the icon in the top-left corner indicates, it corresponds to a class.
+
+Unlike the *Value object*, here **equality is decided by the identifier**, not by
+the fields: two *Orders* with the same `id` are the same order even if everything
+else differs. And every operation that alters state records a *Domain event*
+inside the *Entity* itself.
+
+<Tabs>
+
+<TabItem label="php 8.3">
+
+```php
+final class Order
+{
+    /** @var DomainEvent[] */
+    private array $events = [];
+
+    public function __construct(
+        private readonly OrderId $id,
+        private OrderStatus $status,
+        private Money $total,
+    ) {
+    }
+
+    public function id(): OrderId
+    {
+        return $this->id;
+    }
+
+    public function confirm(): void
+    {
+        if (!$this->status->isPending()) {
+            throw OrderException::notPending($this->id);
+        }
+
+        $this->status = OrderStatus::confirmed();
+        $this->events[] = OrderConfirmed::withId($this->id);
+    }
+
+    public function equals(Order $other): bool
+    {
+        return $this->id->equals($other->id());
+    }
+
+    /** @return DomainEvent[] */
+    public function pullEvents(): array
+    {
+        $events = $this->events;
+        $this->events = [];
+
+        return $events;
+    }
+}
+```
+
+</TabItem>
+
+<TabItem label="kotlin">
+
+```kotlin
+class Order(
+    val id: OrderId,
+    private var status: OrderStatus,
+    private var total: Money,
+) {
+    private val events = mutableListOf<DomainEvent>()
+
+    fun confirm() {
+        require(status.isPending()) { "Order $id is not pending" }
+
+        status = OrderStatus.CONFIRMED
+        events += OrderConfirmed(id)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Order) return false
+        return id == other.id
+    }
+
+    override fun hashCode(): Int = id.hashCode()
+
+    fun pullEvents(): List<DomainEvent> {
+        val pulled = events.toList()
+        events.clear()
+        return pulled
+    }
+}
+```
+
+</TabItem>
+
+<TabItem label="typescript">
+
+```typescript
+class Order {
+  private events: DomainEvent[] = [];
+
+  constructor(
+    private readonly id: OrderId,
+    private status: OrderStatus,
+    private total: Money,
+  ) {}
+
+  confirm(): void {
+    if (!this.status.isPending()) {
+      throw new OrderException(`Order ${this.id.value} is not pending`);
+    }
+
+    this.status = OrderStatus.confirmed();
+    this.events.push(OrderConfirmed.withId(this.id));
+  }
+
+  equals(other: Order): boolean {
+    return this.id.equals(other.idValue());
+  }
+
+  pullEvents(): DomainEvent[] {
+    const events = this.events;
+    this.events = [];
+    return events;
+  }
+}
+```
+
+</TabItem>
+
+</Tabs>
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Detect entities"
+  prompt={`Here is a class: [CLASS]. Decide whether it is an Entity: own identity, equality by identifier, lifecycle, and events recorded on change. Propose the identifier format, the operations that should emit a Domain event, and which fields should be extracted into Value objects (card: primary/entity).`}
+/>
+
+## Go deeper
+
+[Implementing Domain-Driven Design: Chapter 5 — Entities (Objects with Identity)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+
+[Domain-Driven Design: Chapter 5 — A Model Expressed in Software — Entities](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)

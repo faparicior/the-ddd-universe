@@ -1,0 +1,30 @@
+id: primary/value-object
+category: primary
+level: beginner
+complexity: 2
+intent: "Contain a small unit of information whose correctness is guaranteed by its own rules."
+mission: "Soy la pieza más pequeña del Domain."
+rules:
+  - A Value Object has no identifier; two instances with equal values are indistinguishable.
+  - All fields are validated at construction; an invalid Value Object cannot exist.
+  - It is immutable: any change returns a new instance instead of mutating state.
+  - Equality is by value: equals() compares all constituent values.
+  - It contains one or more primitives, possibly wrapped around other Value Objects.
+  - It wraps external validation dependencies (e.g. a NIF library) behind its own interface.
+  - Prefer a class without inheritance; if inherited, equality must reject foreign subclasses.
+misuse:
+  - Mutable setters or in-place operations (create side effects through references).
+  - Operations accepting primitives where the same type should be required (add(string) on Money).
+  - Skipping validation of every constituent (amount validated, currency forgotten).
+  - Modeling it with an identifier — that is an Entity.
+tests:
+  - Constructing with invalid data throws before the instance exists.
+  - Any mutation returns a new instance and leaves the original untouched.
+  - equals() is true for equal values and false for any differing field.
+  - No public setters or mutable collections are exposed.
+promptTemplate: "Take these raw fields from [MODEL]: [fields]. Propose Value Objects with invariants enforced in the constructor, equality by value, and immutability (card: primary/value-object). Flag every primitive still doing naked work."
+related:
+  - primary/aggregate-root
+  - primary/aggregate
+  - primary/entity
+source: https://theddduniverse.com/game-cards/cards/primary/value-object/

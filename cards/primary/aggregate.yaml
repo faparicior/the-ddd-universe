@@ -1,0 +1,26 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: primary/aggregate
+category: primary
+level: middle
+complexity: 3
+intent: "Group related objects into a single unit that guarantees consistency behind a boundary."
+mission: "Agrupo una unidad de información relevante bajo mi límite de consistencia."
+rules:
+  - An Aggregate is a set of related objects treated as a single unit.
+  - Changes to an Aggregate go through its Aggregate root, never directly.
+  - The Aggregate defines a transactional consistency boundary.
+  - It enforces business rules and invariants for the objects it groups.
+  - Queries may read an Aggregate without loading the whole Aggregate root.
+misuse:
+  - Mutating inner objects from outside the Aggregate root.
+  - Giant Aggregates spanning unrelated invariants (one aggregate per invariant cluster).
+  - Persisting multiple Aggregate instances in one transaction without a strong reason.
+tests:
+  - Every state change on inner objects is reachable only via the root.
+  - An invariant violation inside the Aggregate rolls back the whole unit.
+  - Query paths do not force loading the full Aggregate root.
+promptTemplate: "Here is a domain model: [MODEL]. Group its entities and value objects into candidate Aggregates that guarantee consistency behind a single Aggregate root. For each boundary, name the invariant it protects and flag any object that is referenced directly from outside its Aggregate (card: primary/aggregate)."
+related:
+  - primary/aggregate-root
+  - primary/value-object
+source: https://theddduniverse.com/game-cards/cards/primary/aggregate/

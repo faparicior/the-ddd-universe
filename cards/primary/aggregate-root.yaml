@@ -1,0 +1,31 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: primary/aggregate-root
+category: primary
+level: middle
+complexity: 3
+intent: "Be the single access point and consistency guardian of a group of related objects."
+mission: "Englobo los elementos fundamentales del negocio."
+rules:
+  - The Aggregate root is the only element referenceable from outside the Aggregate.
+  - All changes to contained Aggregates and Value Objects pass through the root.
+  - It has an identifier that makes it unique in the Domain.
+  - It is preferably created using composition.
+  - It records every change as Domain events since creation or recovery from Persistence.
+  - State changes apply atomically: all of them or none, within a single transaction.
+misuse:
+  - Exposing inner Aggregates or Value Objects for direct external mutation.
+  - Letting the root become more complex than what it contains (beyond event management).
+  - Publishing Domain events from somewhere other than the root's recorded list.
+  - Building the root with inheritance instead of composition.
+tests:
+  - No external reference to inner objects exists (only root references).
+  - pullEvents returns all changes since creation/recovery and resets the list.
+  - A failed invariant inside the Aggregate leaves no partial state.
+  - Root equality/identity is by its identifier.
+promptTemplate: "Given this business flow: [FLOW]. Design the Aggregate root: its identifier, the Aggregates and Value objects it owns, the invariants it guards, and the Domain events it records on change. Reject any access path that reaches inner objects without going through the root (card: primary/aggregate-root)."
+related:
+  - primary/aggregate
+  - primary/entity
+  - primary/value-object
+  - flow/domain-event
+source: https://theddduniverse.com/game-cards/cards/primary/aggregate-root/

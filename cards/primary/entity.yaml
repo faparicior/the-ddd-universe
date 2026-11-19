@@ -1,0 +1,29 @@
+id: primary/entity
+category: primary
+level: beginner
+complexity: 2
+intent: "Represent a piece of the business with its own identity, lifecycle, and memory of change."
+mission: "Represento el centro del negocio."
+rules:
+  - An Entity is responsible for its own coherence.
+  - It has an identifier that makes it unique in the Domain.
+  - It honors the concept of using composition before inheritance.
+  - It contains other Value Objects.
+  - When something changes in it, an event is produced (Domain event recorded in the Entity).
+  - Equality is by identifier, not by attribute values.
+misuse:
+  - Comparing entities by all fields instead of by identity.
+  - Storing business rules in external services instead of inside the Entity.
+  - Exposing mutable internals that bypass the Entity's own rules.
+  - Deep inheritance hierarchies instead of composition.
+tests:
+  - Two instances with the same identifier are equal despite differing state.
+  - Each state-changing operation records a Domain event that can be pulled once.
+  - Invariants spanning constituent Value Objects are enforced inside the Entity.
+  - Identifier type is a Value Object, not a bare primitive.
+promptTemplate: "Here is a class: [CLASS]. Decide whether it is an Entity: own identity, equality by identifier, lifecycle, and events recorded on change. Propose the identifier format, the operations that should emit a Domain event, and which fields should be extracted into Value objects (card: primary/entity)."
+related:
+  - primary/value-object
+  - primary/aggregate-root
+  - flow/domain-event
+source: /img/cards/primary/entity/primary-entity.png (card is canonical; entity.md page was never published)
