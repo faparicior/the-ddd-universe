@@ -1,0 +1,24 @@
+---
+/**
+ * CategoryHero — category index opener: full-bleed territory banner with the
+ * group title rendered as a caption beneath. Mirrors the card-page CardHero
+ * (reuses .dddu-card-hero styling) so the whole deck shares one visual
+ * language: image first, title as caption, then the lede.
+ *
+ * The intro paragraph that follows in the page body is recolored to the
+ * subtitle look via `.dddu-cat-caption + p` (see src/styles/theme.css).
+ */
+interface Props {
+	src: string;
+	alt: string;
+	title: string;
+}
+const { src, alt, title } = Astro.props;
+---
+
+<header class="dddu-card-hero dddu-cat-caption">
+	<figure class="dddu-card-hero__banner">
+		<img src={src} alt={alt} width="997" height="670" loading="eager" decoding="async" />
+	</figure>
+	<h1 id="_top">{title}</h1>
+</header>

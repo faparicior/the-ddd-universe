@@ -549,6 +549,15 @@ nav#starlight__sidebar a .sl-badge {
 	color: var(--sl-color-gray-2);
 	max-width: 62ch;
 }
+/* Category index (CategoryHero): the intro paragraph that follows the
+   banner + caption title reads as a subtitle lede, matching card pages. */
+header.dddu-cat-caption + p {
+	margin: 0 0 1.1rem;
+	font-size: 1.05rem;
+	line-height: 1.6;
+	color: var(--sl-color-gray-2);
+	max-width: 62ch;
+}
 .dddu-card-hero__chips {
 	list-style: none;
 	display: flex;
