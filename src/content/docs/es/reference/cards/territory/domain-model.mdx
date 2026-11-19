@@ -1,0 +1,32 @@
+---
+title: "Domain model"
+description: "Domain model es una Territory card que existe dentro de Domain layer. Acoge los objetos que representan la realidad del negocio."
+cards:
+  - territory/domain-model
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Domain model](/img/cards/territory/territory-domain-model.png)
+![Territory reverse](/img/cards/territory/territory-domain-model-reverse.png)
+
+Al ser una *Territory card*, tiene una **complejidad de 0**.
+
+Como **función principal**, acoge los objetos que representan la realidad del negocio.
+
+Como **características** más comunes que se le atribuyen: promover el lenguaje ubicuo, ya que contiene los elementos primordiales de información del dominio como *Aggregate roots*, *Value objects* y *Domain events*.
+
+Se **relaciona** con *Domain layer*, ya que es un territorio del mismo.
+
+Como **observaciones**: a veces el concepto de modelo no se ve reflejado en la estructura de carpetas que vayamos a construir. Pero hay que tener en mente que existe.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Mapa del modelo de dominio"
+  prompt={`A partir de este código: [CÓDIGO]. Enumera los Aggregate roots, Value objects y Domain events presentes, y señala las piezas de negocio que no tienen hogar en el modelo (carta: territory/domain-model).`}
+/>

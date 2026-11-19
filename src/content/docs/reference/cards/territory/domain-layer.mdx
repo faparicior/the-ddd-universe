@@ -1,0 +1,32 @@
+---
+title: "Domain layer"
+description: "The domain layer is where the most nuclear part of your application should live. It is where Aggregates and the business rules of the game take shape."
+cards:
+  - territory/domain-layer
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Domain layer](/img/cards/territory/territory-domain-layer.png)
+![Territory reverse](/img/cards/territory/territory-domain-layer-reverse.png)
+
+Being a *Territory card*, its **complexity is 0**.
+
+Its **mission** is to represent and contain the business.
+
+The domain layer is designed to incorporate the ubiquitous language — a vocabulary shared between the technical team and the domain experts — through the components it hosts, such as *Value objects*, *Aggregates*, and domain services.
+
+Separating the domain layer from other layers, like application and infrastructure, is a key principle in DDD. This separation allows a more modular and maintainable system, where changes to business logic can be made without affecting other parts of the application. The domain layer is typically technology-independent and focuses solely on expressing the business domain in code.
+
+It **relates to** *Application layer* and *Domain model*.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Audit domain leakage"
+  prompt={`Analyze this code: [CODE]. List the business rules living outside the domain layer (controllers, application services, utilities) and propose the move of each one to its correct layer (card: territory/domain-layer).`}
+/>

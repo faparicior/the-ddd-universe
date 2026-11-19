@@ -1,0 +1,22 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: territory/domain-model
+category: territory
+level: middle
+complexity: 0
+intent: "Host the objects that represent the reality of the business, inside the Domain layer."
+mission: "Acojo los objetos que representan la realidad del negocio."
+rules:
+  - The domain model contains Aggregate roots, Value objects, and Domain events.
+  - It promotes the ubiquitous language: the model is the shared vocabulary.
+  - The concept exists even when no folder explicitly reflects it.
+misuse:
+  - Anemic model: rules living outside the objects they belong to.
+  - Treating the model as a mere data structure (getters/setters only).
+tests:
+  - Every business concept has a named home in the model.
+  - Model terms match the ubiquitous-language glossary.
+promptTemplate: "From this code: [CODE]. Enumerate the Aggregate roots, Value objects, and Domain events present, and point out the business pieces that have no home in the model (card: territory/domain-model)."
+related:
+  - territory/domain-layer
+  - primary/aggregate-root
+source: https://theddduniverse.com/game-cards/cards/territory/domain-model/

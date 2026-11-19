@@ -1,0 +1,41 @@
+---
+title: "Primary adapters"
+description: "El Primary adapter es una capa conceptual. La idea es segmentar lo que se le pide al Domain de lo que el Domain se sirve para cumplir su función."
+cards:
+  - territory/primary-adapters
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Primary adapters](/img/cards/territory/territory-primary-adapters.png)
+![Territory primary adapters reverse](/img/cards/territory/territory-primary-adapters-reverse.png)
+
+Fíjate que tiene una **complejidad de 0**. Las *Territory card* no tienen código, con lo que su complejidad es nula.
+
+Su **misión principal** es algo compleja de explicar, ya que es un concepto poco utilizado al estar muy alejado de lo que estamos acostumbrados a desarrollar, pero es importante saber que existe y poder diferenciarlo.
+
+En el contexto de "Clean Architecture", el término "Primary adapters" está relacionado con las capas primarias u exteriores. En este territorio se ubica toda la cadena de "Ports and Adapters" que se suceden hasta llegar al "Controller", que es donde estamos acostumbrados a empezar a desarrollar.
+
+Por poner un ejemplo, en el caso de un usuario peticionando algo a través de un navegador web, la cadena sería algo similar a esto:
+
+![Primary adapters explanation](/img/cards/territory/territory-primary-adapters-explanation.png)
+
+A excepción del user, cada elemento descrito es un puerto cuya especificación es cubierta por un adaptador.
+
+- "Http message" necesita tener Headers y Body
+- "HTTP1" es la definición de un protocolo de comunicación y unos métodos como PUT, PATCH, GET...
+- "REST" es una convención preestablecida de nomenclatura de URLs
+- El Webserver y el Framework aceptan el protocolo HTTP1, interpretan el HTTP Message y usan la URL con el método para buscar un controller al que pasarle la petición
+
+Toda esa cadena de acontecimientos la damos por sentada, pero es necesario saber que ocurre y que se ha de ubicar en algún lugar. Ese es el territorio de "Primary adapters", la capa más alejada del dominio de la "Clean architecture".
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Traza el camino de la petición"
+  prompt={`Para este endpoint: [CÓDIGO]. Enumera la cadena completa de puertos y adaptadores desde el navegador hasta el controller (mensajes, protocolo, convención, webserver, framework) e indica para cada eslabón qué puerto lo define y qué adaptador lo implementa (carta: territory/primary-adapters).`}
+/>

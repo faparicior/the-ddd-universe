@@ -1,0 +1,42 @@
+---
+title: "Application services"
+description: "Los Application services son las tareas repetitivas del caso de uso en la Application layer sin lógica de dominio. El caso de uso ya tiene bastante con orquestar el flujo."
+cards:
+  - support/application-services
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Application services](/img/cards/support/application-services/support-application-services.png)
+![Support reverse](/img/cards/support/support-reverse.png)
+
+Un *Application service* no debe ser tan complejo como el *Use case*. Cumple tareas muy concretas, con lo que le damos una **complejidad de 3**.
+
+Su **función principal**: liberar al *Use case* de las tareas repetitivas y hacerlas reutilizables para el resto. Así dejamos los *Use case* lo más delgados posible y dedicados a su función de orquestar. Todo lo que sea reutilizable y no contenga reglas de negocio va a un *Application service*.
+
+Esto suele reducirlo a notificaciones orientadas al exterior que tengan cierta complejidad, como envíos de mails o notificaciones a APIs de terceros. Si no se usara este tipo de servicios en la *Application layer*, su complejidad se vería empujada a la *Infrastructure layer*.
+
+Como **característica** más destacable: suele ir a *Infrastructure layer* para conseguir sus objetivos.
+
+Se **relaciona** de forma natural con *Command use case* y *Query use case*, *Persistence*, *Search* o *Notifications*. Estas son cartas que veremos más adelante: las llamadas *Ability cards*.
+
+Como **observación**: para los fans de usar dobles de test en lugar de mocks, los *Services* que usa el *Use case*, al no estar en una capa diferente, se inyectan sin una interfaz. Eso deja la opción de hacer los dobles de test justo en los puntos donde el *Application service* quiere utilizar la *Infrastructure layer* a la hora de testear el caso de uso.
+
+## ¿Qué valor me aporta implementar un *Application service*?
+
+- Libera al caso de uso de los pequeños detalles que se suelen gestionar cuando tratamos con las capas de infraestructura. Así, cuando haya otro caso de uso que lo necesite, esos pequeños detalles estarán ya resueltos y concentrados.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indican los iconos de arriba a la izquierda, corresponde a una clase que contendrá la funcionalidad; como estructura organizativa, es interesante dejar dichas clases dentro de una carpeta.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Candidatos a Application service"
+  prompt={`Aquí tienes un caso de uso: [CASO DE USO]. Identifica las tareas repetitivas sin lógica de negocio (mails, notificaciones, llamadas a APIs externas) que deberían extraerse a un Application service reutilizable, y justifica por qué no deben subir a Infrastructure layer (carta: support/application-services).`}
+/>

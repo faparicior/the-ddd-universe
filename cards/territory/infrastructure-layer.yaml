@@ -1,0 +1,22 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: territory/infrastructure-layer
+category: territory
+level: middle
+complexity: 0
+intent: "Host all infrastructure adapters of the Bounded context, backing the domain without touching it."
+mission: "Por mi zona se accede al exterior."
+rules:
+  - Hosts components for data storage, external communication, and technical integrations.
+  - It never contains domain logic; it provides a solid foundation for the rest.
+  - It is reached through ports owned by inner layers.
+misuse:
+  - Domain code reaching directly into databases, HTTP, or filesystem.
+  - Business rules pushed into infrastructure because a service was skipped.
+tests:
+  - The domain layer has zero third-party imports.
+  - Every infrastructure concern sits behind a port.
+promptTemplate: "Review this domain-layer code: [CODE]. Flag any direct access to databases, HTTP, filesystem, or third-party libraries, and propose the port and adapter that should replace each one (card: territory/infrastructure-layer)."
+related:
+  - territory/secondary-adapters
+  - territory/domain-layer
+source: https://theddduniverse.com/game-cards/cards/territory/infrastructure-layer/

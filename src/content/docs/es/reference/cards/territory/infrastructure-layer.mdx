@@ -1,0 +1,32 @@
+---
+title: "Infrastructure layer"
+description: "Infrastructure layer es otra Territory card que existe dentro de Secondary adapters. Alberga todos los adaptadores de infraestructura del Bounded context."
+cards:
+  - territory/infrastructure-layer
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Infrastructure layer](/img/cards/territory/territory-infrastructure-layer.png)
+![Territory reverse](/img/cards/territory/territory-infrastructure-layer-reverse.png)
+
+Al ser una *Territory card*, tiene una **complejidad de 0**.
+
+Su **función principal** es albergar todos los adaptadores de infraestructura que tenga el *Bounded context*.
+
+La capa de infraestructura es una de las capas que desempeña un papel crucial al respaldar y habilitar la capa del dominio.
+
+Como **características** a destacar: generalmente incluye componentes y servicios responsables de manejar aspectos técnicos como el almacenamiento de datos, la comunicación con sistemas externos y otras integraciones técnicas. Esta capa no se preocupa por la lógica de dominio, sino que se enfoca en proporcionar una base sólida y confiable para que la aplicación funcione.
+
+Se **relaciona** con *Domain layer* y *Application layer*, que es donde se suelen usar.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Vigila las dependencias"
+  prompt={`Revisa este código de capa de dominio: [CÓDIGO]. Señala cualquier acceso directo a base de datos, HTTP, filesystem o librerías de terceros, y propón el puerto y adaptador que debería sustituirlo (carta: territory/infrastructure-layer).`}
+/>

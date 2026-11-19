@@ -1,0 +1,32 @@
+---
+title: "Infrastructure layer"
+description: "Infrastructure layer is another Territory card living inside Secondary adapters. It hosts every infrastructure adapter of the Bounded context."
+cards:
+  - territory/infrastructure-layer
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Infrastructure layer](/img/cards/territory/territory-infrastructure-layer.png)
+![Territory reverse](/img/cards/territory/territory-infrastructure-layer-reverse.png)
+
+Being a *Territory card*, its **complexity is 0**.
+
+Its **main function** is to host all the infrastructure adapters the *Bounded context* has.
+
+The infrastructure layer plays a crucial role in backing and enabling the domain layer.
+
+Its standout **characteristics**: it generally includes components and services responsible for technical concerns such as data storage, communication with external systems, and other technical integrations. This layer does not care about domain logic; it focuses on providing a solid, reliable foundation for the application to run.
+
+It **relates to** *Domain layer* and *Application layer*, where it is usually used.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Watch the dependencies"
+  prompt={`Review this domain-layer code: [CODE]. Flag any direct access to databases, HTTP, filesystem, or third-party libraries, and propose the port and adapter that should replace each one (card: territory/infrastructure-layer).`}
+/>

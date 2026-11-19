@@ -93,6 +93,16 @@ export default defineConfig({
 									translations: { es: 'Transversales' },
 									items: [{ autogenerate: { directory: 'reference/cards/transversal' } }],
 								},
+								{
+									label: 'Territory',
+									translations: { es: 'Territorio' },
+									items: [{ autogenerate: { directory: 'reference/cards/territory' } }],
+								},
+								{
+									label: 'Support',
+									translations: { es: 'Soporte' },
+									items: [{ autogenerate: { directory: 'reference/cards/support' } }],
+								},
 							],
 						},
 					],

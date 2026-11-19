@@ -1,0 +1,48 @@
+---
+title: Territory cards
+description: The plot of land every component of your system gets — the layers and adapter zones of the board.
+sidebar:
+  order: 4
+---
+
+import CardGallery from '../../../../../components/CardGallery.astro';
+
+Territory cards are the **board itself**: each is a plot of land where a kind of component must live. They carry no code (complexity 0) and no behavior — they carry *placement*. Where a class sits tells you what it is.
+
+<CardGallery hero="/img/cards/territory/territory-reverse-header.png" heroAlt="The DDD universe map — territory" />
+
+## The entry side
+
+Requests come in through here. *User interface* hosts the entry points; *Primary adapters* is everything before them.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/territory/territory-user-interface.png', href: '/reference/cards/territory/user-interface/', alt: 'User interface card' },
+    { src: '/img/cards/territory/territory-primary-adapters.png', href: '/reference/cards/territory/primary-adapters/', alt: 'Primary adapters card' },
+  ]}
+/>
+
+## The core
+
+The plot where the business lives, and the model inside it.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/territory/territory-domain-layer.png', href: '/reference/cards/territory/domain-layer/', alt: 'Domain layer card' },
+    { src: '/img/cards/territory/territory-domain-model.png', href: '/reference/cards/territory/domain-model/', alt: 'Domain model card' },
+  ]}
+/>
+
+## The serving side
+
+The thin orchestrating zone, and everything that serves the domain from the outside.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/territory/territory-application-layer.png', href: '/reference/cards/territory/application-layer/', alt: 'Application layer card' },
+    { src: '/img/cards/territory/territory-secondary-adapters.png', href: '/reference/cards/territory/secondary-adapters/', alt: 'Secondary adapters card' },
+    { src: '/img/cards/territory/territory-infrastructure-layer.png', href: '/reference/cards/territory/infrastructure-layer/', alt: 'Infrastructure layer card' },
+  ]}
+/>
+
+These cards are played onto the board following its template. Together they form the hexagonal shape the whole deck leans on.

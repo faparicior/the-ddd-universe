@@ -1,0 +1,22 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: territory/secondary-adapters
+category: territory
+level: middle
+complexity: 0
+intent: "Name everything that serves the domain outward — beyond even the repository we stop thinking about."
+mission: "Tengo la llave a la infraestructura."
+rules:
+  - Hosts the outer chain of ports and adapters that serve the domain (repositories, ORM, drivers, external clients).
+  - Beyond our infrastructure object (e.g., a repository) there is always more: the broader concept covers it all.
+  - Its purpose is to serve the domain, never to contain domain logic.
+misuse:
+  - Stopping the analysis at the repository and ignoring what it hides.
+  - Domain logic seeping into technical adapters.
+tests:
+  - Every technology behind the domain's ports is identifiable as adapter.
+  - Swapping the technology touches only this territory.
+promptTemplate: "Given this domain repository: [REPOSITORY]. Enumerate what hides behind it (ORM, database driver, HTTP clients, queues) and propose the port that should cover that whole chain and where its adapter should live (card: territory/secondary-adapters)."
+related:
+  - territory/infrastructure-layer
+  - territory/primary-adapters
+source: https://theddduniverse.com/game-cards/cards/territory/secondary-adapters/

@@ -1,0 +1,32 @@
+---
+title: "Domain layer"
+description: "La capa de dominio es donde debe residir la parte más nuclear de nuestra aplicación. Es donde se conforman los Aggregates y las reglas del juego de nuestro negocio."
+cards:
+  - territory/domain-layer
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Domain layer](/img/cards/territory/territory-domain-layer.png)
+![Territory reverse](/img/cards/territory/territory-domain-layer-reverse.png)
+
+Al ser una *Territory card*, tiene una **complejidad de 0**.
+
+Su **misión** es representar y contener el negocio.
+
+La capa de dominio está diseñada para incorporar el lenguaje ubicuo —un vocabulario compartido entre el equipo técnico y los expertos en el dominio— a través de los componentes que alberga, como *Value objects*, *Aggregates* y servicios de dominio.
+
+La separación de la capa de dominio de otras capas, como la capa de aplicación e infraestructura, es un principio clave en DDD. Esta separación permite un sistema más modular y mantenible, donde los cambios en la lógica comercial se pueden realizar sin afectar a otras partes de la aplicación. La capa de dominio es típicamente independiente de la tecnología y se centra únicamente en expresar el dominio empresarial en código.
+
+Se **relaciona** con *Application layer* y *Domain model*.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Audita filtraciones al dominio"
+  prompt={`Analiza este código: [CÓDIGO]. Lista las reglas de negocio que viven fuera de la capa de dominio (controladores, servicios de aplicación, utilidades) y propón el movimiento de cada una a su capa correcta (carta: territory/domain-layer).`}
+/>

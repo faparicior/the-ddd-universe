@@ -1,0 +1,32 @@
+---
+title: "User interface"
+description: "This one is already a card you can articulate as a folder in your development. It hosts every entry point to interact with the domain."
+cards:
+  - territory/user-interface
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+Notice the dashed line demarcates another, smaller zone inside the *User interface* area. It would sit at the same level as *Application layer*, *Domain layer*, and *Infrastructure layer* inside our [*Module*](/reference/cards/transversal/module/) folder (a special card we saw before).
+
+## Specifications
+
+![User interface](/img/cards/territory/territory-user-interface.png)
+![Territory reverse](/img/cards/territory/territory-user-interface-reverse.png)
+
+It is a *Territory card*. It belongs to *Primary adapters*, so it has a **complexity of 0**.
+
+Ideally, the UI layer should be independent of technologies and frameworks, allowing flexibility and easier adaptation to change.
+
+DDD encourages a clear separation of responsibilities between the UI layer and the domain model. UI-layer elements are responsible for handling user interactions and presenting information in an understandable way, while the domain model focuses on capturing the essential business logic and rules.
+
+In summary, its **main purpose** is to host all the entry points used to interact with our domain, which in this case are *Controllers* and *Console commands*.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Entry-point inventory"
+  prompt={`List every entry point (controllers, console commands, jobs) of this application: [REPO]. Detect duplicated entries doing the same thing and controllers with too many responsibilities that should delegate to use cases (card: territory/user-interface).`}
+/>

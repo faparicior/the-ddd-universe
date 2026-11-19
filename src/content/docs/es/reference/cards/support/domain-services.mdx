@@ -1,0 +1,70 @@
+---
+title: "Domain services"
+description: "Los Domain services son aquellas acciones de negocio que no pueden ser gestionadas por un Aggregate o un Value object. Cosas satelitales, para que los Aggregates no queden anémicos."
+cards:
+  - support/domain-services
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Domain services](/img/cards/support/domain-services/support-domain-services.png)
+![Support reverse](/img/cards/support/support-reverse.png)
+
+Los *Domain service* deben ser similares a los *Application service*, con lo que no deben superar el nivel de **complejidad 3**.
+
+Su **principal cometido** es cubrir todas aquellas acciones o reglas del negocio que no sean responsabilidad de un *Aggregate*.
+
+Como **características** más concretas: puede cambiar el estado de objetos de tipo *Domain*. Cuando hay dos *Aggregates* que se influencian entre ellos, mejor usar un servicio que lo gestione — por ejemplo, un *Finder*. Otras veces se usan para construir objetos complejos de tipo *Domain* usando composición.
+
+Se **relaciona** con el *Command use case*, *Aggregate root*, *Aggregate* y *Value objects*. En ocasiones también con *Query use case*.
+
+Como **observación**: puede que te hayas dado cuenta de que no se relaciona habitualmente con *Query use case*. Es porque las *Querys* no alteran el estado del dominio, así que sería muy extraño que en circunstancias normales existiese dicha relación.
+
+## ¿Qué valor me aporta implementar un *Domain service*?
+
+- Libera al caso de uso de los pequeños detalles que se suelen gestionar cuando tratamos con reglas de dominio. Así, cuando haya otro caso de uso que lo necesite, esos pequeños detalles estarán ya resueltos y concentrados.
+- Si nos lo montamos bien, sólo con los servicios de dominio podemos ver las reglas que rigen nuestro dominio a nivel de relaciones entre sus elementos.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indican los iconos de arriba a la izquierda, corresponde a una clase que contendrá la funcionalidad; como estructura organizativa, es interesante dejar dichas clases dentro de una carpeta.
+
+```php
+final class UserCreator
+{
+    public function __construct(
+        private SignUpUserSpecificationChain $signUpUserSpecificationChain
+    ) {
+    }
+
+    public function signUp(UserId $userId, UserName $userName, Email $email, Password $password): User
+    {
+        $user = User::signUp($userId, $userName, $email, $password);
+        $this->guard($user, $this->signUpUserSpecificationChain);
+
+        return $user;
+    }
+
+    private function guard(User $user, SpecificationChain $specificationChain): void
+    {
+        if (isset($specificationChain)) {
+            $isValid = $specificationChain->evalSpecifications($user);
+
+            if (!$isValid) {
+                throw UserInvalidException::build($specificationChain->getFailedResultsAsString());
+            }
+        }
+    }
+}
+```
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Candidatos a Domain service"
+  prompt={`Aquí tienes dos Aggregates: [AGGREGATES]. Identifica reglas que cruzan ambos y que hoy viven en casos de uso, y diseña el Domain service que debería asumirlas: nombre, método, excepciones que lanza y por qué no pertenecen a ningún Aggregate (carta: support/domain-services).`}
+/>

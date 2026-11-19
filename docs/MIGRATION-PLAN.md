@@ -328,3 +328,23 @@ Priority assets: `img/cards/**` (card headers + anatomy), `logo-universe*.png`, 
 ## 8. Parked items
 
 - **English redraws for text-bearing diagrams.** All annotated diagrams ship with Spanish labels on both locales until redrawn. Mechanism is ready (`LocalizedImg` — pass `srcEn` once the `.en.png` exists; see `src/components/LocalizedImg.astro`). Redraw scope so far: the 6 card-anatomy diagrams (annotation labels only — the printed card itself stays Spanish, it is the physical artifact). Suggested approach: PIL script re-compositing translated overlay labels on the originals; build it once enough diagrams have accumulated to justify the pipeline. Track TODOs via `altEn="... (English redraw pending)"` in each page.
+
+---
+
+## 9. Card migration progress (canonical registry)
+
+| Batch | Cards | Status |
+| --- | --- | --- |
+| meta | card-anatomy | done |
+| primary | value-object, entity, aggregate, aggregate-root | done |
+| flow | domain-event, domain-exception, application-exception, infrastructure-exception | done (first publication — Hugo drafts) |
+| transversal | domain, bounded-context, module | done |
+| territory | application-layer, domain-layer, domain-model, infrastructure-layer, primary-adapters, secondary-adapters, user-interface | done (2026-11-19) |
+| support | domain-services, application-services | done (first publication — Hugo drafts) |
+
+Remaining:
+
+- **primary (14)**: user, system-process, external-system, http-message, http1, http2, rest, graphql, grpc, query-controller, command-controller, console-command, command, query, response, read-model, command-use-case, query-use-case — most have only card art; several are COMING SOON physical prototypes (baked stamp ⇒ `stamp: false` in galleries)
+- **ability (6)**: persistence, search, notifications, ... (Hugo `cards/ability/`)
+- **domain-model-kit**: `ubiquitous-language.md` is an empty stub in Hugo (one stray copy-pasted line from the flow card, wrong header image). **Parked**: content must be written from scratch, not migrated. Card art lives in `public/img/cards/domain-modeling-kit/`.
+- **joker / strategy**: no `.md` sources exist in the Hugo repo at all. Parked until designed.

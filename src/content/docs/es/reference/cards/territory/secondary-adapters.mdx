@@ -1,0 +1,32 @@
+---
+title: "Secondary adapters"
+description: "Como la carta Primary adapters, es una capa conceptual. Aquí existe todo lo que usa el Domain para conseguir sus objetivos en la parte de Infrastructure layer."
+cards:
+  - territory/secondary-adapters
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Secondary adapters](/img/cards/territory/territory-secondary-adapters.png)
+![Territory reverse](/img/cards/territory/territory-secondary-adapters-reverse.png)
+
+Al ser una *Territory card*, su **complejidad es 0**.
+
+De la misma forma que *Primary adapters*, su **misión principal** es algo compleja de explicar, ya que es un concepto poco utilizado al estar muy alejado de lo que estamos acostumbrados a desarrollar, pero es importante saber que existe y poder diferenciarlo.
+
+En el contexto de "Clean Architecture", el término "Secondary adapters" está relacionado con las capas exteriores destinadas a servir al dominio. En este territorio se ubica toda la cadena de "Ports and Adapters" que se suceden hasta llegar al nivel de la tecnología concreta que usamos para manejar la información y las comunicaciones al exterior. Una vez llegados a nuestro objeto de infraestructura, como un repositorio, no nos planteamos qué hay más allá... y es justamente donde se ubica el concepto más amplio de *Secondary adapters*.
+
+![Secondary adapters explanation](/img/cards/territory/territory-secondary-adapters-explanation.png)
+
+En este ejemplo, habitualmente nos quedamos en "Infrastructure", pero está soportado por más elementos como el ORM o la conexión a nuestro motor específico de base de datos.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Más allá del repositorio"
+  prompt={`Dado este repositorio de dominio: [REPOSITORIO]. Enumera qué se esconde detrás de él (ORM, driver de base de datos, clientes HTTP, colas) y propón el puerto que debería cubrir toda esa cadena y dónde debería vivir su adaptador (carta: territory/secondary-adapters).`}
+/>

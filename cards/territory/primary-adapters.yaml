@@ -1,0 +1,22 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: territory/primary-adapters
+category: territory
+level: middle
+complexity: 0
+intent: "Name the outer chain of ports and adapters that carries a request to the Controller."
+mission: "Al dominio se entra por mi zona."
+rules:
+  - Everything between the outside world and the Controller lives here (ports and adapters).
+  - Each link except the user is a port whose specification is covered by an adapter: HTTP message, protocol (HTTP/1.1), convention (REST), webserver/framework.
+  - It is the layer farthest from the domain in Clean Architecture.
+misuse:
+  - Treating the request chain as magic and letting protocol concerns leak inward.
+  - Business-aware logic hidden in middleware or framework glue.
+tests:
+  - Every step from browser to Controller can be named as port + adapter.
+  - The Controller is the innermost element of this territory.
+promptTemplate: "For this endpoint: [CODE]. Enumerate the full chain of ports and adapters from the browser to the controller (messages, protocol, convention, webserver, framework) and state for each link which port defines it and which adapter implements it (card: territory/primary-adapters)."
+related:
+  - territory/user-interface
+  - territory/secondary-adapters
+source: https://theddduniverse.com/game-cards/cards/territory/primary-adapters/

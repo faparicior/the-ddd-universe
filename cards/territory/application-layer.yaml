@@ -1,0 +1,22 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: territory/application-layer
+category: territory
+level: middle
+complexity: 0
+intent: "Give the flow orchestrators their own thin zone, framework-agnostic and self-sufficient."
+mission: "Aquí viven los orquestadores de flujo."
+rules:
+  - The application layer must stay thin; business logic lives in the domain layer.
+  - Its main responsibility is to host use cases (orchestrators / Handlers).
+  - From this layer inward, code is framework-agnostic and speaks the ubiquitous language.
+misuse:
+  - Business rules implemented in use cases (fat application layer).
+  - Controllers bypassing the layer and calling repositories directly.
+tests:
+  - Use cases only orchestrate: no domain rules inside them.
+  - The layer has no framework-specific code.
+promptTemplate: "Given this repository: [REPO]. Classify each class as application layer or domain layer. Flag business rules living outside the domain layer and propose where each one should live (card: territory/application-layer)."
+related:
+  - territory/user-interface
+  - territory/domain-layer
+source: https://theddduniverse.com/game-cards/cards/territory/application-layer/

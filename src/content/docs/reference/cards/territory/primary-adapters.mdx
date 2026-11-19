@@ -1,0 +1,41 @@
+---
+title: "Primary adapters"
+description: "The Primary adapter is a conceptual layer. The idea is to segment what is asked of the Domain from what the Domain uses to fulfil its purpose."
+cards:
+  - territory/primary-adapters
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Primary adapters](/img/cards/territory/territory-primary-adapters.png)
+![Territory primary adapters reverse](/img/cards/territory/territory-primary-adapters-reverse.png)
+
+Notice it has a **complexity of 0**. *Territory cards* have no code, so their complexity is nil.
+
+Its **main mission** is somewhat complex to explain, since it is a little-used concept — very far from what we are used to developing — but it is important to know it exists and to be able to tell it apart.
+
+In the context of "Clean Architecture", the term "Primary adapters" relates to the primary, outer layers. In this territory lives the whole chain of "Ports and Adapters" that occurs until reaching the "Controller", which is where we are used to starting development.
+
+For example, in the case of a user requesting something through a web browser, the chain would be something like this:
+
+![Primary adapters explanation](/img/cards/territory/territory-primary-adapters-explanation.png)
+
+Except for the user, every element described is a port whose specification is covered by an adapter.
+
+- "Http message" needs to have Headers and Body
+- "HTTP1" is the definition of a communication protocol and methods like PUT, PATCH, GET...
+- "REST" is a preset naming convention for URLs
+- The Webserver and Framework accept the HTTP1 protocol, interpret the HTTP Message, and use the URL with the method to find a controller to hand the request to
+
+We take that whole chain of events for granted, but it is necessary to know they happen and that they must live somewhere. That is the "Primary adapters" territory — the layer farthest from the domain in "Clean architecture".
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Trace the request path"
+  prompt={`For this endpoint: [CODE]. Enumerate the full chain of ports and adapters from the browser to the controller (messages, protocol, convention, webserver, framework) and state for each link which port defines it and which adapter implements it (card: territory/primary-adapters).`}
+/>

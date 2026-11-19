@@ -1,0 +1,30 @@
+---
+title: "Application layer"
+description: "Here we are on our own ground. From here on, we should be framework-agnostic and self-sufficient with our language and our objects."
+cards:
+  - territory/application-layer
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Application layer](/img/cards/territory/territory-application-layer.png)
+![Territory reverse](/img/cards/territory/territory-application-layer-reverse.png)
+
+Being a *Territory card*, its **complexity is 0**.
+
+Its **main function** is to be the zone of the flow orchestrators.
+
+The application layer itself must stay thin, with most of the logic residing in the domain layer. Its main responsibility is to host the use cases, also known as orchestrators or *Handlers*.
+
+It **relates to** *User interface* and *Domain layer*.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Place the orchestrators"
+  prompt={`Given this repository: [REPO]. Classify each class as application layer or domain layer. Flag business rules living outside the domain layer and propose where each one should live (card: territory/application-layer).`}
+/>

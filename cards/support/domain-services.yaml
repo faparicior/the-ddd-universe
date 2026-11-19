@@ -1,0 +1,25 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: support/domain-services
+category: support
+level: middle
+complexity: 3
+intent: "Own business actions that no single Aggregate can hold, keeping Aggregates from going anemic."
+mission: "Cubro reglas que no son de un solo Aggregate."
+rules:
+  - Covers business actions/rules that are not the responsibility of a single Aggregate.
+  - May change the state of Domain objects.
+  - When two Aggregates influence each other, a service manages it (e.g., a Finder).
+  - Also used to build complex Domain objects via composition.
+  - Must not exceed complexity 3, like Application services.
+misuse:
+  - Logic that belongs to an Aggregate living in a service (anemic Aggregate).
+  - Services accumulating unrelated rules until they become god services.
+  - Relations with Query use case: queries must not alter domain state.
+tests:
+  - Each service's rules genuinely span Aggregates or build domain objects.
+  - Use cases delegate to the service instead of duplicating the rules.
+promptTemplate: "Here are two Aggregates: [AGGREGATES]. Identify rules that span both and currently live in use cases, and design the Domain service that should own them: name, methods, exceptions it throws, and why they belong to no single Aggregate (card: support/domain-services)."
+related:
+  - support/application-services
+  - primary/aggregate-root
+source: https://theddduniverse.com/game-cards/cards/support/domain-service/

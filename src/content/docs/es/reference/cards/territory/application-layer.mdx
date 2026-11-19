@@ -1,0 +1,30 @@
+---
+title: "Application layer"
+description: "Aquí ya estamos en nuestro terreno. A partir de aquí, deberíamos ser agnósticos del framework y autosuficientes con el lenguaje y nuestros objetos."
+cards:
+  - territory/application-layer
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Application layer](/img/cards/territory/territory-application-layer.png)
+![Territory reverse](/img/cards/territory/territory-application-layer-reverse.png)
+
+Al ser una *Territory card*, su **complejidad es 0**.
+
+Como **función principal**, es la zona de los orquestadores de flujo.
+
+La capa de aplicación en sí debe mantenerse delgada, con la mayor parte de la lógica residiendo en la capa de dominio. La principal responsabilidad de la capa de aplicación es albergar los casos de uso, también conocidos como orquestadores o *Handlers*.
+
+Se **relaciona** con *User interface* y *Domain layer*.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Sitúa los orquestadores"
+  prompt={`Dado este repositorio: [REPO]. Clasifica cada clase en capa de aplicación o capa de dominio. Señala las reglas de negocio que viven fuera de la capa de dominio y propón dónde deberían vivir (carta: territory/application-layer).`}
+/>

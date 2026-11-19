@@ -1,0 +1,32 @@
+---
+title: "Secondary adapters"
+description: "Like the Primary adapters card, a conceptual layer. Here lives everything the Domain uses to reach its goals on the Infrastructure layer side."
+cards:
+  - territory/secondary-adapters
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Secondary adapters](/img/cards/territory/territory-secondary-adapters.png)
+![Territory reverse](/img/cards/territory/territory-secondary-adapters-reverse.png)
+
+Being a *Territory card*, its **complexity is 0**.
+
+Just like *Primary adapters*, its **main mission** is somewhat complex to explain, since it is a little-used concept — very far from what we are used to developing — but it is important to know it exists and to be able to tell it apart.
+
+In the context of "Clean Architecture", the term "Secondary adapters" relates to the outer layers destined to serve the domain. In this territory lives the whole chain of "Ports and Adapters" that occurs until the level of the concrete technology we use to handle information and outward communications. Once we reach our infrastructure object, such as a repository, we do not wonder what lies beyond... and that is precisely where the broader concept of *Secondary adapters* lives.
+
+![Secondary adapters explanation](/img/cards/territory/territory-secondary-adapters-explanation.png)
+
+In this example, we usually stop at "Infrastructure", but it is supported by more elements like the ORM or the connection to our specific database engine.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Beyond the repository"
+  prompt={`Given this domain repository: [REPOSITORY]. Enumerate what hides behind it (ORM, database driver, HTTP clients, queues) and propose the port that should cover that whole chain and where its adapter should live (card: territory/secondary-adapters).`}
+/>

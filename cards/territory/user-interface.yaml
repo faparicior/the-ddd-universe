@@ -1,0 +1,22 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: territory/user-interface
+category: territory
+level: middle
+complexity: 0
+intent: "Host all entry points (Controllers, Console commands) used to interact with the domain."
+mission: "Albergo los puntos de acceso."
+rules:
+  - Entry points (Controllers and Console commands) live in this territory.
+  - It belongs to Primary adapters; ideally technology- and framework-independent.
+  - It handles user interaction and presentation, never domain rules.
+misuse:
+  - Controllers validating business rules or assembling domain state.
+  - Duplicated entry points implementing the same flow twice.
+tests:
+  - Every entry point only translates and delegates to a use case.
+  - The same flow reached by two entries runs the same use case.
+promptTemplate: "List every entry point (controllers, console commands, jobs) of this application: [REPO]. Detect duplicated entries doing the same thing and controllers with too many responsibilities that should delegate to use cases (card: territory/user-interface)."
+related:
+  - territory/primary-adapters
+  - territory/application-layer
+source: https://theddduniverse.com/game-cards/cards/territory/user-interface/

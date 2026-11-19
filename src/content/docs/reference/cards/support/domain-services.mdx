@@ -1,0 +1,70 @@
+---
+title: "Domain services"
+description: "Domain services are the business actions that cannot be handled by an Aggregate or a Value object. Satellite concerns — so Aggregates do not end up anemic."
+cards:
+  - support/domain-services
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Domain services](/img/cards/support/domain-services/support-domain-services.png)
+![Support reverse](/img/cards/support/support-reverse.png)
+
+*Domain services* should be similar to *Application services*, so they must not exceed **complexity 3**.
+
+Their **main purpose** is to cover all those business actions or rules that are not the responsibility of an *Aggregate*.
+
+More concrete **characteristics**: they can change the state of *Domain* objects. When two *Aggregates* influence each other, it is better to use a service to manage it — a *Finder*, for example. Other times they are used to build complex *Domain* objects using composition.
+
+It **relates to** the *Command use case*, *Aggregate root*, *Aggregate*, and *Value objects*. Occasionally also *Query use case*.
+
+**Worth noting**: you may have noticed it does not usually relate to *Query use case*. That is because *Queries* do not alter the state of the domain, so under normal circumstances such a relation would be very strange.
+
+## What value does implementing a *Domain service* bring me?
+
+- It frees the use case from the small details usually handled when dealing with domain rules. So when another use case needs them, those details are already solved and concentrated.
+- If we set it up well, the domain services alone let us see the rules that govern our domain as relations between its elements.
+
+## How does this card manifest in the real world?
+
+As the top-left icons indicate, it corresponds to a class that will hold the functionality; as an organizational structure, it is nice to keep such classes inside a folder.
+
+```php
+final class UserCreator
+{
+    public function __construct(
+        private SignUpUserSpecificationChain $signUpUserSpecificationChain
+    ) {
+    }
+
+    public function signUp(UserId $userId, UserName $userName, Email $email, Password $password): User
+    {
+        $user = User::signUp($userId, $userName, $email, $password);
+        $this->guard($user, $this->signUpUserSpecificationChain);
+
+        return $user;
+    }
+
+    private function guard(User $user, SpecificationChain $specificationChain): void
+    {
+        if (isset($specificationChain)) {
+            $isValid = $specificationChain->evalSpecifications($user);
+
+            if (!$isValid) {
+                throw UserInvalidException::build($specificationChain->getFailedResultsAsString());
+            }
+        }
+    }
+}
+```
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Domain service candidates"
+  prompt={`Here are two Aggregates: [AGGREGATES]. Identify rules that span both and currently live in use cases, and design the Domain service that should own them: name, methods, exceptions it throws, and why they belong to no single Aggregate (card: support/domain-services).`}
+/>

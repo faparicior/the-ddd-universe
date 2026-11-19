@@ -1,0 +1,42 @@
+---
+title: "Application services"
+description: "Application services are the repetitive tasks a use case performs in the Application layer without domain logic. The use case already has enough on its plate orchestrating the flow."
+cards:
+  - support/application-services
+level: middle
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+
+## Specifications
+
+![Application services](/img/cards/support/application-services/support-application-services.png)
+![Support reverse](/img/cards/support/support-reverse.png)
+
+An *Application service* must not be as complex as the *Use case*. It fulfills very specific tasks, so we give it a **complexity of 3**.
+
+Its **main function**: free the *Use case* from repetitive tasks and make them reusable for the rest. This keeps *Use cases* as thin as possible and dedicated to orchestrating. Anything reusable that contains no business rules goes into an *Application service*.
+
+In practice this reduces to outward-facing notifications with some complexity, such as sending emails or notifying third-party APIs. If these services were not used in the *Application layer*, their complexity would be pushed into the *Infrastructure layer*.
+
+Its most standout **characteristic**: it usually goes to *Infrastructure layer* to achieve its goals.
+
+It naturally **relates to** *Command use case* and *Query use case*, *Persistence*, *Search*, or *Notifications*. Those are cards we will see later: the so-called *Ability cards*.
+
+**Worth noting**: for the fans of test doubles over mocks, the *Services* a *Use case* uses are injected without an interface, since they are not in a different layer. That leaves the option of placing test doubles exactly at the points where the *Application service* wants to use the *Infrastructure layer* when testing the use case.
+
+## What value does implementing an *Application service* bring me?
+
+- It frees the use case from the small details usually handled when dealing with infrastructure layers. So when another use case needs them, those details are already solved and concentrated.
+
+## How does this card manifest in the real world?
+
+As the top-left icons indicate, it corresponds to a class that will hold the functionality; as an organizational structure, it is nice to keep such classes inside a folder.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Application service candidates"
+  prompt={`Here is a use case: [USE CASE]. Identify the repetitive non-business tasks (emails, notifications, external API calls) that should be extracted into a reusable Application service, and justify why they should not be pushed up into Infrastructure layer (card: support/application-services).`}
+/>

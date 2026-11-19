@@ -1,0 +1,48 @@
+---
+title: Las cartas Territory
+description: La parcela de terreno que recibe cada componente de tu sistema — las capas y zonas de adaptadores del tablero.
+sidebar:
+  order: 4
+---
+
+import CardGallery from '../../../../../../components/CardGallery.astro';
+
+Las cartas de territorio son **el propio tablero**: cada una es una parcela de terreno donde debe vivir un tipo de componente. No llevan código (complejidad 0) ni comportamiento — llevan *ubicación*. Dónde sitúa una clase te dice qué es.
+
+<CardGallery hero="/img/cards/territory/territory-reverse-header.png" heroAlt="El mapa del universo DDD — territorio" />
+
+## El lado de entrada
+
+Las peticiones entran por aquí. *User interface* alberga los puntos de acceso; *Primary adapters* es todo lo que hay antes de ellos.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/territory/territory-user-interface.png', href: '/es/reference/cards/territory/user-interface/', alt: 'Carta User interface' },
+    { src: '/img/cards/territory/territory-primary-adapters.png', href: '/es/reference/cards/territory/primary-adapters/', alt: 'Carta Primary adapters' },
+  ]}
+/>
+
+## El núcleo
+
+La parcela donde vive el negocio, y el modelo dentro de ella.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/territory/territory-domain-layer.png', href: '/es/reference/cards/territory/domain-layer/', alt: 'Carta Domain layer' },
+    { src: '/img/cards/territory/territory-domain-model.png', href: '/es/reference/cards/territory/domain-model/', alt: 'Carta Domain model' },
+  ]}
+/>
+
+## El lado que sirve
+
+La zona delgada de orquestación, y todo lo que sirve al dominio desde fuera.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/territory/territory-application-layer.png', href: '/es/reference/cards/territory/application-layer/', alt: 'Carta Application layer' },
+    { src: '/img/cards/territory/territory-secondary-adapters.png', href: '/es/reference/cards/territory/secondary-adapters/', alt: 'Carta Secondary adapters' },
+    { src: '/img/cards/territory/territory-infrastructure-layer.png', href: '/es/reference/cards/territory/infrastructure-layer/', alt: 'Carta Infrastructure layer' },
+  ]}
+/>
+
+Estas cartas se juegan en el tablero siguiendo su plantilla. Juntas forman la forma hexagonal sobre la que se apoya todo el mazo.

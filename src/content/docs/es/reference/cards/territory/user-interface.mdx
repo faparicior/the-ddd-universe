@@ -1,0 +1,32 @@
+---
+title: "User interface"
+description: "Esta ya es una carta que podemos articular en forma de carpeta en nuestro desarrollo. Alberga todos los puntos de acceso para interactuar con el dominio."
+cards:
+  - territory/user-interface
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+Fíjate que la línea discontinua demarca otra zona más pequeña dentro del área de *User interface*. Estaría al mismo nivel que *Application layer*, *Domain layer* e *Infrastructure layer* dentro de nuestra carpeta de [*Module*](/es/reference/cards/transversal/module/) (carta especial que vimos anteriormente).
+
+## Especificaciones
+
+![User interface](/img/cards/territory/territory-user-interface.png)
+![Territory reverse](/img/cards/territory/territory-user-interface-reverse.png)
+
+Es una *Territory card*. Pertenece a *Primary adapters*, con lo que tiene una **complejidad de 0**.
+
+Idealmente, la capa de UI debería ser independiente de tecnologías y frameworks, permitiendo flexibilidad y una adaptación más sencilla a cambios.
+
+DDD fomenta una clara separación de responsabilidades entre la capa de UI y el modelo de dominio. Los elementos de la capa de UI son responsables de manejar las interacciones del usuario y presentar información de manera comprensible, mientras que el modelo de dominio se centra en capturar la lógica de negocios esencial y las reglas.
+
+En resumen, su **principal cometido** es albergar todos los puntos de acceso que se usan para interactuar con nuestro dominio, que en este caso son *Controllers* y *Console commands*.
+
+## Practice with AI
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Inventario de puntos de acceso"
+  prompt={`Lista todos los puntos de acceso (controllers, comandos de consola, jobs) de esta aplicación: [REPOSITORIO]. Detecta entradas duplicadas que hacen lo mismo y controllers con demasiadas responsabilidades que deberían delegarse en casos de uso (carta: territory/user-interface).`}
+/>

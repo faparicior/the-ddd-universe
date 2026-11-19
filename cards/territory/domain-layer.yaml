@@ -1,0 +1,23 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: territory/domain-layer
+category: territory
+level: middle
+complexity: 0
+intent: "Contain the business: the nuclear part of the application and its rules of the game."
+mission: "Represento y contengo el negocio."
+rules:
+  - The domain layer hosts Value objects, Aggregates, and domain services.
+  - It incorporates the ubiquitous language shared by team and domain experts.
+  - It is technology-independent and expresses the business domain in code.
+  - Separation from application/infrastructure layers is a key DDD principle.
+misuse:
+  - Business rules leaking into controllers or application services.
+  - Domain code depending on frameworks, ORM, or transport concerns.
+tests:
+  - Business rules are found only in the domain layer.
+  - The layer compiles and is testable without infrastructure.
+promptTemplate: "Analyze this code: [CODE]. List the business rules living outside the domain layer (controllers, application services, utilities) and propose the move of each one to its correct layer (card: territory/domain-layer)."
+related:
+  - territory/domain-model
+  - territory/application-layer
+source: https://theddduniverse.com/game-cards/cards/territory/domain-layer/

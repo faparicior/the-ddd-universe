@@ -1,0 +1,24 @@
+# Canonical card registry — https://github.com/faparicior/the-ddd-universe
+id: support/application-services
+category: support
+level: middle
+complexity: 3
+intent: "Take repetitive non-business work out of use cases so orchestration stays thin."
+mission: "Libero al caso de uso de lo repetitivo."
+rules:
+  - Reusable work with no business rules belongs in an Application service.
+  - Typically outward notifications with some complexity: emails, third-party APIs.
+  - Goes to Infrastructure layer to achieve its goals — without being pushed up there itself.
+  - Must be simpler than the Use case: complexity 3 cap.
+  - Injected without an interface (same layer as the use case); test doubles at the infrastructure boundary.
+misuse:
+  - Business rules hidden inside an application service.
+  - Skipping the service and bloating the use case — or dumping its complexity into Infrastructure.
+tests:
+  - Use cases stay thin after extraction; the service is reused where needed.
+  - The service contains no domain rules.
+promptTemplate: "Here is a use case: [USE CASE]. Identify the repetitive non-business tasks (emails, notifications, external API calls) that should be extracted into a reusable Application service, and justify why they should not be pushed up into Infrastructure layer (card: support/application-services)."
+related:
+  - support/domain-services
+  - territory/application-layer
+source: https://theddduniverse.com/game-cards/cards/support/application-service/
