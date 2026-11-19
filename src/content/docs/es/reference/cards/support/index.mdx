@@ -7,15 +7,16 @@ sidebar:
 
 import CardGallery from '../../../../../../components/CardGallery.astro';
 
+<CardGallery hero="/img/cards/support/support-reverse-header.png" heroAlt="El mapa del universo DDD — support" />
+
 Las cartas de soporte son las **piezas de apoyo** del mazo: clases sin identidad propia que existen para que los *Use cases* se mantengan delgados y los *Aggregates* centrados en el negocio. Las dos topean en complejidad 3 — si un servicio crece más, está intentando ser algo que no es.
 
 <CardGallery
-  hero="/img/cards/support/support-reverse-header.png"
-  heroAlt="El mapa del universo DDD — support"
   items={[
     { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/es/reference/cards/support/domain-services/', alt: 'Carta Domain services' },
     { src: '/img/cards/support/application-services/support-application-services.png', href: '/es/reference/cards/support/application-services/', alt: 'Carta Application services' },
   ]}
+/>
 />
 
 - **Domain services** llevan reglas de negocio que no pertenecen a *ningún Aggregate* en particular — pueden cambiar el estado del dominio.

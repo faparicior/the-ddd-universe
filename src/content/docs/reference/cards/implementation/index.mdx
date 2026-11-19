@@ -7,9 +7,9 @@ sidebar:
 
 import CardGallery from '../../../../../components/CardGallery.astro';
 
-Each *Ability* card — together with its *Strategy* card — represents an **intention**. To make it real, we have to decide **which concrete technology** we will count on. Implementation cards name the product that stands behind the adapter: the PostgreSQL, the RabbitMQ, the Mailchimp.
-
 <CardGallery hero="/img/cards/implementation/implementation-reverse-header.png" heroAlt="The DDD universe map — implementation" />
+
+Each *Ability* card — together with its *Strategy* card — represents an **intention**. To make it real, we have to decide **which concrete technology** we will count on. Implementation cards name the product that stands behind the adapter: the PostgreSQL, the RabbitMQ, the Mailchimp.
 
 They hang off the Ability cards like a family tree: *Port* → *Strategy* → *Implementation*. Because the Domain only knows the port, adding or replacing a technology here touches no business rule — it is a team decision recorded on the table, not a refactor of the model.
 

@@ -7,9 +7,9 @@ sidebar:
 
 import CardGallery from '../../../../../../components/CardGallery.astro';
 
-Cada carta de *Ability* — junto con su carta de *Strategy* — representa una **intención**. Para materializarla hay que decidir **con qué tecnología concreta** contamos. Las cartas de implementación nombran el producto que hay detrás del adaptador: el PostgreSQL, el RabbitMQ, el Mailchimp.
-
 <CardGallery hero="/img/cards/implementation/implementation-reverse-header.png" heroAlt="El mapa del universo DDD — implementación" />
+
+Cada carta de *Ability* — junto con su carta de *Strategy* — representa una **intención**. Para materializarla hay que decidir **con qué tecnología concreta** contamos. Las cartas de implementación nombran el producto que hay detrás del adaptador: el PostgreSQL, el RabbitMQ, el Mailchimp.
 
 Cuelgan de las cartas de Ability como un árbol genealógico: *Port* → *Strategy* → *Implementation*. Como el Domain solo conoce el puerto, añadir o sustituir una tecnología aquí no toca ninguna regla de negocio — es una decisión de equipo anotada sobre la mesa, no un refactor del modelo.
 

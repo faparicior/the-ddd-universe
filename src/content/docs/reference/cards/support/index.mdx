@@ -7,15 +7,16 @@ sidebar:
 
 import CardGallery from '../../../../../components/CardGallery.astro';
 
+<CardGallery hero="/img/cards/support/support-reverse-header.png" heroAlt="The DDD universe map — support" />
+
 Support cards are the **helper pieces** of the deck: classes with no identity of their own that exist so *Use cases* stay thin and *Aggregates* stay focused on the business. Both cap out at complexity 3 — if a service grows past that, it is trying to be something it is not.
 
 <CardGallery
-  hero="/img/cards/support/support-reverse-header.png"
-  heroAlt="The DDD universe map — support"
   items={[
     { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/reference/cards/support/domain-services/', alt: 'Domain services card' },
     { src: '/img/cards/support/application-services/support-application-services.png', href: '/reference/cards/support/application-services/', alt: 'Application services card' },
   ]}
+/>
 />
 
 - **Domain services** carry business rules that belong to *no single Aggregate* — they may change domain state.
