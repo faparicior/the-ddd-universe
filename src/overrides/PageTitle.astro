@@ -1,13 +1,31 @@
 ---
 // Card pages render their own title inside CardHero (banner-first layout);
-// everywhere else keep Starlight's default <h1>.
+// grouping pages (the catalog landing and the per-category indexes) keep
+// Starlight's default <h1>, like any other section page.
 import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
 
-const path = Astro.url.pathname;
-// Only real card pages (with a card slug after cards/) render their own
-// CardHero title. The catalog landing (/reference/cards/) and card-anatomy
-// keep Starlight's <h1>. `cards\/.+` keeps the bare catalog index unsuppressed.
-const isCardPage = /(^|\/)reference\/(cards\/.+|card-anatomy\/?$|card-anatomy\/)/.test(path);
+/** Category index pages: /reference/cards/<category>/ — these DO get a title. */
+const CATEGORY_INDEXES = new Set([
+	'primary',
+	'flow',
+	'transversal',
+	'territory',
+	'support',
+	'ability',
+	'strategy',
+	'implementation',
+]);
+
+function isCardPage(p: string): boolean {
+	// Card-anatomy primer renders its own CardHero title.
+	if (/(^|\/)reference\/(card-anatomy\/?$|card-anatomy\/)/.test(p)) return true;
+	const m = p.match(/(?:^|\/)reference\/cards\/(.+?)\/?$/);
+	if (!m) return false; // catalog landing /reference/cards/ (and /es/…) keeps its <h1>
+	const segs = m[1].split('/').filter(Boolean);
+	// Single known-category segment = category index page, not a card.
+	if (segs.length === 1 && CATEGORY_INDEXES.has(segs[0])) return false;
+	return true; // /reference/cards/<slug>/ or /reference/cards/<cat>/<slug>/
+}
 ---
 
-{isCardPage ? null : <DefaultPageTitle />}
+{isCardPage(Astro.url.pathname) ? null : <DefaultPageTitle />}
