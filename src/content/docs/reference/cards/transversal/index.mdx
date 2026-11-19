@@ -1,8 +1,19 @@
 ---
-title: "Transversal territory cards"
-description: "Strategic concepts that cut across territories: bounded context, module, domain."
+title: "Transversal cards"
+description: "The big-picture territory cards: the Domain itself, its Bounded contexts, and the Modules that slice them vertically."
+sidebar:
+  label: "Transversal"
+  translations: { es: "Transversales" }
+  order: 4
 ---
-Category index for **Transversal territory cards** — individual cards to migrate from the old site (`/game-cards/cards/transversal/territory/<card>/`).
 
-`TODO (P2 in docs/MIGRATION-PLAN.md)`: create one page per card at `reference/cards/transversal/<card>.mdx` with `cards:` references wired from lessons.
+Transversal cards are *Territory cards* — they don't materialize as a class in
+one layer; they span the whole system as an idea (complexity 0, as printed on
+the card). They answer the strategic questions before the tactical ones make
+sense.
 
+Migrated cards:
+
+- [Domain](/reference/cards/transversal/domain/) — the problem space and its ubiquitous-language glossary
+- [Bounded context](/reference/cards/transversal/bounded-context/) — an indivisible, self-sufficient unit of business
+- [Module](/reference/cards/transversal/module/) — vertical slicing around an Aggregate root; screaming architecture

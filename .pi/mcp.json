@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "inkscape": {
+      "command": "/home/fernando/.config/inkscape/extensions/inkmcp/run_inkscape_mcp.sh",
+      "description": "Live control of the running Inkscape instance via D-Bus: create/edit SVG elements, run inkex code, export PNG screenshots"
+    }
+  }
+}

@@ -1,8 +1,22 @@
 ---
 title: "Cartas primarias"
-description: "Los bloques tácticos esenciales: usuario, comando, caso de uso de comando, controlador de comando, respuesta, objeto de valor, agregado y raíz de agregado."
+description: "Los bloques tácticos esenciales del modelo de dominio: entidades, value objects, agregados y sus raíces."
+sidebar:
+  label: "Primarias"
+  order: 2
 ---
-Índice de categoría de **Cartas primarias** — cartas individuales por migrar del sitio antiguo (`/game-cards/cards/primary/<carta>/`).
 
-`TODO (P2 en docs/MIGRATION-PLAN.md)`: crear una página por carta en `reference/cards/primary/<carta>.mdx` con referencias `cards:` enlazadas desde las lecciones.
+Las cartas primarias son los ladrillos tácticos de un *Bounded context*: las
+piezas que tu código realmente instancia. Empiezan pequeñas —un *Value object*
+que protege una regla— y se componen hacia arriba en *Entities*, *Aggregates* y
+el *Aggregate root* que los protege a todos.
 
+Cartas migradas:
+
+- [Value object](/es/reference/cards/primary/value-object/) — la pieza más pequeña del Domain; inmutable, validada, igualdad por valor
+- [Entity](/es/reference/cards/primary/entity/) — identidad, ciclo de vida y eventos: el centro del negocio
+- [Aggregate](/es/reference/cards/primary/aggregate/) — una unidad de objetos relacionados tras un límite de consistencia
+- [Aggregate root](/es/reference/cards/primary/aggregate-root/) — el único punto de acceso y guardián de los invariantes
+
+Más cartas de este conjunto (familia command/query, read models,
+controllers…) seguirán en las próximas migraciones.

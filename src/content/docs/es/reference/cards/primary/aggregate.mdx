@@ -1,0 +1,52 @@
+---
+title: "Aggregate"
+description: "Un 'Aggregate' es un objeto que contiene otros 'Value objects'. Es más importante, pero todavía por si mismo no forma un 'Aggregate root', el cual le da un sentido a todo."
+cards:
+  - primary/aggregate
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+
+## Especificaciones
+
+![Aggregate](/img/cards/primary/aggregate/primary-aggregate.png)
+![Primary reverse](/img/cards/primary/aggregate/primary-aggregate-reverse.png)
+
+Como es algo que agrupa una unidad de información que es relevante, pero no forma el elemento más grande, le damos una **complejidad de 3**
+
+En realidad, **depende de algo más grande**, que se le denomina *Aggregate root*.
+
+Como **características** a destacar, si ha de cambiar ha de ser a través de su aggregado principal, el *Aggregate root*.
+
+## En qué se diferencia un *Aggregate* de un *Aggregate root*
+
+Un Aggregate (Agregado) es un conjunto de objetos relacionados que se tratan como una unidad única.
+
+El *Aggregate root* por el contrario, es el punto de acceso al *Aggregate*. Básicamente la encapsula. El *Aggregate root* es la única entidad que puede ser referenciada directamente desde fuera del *Aggregate*, y todas las solicitudes externas deben pasar por ella.
+
+Una ventaja que tiene el concepto de *Aggregate* a la hora de consumir *Queries*, es que lo pueden llegar a consultar sin tener que llamar a todo el *Aggregate root*.
+
+Se **relaciona** con otros *Aggregate*, *Value object* que contiene y su *Aggregate root*.
+
+## ¿Qué valor me aporta implementar un *Aggregate*?
+
+Un *Aggregate* es una forma de agrupar entidades y objetos de valor para garantizar la consistencia e integridad dentro de un límite específico.
+Los Agregados se utilizan para hacer cumplir reglas de negocio e invariantes, y definen los límites de consistencia transaccional dentro de un sistema.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de arriba a la izquierda, corresponde a una clase.
+
+## Practica con IA
+
+<PromptBox
+  label="Prueba con IA"
+  title="Encuentra límites de agregado"
+  prompt={`Este es un modelo de dominio: [MODEL]. Agrupa sus entidades y value objects en Aggregates candidatos que garanticen la consistencia detrás de un único Aggregate root. Para cada límite, nombra el invariante que protege y señala cualquier objeto referenciado directamente desde fuera de su Aggregate (carta: primary/aggregate).`}
+/>
+
+## Para profundizar más
+
+[Implementing Domain-Driven Design: Chapter 6 - Aggregates](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+
+[Domain-Driven Design: Chapter 6 - The Aggregate Model](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)

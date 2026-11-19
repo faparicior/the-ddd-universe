@@ -1,0 +1,20 @@
+---
+title: "Flow cards"
+description: "Everything that breaks or travels through the flow: domain events and the three layers of controlled exceptions."
+sidebar:
+  label: "Flow"
+  translations: { es: "Flujo" }
+  order: 3
+---
+
+Flow cards are the messages that move *sideways* through your architecture —
+they don't live in a layer, they cross them. A *Domain event* carries a fact
+outward from the *Aggregate root*; an *Exception* carries an error upward to the
+*Controller* that must answer the *User*.
+
+Migrated cards:
+
+- [Domain event](/reference/cards/flow/domain-event/) — past-tense proof of a change, published only after persistence
+- [Domain exception](/reference/cards/flow/domain-exception/) — a violated Domain invariant, as a controlled error
+- [Application exception](/reference/cards/flow/application-exception/) — expected use-case failures, translated by the Controller
+- [Infrastructure exception](/reference/cards/flow/infrastructure-exception/) — adapter failures, never leaked to the User

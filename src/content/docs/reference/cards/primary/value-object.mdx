@@ -1,0 +1,1021 @@
+---
+title: "Value object"
+description: "The 'Value object' is the smallest piece of the 'Domain'."
+cards:
+  - primary/value-object
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Specifications
+
+![Value object](/img/cards/primary/value-object/primary-value-object.png)
+![Primary reverse](/img/cards/primary/value-object/primary-value-object-reverse.png)
+
+It usually has a low complexity, with very few exceptions, since it only validates
+that its information is consistent and offers some operation that modifies it. But
+because they act as magnets for business logic, we bump its complexity up one
+point, giving it a **complexity of 2**.
+
+Its **main ability** is to hold small units of information that obey their rules.
+
+*Value objects* are easy to tell apart from *Aggregates* because they have no
+identifier making them unique. Besides, they contain one or more primitives.
+
+A noteworthy **characteristic**: they are immutable. That means that if you try to
+alter the content of the *Value object*, it will return a *new* *Value object*. This
+is done to avoid so-called "side effects", because we can pass a value through
+functions or other objects and it could be altered without our knowledge when
+passed by reference.
+
+If we need to compare whether two *Value objects* are equal, we override the
+*"equals"* method or implement one that compares whether their values match.
+
+It is **related to** whatever contains it, which can be an *Aggregate root*, an
+*Aggregate*, or other *Value objects*.
+
+## What value does implementing a *Value object* bring?
+
+Being the smallest piece of the *Domain*, it is also responsible for defining the
+small rules that exist in said *Domain*.
+
+- On one hand, all those small norms and validations that may seem like a grain of sand become a mountain in iterative, incremental development as the system grows more complex or mature.
+- On the other hand, if a new *Domain* rule is defined that affects a *Value object*, we already have the candidate object to centralize that verification.
+- It also keeps library usage in our *Domain* in check. If we need a library to handle complex matters, such as validating a national ID, our *Value object* acts as a *wrapper* around that dependency; and if in the future we want to change libraries or implement the validation directly, we only have to change a single class in the whole application. 
+
+## Can a *Value object* contain other *Value objects*?
+
+Well, truth is, yes. The idea is to keep passing strongly typed values to avoid
+dances of parameters in functions and to keep the small validations located in
+their correct place, which are the *Value objects*.
+
+## How is this card expressed in the real world?
+
+As the icon in the top-left corner indicates, it corresponds to a class.
+
+Ideally it is a class without inheritance, since each *Value object*, even when it
+contains primitives, will have its own norms and operations. Although there are
+ways to ensure we can inherit without the most harmful consequences derived from it.
+
+<Tabs>
+
+<TabItem label="php 8.3">
+
+``` php
+final readonly class Email
+{
+    private function __construct(private string $email)
+    {
+    }
+
+    /**
+     * @throws InvalidEmailException
+     */
+    public static function fromString(string $email): EmailValue
+    {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw InvalidEmailException::badFormat($email);
+        }
+
+        return new static($email);
+    }
+
+    public function value(): string
+    {
+        return $this->email;
+    }
+
+    public function equals(Email $other): bool
+    {
+        return $this->value() === $other->value();
+    }
+}
+```
+
+</TabItem>
+
+<TabItem label="kotlin">
+
+``` kotlin
+data class Email private constructor(private val email: String) {
+
+    companion object {
+        @Throws(InvalidEmailException::class)
+        fun fromString(email: String): Email {
+            if (!email.matches(Regex(".+@.+\\..+"))) { // Regex for basic email validation
+                throw InvalidEmailException.badFormat(email)
+            }
+            return Email(email)
+        }
+    }
+
+    fun value(): String {
+        return email
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Email) return false
+        return email == other.email
+    }
+}
+```
+
+</TabItem>
+
+<TabItem label="typescript">
+
+``` typescript
+@final
+class Email {
+  private readonly _email: string;
+
+  private constructor(email: string) {
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      throw new InvalidEmailException("Invalid email format");
+    }
+    this._email = email;
+  }
+
+  static fromString(email: string): Email {
+    return new Email(email);
+  }
+
+  value(): string {
+    return this._email;
+  }
+
+  equals(other: Email): boolean {
+    return this.value() === other.value();
+  }
+}
+```
+
+</TabItem>
+
+</Tabs>
+## Activity: Value object or not?
+
+Next we will see code examples and decide whether each one is a Value object or not.
+
+<Tabs>
+
+<TabItem label="php 8.3">
+
+<details>
+  <summary><b>Case 1</b></summary>
+
+``` php
+final class Money
+{
+    public function __construct(
+        private string $amount, 
+        private string $currency,
+    ) {
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): string
+    {
+        return $this->currency;
+    }
+
+    public function equals(Money $other): bool
+    {
+        return $this->amount() === $other->amount() &&
+            $this->currency() === $other->currency();
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+  - <b>NOT a Value object</b>.
+  - No valida el *currency*.
+  - ### Interesting aspects
+    - En php no es heredable, con lo que no sufre los problemas intrínsecos de la herencia.
+    - En php, la validación que hace tiene una excepción personalizada con constructor semántico.
+
+</details>    
+
+</details>
+
+<details>
+  <summary><b>Case 2</b></summary>
+
+``` php
+final class Money
+{
+    public function __construct(
+        private string $amount, 
+        private string $currency,
+    ) {
+
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+
+        if (!in_array(strtoupper($currency), ['EUR', 'USD'])) {
+            throw new InvalidCurrencyException::notInTheAcceptedCurrencies($currency);
+        }
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): string
+    {
+        return $this->currency;
+    }
+
+    public function equals(Money $other): bool
+    {
+        return $this->amount() === $other->amount() &&
+            $this->currency() === $other->currency();
+    }
+
+    public function add(string $amount): void
+    {
+        $this->amount = bcadd($this->amount, $amount, 2);
+    } 
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>NOT a Value object.</b>
+- Es mutable, con lo que puede crear "side effects" inesperados.
+- El parámetro que acepta la función *add* debería ser del mismo tipo que la clase que lo recibe. O sea, Money.
+- No valida el *Currency* en la función *add*
+
+</details>    
+
+</details>
+<details>
+  <summary><b>Case 3</b></summary>
+
+``` php
+final class Money
+{
+    private string $amount;
+    private string $currency;
+
+    public function __construct(
+        private string $amount, 
+        private string $currency,
+    ) {
+
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+
+        if (!in_array(strtoupper($currency), ['EUR', 'USD'])) {
+            throw new InvalidCurrencyException::notInTheAcceptedCurrencies($currency);
+        }
+   }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): string
+    {
+        return $this->currency;
+    }
+
+    public function equals(Money $other): bool
+    {
+        return $this->amount() === $other->amount() &&
+            $this->currency() === $other->currency();
+    }
+
+    public function add(Money $other): Money
+    {
+        if ($this->currency !== $other->currency()) {
+            throw new InvalidCurrencyException::notEquals(
+                $this->currency(), 
+                $other->currency(),
+            );
+        }
+
+        $sum = bcadd($this->amount(), $other->amount(), 2);
+
+        return new self($sum, $this->currency);
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>It IS a Value object</b>.
+- Valida los valores
+- Valida que las dos monedas son iguales a nivel de Currency.
+- Ahora devuelve un objeto nuevo si se le agrega un valor. 
+
+</details>    
+
+</details>
+<details>
+  <summary><b>Case 4</b></summary>
+
+``` php
+final class Money
+{
+    public function __construct(
+        private string $amount, 
+        private Currency $currency,
+    ) {
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): Currency
+    {
+        return $this->currency;
+    }
+
+    public function add(Money $other): Money
+    {
+        if (!$this->currency->equals($other->currency())) {
+            throw new InvalidCurrencyException::notEquals(
+                $this->currency(), 
+                $other->currency(),
+            );
+        }
+
+        $sum = bcadd($this->amount(), $other->amount(), 2);
+
+        return new self($sum, $this->currency);
+    }
+
+    public function equals(Money $other): bool
+    {
+        return bccomp($this->amount(), $other->amount(), 2) === 0 &&
+               $this->currency->equals($other->currency());
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>It IS a Value object.</b>
+- Contiene otro value object y ahora es más robusto.
+- La lógica que regula el *Currency* se ha traspasado a un Value object propio.
+- En PHP evitamos el riesgo de cruzar valores primitivos sin querer en el constructor.
+
+</details>
+
+</details>
+
+<details>
+  <summary><b>One more twist...</b></summary>
+
+``` php
+readonly class Money
+{
+    private function __construct(
+        private string $amount, 
+        private Currency $currency,
+    ) {
+
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+    }
+
+    public static function eur(string $amount): self
+    {
+        return new static($amount, Currency::eur());
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): Currency
+    {
+        return $this->currency;
+    }
+
+    public function add(Money $other): Money
+    {
+        if (get_class($this) != get_class($other)) {
+            throw new InvalidArgumentException(
+                "Expected " . get_class($this) . " value object, not " . get_class($other)
+            );
+        }
+
+        if (!$this->currency->equals($other->currency())) {
+            throw new InvalidCurrencyException::notEquals(
+                $this->currency(), 
+                $other->currency(),
+            );
+        }
+
+        $sum = bcadd($this->amount(), $other->amount(), 2);
+
+        return new self($sum, $this->currency);
+    }
+    
+    public function equals(Money $other): bool
+    {
+        if (get_class($this) != get_class($other)) {
+            throw new InvalidArgumentException(
+                "Expected " . get_class($this) . " value object, not " . get_class($other)
+            );
+        }
+        
+        return bccomp($this->amount(), $other->amount(), 2) === 0 &&
+               $this->currency->equals($other->currency());
+    }
+}
+```
+
+<details>
+  <summary><b>Explanation</b></summary>
+
+- Nos aseguramos que la clase sea de solo lectura después de crearla.
+- En el caso que dejemos que haya herencia, nos aseguramos que aunque se creen clases que extienden de Money, solo puedan compararse entre sus mismas clases finales.
+- Agregamos un constructor semántico para aportar contexto. En este caso creamos el Value object con Currency Euro.
+
+</details>
+
+</details>
+
+</TabItem>
+
+<TabItem label="kotlin">
+
+<details>
+  <summary><b>Case 1</b></summary>
+
+``` kotlin
+class Money(private val amount: Float, private val currency: String) {
+
+    fun amount(): Float = amount
+
+    fun currency(): String = currency
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) 
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (currency != otherMoney.currency) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+  - <b>NOT a Value object</b>.
+  - No valida el *currency*.
+  - ### Interesting aspects
+    - Kotlin gestiona la posibilidad de herencia en el equals de otra manera, ya que te fuerza a implementar su equals con *Any?* como tipo de argumento.
+
+</details>    
+
+</details>
+
+<details>
+  <summary><b>Case 2</b></summary>
+
+``` kotlin
+class Money(private var amount: Float, private var currency: String) {
+
+    init {
+        require(currency.uppercase() in listOf("EUR", "USD")) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency)
+        }
+    }
+
+    fun amount(): Float = amount
+
+    fun currency(): String = currency
+
+    fun add(amount: Float) {
+        this.amount += amount
+    }
+            
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) 
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (currency != otherMoney.currency) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>NOT a Value object.</b>
+- Es mutable, con lo que puede crear "side effects" inesperados.
+- El parámetro que acepta la función *add* debería ser del mismo tipo que la clase que lo recibe. O sea, Money.
+- No valida el *Currency* en la función *add*
+
+</details>    
+
+</details>
+<details>
+  <summary><b>Case 3</b></summary>
+
+``` kotlin
+class Money(private val amount: Float, private val currency: String) {
+
+    init {
+        require(currency.uppercase() in listOf("EUR", "USD")) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency)
+        }
+    }
+
+    fun amount(): Float = amount
+
+    fun currency(): String = currency
+
+    fun add(other: Money): Money {
+
+        if (this.currency !== other.currency())
+            throw InvalidCurrencyException.notEquals(this.currency, other.currency());
+
+        val amount = this.amount + other.amount()
+        return Money(amount, this.currency)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) 
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (currency != otherMoney.currency) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}
+
+```
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>It IS a Value object</b>.
+- Valida los valores
+- Valida que las dos monedas son iguales a nivel de Currency.
+- Ahora devuelve un objeto nuevo si se le agrega un valor. 
+
+</details>    
+
+</details>
+
+<details>
+  <summary><b>Case 4</b></summary>
+
+``` kotlin
+class Money(private val amount: Float, private val currency: Currency) {
+
+    fun amount(): Float = amount
+
+    fun currency(): Currency = currency
+
+    fun add(other: Money): Money {
+
+        if (!this.currency.equals(other.currency()))
+            throw InvalidCurrencyException.currencyNotEquals(this.currency, other.currency());
+
+        val amount = this.amount + other.amount()
+        return Money(amount, this.currency)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) 
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (!currency.equals(otherMoney.currency)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>It IS a Value object.</b>
+- Contiene otro value object y ahora es más robusto.
+- La lógica que regula el *Currency* se ha traspasado a un Value object propio.
+
+</details>
+
+</details>
+
+<details>
+  <summary><b>One more twist...</b></summary>
+
+``` kotlin
+open class Money private constructor(private val amount: Float, private val currency: Currency) {
+
+    companion object {
+        fun eur(amount: Float): Money {
+            return Money(amount, Currency.eur())
+        }
+    }
+
+    fun amount(): Float = amount
+
+    fun currency(): Currency = currency
+
+    fun add(other: Money): Money {
+        if (other == null || javaClass != other.javaClass)
+            throw GenericException.incompatibleValueObject(javaClass, other.javaClass);
+
+        if (!this.currency.equals(other.currency()))
+            throw InvalidCurrencyException.currencyNotEquals(this.currency, other.currency());
+
+        val amount = this.amount + other.amount()
+        return Money(amount, this.currency)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) 
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (!currency.equals(otherMoney.currency)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}
+
+```
+
+<details>
+  <summary><b>Explanation</b></summary>
+
+- Agregamos un constructor semántico para aportar contexto. En este caso creamos el Value object con Currency Euro.
+
+</details>
+
+</details>
+
+</TabItem>
+
+<TabItem label="typescript">
+
+<details>
+  <summary><b>Case 1</b></summary>
+
+``` typescript
+class Money {
+    private _amount: number;
+    private _currency: string;
+
+    constructor(amount: number, currency: string) {
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): string {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this.currency() === other.currency();
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+  - <b>NOT a Value object</b>.
+  - No valida el *currency*.
+  - ### Interesting aspects
+    - La validación que hace tiene una excepción personalizada con constructor semántico.
+
+</details>    
+
+</details>
+
+<details>
+  <summary><b>Case 2</b></summary>
+
+``` typescript
+@final
+class Money {
+    private _amount: number;
+    private _currency: string;
+
+    constructor(amount: number, currency: string) {
+        const acceptedCurrencies: string[] = ['EUR', 'USD'];
+
+        if (!acceptedCurrencies.includes(currency.toUpperCase())) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency);
+        }
+
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    add(amount: number): void {
+        this._amount += amount;
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): string {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this.currency() === other.currency();
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>NOT a Value object.</b>
+- Es mutable, con lo que puede crear "side effects" inesperados.
+- El parámetro que acepta la función *add* debería ser del mismo tipo que la clase que lo recibe. O sea, Money.
+- No valida el *Currency* en la función *add*
+
+</details>    
+
+</details>
+<details>
+  <summary><b>Case 3</b></summary>
+
+``` typescript
+@final
+class Money {
+    private _amount: number;
+    private _currency: string;
+
+    constructor(amount: number, currency: string) {
+        const acceptedCurrencies: string[] = ['EUR', 'USD'];
+
+        if (!acceptedCurrencies.includes(currency.toUpperCase())) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency);
+        }
+
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    add(other:  Money): Money {
+        if(this.currency() !== other.currency()) {
+            throw InvalidCurrencyException.notEquals(this.currency(), other.currency());
+        }
+
+        const sum = this.amount() + other.amount();
+
+        return new Money(sum, this._currency);
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): string {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this.currency() === other.currency();
+    }
+}
+```
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>It IS a Value object</b>.
+- Valida los valores
+- Valida que las dos monedas son iguales a nivel de Currency.
+- Ahora devuelve un objeto nuevo si se le agrega un valor. 
+
+</details>    
+
+</details>
+
+<details>
+  <summary><b>Case 4</b></summary>
+
+``` typescript
+@final
+class Money {
+    private _amount: number;
+    private _currency: Currency;
+
+    constructor(amount: number, currency: Currency) {
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    add(other:  Money): Money {
+        if(!this.currency().equals(other.currency())) {
+            throw InvalidCurrencyException.notEquals(this.currency, other.currency());
+        }
+
+        const sum = this.amount() + other.amount();
+
+        return new Money(sum, this._currency);
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): Currency {
+        return this.currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this._currency.equals(other.currency());
+    }
+}
+```
+
+<details>
+  <summary><b>Solution</b></summary>
+
+- <b>It IS a Value object.</b>
+- Contiene otro value object y ahora es más robusto.
+- La lógica que regula el *Currency* se ha traspasado a un Value object propio.
+
+</details>
+
+</details>
+
+<details>
+  <summary><b>One more twist...</b></summary>
+
+``` typescript
+class Money {
+    private readonly _amount: number;
+    private readonly _currency: Currency;
+
+    public constructor(amount: number, currency: Currency) {
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    public static eur(amount: number): Money {
+        return new Money(amount, Currency.eur())
+    }
+
+    add(other:  Money): Money {
+        if (this instanceof other.constructor === false) {
+            throw new TypeError("Incompatible value object");
+        }
+
+        if(!this.currency.equals(other.currency())) {
+            throw InvalidCurrencyException.notEquals(this.currency, other.currency());
+        }
+
+        const sum = this.amount() + other.amount();
+
+        return new Money(sum, this._currency);
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): Currency {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        if (this instanceof other.constructor === false) {
+            throw new TypeError("Incompatible value object");
+        }
+
+        return this.amount() === other.amount() &&
+            this._currency.equals(other.currency());
+    }
+}
+```
+
+<details>
+  <summary><b>Explanation</b></summary>
+
+- Nos aseguramos que la clase sea de solo lectura después de crearla.
+- En el caso que usemos herencia, nos aseguramos que aunque se creen clases que extienden de Money, solo puedan compararse entre sus mismas clases finales.
+- Agregamos un constructor semántico para aportar contexto. En este caso creamos el Value object con Currency Euro.
+
+</details>
+
+</details>
+
+</TabItem>
+
+</Tabs>
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Mine Value objects"
+  prompt={`Take these raw fields from [MODEL]: [fields]. Propose Value Objects with invariants enforced in the constructor, equality by value, and immutability (card: primary/value-object). Flag every primitive still doing naked work.`}
+/>
+
+### Go deeper
+
+[Implementing Domain-Driven Desing: Chapter 6 - Value objects](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+
+[Patterns Principles and Practices of Domain Driven Design: Chapter 15 - Value objects](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)
+
+[Domain-Driven Design: Chapter 5 - A Model Expressed in Software - Value objects](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)

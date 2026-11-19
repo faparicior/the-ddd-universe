@@ -67,7 +67,35 @@ export default defineConfig({
 				{
 					label: 'Reference',
 					translations: { es: 'Referencia' },
-					items: [{ autogenerate: { directory: 'reference' } }],
+					items: [
+						{ label: 'Overview', translations: { es: 'Vista general' }, link: '/reference/' },
+						{ label: 'Card anatomy', translations: { es: 'Anatomía de una carta' }, link: '/reference/card-anatomy/' },
+						{ label: 'The Playbook', translations: { es: 'El Playbook' }, link: '/reference/playbook/' },
+						{ label: 'Glossary', translations: { es: 'Glosario' }, link: '/reference/glossary/' },
+						{
+							label: 'Cards',
+							translations: { es: 'Cartas' },
+							badge: 'New',
+							items: [
+								{ label: 'Catalog', translations: { es: 'Catálogo' }, link: '/reference/cards/' },
+								{
+									label: 'Primary',
+									translations: { es: 'Primarias' },
+									items: [{ autogenerate: { directory: 'reference/cards/primary' } }],
+								},
+								{
+									label: 'Flow',
+									translations: { es: 'Flujo' },
+									items: [{ autogenerate: { directory: 'reference/cards/flow' } }],
+								},
+								{
+									label: 'Transversal',
+									translations: { es: 'Transversales' },
+									items: [{ autogenerate: { directory: 'reference/cards/transversal' } }],
+								},
+							],
+						},
+					],
 				},
 				{
 					label: 'About',

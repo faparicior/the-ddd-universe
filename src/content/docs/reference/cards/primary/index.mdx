@@ -1,8 +1,23 @@
 ---
 title: "Primary cards"
-description: "The core tactical building blocks: user, command, command use case, command controller, response, value object, aggregate, aggregate root."
+description: "The core tactical building blocks of the domain model: entities, value objects, aggregates, and their roots."
+sidebar:
+  label: "Primary"
+  translations: { es: "Primarias" }
+  order: 2
 ---
-Category index for **Primary cards** — individual cards to migrate from the old site (`/game-cards/cards/primary/<card>/`).
 
-`TODO (P2 in docs/MIGRATION-PLAN.md)`: create one page per card at `reference/cards/primary/<card>.mdx` with `cards:` references wired from lessons.
+Primary cards are the tactical bricks of a *Bounded context*: the pieces your
+code actually instantiates. They start small — a *Value object* guarding one
+rule — and compose upward into *Entities*, *Aggregates*, and the *Aggregate
+root* that guards them all.
 
+Migrated cards:
+
+- [Value object](/reference/cards/primary/value-object/) — smallest piece of the Domain; immutable, validated, equality by value
+- [Entity](/reference/cards/primary/entity/) — identity, lifecycle, and events: the center of the business
+- [Aggregate](/reference/cards/primary/aggregate/) — a unit of related objects behind a consistency boundary
+- [Aggregate root](/reference/cards/primary/aggregate-root/) — the single access point and guardian of invariants
+
+More cards of this set (command/query family, read models, controllers…)
+follow in the coming migrations.
