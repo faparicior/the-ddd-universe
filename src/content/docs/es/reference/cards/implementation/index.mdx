@@ -13,7 +13,7 @@ Cada carta de *Ability* — junto con su carta de *Strategy* — representa una 
 
 Cuelgan de las cartas de Ability como un árbol genealógico: *Port* → *Strategy* → *Implementation*. Como el Domain solo conoce el puerto, añadir o sustituir una tecnología aquí no toca ninguna regla de negocio — es una decisión de equipo anotada sobre la mesa, no un refactor del modelo.
 
-### Implementaciones de persistencia
+## Implementaciones de persistencia
 
 Los archiveros concretos detrás del puerto de *Persistence*.
 
@@ -32,7 +32,7 @@ Los archiveros concretos detrás del puerto de *Persistence*.
   ]}
 />
 
-### Implementaciones de búsqueda
+## Implementaciones de búsqueda
 
 Motores detrás del puerto de *Search*.
 
@@ -43,7 +43,7 @@ Motores detrás del puerto de *Search*.
   ]}
 />
 
-### Implementaciones de notificaciones
+## Implementaciones de notificaciones
 
 Canales detrás del puerto de *Notifications*.
 
@@ -54,7 +54,7 @@ Canales detrás del puerto de *Notifications*.
   ]}
 />
 
-### Implementaciones de bus (lado framework)
+## Implementaciones de bus (lado framework)
 
 Cómo materializa el framework los buses.
 
@@ -65,7 +65,7 @@ Cómo materializa el framework los buses.
   ]}
 />
 
-### Implementaciones de bus (lado externo)
+## Implementaciones de bus (lado externo)
 
 Brokers que transportan los mensajes por nosotros.
 
@@ -78,7 +78,7 @@ Brokers que transportan los mensajes por nosotros.
   ]}
 />
 
-### Implementaciones de API connection
+## Implementaciones de API connection
 
 La carta de etiqueta en blanco — escribes el nombre de la API sobre ella.
 

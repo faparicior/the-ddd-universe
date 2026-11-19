@@ -11,7 +11,7 @@ import CardGallery from '../../../../../../components/CardGallery.astro';
 
 Las cartas primarias son las protagonistas de tu caso de uso. En el flujo del mazo, la información pasa entre estas piezas, transformándose hasta convertirse en lo que el User necesita.
 
-### Los actores
+## Los actores
 
 Son los que inician la actividad en el Domain.
 
@@ -23,7 +23,7 @@ Son los que inician la actividad en el Domain.
   ]}
 />
 
-### El mensaje y su recorrido hasta el controller
+## El mensaje y su recorrido hasta el controller
 
 Las peticiones viajan hacia dentro como mensajes agnósticos del transporte antes de que ningún protocolo las toque.
 
@@ -38,7 +38,7 @@ Las peticiones viajan hacia dentro como mensajes agnósticos del transporte ante
   ]}
 />
 
-### Los puntos de entrada a la aplicación
+## Los puntos de entrada a la aplicación
 
 Controlan los accesos y la capa de seguridad.
 
@@ -50,7 +50,7 @@ Controlan los accesos y la capa de seguridad.
   ]}
 />
 
-### El mensaje para el Domain
+## El mensaje para el Domain
 
 Commands y queries son las únicas formas autorizadas de llamar a la puerta del Domain.
 
@@ -61,7 +61,7 @@ Commands y queries son las únicas formas autorizadas de llamar a la puerta del 
   ]}
 />
 
-### La respuesta del dominio
+## La respuesta del dominio
 
 Lo que vuelve — moldeado para la petición, sin filtrar el modelo.
 
@@ -72,7 +72,7 @@ Lo que vuelve — moldeado para la petición, sin filtrar el modelo.
   ]}
 />
 
-### Los orquestadores de flujo
+## Los orquestadores de flujo
 
 Los casos de uso componen las piezas; no contienen reglas de negocio.
 
@@ -83,7 +83,7 @@ Los casos de uso componen las piezas; no contienen reglas de negocio.
   ]}
 />
 
-### Las piezas del Domain
+## Las piezas del Domain
 
 Las dos formas que tiene una cosa del Domain de existir: **por valor** (una medida, totalmente intercambiable) o **por identidad** (un hilo de continuidad con ciclo de vida).
 
@@ -94,7 +94,7 @@ Las dos formas que tiene una cosa del Domain de existir: **por valor** (una medi
   ]}
 />
 
-### Las unidades de consistencia
+## Las unidades de consistencia
 
 Los objetos rara vez viven solos. Un Aggregate traza un límite alrededor de piezas relacionadas; un Aggregate root es la única puerta de entrada y el guardián de lo que hay dentro.
 
