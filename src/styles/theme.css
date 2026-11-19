@@ -528,13 +528,14 @@ nav#starlight__sidebar a .sl-badge {
 .dddu-card-spread {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 1.25rem;
+	gap: 1.5rem;
 	align-items: flex-start;
-	justify-content: flex-start;
+	justify-content: center;
 	margin: 1.25rem 0 1.5rem;
 }
 .dddu-card-spread img {
-	width: 300px;
+	height: 330px;
+	width: auto;
 	max-width: 100%;
-	height: auto;
+	margin: 0;
 }
