@@ -1,0 +1,28 @@
+---
+/**
+ * CategoryTiles — a compact visual navigator for the catalog wall.
+ *
+ * Each tile uses the territory's banner (reverse-header) art and links
+ * to that category's chapter anchor on the page, so a reader can jump
+ * straight to the shelf they want instead of scrolling the whole deck.
+ */
+interface Tile {
+	href: string;
+	src: string;
+	alt: string;
+	label: string;
+}
+interface Props {
+	tiles: Tile[];
+}
+const { tiles } = Astro.props;
+---
+
+<nav class="dddu-cat-tiles" aria-label="Card categories">
+	{tiles.map((t) => (
+		<a href={t.href} title={t.alt}>
+			<img src={t.src} alt="" loading="lazy" />
+			<span>{t.label}</span>
+		</a>
+	))}
+</nav>

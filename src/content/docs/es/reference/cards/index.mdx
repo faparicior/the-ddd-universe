@@ -8,6 +8,7 @@ sidebar:
 ---
 
 import CardGallery from '../../../../../components/CardGallery.astro';
+import CategoryTiles from '../../../../../components/CategoryTiles.astro';
 
 La baraja en sí. Cada página de carta mantiene la voz de la carta física —
 especificaciones, misión, características, relaciones— más sus reglas canónicas
@@ -31,9 +32,23 @@ tenido una en las manos.
 
 ## El mazo sobre la mesa
 
+<CategoryTiles
+  tiles={[
+    { href: '#primary', src: '/img/cards/primary/primary-reverse-header.png', alt: 'Cartas de Primarias', label: 'Primarias' },
+    { href: '#flow', src: '/img/cards/flow/flow-reverse-header.png', alt: 'Cartas de Flujo', label: 'Flujo' },
+    { href: '#transversal', src: '/img/cards/transversal-territory-bounded-context-header.png', alt: 'Cartas de Transversales', label: 'Transversales' },
+    { href: '#territory', src: '/img/cards/territory/territory-reverse-header.png', alt: 'Cartas de Territorio', label: 'Territorio' },
+    { href: '#support', src: '/img/cards/support/support-reverse-header.png', alt: 'Cartas de Soporte', label: 'Soporte' },
+    { href: '#ability', src: '/img/cards/ability/ability-reverse-header.png', alt: 'Cartas de Habilidad', label: 'Habilidad' },
+    { href: '#strategy', src: '/img/cards/strategy/strategy-reverse-header.png', alt: 'Cartas de Estrategia', label: 'Estrategia' },
+  ]}
+/>
+
+
 ### Primarias
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/primary/user/primary-user.png', href: '/es/reference/cards/primary/user/', alt: 'Carta User' },
     { src: '/img/cards/primary/user/primary-system-process.png', href: '/es/reference/cards/primary/system-process/', alt: 'Carta System process / User' },
@@ -61,6 +76,7 @@ tenido una en las manos.
 ### Flujo
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/flow/flow-domain-exception.png', href: '/es/reference/cards/flow/domain-exception/', alt: 'Carta Domain exception' },
     { src: '/img/cards/flow/flow-application-exception.png', href: '/es/reference/cards/flow/application-exception/', alt: 'Carta Application exception' },
@@ -73,6 +89,7 @@ tenido una en las manos.
 ### Transversales
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/transversal/territory/transversal-territory-domain.png', href: '/es/reference/cards/transversal/domain/', alt: 'Carta Domain' },
     { src: '/img/cards/transversal/territory/transversal-territory-bounded-context.png', href: '/es/reference/cards/transversal/bounded-context/', alt: 'Carta Bounded context' },
@@ -84,6 +101,7 @@ tenido una en las manos.
 ### Territorio
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/territory/territory-user-interface.png', href: '/es/reference/cards/territory/user-interface/', alt: 'Carta User interface' },
     { src: '/img/cards/territory/territory-primary-adapters.png', href: '/es/reference/cards/territory/primary-adapters/', alt: 'Carta Primary adapters' },
@@ -99,6 +117,7 @@ tenido una en las manos.
 ### Soporte
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/es/reference/cards/support/domain-services/', alt: 'Carta Domain services' },
     { src: '/img/cards/support/application-services/support-application-services.png', href: '/es/reference/cards/support/application-services/', alt: 'Carta Application services' },
@@ -109,6 +128,7 @@ tenido una en las manos.
 ### Habilidad
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/ability/persistence/ability-persistence.png', href: '/es/reference/cards/ability/persistence/', alt: 'Carta Persistence' },
     { src: '/img/cards/ability/search/ability-search.png', href: '/es/reference/cards/ability/search/', alt: 'Carta Search' },
@@ -123,6 +143,7 @@ tenido una en las manos.
 ### Estrategia
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/strategy/persistence-sql/strategy-persistence-sql.png', href: '/es/reference/cards/strategy/persistence-sql/', alt: 'Carta Persistence strategy SQL' },
   ]}

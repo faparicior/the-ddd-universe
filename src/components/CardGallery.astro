@@ -20,8 +20,10 @@ interface Props {
 	/** Full-width category banner (the reverse-header map art). */
 	hero?: string;
 	heroAlt?: string;
+	/** Dense shelf: more cards per row, shorter scroll (catalog wall). */
+	compact?: boolean;
 }
-const { items = [], hero, heroAlt = 'Category banner' } = Astro.props;
+const { items = [], hero, heroAlt = 'Category banner', compact = false } = Astro.props;
 ---
 
 {
@@ -33,7 +35,7 @@ const { items = [], hero, heroAlt = 'Category banner' } = Astro.props;
 }
 
 {items.length > 0 && (
-	<div class="dddu-card-shelf">
+	<div class="dddu-card-shelf" class:list={{ 'is-compact': compact }}>
 		<div class="dddu-card-gallery">
 		{items.map((c) =>
 			c.comingSoon || !c.href ? (

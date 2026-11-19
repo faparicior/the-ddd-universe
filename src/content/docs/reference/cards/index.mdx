@@ -9,6 +9,7 @@ sidebar:
 ---
 
 import CardGallery from '../../../../components/CardGallery.astro';
+import CategoryTiles from '../../../../components/CategoryTiles.astro';
 
 The deck itself. Each card page keeps the voice of the physical card —
 specifications, mission, characteristics, relations — plus its canonical rules
@@ -31,9 +32,23 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 
 ## The deck on the table
 
+<CategoryTiles
+  tiles={[
+    { href: '#primary', src: '/img/cards/primary/primary-reverse-header.png', alt: 'Primary cards', label: 'Primary' },
+    { href: '#flow', src: '/img/cards/flow/flow-reverse-header.png', alt: 'Flow cards', label: 'Flow' },
+    { href: '#transversal', src: '/img/cards/transversal-territory-bounded-context-header.png', alt: 'Transversal cards', label: 'Transversal' },
+    { href: '#territory', src: '/img/cards/territory/territory-reverse-header.png', alt: 'Territory cards', label: 'Territory' },
+    { href: '#support', src: '/img/cards/support/support-reverse-header.png', alt: 'Support cards', label: 'Support' },
+    { href: '#ability', src: '/img/cards/ability/ability-reverse-header.png', alt: 'Ability cards', label: 'Ability' },
+    { href: '#strategy', src: '/img/cards/strategy/strategy-reverse-header.png', alt: 'Strategy cards', label: 'Strategy' },
+  ]}
+/>
+
+
 ### Primary
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/primary/user/primary-user.png', href: '/reference/cards/primary/user/', alt: 'User card' },
     { src: '/img/cards/primary/user/primary-system-process.png', href: '/reference/cards/primary/system-process/', alt: 'System process / User card' },
@@ -61,6 +76,7 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 ### Flow
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/flow/flow-domain-exception.png', href: '/reference/cards/flow/domain-exception/', alt: 'Domain exception card' },
     { src: '/img/cards/flow/flow-application-exception.png', href: '/reference/cards/flow/application-exception/', alt: 'Application exception card' },
@@ -73,6 +89,7 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 ### Transversal
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/transversal/territory/transversal-territory-domain.png', href: '/reference/cards/transversal/domain/', alt: 'Domain card' },
     { src: '/img/cards/transversal/territory/transversal-territory-bounded-context.png', href: '/reference/cards/transversal/bounded-context/', alt: 'Bounded context card' },
@@ -84,6 +101,7 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 ### Territory
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/territory/territory-user-interface.png', href: '/reference/cards/territory/user-interface/', alt: 'User interface card' },
     { src: '/img/cards/territory/territory-primary-adapters.png', href: '/reference/cards/territory/primary-adapters/', alt: 'Primary adapters card' },
@@ -99,6 +117,7 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 ### Support
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/reference/cards/support/domain-services/', alt: 'Domain services card' },
     { src: '/img/cards/support/application-services/support-application-services.png', href: '/reference/cards/support/application-services/', alt: 'Application services card' },
@@ -109,6 +128,7 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 ### Ability
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/ability/persistence/ability-persistence.png', href: '/reference/cards/ability/persistence/', alt: 'Persistence card' },
     { src: '/img/cards/ability/search/ability-search.png', href: '/reference/cards/ability/search/', alt: 'Search card' },
@@ -123,6 +143,7 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 ### Strategy
 
 <CardGallery
+  compact
   items={[
     { src: '/img/cards/strategy/persistence-sql/strategy-persistence-sql.png', href: '/reference/cards/strategy/persistence-sql/', alt: 'Persistence strategy SQL card' },
   ]}
