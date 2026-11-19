@@ -376,8 +376,10 @@ html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 html[lang^='es'] .dddu-coming-soon::after {
 	content: '¡PRÓXIMAMENTE!';
 }
-/* The physical prototype already shows its stamp — don't double it. */
-.dddu-coming-soon.no-stamp::after {
+/* The physical prototype already shows its stamp — don't double it.
+   Needs to outrank the html[lang] ES override rule (0-2-1). */
+html .dddu-coming-soon.no-stamp::after,
+html[lang^='es'] .dddu-coming-soon.no-stamp::after {
 	content: none;
 }
 
