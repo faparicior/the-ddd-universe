@@ -1,29 +1,34 @@
 ---
-title: "Primary cards"
-description: "The core tactical building blocks of the domain model: entities, value objects, aggregates, and their roots."
+title: Primary cards
+description: The protagonists of your use case — the pieces every model is built from.
 sidebar:
-  label: "Primary"
-  translations: { es: "Primarias" }
-  order: 2
+  order: 1
 ---
 
 import CardGallery from '../../../../../components/CardGallery.astro';
 
-Primary cards are the tactical bricks of a *Bounded context*: the pieces your
-code actually instantiates. They start small — a *Value object* guarding one
-rule — and compose upward into *Entities*, *Aggregates*, and the *Aggregate
-root* that guards them all.
+Primary cards are the protagonists of your use case. In the flow of the deck, information passes between these pieces, transforming until it becomes what the User needs.
 
 <CardGallery
-  banner="/img/cards/primary/primary-reverse-header.png"
-  bannerAlt="Primary category card back"
+  hero="/img/cards/primary/primary-reverse-header.png"
+  heroAlt="The DDD universe map — primary territory"
   items={[
     { src: '/img/cards/primary/value-object/primary-value-object.png', href: '/reference/cards/primary/value-object/', alt: 'Value object card' },
     { src: '/img/cards/primary/entity/primary-entity.png', href: '/reference/cards/primary/entity/', alt: 'Entity card' },
+  ]}
+/>
+
+They are the two ways a thing in the Domain can exist: **by value** (a measurement, fully interchangeable) or **by identity** (a thread of continuity with a lifecycle).
+
+## The units of consistency
+
+Objects rarely live alone. An Aggregate draws a boundary around related pieces; an Aggregate root is the single door in and the guardian of what's inside.
+
+<CardGallery
+  items={[
     { src: '/img/cards/primary/aggregate/primary-aggregate.png', href: '/reference/cards/primary/aggregate/', alt: 'Aggregate card' },
     { src: '/img/cards/primary/aggregate-root/primary-aggregate-root.png', href: '/reference/cards/primary/aggregate-root/', alt: 'Aggregate root card' },
   ]}
 />
 
-More cards of this set (command/query family, read models, controllers…)
-follow in the coming migrations.
+Together these four cards are the vocabulary of everyday Domain work — everything else in the deck orbits them.

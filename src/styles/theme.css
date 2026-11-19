@@ -304,6 +304,14 @@ html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 }
 
 /* CardGallery: category shelves — card fronts as links (game feel) */
+.dddu-cat-hero {
+	margin: 1.25rem 0 1.5rem;
+}
+.dddu-cat-hero img {
+	width: 100%;
+	height: auto;
+	display: block;
+}
 .dddu-card-shelf {
 	display: flex;
 	flex-wrap: wrap;
@@ -319,8 +327,8 @@ html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 	flex: 1;
 	min-width: 300px;
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-	gap: 0.9rem;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 1.1rem;
 }
 .dddu-card-gallery a {
 	display: block;

@@ -1,28 +1,34 @@
 ---
-title: "Cartas primarias"
-description: "Los bloques tácticos esenciales del modelo de dominio: entidades, value objects, agregados y sus raíces."
+title: Las cartas Primary
+description: Las protagonistas de tu caso de uso — las piezas con las que se construye todo modelo.
 sidebar:
-  label: "Primarias"
-  order: 2
+  order: 1
 ---
 
 import CardGallery from '../../../../../../components/CardGallery.astro';
 
-Las cartas primarias son los ladrillos tácticos de un *Bounded context*: las
-piezas que tu código realmente instancia. Empiezan pequeñas —un *Value object*
-que protege una regla— y se componen hacia arriba en *Entities*, *Aggregates* y
-el *Aggregate root* que los protege a todos.
+Las cartas primarias son las protagonistas de tu caso de uso. En el flujo del mazo, la información pasa entre estas piezas, transformándose hasta convertirse en lo que el User necesita.
 
 <CardGallery
-  banner="/img/cards/primary/primary-reverse-header.png"
-  bannerAlt="Reverso de la categoría Primary"
+  hero="/img/cards/primary/primary-reverse-header.png"
+  heroAlt="El mapa del universo DDD — territorio primary"
   items={[
     { src: '/img/cards/primary/value-object/primary-value-object.png', href: '/es/reference/cards/primary/value-object/', alt: 'Carta Value object' },
     { src: '/img/cards/primary/entity/primary-entity.png', href: '/es/reference/cards/primary/entity/', alt: 'Carta Entity' },
+  ]}
+/>
+
+Son las dos formas que tiene una cosa del Domain de existir: **por valor** (una medida, totalmente intercambiable) o **por identidad** (un hilo de continuidad con ciclo de vida).
+
+## Las unidades de consistencia
+
+Los objetos rara vez viven solos. Un Aggregate traza un límite alrededor de piezas relacionadas; un Aggregate root es la única puerta de entrada y el guardián de lo que hay dentro.
+
+<CardGallery
+  items={[
     { src: '/img/cards/primary/aggregate/primary-aggregate.png', href: '/es/reference/cards/primary/aggregate/', alt: 'Carta Aggregate' },
     { src: '/img/cards/primary/aggregate-root/primary-aggregate-root.png', href: '/es/reference/cards/primary/aggregate-root/', alt: 'Carta Aggregate root' },
   ]}
 />
 
-Más cartas de este conjunto (familia command/query, read models,
-controllers…) seguirán en las próximas migraciones.
+Estas cuatro cartas juntas son el vocabulario del trabajo diario del Domain — todo lo demás del mazo orbita a su alrededor.

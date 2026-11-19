@@ -1,19 +1,17 @@
 ---
-title: "Cartas transversales"
-description: "El territorio de gran angular: el Domain en sí, sus Bounded contexts y los Modules que los cortan en vertical."
+title: Las cartas Transversal
+description: Las cartas de territorio — el contenedor, el mapa y la porción que hacen que todo lo demás tenga sentido.
 sidebar:
-  label: "Transversales"
-  order: 4
+  order: 3
 ---
 
 import CardGallery from '../../../../../../components/CardGallery.astro';
 
-Las cartas transversales son *Territory cards*: no se materializan como una
-clase en una capa; atraviesan el sistema entero como idea (complejidad 0, como
-reza la carta). Responden las preguntas estratégicas antes de que las tácticas
-tengan sentido.
+Las cartas transversales describen el **territorio** en lugar de las piezas: el contenedor, el mapa y la porción. Jugadas juntas responden las tres preguntas que una arquitectura debe sobrevivir: *¿qué negocio es este?*, *¿dónde están sus fronteras?*, *¿cómo está tallado?*
 
 <CardGallery
+  hero="/img/cards/territory/territory-reverse-header.png"
+  heroAlt="El mapa del universo DDD — territorio"
   banner="/img/cards/transversal/territory/transversal-territory-reverse.png"
   bannerAlt="Reverso de la categoría Territory"
   items={[
@@ -22,3 +20,7 @@ tengan sentido.
     { src: '/img/cards/transversal/territory/transversal-territory-module.png', href: '/es/reference/cards/transversal/module/', alt: 'Carta Module' },
   ]}
 />
+
+- **Domain** responde *¿qué negocio es este?* — el problem space y su glosario de lenguaje ubícuo.
+- **Bounded context** responde *¿dónde están sus fronteras?* — una unidad de negocio indivisible y autosuficiente.
+- **Module** responde *¿cómo está tallado?* — una porción vertical alrededor de un Aggregate root.

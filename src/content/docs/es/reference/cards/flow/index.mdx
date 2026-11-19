@@ -1,25 +1,34 @@
 ---
-title: "Cartas de flujo"
-description: "Todo lo que rompe o recorre el flujo: domain events y las tres capas de excepciones controladas."
+title: Las cartas Flow
+description: Los mensajes que se mueven en horizontal por tu arquitectura — eventos hacia fuera, errores hacia arriba.
 sidebar:
-  label: "Flujo"
-  order: 3
+  order: 2
 ---
 
 import CardGallery from '../../../../../../components/CardGallery.astro';
 
-Las cartas de flujo son los mensajes que se mueven *en horizontal* por tu
-arquitectura — no viven en una capa, la cruzan. Un *Domain event* lleva un
-hecho desde el *Aggregate root* hacia fuera; una *Exception* lleva un error
-hacia arriba hasta el *Controller* que debe responder al *User*.
+Las cartas de flujo son los mensajes que se mueven *en horizontal* por tu arquitectura — no viven en una capa, la cruzan. Un *Domain event* lleva un hecho hacia fuera desde el *Aggregate root*; una *Exception* lleva un error hacia arriba hasta el *Controller* que debe responder al *User*.
+
+## Los testigos del error
+
+Cada error tiene exactamente una capa de origen — la carta que juegas la nombra. Tres excepciones, tres territorios, tres reglas de escalado.
 
 <CardGallery
-  banner="/img/cards/flow/flow-reverse.png"
-  bannerAlt="Reverso de la categoría Flow"
+  hero="/img/cards/flow/flow-reverse-header.png"
+  heroAlt="El mapa del universo DDD — territorio flow"
   items={[
-    { src: '/img/cards/flow/flow-domain-event.png', href: '/es/reference/cards/flow/domain-event/', alt: 'Carta Domain event' },
     { src: '/img/cards/flow/flow-domain-exception.png', href: '/es/reference/cards/flow/domain-exception/', alt: 'Carta Domain exception' },
     { src: '/img/cards/flow/flow-application-exception.png', href: '/es/reference/cards/flow/application-exception/', alt: 'Carta Application exception' },
     { src: '/img/cards/flow/flow-infrastructure-exception.png', href: '/es/reference/cards/flow/infrastructure-exception/', alt: 'Carta Infrastructure exception' },
+  ]}
+/>
+
+## La carta especial: Domain event
+
+La carta de *Domain event* por sí sola abarcaría un libro entero; aquí solo la comentamos brevemente. Su **objetivo principal** es atestiguar que se ha producido un cambio en el *Domain* — cambios que el propio *Aggregate root* genera y guarda para su procesado posterior en otras capas.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/flow/flow-domain-event.png', href: '/es/reference/cards/flow/domain-event/', alt: 'Carta Domain event' },
   ]}
 />

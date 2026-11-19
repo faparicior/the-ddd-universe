@@ -13,12 +13,23 @@ interface Card {
 }
 interface Props {
 	items: Card[];
+	/** Full-width category banner (the reverse-header map art). */
+	hero?: string;
+	heroAlt?: string;
 	/** Category card back shown beside the gallery, when one exists. */
 	banner?: string;
 	bannerAlt?: string;
 }
-const { items, banner, bannerAlt = 'Category card back' } = Astro.props;
+const { items, hero, heroAlt = 'Category banner', banner, bannerAlt = 'Category card back' } = Astro.props;
 ---
+
+{
+	hero && (
+		<figure class="dddu-cat-hero">
+			<img src={hero} alt={heroAlt} width="1000" loading="lazy" />
+		</figure>
+	)
+}
 
 <div class="dddu-card-shelf">
 	{

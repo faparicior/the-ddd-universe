@@ -1,20 +1,17 @@
 ---
-title: "Transversal cards"
-description: "The big-picture territory cards: the Domain itself, its Bounded contexts, and the Modules that slice them vertically."
+title: Transversal cards
+description: The territory cards — the container, the map, and the slice that make the rest make sense.
 sidebar:
-  label: "Transversal"
-  translations: { es: "Transversales" }
-  order: 4
+  order: 3
 ---
 
 import CardGallery from '../../../../../components/CardGallery.astro';
 
-Transversal cards are *Territory cards* — they don't materialize as a class in
-one layer; they span the whole system as an idea (complexity 0, as printed on
-the card). They answer the strategic questions before the tactical ones make
-sense.
+Transversal cards describe the **territory** rather than the pieces: the container, the map, and the slice. Played together, they answer the three questions an architecture must survive: *what business is this?*, *where are its borders?*, *how is it carved?*
 
 <CardGallery
+  hero="/img/cards/territory/territory-reverse-header.png"
+  heroAlt="The DDD universe map — territory"
   banner="/img/cards/transversal/territory/transversal-territory-reverse.png"
   bannerAlt="Territory category card back"
   items={[
@@ -23,3 +20,7 @@ sense.
     { src: '/img/cards/transversal/territory/transversal-territory-module.png', href: '/reference/cards/transversal/module/', alt: 'Module card' },
   ]}
 />
+
+- **Domain** answers *what business is this* — the problem space and its ubiquitous-language glossary.
+- **Bounded context** answers *where are its borders* — an indivisible, self-sufficient unit of business.
+- **Module** answers *how is it carved* — a vertical slice around one Aggregate root.
