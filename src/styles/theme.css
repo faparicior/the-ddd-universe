@@ -323,8 +323,14 @@ html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 	flex: 1;
 	min-width: 300px;
 	display: grid;
+	align-items: start;
 	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 	gap: 1.1rem;
+}
+.dddu-card-gallery > * {
+	/* Starlight's markdown sibling margins leak into the grid and
+	   offset every non-first cell; cells own their spacing via gap. */
+	margin: 0;
 }
 .dddu-card-gallery a {
 	display: block;
