@@ -1,0 +1,32 @@
+---
+title: Strategy cards
+description: Every Ability card is an intention. Strategy cards decide which technology will carry it out.
+sidebar:
+  order: 7
+---
+
+import CardGallery from '../../../../../components/CardGallery.astro';
+
+Every *Ability* card represents an **intention** — a port without a body. Strategy cards make that intention concrete: they name the **technology** we will build the adapter with, and why.
+
+<CardGallery hero="/img/cards/strategy/strategy-reverse-header.png" heroAlt="The DDD universe map — strategy" />
+
+Playing them serves three purposes:
+
+- They capture the **infrastructure stack** we have chosen, together with its reasons.
+- They make the **training plan** for the team obvious: every unfamiliar card is a gap to close.
+- Introducing a new card **sparks debate**: the team decides whether it joins the deck and the *Playbook*, or is rejected as a bad idea.
+
+### Persistence strategies
+
+How the *Persistence* port talks to the database.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/strategy/persistence-sql/strategy-persistence-sql.png', href: '/reference/cards/strategy/persistence-sql/', alt: 'Persistence strategy SQL card' },
+    { src: '/img/cards/implementation/persistence-strategy-orm/implementation-persistence-strategy-orm.png', alt: 'Persistence strategy ORM card (coming soon)', stamp: false },
+    { src: '/img/cards/strategy/persistence-nosql/strategy-persistence-nosql.png', alt: 'Persistence strategy NoSQL card (coming soon)', stamp: false },
+    { src: '/img/cards/strategy/persistence-key/strategy-persistence-key.png', alt: 'Persistence strategy Key card (coming soon)', stamp: false },
+  ]}/>
+
+Ability tells you *what* the domain needs; Strategy tells you *with what*. The concrete product — the PostgreSQL or RabbitMQ sitting behind it — is then pinned by an [Implementation card](/reference/cards/implementation/).

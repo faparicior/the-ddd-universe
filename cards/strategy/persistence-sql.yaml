@@ -1,0 +1,9 @@
+name: "Persistence strategy SQL"
+kind: strategy
+aka: "Persistence strategy - SQL"
+aka_es: "Estrategia de persistencia - SQL"
+definition: >-
+  Strategy card (complexity 2): skip the ORM and speak to the database with hand-written SQL
+  in the adapter, with explicit, testable mappers. The Domain keeps only the Persistence port.
+relations:
+  flow: [strategy:persistence-sql]

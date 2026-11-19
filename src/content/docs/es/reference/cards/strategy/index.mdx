@@ -1,0 +1,33 @@
+---
+title: Cartas de estrategia
+description: Cada carta de habilidad es una intención. Las cartas de estrategia deciden con qué tecnología se materializa.
+sidebar:
+  order: 7
+---
+
+import CardGallery from '../../../../../../components/CardGallery.astro';
+
+Cada carta de *Ability* representa una **intención**: un puerto sin cuerpo. Las cartas de estrategia concretan esa intención: nombran la **tecnología** con la que construiremos el adaptador, y el porqué.
+
+<CardGallery hero="/img/cards/strategy/strategy-reverse-header.png" heroAlt="El mapa del universo DDD — estrategia" />
+
+Jugarlas tiene un triple objetivo:
+
+- Plasmar el **stack de infraestructura** que vamos a utilizar, junto con sus motivos.
+- Hacer evidente el **plan de capacitación** del equipo: cada carta desconocida es una brecha por cerrar.
+- Introducir una carta nueva **genera debate**: el equipo decide si entra en la baraja y en el *Playbook*, o si por el contrario se descarta como mala idea.
+
+### Estrategias de persistencia
+
+Cómo habla el puerto de *Persistence* con la base de datos.
+
+<CardGallery
+  items={[
+    { src: '/img/cards/strategy/persistence-sql/strategy-persistence-sql.png', href: '/es/reference/cards/strategy/persistence-sql/', alt: 'Carta Persistence strategy SQL' },
+    { src: '/img/cards/implementation/persistence-strategy-orm/implementation-persistence-strategy-orm.png', alt: 'Carta Persistence strategy ORM (próximamente)', stamp: false },
+    { src: '/img/cards/strategy/persistence-nosql/strategy-persistence-nosql.png', alt: 'Carta Persistence strategy NoSQL (próximamente)', stamp: false },
+    { src: '/img/cards/strategy/persistence-key/strategy-persistence-key.png', alt: 'Carta Persistence strategy Key (próximamente)', stamp: false },
+  ]}
+/>
+
+Ability dice *qué* necesita el dominio; Strategy dice *con qué*. El producto concreto — PostgreSQL o RabbitMQ detrás — lo fija entonces una [carta de Implementation](/es/reference/cards/implementation/).

@@ -1,0 +1,44 @@
+---
+title: "Estrategia de persistencia — SQL"
+description: "Me salto el ORM, mejor con SQL directo."
+cards:
+  - strategy/persistence-sql
+level: middle
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="El plano del universo DDD — estrategia" title="Estrategia de persistencia — SQL" description="Me salto el ORM, mejor con SQL directo." level="middle" tag="strategy-cards" />
+
+## Especificaciones
+
+<CardSpread front="/img/cards/strategy/persistence-sql/strategy-persistence-sql.png" reverse="/img/cards/strategy/persistence-sql/strategy-persistence-sql-reverse.png" alt="Estrategia de persistencia SQL" />
+Como carta de *Strategy* tiene una **complejidad de 2**: una decisión tecnológica deliberada, no una elección libre.
+
+Su **idea principal** está escrita en la propia carta: *"Me salto el ORM, mejor con SQL directo."* El *Database adapter* habla con la base de datos mediante sentencias escritas a mano — normalmente a través de una pasarela fina alrededor del driver — en lugar de delegar el mapeo de cada *Aggregate* a un ORM.
+
+**Características**:
+
+- El SQL vive en el **adaptador** (el lado secundario/impulsado del tablero), nunca en el *Domain*. El *Domain* conserva solo el puerto de *Persistence*.
+- El mapeo entre filas y objetos de dominio es **código explícito**: mapeadores que son tuyos y puedes testear, en lugar de metadatos que el ORM interpreta en tiempo de ejecución.
+- Las consultas se **escriben a propósito**: joins, proyecciones e índices los elige el equipo, lo que mantiene sinceros los caminos de lectura a medida que crecen los *Read models*.
+- Casa de forma natural con *Command use case* y *Query use case*, ya que cada caso de uso sabe exactamente qué sentencias necesita.
+
+### Cuándo jugar esta carta
+
+Esta estrategia gana cuando el modelo es pequeño, las consultas son peculiares o el rendimiento importa de verdad — y cuando el equipo está cómodo con SQL. Cuesta más código de mapeo que una estrategia con ORM, así que debe ser una decisión debatida y anotada sobre la mesa, no un valor heredado de un framework.
+
+### Para profundizar más
+
+- [Patterns of Enterprise Application Architecture — Data Mapper and Table Data Gateway](https://www.goodreads.com/book/show/85074.The_Patterns_of_Enterprise_Application_Architecture)
+- [Designing Data-Intensive Applications — Encoding and Evolution (query languages)](https://www.goodreads.com/book/show/23463279-designing-data-intensive-applications)
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Revisa tu estrategia de acceso a datos"
+  prompt="Esta capa de repositorios: [CODE]. Revisa la carta Estrategia de persistencia SQL (complejidad 2, 'Me salto el ORM, mejor con SQL directo'): ¿serían SQL escrito a mano con mapeadores explícitos una mejor decisión registrada aquí que el uso actual de ORM? Mantén el puerto de Persistence intacto — razona solo sobre el lado del adaptador (carta: strategy/persistence-sql)."
+/>

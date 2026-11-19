@@ -109,6 +109,16 @@ export default defineConfig({
 									translations: { es: 'Habilidad' },
 									items: [{ autogenerate: { directory: 'reference/cards/ability' } }],
 								},
+								{
+									label: 'Strategy',
+									translations: { es: 'Estrategia' },
+									items: [{ autogenerate: { directory: 'reference/cards/strategy' } }],
+								},
+								{
+									label: 'Implementation',
+									translations: { es: 'Implementación' },
+									items: [{ autogenerate: { directory: 'reference/cards/implementation' } }],
+								},
 							],
 						},
 					],

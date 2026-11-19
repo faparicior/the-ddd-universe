@@ -1,6 +1,6 @@
 ---
 title: "Cartas"
-description: "El catálogo de cartas por territorio: primarias, de flujo, transversales, de territorio, de soporte y de habilidad, cada una con sus reglas canónicas."
+description: "El catálogo de cartas por territorio: primarias, de flujo, transversales, de territorio, de soporte, de habilidad, de estrategia y de implementación, cada una con sus reglas canónicas."
 sidebar:
   label: "Cartas"
   order: 1
@@ -16,10 +16,11 @@ tenido una en las manos.
 
 ## Los territorios del mazo
 
-- [Primary](/es/reference/cards/primary/) — los protagonistas: Value object, Entity, Aggregate, Aggregate root (+ los actores y la familia de mensajes, próximamente)
+- [Primary](/es/reference/cards/primary/) — los protagonistas: Value object, Entity, Aggregate, Aggregate root y toda la familia de actores y mensajes
 - [Flow](/es/reference/cards/flow/) — mensajes que cruzan capas: Domain event y las tres Exceptions
 - [Transversal](/es/reference/cards/transversal/) — el contenedor, el mapa, la porción: Domain, Bounded context, Module
 - [Territory](/es/reference/cards/territory/) — el tablero en sí: las capas y zonas de adaptadores
 - [Support](/es/reference/cards/support/) — las piezas de apoyo: Domain y Application services
 - [Ability](/es/reference/cards/ability/) — los superpoderes: persistencia, búsqueda, notificaciones, APIs externas y los buses
-- Las cartas Ability (persistencia, búsqueda, notificaciones...) y el Domain model kit llegan con los siguientes lotes
+- [Strategy](/es/reference/cards/strategy/) — las decisiones tecnológicas detrás de cada habilidad: Persistence strategy SQL y sus hermanas selladas
+- [Implementation](/es/reference/cards/implementation/) — los productos concretos detrás de las estrategias: PostgreSQL, Redis, Kafka, RabbitMQ, Elasticsearch, Mailchimp…

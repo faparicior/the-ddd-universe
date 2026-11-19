@@ -1,6 +1,6 @@
 ---
 title: "Cards"
-description: "The card catalog by territory: primary, flow, transversal, territory, support, and ability cards, each with its canonical rules."
+description: "The card catalog by territory: primary, flow, transversal, territory, support, ability, strategy and implementation cards, each with its canonical rules."
 sidebar:
   label: "Cards"
   translations: { es: "Cartas" }
@@ -16,10 +16,11 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 
 ## The territories of the deck
 
-- [Primary](/reference/cards/primary/) — the protagonists: Value object, Entity, Aggregate, Aggregate root (+ the actors and message family, coming soon)
+- [Primary](/reference/cards/primary/) — the protagonists: Value object, Entity, Aggregate, Aggregate root, and the whole actor-and-message family
 - [Flow](/reference/cards/flow/) — messages that cross layers: Domain event and the three Exceptions
 - [Transversal](/reference/cards/transversal/) — the container, the map, the slice: Domain, Bounded context, Module
 - [Territory](/reference/cards/territory/) — the board itself: the layers and adapter zones
 - [Support](/reference/cards/support/) — the helper pieces: Domain and Application services
 - [Ability](/reference/cards/ability/) — the superpowers: persistence, search, notifications, external APIs, and the buses
-- Ability cards (persistence, search, notifications...) and the Domain model kit land with the next batches
+- [Strategy](/reference/cards/strategy/) — the technology decisions behind each ability: Persistence strategy SQL, and its stamped siblings
+- [Implementation](/reference/cards/implementation/) — the concrete products behind the strategies: PostgreSQL, Redis, Kafka, RabbitMQ, Elasticsearch, Mailchimp…
