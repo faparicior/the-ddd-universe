@@ -8,6 +8,8 @@ sidebar:
   badge: new
 ---
 
+import CardGallery from '../../../../components/CardGallery.astro';
+
 The deck itself. Each card page keeps the voice of the physical card —
 specifications, mission, characteristics, relations — plus its canonical rules
 from the registry and an AI practice prompt.
@@ -24,3 +26,104 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 - [Ability](/reference/cards/ability/) — the superpowers: persistence, search, notifications, external APIs, and the buses
 - [Strategy](/reference/cards/strategy/) — the technology decisions behind each ability: Persistence strategy SQL, and its stamped siblings
 - [Implementation](/reference/cards/implementation/) — the concrete products behind the strategies: PostgreSQL, Redis, Kafka, RabbitMQ, Elasticsearch, Mailchimp…
+
+---
+
+## The deck on the table
+
+### Primary
+
+<CardGallery
+  items={[
+    { src: '/img/cards/primary/user/primary-user.png', href: '/reference/cards/primary/user/', alt: 'User card' },
+    { src: '/img/cards/primary/user/primary-system-process.png', href: '/reference/cards/primary/system-process/', alt: 'System process / User card' },
+    { src: '/img/cards/primary/user/primary-external-system.png', href: '/reference/cards/primary/external-system/', alt: 'External system card' },
+    { src: '/img/cards/primary/http-message/primary-http-message.png', href: '/reference/cards/primary/http-message/', alt: 'HTTP message card' },
+    { src: '/img/cards/primary/http1/primary-http1.png', href: '/reference/cards/primary/http1/', alt: 'HTTP/1.1 card' },
+    { src: '/img/cards/primary/http2/primary-http2.png', href: '/reference/cards/primary/http2/', alt: 'HTTP/2 card' },
+    { src: '/img/cards/primary/controller/primary-query-controller.png', href: '/reference/cards/primary/query-controller/', alt: 'Query controller card' },
+    { src: '/img/cards/primary/controller/primary-command-controller.png', href: '/reference/cards/primary/command-controller/', alt: 'Command controller card' },
+    { src: '/img/cards/primary/controller/primary-console-command.png', href: '/reference/cards/primary/console-command/', alt: 'Console command card' },
+    { src: '/img/cards/primary/command/primary-command.png', href: '/reference/cards/primary/command/', alt: 'Command card' },
+    { src: '/img/cards/primary/query/primary-query.png', href: '/reference/cards/primary/query/', alt: 'Query card' },
+    { src: '/img/cards/primary/response/primary-response.png', href: '/reference/cards/primary/response/', alt: 'Response card' },
+    { src: '/img/cards/primary/read-model/primary-read-model.png', href: '/reference/cards/primary/read-model/', alt: 'Read model card' },
+    { src: '/img/cards/primary/command-use-case/primary-command-use-case.png', href: '/reference/cards/primary/command-use-case/', alt: 'Command use case card' },
+    { src: '/img/cards/primary/query-use-case/primary-query-use-case.png', href: '/reference/cards/primary/query-use-case/', alt: 'Query use case card' },
+    { src: '/img/cards/primary/value-object/primary-value-object.png', href: '/reference/cards/primary/value-object/', alt: 'Value object card' },
+    { src: '/img/cards/primary/entity/primary-entity.png', href: '/reference/cards/primary/entity/', alt: 'Entity card' },
+    { src: '/img/cards/primary/aggregate/primary-aggregate.png', href: '/reference/cards/primary/aggregate/', alt: 'Aggregate card' },
+    { src: '/img/cards/primary/aggregate-root/primary-aggregate-root.png', href: '/reference/cards/primary/aggregate-root/', alt: 'Aggregate root card' },
+  ]}
+/>
+
+
+### Flow
+
+<CardGallery
+  items={[
+    { src: '/img/cards/flow/flow-domain-exception.png', href: '/reference/cards/flow/domain-exception/', alt: 'Domain exception card' },
+    { src: '/img/cards/flow/flow-application-exception.png', href: '/reference/cards/flow/application-exception/', alt: 'Application exception card' },
+    { src: '/img/cards/flow/flow-infrastructure-exception.png', href: '/reference/cards/flow/infrastructure-exception/', alt: 'Infrastructure exception card' },
+    { src: '/img/cards/flow/flow-domain-event.png', href: '/reference/cards/flow/domain-event/', alt: 'Domain event card' },
+  ]}
+/>
+
+
+### Transversal
+
+<CardGallery
+  items={[
+    { src: '/img/cards/transversal/territory/transversal-territory-domain.png', href: '/reference/cards/transversal/domain/', alt: 'Domain card' },
+    { src: '/img/cards/transversal/territory/transversal-territory-bounded-context.png', href: '/reference/cards/transversal/bounded-context/', alt: 'Bounded context card' },
+    { src: '/img/cards/transversal/territory/transversal-territory-module.png', href: '/reference/cards/transversal/module/', alt: 'Module card' },
+  ]}
+/>
+
+
+### Territory
+
+<CardGallery
+  items={[
+    { src: '/img/cards/territory/territory-user-interface.png', href: '/reference/cards/territory/user-interface/', alt: 'User interface card' },
+    { src: '/img/cards/territory/territory-primary-adapters.png', href: '/reference/cards/territory/primary-adapters/', alt: 'Primary adapters card' },
+    { src: '/img/cards/territory/territory-domain-layer.png', href: '/reference/cards/territory/domain-layer/', alt: 'Domain layer card' },
+    { src: '/img/cards/territory/territory-domain-model.png', href: '/reference/cards/territory/domain-model/', alt: 'Domain model card' },
+    { src: '/img/cards/territory/territory-application-layer.png', href: '/reference/cards/territory/application-layer/', alt: 'Application layer card' },
+    { src: '/img/cards/territory/territory-secondary-adapters.png', href: '/reference/cards/territory/secondary-adapters/', alt: 'Secondary adapters card' },
+    { src: '/img/cards/territory/territory-infrastructure-layer.png', href: '/reference/cards/territory/infrastructure-layer/', alt: 'Infrastructure layer card' },
+  ]}
+/>
+
+
+### Support
+
+<CardGallery
+  items={[
+    { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/reference/cards/support/domain-services/', alt: 'Domain services card' },
+    { src: '/img/cards/support/application-services/support-application-services.png', href: '/reference/cards/support/application-services/', alt: 'Application services card' },
+  ]}
+/>
+
+
+### Ability
+
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/persistence/ability-persistence.png', href: '/reference/cards/ability/persistence/', alt: 'Persistence card' },
+    { src: '/img/cards/ability/search/ability-search.png', href: '/reference/cards/ability/search/', alt: 'Search card' },
+    { src: '/img/cards/ability/notifications/ability-notifications.png', href: '/reference/cards/ability/notifications/', alt: 'Notifications card' },
+    { src: '/img/cards/ability/api-connection/ability-api-connection.png', href: '/reference/cards/ability/api-connection/', alt: 'API connection card' },
+    { src: '/img/cards/ability/command-query-bus/ability-command-query-bus.png', href: '/reference/cards/ability/command-query-bus/', alt: 'Command / Query bus card' },
+    { src: '/img/cards/ability/event-bus/ability-event-bus.png', href: '/reference/cards/ability/event-bus/', alt: 'Event bus card' },
+  ]}
+/>
+
+
+### Strategy
+
+<CardGallery
+  items={[
+    { src: '/img/cards/strategy/persistence-sql/strategy-persistence-sql.png', href: '/reference/cards/strategy/persistence-sql/', alt: 'Persistence strategy SQL card' },
+  ]}
+/>
