@@ -78,6 +78,24 @@ const copy = isEs
 					desc: 'Gradle, Maven o workspaces: el compilador impide imports ilegales.',
 				},
 			],
+			q5Legend: '5. Estructura interna opcional (cuando el Module crece)',
+			q5Checks: [
+				{
+					name: 'cqrs',
+					title: 'Separar commands/ y queries/ (CQRS)',
+					desc: 'Aísla escrituras (commands/) de lecturas y sus Response / Read models (queries/).',
+				},
+				{
+					name: 'useCaseFolders',
+					title: 'Subcarpetas por caso de uso en application/ (Screaming Architecture)',
+					desc: 'Agrupa cada acción en su carpeta (place-order/, get-order/) con su Command/Query, UseCase y Response.',
+				},
+				{
+					name: 'domainTypes',
+					title: 'Subcarpetas por tipo en domain/ (value-objects/, events/, exceptions/)',
+					desc: 'Ordena el dominio por estereotipo DDD cuando el Module supera ~15 ficheros.',
+				},
+			],
 			treeTitle: 'Estructura de carpetas sugerida',
 			rulesTitle: 'Reglas clave para esta combinación',
 			promptTitle: 'Prompt personalizado para IA',
@@ -152,6 +170,24 @@ const copy = isEs
 					value: 'build',
 					title: 'Build modules',
 					desc: 'Gradle, Maven, or workspaces: the compiler blocks illegal imports.',
+				},
+			],
+			q5Legend: '5. Optional internal structure (as a Module grows)',
+			q5Checks: [
+				{
+					name: 'cqrs',
+					title: 'Split commands/ and queries/ (CQRS)',
+					desc: 'Separates writes (commands/) from reads and their Response / Read models (queries/).',
+				},
+				{
+					name: 'useCaseFolders',
+					title: 'Subfolders per use case in application/ (Screaming Architecture)',
+					desc: 'Groups each action in its own folder (place-order/, get-order/) with its Command/Query, UseCase, and Response.',
+				},
+				{
+					name: 'domainTypes',
+					title: 'Subfolders by DDD type in domain/ (value-objects/, events/, exceptions/)',
+					desc: 'Groups domain files by DDD stereotype once a Module grows past ~15 files.',
 				},
 			],
 			treeTitle: 'Suggested folder structure',
@@ -380,6 +416,26 @@ const promptId = `${idPrefix}-prompt`;
 					))}
 				</div>
 			</fieldset>
+
+			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.q5Legend}</legend>
+				<div class="dddu-mq__options">
+					{copy.q5Checks.map((chk) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-opt-${chk.name}`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-opt-${chk.name}`}
+								name={chk.name}
+								value="1"
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{chk.title}</strong>
+								<span>{chk.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
 		</form>
 
 		<div class="dddu-mq__output" aria-live="polite">
@@ -451,14 +507,17 @@ const promptId = `${idPrefix}-prompt`;
 		model: string,
 		packaging: string,
 		traffic: string,
-		enforcement: string
+		enforcement: string,
+		cqrs: boolean,
+		useCaseFolders: boolean,
+		domainTypes: boolean
 	) {
 		const es = lang === 'es';
 		const isAgg = model === 'aggregate';
 		const m1 = isAgg ? 'order' : 'checkout';
 		const m2 = isAgg ? 'pricing' : 'catalog';
 		const m3 = isAgg ? 'inventory' : 'returns';
-		const agg1 = isAgg ? 'Order' : 'Order';
+		const agg1 = 'Order';
 		const agg2 = isAgg ? 'PricingPolicy' : 'Product';
 		const agg3 = isAgg ? 'StockReservation' : 'ReturnRequest';
 		const contract1 = isAgg ? 'OrderBoundary' : 'CheckoutBoundary';
@@ -494,61 +553,109 @@ const promptId = `${idPrefix}-prompt`;
 				traffic === 'events'
 					? `\n│       └── OrderEventPublisher`
 					: '';
+			const readModelLine = cqrs ? `\n│       ├── OrderReadModelPostgres` : '';
 
-			if (isAgg) {
-				tree = `${bc}/                             # Bounded context
-├── ${m1}/                            # Module (Aggregate root: ${agg1})
-│   ├── ui/                           # Primary adapters
-│   │   ├── PlaceOrderController
-│   │   └── PlaceOrderConsoleCommand
-│   ├── application/                  # Application layer
+			const appBlock =
+				cqrs && useCaseFolders
+					? `│   ├── application/                  # Application layer (CQRS + Screaming)
+│   │   ├── commands/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
+│   │   │   ├── place-order/
+│   │   │   │   ├── PlaceOrderCommand
+│   │   │   │   └── PlaceOrderCommandUseCase
+│   │   │   └── cancel-order/
+│   │   └── queries/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
+│   │       └── get-order/
+│   │           ├── GetOrderQuery
+│   │           ├── GetOrderQueryUseCase
+│   │           └── OrderResponse`
+					: cqrs
+						? `│   ├── application/                  # Application layer (CQRS)
+│   │   ├── commands/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
+│   │   │   ├── PlaceOrderCommand
+│   │   │   └── PlaceOrderCommandUseCase
+│   │   └── queries/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
+│   │       ├── GetOrderQuery
+│   │       ├── GetOrderQueryUseCase
+│   │       └── OrderResponse`
+						: useCaseFolders
+							? `│   ├── application/                  # Application layer (Screaming)
+│   │   ├── place-order/
+│   │   │   ├── PlaceOrderCommand
+│   │   │   └── PlaceOrderCommandUseCase
+│   │   └── get-order/
+│   │       ├── GetOrderQuery
+│   │       ├── GetOrderQueryUseCase
+│   │       └── OrderResponse`
+							: isAgg
+								? `│   ├── application/                  # Application layer
 │   │   ├── PlaceOrderCommand
 │   │   ├── PlaceOrderCommandUseCase
-│   │   └── PlaceOrderResponse        # Response (Presenter)
-│   ├── domain/                       # Domain layer
+│   │   └── PlaceOrderResponse        # Response (Presenter)`
+								: `│   ├── application/                  # Application layer
+│   │   ├── PlaceOrderCommandUseCase
+│   │   ├── AddToCartCommandUseCase
+│   │   └── CheckoutResponse          # Response (Presenter)`;
+
+			const domainBlock = domainTypes
+				? `│   ├── domain/                       # Domain layer
+│   │   ├── entities/                 # ${isAgg ? 'Order, OrderLine' : 'Order, OrderLine, Cart, CartItem'}
+│   │   ├── value-objects/            # OrderId, OrderStatus
+│   │   ├── events/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
+│   │   ├── exceptions/               # OrderAlreadyCancelled
+│   │   └── ports/                    # OrderRepository`
+				: isAgg
+					? `│   ├── domain/                       # Domain layer
 │   │   ├── ${agg1}                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   ├── ${trafficFile}
-│   │   └── OrderRepository           # Port
-│   └── secondary-adapters/           # ${infraNote}
-│       ├── OrderRepositoryPostgres${publisherLine}
-├── ${m2}/                          # Module (Aggregate root: ${agg2})
-│   ├── ui/
-│   ├── application/
-│   ├── domain/                       # ${m2DomainComment}
-│   └── secondary-adapters/
-├── ${m3}/                        # Module (Aggregate root: ${agg3})
-├── shared/                           # ${sharedComment}
-${enforceLine}`;
-			} else {
-				const capLabel = es ? 'Capacidad' : 'Capability';
-				tree = `${bc}/                             # Bounded context
-├── ${m1}/                         # Module (${capLabel}: Order + Cart)
-│   ├── ui/                           # Primary adapters
-│   │   ├── CheckoutController
-│   │   └── CartController
-│   ├── application/                  # Application layer
-│   │   ├── PlaceOrderCommandUseCase
-│   │   └── AddToCartCommandUseCase
-│   ├── domain/                       # Domain layer
+│   │   └── OrderRepository           # Port`
+					: `│   ├── domain/                       # Domain layer
 │   │   ├── order/                    # Aggregate root: Order, OrderLine
 │   │   ├── cart/                     # Aggregate root: Cart, CartItem
-│   │   └── ${trafficFile}
-│   └── secondary-adapters/           # ${infraNote}
+│   │   └── ${trafficFile}`;
+
+			const uiBlock = isAgg
+				? `│   ├── ui/                           # Primary adapters
+│   │   ├── PlaceOrderController
+│   │   └── PlaceOrderConsoleCommand`
+				: `│   ├── ui/                           # Primary adapters
+│   │   ├── CheckoutController
+│   │   └── CartController`;
+
+			const secondaryBlock = isAgg
+				? `│   └── secondary-adapters/           # ${infraNote}${readModelLine}
+│       ├── OrderRepositoryPostgres${publisherLine}`
+				: `│   └── secondary-adapters/           # ${infraNote}${readModelLine}
 │       ├── OrderRepositoryPostgres
-│       └── CartRepositoryRedis${publisherLine}
-├── ${m2}/                          # Module (${capLabel}: ${agg2}, Category)
+│       └── CartRepositoryRedis${publisherLine}`;
+
+			const mod1Comment = isAgg
+				? `Module (Aggregate root: ${agg1})`
+				: `Module (${es ? 'Capacidad' : 'Capability'}: Order + Cart)`;
+			const mod2Comment = isAgg
+				? `Module (Aggregate root: ${agg2})`
+				: `Module (${es ? 'Capacidad' : 'Capability'}: ${agg2}, Category)`;
+			const mod3Comment = isAgg
+				? `Module (Aggregate root: ${agg3})`
+				: `Module (${es ? 'Capacidad' : 'Capability'}: ${agg3})`;
+
+			tree = `${bc}/                             # Bounded context
+├── ${m1}/                            # ${mod1Comment}
+${uiBlock}
+${appBlock}
+${domainBlock}
+${secondaryBlock}
+├── ${m2}/                          # ${mod2Comment}
 │   ├── ui/
 │   ├── application/
 │   ├── domain/                       # ${m2DomainComment}
 │   └── secondary-adapters/
-├── ${m3}/                          # Module (${capLabel}: ${agg3})
+├── ${m3}/                        # ${mod3Comment}
 ├── shared/                           # ${sharedComment}
 ${enforceLine}`;
-			}
 		} else if (packaging === 'component') {
-			const shellWeb = es ? 'Delivery shell (HTTP)' : 'Delivery shell (HTTP)';
-			const shellCli = es ? 'Delivery shell (CLI / jobs)' : 'Delivery shell (CLI / jobs)';
+			const shellWeb = 'Delivery shell (HTTP)';
+			const shellCli = 'Delivery shell (CLI / jobs)';
 			const pubBoundary = es ? 'frontera pública (interfaz + DTOs)' : 'public boundary (interface + DTOs)';
 			const internalLabel = es ? 'package-private / interno' : 'package-private / internal';
 			const enforceLine =
@@ -563,11 +670,29 @@ ${enforceLine}`;
 				traffic === 'events'
 					? `\n│   │   └── OrderPlaced               # Domain event`
 					: `\n│   │   └── ${contract2}Client      # ${es ? 'cliente del contrato' : 'contract client'}`;
-			const internalDomain = isAgg
-				? `│       ├── ${agg1}                     # Aggregate root
+			const internalApp =
+				cqrs && useCaseFolders
+					? `│       ├── commands/
+│       │   └── place-order/          # PlaceOrderCommand, PlaceOrderCommandUseCase
+│       ├── queries/
+│       │   └── get-order/            # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
+					: cqrs
+						? `│       ├── commands/                 # PlaceOrderCommandUseCase
+│       ├── queries/                  # GetOrderQueryUseCase, OrderResponse`
+						: useCaseFolders
+							? `│       ├── place-order/              # PlaceOrderCommand, PlaceOrderCommandUseCase
+│       ├── get-order/                # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
+							: `│       ├── PlaceOrderCommandUseCase`;
+			const internalDomain = domainTypes
+				? `│       ├── entities/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
+│       ├── value-objects/            # OrderId, OrderStatus
+│       ├── exceptions/               # OrderAlreadyCancelled`
+				: isAgg
+					? `│       ├── ${agg1}                     # Aggregate root
 │       ├── OrderLine                 # Entity`
-				: `│       ├── order/                    # Aggregate root: Order, OrderLine
+					: `│       ├── order/                    # Aggregate root: Order, OrderLine
 │       ├── cart/                     # Aggregate root: Cart, CartItem`;
+			const readAdapter = cqrs ? `\n│       ├── OrderReadModelPostgres    # Read model` : '';
 
 			tree = `${bc}/                             # Bounded context
 ├── web/                              # ${shellWeb}
@@ -579,9 +704,9 @@ ${enforceLine}`;
 │   │   ├── ${contract1}
 │   │   └── OrderDto${apiTrafficLine}
 │   └── internal/                     # ${internalLabel}
-│       ├── PlaceOrderCommandUseCase
+${internalApp}
 ${internalDomain}
-│       ├── OrderRepository           # Port
+│       ├── OrderRepository           # Port${readAdapter}
 │       └── OrderRepositoryPostgres   # Secondary adapter
 ├── ${m2}/                          # Component (api/ + internal/)
 ├── ${m3}/                        # Component (api/ + internal/)
@@ -594,12 +719,18 @@ ${enforceLine}`;
 			const cliMod = `${bc}-api-console`;
 			const dbMod = `${bc}-persistence-postgres`;
 			const msgMod = `${bc}-messaging-rabbit`;
-			const m1Details = isAgg
-				? `│   │   ├── ${agg1}                     # Aggregate root
+			const m1Details = domainTypes
+				? `│   │   ├── entities/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
+│   │   ├── value-objects/            # OrderId, OrderStatus
+│   │   ├── events/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
+│   │   ├── exceptions/               # OrderAlreadyCancelled
+│   │   └── ports/                    # OrderRepository`
+				: isAgg
+					? `│   │   ├── ${agg1}                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   ├── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}
 │   │   └── OrderRepository           # Port`
-				: `│   │   ├── order/                    # Aggregate root: Order, OrderLine
+					: `│   │   ├── order/                    # Aggregate root: Order, OrderLine
 │   │   ├── cart/                     # Aggregate root: Cart, CartItem
 │   │   └── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}`;
 			const m2Details = isAgg
@@ -607,6 +738,20 @@ ${enforceLine}`;
 │   │   └── PricingRule`
 				: `│   │   ├── ${agg2}                   # Aggregate root
 │   │   └── Category`;
+			const appM1Details =
+				cqrs && useCaseFolders
+					? `│   │   ├── commands/
+│   │   │   └── place-order/          # PlaceOrderCommand, PlaceOrderCommandUseCase
+│   │   └── queries/
+│   │       └── get-order/            # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
+					: cqrs
+						? `│   │   ├── commands/                 # PlaceOrderCommandUseCase
+│   │   └── queries/                  # GetOrderQueryUseCase, OrderResponse`
+						: useCaseFolders
+							? `│   │   ├── place-order/              # PlaceOrderCommand, PlaceOrderCommandUseCase
+│   │   └── get-order/                # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
+							: `│   │   └── PlaceOrderCommandUseCase`;
+			const dbReadLine = cqrs ? `\n│   ├── OrderReadModelPostgres` : '';
 			const lastMod =
 				traffic === 'events'
 					? `└── ${msgMod}/      # secondary adapter (Domain events)
@@ -624,14 +769,14 @@ ${m2Details}
 │   └── ${m3}/                    # DDD Module (${agg3})
 ├── ${appMod}/           # ${es ? 'casos de uso (módulo de build)' : 'use cases (build module)'}
 │   ├── ${m1}/
-│   │   └── PlaceOrderCommandUseCase
+${appM1Details}
 │   └── ${m2}/
 │       └── ${isAgg ? 'CalculatePriceQueryUseCase' : 'SearchCatalogQueryUseCase'}
 ├── ${apiMod}/              # primary adapter (HTTP)
 │   ├── ${isAgg ? 'OrderController' : 'CheckoutController'}
 │   └── ${isAgg ? 'PricingController' : 'CatalogController'}
 ├── ${cliMod}/           # primary adapter (CLI / workers)
-├── ${dbMod}/  # secondary adapter (Postgres)
+├── ${dbMod}/  # secondary adapter (Postgres)${dbReadLine}
 │   ├── OrderRepositoryPostgres
 │   └── ${isAgg ? 'PricingRepositoryPostgres' : 'CatalogRepositoryPostgres'}
 ${lastMod}`;
@@ -690,6 +835,30 @@ ${lastMod}`;
 			);
 		}
 
+		if (cqrs) {
+			rules.push(
+				es
+					? 'CQRS activo: los Commands modifican estado (devuelven void o el ID) y las Queries devuelven Response / Read models optimizados sin pasar por el Aggregate.'
+					: 'CQRS enabled: Commands mutate state (returning void or the ID) while Queries return Response / Read models without loading full Aggregates.'
+			);
+		}
+
+		if (useCaseFolders) {
+			rules.push(
+				es
+					? 'Screaming Architecture en application/: cada carpeta nombra una intención de negocio (place-order/, get-order/) y agrupa su Command/Query, UseCase y Response.'
+					: 'Screaming Architecture in application/: each folder names a business intent (place-order/, get-order/) and groups its Command/Query, UseCase, and Response.'
+			);
+		}
+
+		if (domainTypes) {
+			rules.push(
+				es
+					? 'Las subcarpetas por tipo en domain/ (value-objects/, events/, exceptions/) ordenan Modules grandes (>15 ficheros), pero el vocabulario del negocio sigue gritando en el nombre del Module y sus casos de uso.'
+					: 'DDD-type subfolders in domain/ (value-objects/, events/, exceptions/) keep large Modules (>15 files) tidy, while domain vocabulary still screams from the Module and use case names.'
+			);
+		}
+
 		const modelDesc = es
 			? isAgg
 				? 'por Aggregate root'
@@ -722,6 +891,20 @@ ${lastMod}`;
 			: enforcement === 'build'
 				? 'build modules (compile-time isolation)'
 				: 'CI architecture tests (ArchUnit / Deptrac / import-linter)';
+		const extraLinesEs = [
+			cqrs ? '- Separación CQRS: carpetas commands/ (escritura) y queries/ (lectura + Response / Read models)' : '',
+			useCaseFolders ? '- Screaming Architecture en application/: una subcarpeta por caso de uso (place-order/, get-order/)' : '',
+			domainTypes ? '- Subcarpetas por tipo en domain/: entities/, value-objects/, events/, exceptions/, ports/' : '',
+		]
+			.filter(Boolean)
+			.join('\n');
+		const extraLinesEn = [
+			cqrs ? '- CQRS split: commands/ (writes) and queries/ (reads + Response / Read models)' : '',
+			useCaseFolders ? '- Screaming Architecture in application/: one subfolder per use case (place-order/, get-order/)' : '',
+			domainTypes ? '- DDD-type subfolders in domain/: entities/, value-objects/, events/, exceptions/, ports/' : '',
+		]
+			.filter(Boolean)
+			.join('\n');
 
 		const prompt = es
 			? `Dado el Bounded context "${bc}": [DESCRIBE TU MODELO].
@@ -729,7 +912,7 @@ Propón la estructura de carpetas aplicando la carta transversal/module con esta
 - Agrupación del modelo: ${modelDesc}
 - Empaquetado físico: ${packDesc}
 - Comunicación entre Modules: ${trafficDesc}
-- Imposición de fronteras: ${enforceDesc}
+- Imposición de fronteras: ${enforceDesc}${extraLinesEs ? `\n${extraLinesEs}` : ''}
 - Código compartido: sólo primitivas sin lógica de negocio en shared/
 Justifica qué agrupa cada Module y qué reglas de CI o de build añadirías.`
 			: `Given the "${bc}" Bounded context: [DESCRIBE YOUR MODEL].
@@ -737,7 +920,7 @@ Propose the folder structure applying the transversal/module card with these dec
 - Model grouping: ${modelDesc}
 - Physical packaging: ${packDesc}
 - Cross-Module communication: ${trafficDesc}
-- Boundary enforcement: ${enforceDesc}
+- Boundary enforcement: ${enforceDesc}${extraLinesEn ? `\n${extraLinesEn}` : ''}
 - Shared code: only primitives without business rules in shared/
 Justify what each Module owns and which CI or build rules you would add.`;
 
@@ -765,8 +948,11 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const packaging = String(data.get('packaging') || 'feature');
 				const traffic = String(data.get('traffic') || 'events');
 				const enforcement = String(data.get('enforcement') || 'archtests');
+				const cqrs = data.get('cqrs') === '1';
+				const useCaseFolders = data.get('useCaseFolders') === '1';
+				const domainTypes = data.get('domainTypes') === '1';
 
-				const out = buildOutput(lang, bc, model, packaging, traffic, enforcement);
+				const out = buildOutput(lang, bc, model, packaging, traffic, enforcement, cqrs, useCaseFolders, domainTypes);
 				treeEl.textContent = out.tree;
 				promptEl.textContent = out.prompt;
 
@@ -1027,7 +1213,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 		background: var(--dddu-accent-low);
 	}
 
-	.dddu-mq__option input[type='radio'] {
+	.dddu-mq__option input[type='radio'],
+	.dddu-mq__option input[type='checkbox'] {
 		margin-block-start: 0.25rem;
 		flex: none;
 		inline-size: 1.05rem;
@@ -1040,7 +1227,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			position: relative;
 			padding-inline-start: 2.25rem;
 		}
-		.dddu-mq__option input[type='radio'] {
+		.dddu-mq__option input[type='radio'],
+		.dddu-mq__option input[type='checkbox'] {
 			position: absolute;
 			clip-path: inset(50%);
 			overflow: hidden;
@@ -1051,7 +1239,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			border: 0;
 			white-space: nowrap;
 		}
-		.dddu-mq__option input[type='radio'] + .dddu-mq__opt-text::before {
+		.dddu-mq__option input[type='radio'] + .dddu-mq__opt-text::before,
+		.dddu-mq__option input[type='checkbox'] + .dddu-mq__opt-text::before {
 			content: '';
 			position: absolute;
 			inset-inline-start: 0.8rem;
@@ -1063,11 +1252,19 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			background: var(--dddu-bg);
 			box-sizing: border-box;
 		}
+		.dddu-mq__option input[type='checkbox'] + .dddu-mq__opt-text::before {
+			border-radius: 3px;
+		}
 		.dddu-mq__option input[type='radio']:checked + .dddu-mq__opt-text::before {
 			border-color: var(--dddu-accent);
 			background: radial-gradient(circle, var(--dddu-accent) 45%, transparent 50%);
 		}
-		.dddu-mq__option input[type='radio']:focus-visible + .dddu-mq__opt-text::before {
+		.dddu-mq__option input[type='checkbox']:checked + .dddu-mq__opt-text::before {
+			border-color: var(--dddu-accent);
+			background: var(--dddu-accent);
+		}
+		.dddu-mq__option input[type='radio']:focus-visible + .dddu-mq__opt-text::before,
+		.dddu-mq__option input[type='checkbox']:focus-visible + .dddu-mq__opt-text::before {
 			outline: 2px solid var(--dddu-accent);
 			outline-offset: 2px;
 		}
