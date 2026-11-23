@@ -1,8 +1,8 @@
 ---
 title: Transversal cards
-description: The territory cards — the container, the map, and the slice that make the rest make sense.
+description: The territory cards — the container, the slice, and the map that make the rest make sense.
 sidebar:
-  order: 3
+  order: 1
 ---
 
 import CardGallery from '../../../../../components/CardGallery.astro';
@@ -10,19 +10,19 @@ import CategoryHero from '../../../../../components/CategoryHero.astro';
 
 <CategoryHero src="/img/cards/territory/territory-reverse-header.png" alt="The DDD universe map — territory" title="Transversal cards" />
 
-Transversal cards describe the **territory** rather than the pieces: the container, the map, and the slice. Played together, they answer the three questions an architecture must survive: *what business is this?*, *where are its borders?*, *how is it carved?*
+Transversal cards describe the **territory** rather than the pieces: the container, the slice, and the map. Played together, they answer the three questions an architecture must survive: *where are its borders?*, *how is it carved?*, *what business is this?*
 
 <CardGallery
   items={[
-    { src: '/img/cards/transversal/territory/transversal-territory-domain.png', href: '/reference/cards/transversal/domain/', alt: 'Domain card' },
     { src: '/img/cards/transversal/territory/transversal-territory-bounded-context.png', href: '/reference/cards/transversal/bounded-context/', alt: 'Bounded context card' },
     { src: '/img/cards/transversal/territory/transversal-territory-module.png', href: '/reference/cards/transversal/module/', alt: 'Module card' },
+    { src: '/img/cards/transversal/territory/transversal-territory-domain.png', href: '/reference/cards/transversal/domain/', alt: 'Domain card' },
   ]}
 />
 
-- **Domain** answers *what business is this* — the problem space and its ubiquitous-language glossary.
 - **Bounded context** answers *where are its borders* — an indivisible, self-sufficient unit of business.
 - **Module** answers *how is it carved* — a vertical slice around one Aggregate root.
+- **Domain** answers *what business is this* — the problem space and its ubiquitous-language glossary.
 
 ## The rest of the Territory
 
@@ -30,12 +30,12 @@ The layer cards are played onto the board according to its template — every co
 
 <CardGallery
   items={[
+    { src: '/img/cards/territory/territory-primary-adapters.png', href: '/reference/cards/territory/primary-adapters/', alt: 'Primary adapters card' },
     { src: '/img/cards/territory/territory-user-interface.png', href: '/reference/cards/territory/user-interface/', alt: 'User interface card' },
     { src: '/img/cards/territory/territory-application-layer.png', href: '/reference/cards/territory/application-layer/', alt: 'Application layer card' },
     { src: '/img/cards/territory/territory-domain-layer.png', href: '/reference/cards/territory/domain-layer/', alt: 'Domain layer card' },
-    { src: '/img/cards/territory/territory-infrastructure-layer.png', href: '/reference/cards/territory/infrastructure-layer/', alt: 'Infrastructure layer card' },
-    { src: '/img/cards/territory/territory-primary-adapters.png', href: '/reference/cards/territory/primary-adapters/', alt: 'Primary adapters card' },
-    { src: '/img/cards/territory/territory-secondary-adapters.png', href: '/reference/cards/territory/secondary-adapters/', alt: 'Secondary adapters card' },
     { src: '/img/cards/territory/territory-domain-model.png', href: '/reference/cards/territory/domain-model/', alt: 'Domain model card' },
+    { src: '/img/cards/territory/territory-infrastructure-layer.png', href: '/reference/cards/territory/infrastructure-layer/', alt: 'Infrastructure layer card' },
+    { src: '/img/cards/territory/territory-secondary-adapters.png', href: '/reference/cards/territory/secondary-adapters/', alt: 'Secondary adapters card' },
   ]}
 />
