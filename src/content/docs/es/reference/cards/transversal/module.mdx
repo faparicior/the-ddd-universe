@@ -30,19 +30,248 @@ Mientras que el concepto de **Clean Architecture** como tal está centrado en la
 
 El concepto de **Module** está pensado para aportar más contexto al **Bounded context**, agregando una granularidad extra. En el libro de **Clean Architecture** de Robert C Martin, se hace referencia al concepto de **screaming architecture** y agrega la opción de hacer un **Vertical slicing**, haciendo uso del concepto de **Package by feature** o **Package by component**.
 
+### Dos decisiones, no una
+
+Esas últimas palabras cargan dos decisiones distintas, y mezclarlas es lo que
+convierte esta sección en un árbol de decisiones inmanejable.
+
+| Eje | Decide | Sus valores | De dónde viene |
+| --- | --- | --- | --- |
+| **Modelo** — el **Module** de DDD | cómo se agrupan los *conceptos* | por responsabilidad/aspecto, por Aggregate root, por capacidad | Evans, DDD cap. 5 (Modules) + cap. 6 (Aggregates) |
+| **Físico** — empaquetado | cómo se agrupan el *código y el despliegue* | por capa, por componente de tecnología, por feature vertical, con shells finos | Martin, Clean Architecture cap. 34 + hexagonal |
+
+Un **Module** es primero un concepto **del modelo**: nombra un aspecto del dominio en
+el lenguaje ubícuo, y el código debe ser una *proyección* suya. Que además se
+convierta en carpeta, namespace o módulo de Gradle es una segunda decisión. Así que
+se juega **un valor de cada eje** — nunca uno entre cuatro: **C** y **D** son
+decisiones del eje de modelo, **A** y **B** del eje físico. `pricing/` agrupado por
+Aggregate root y empaquetado como `ordering-domain/pricing/` es una única jugada
+coherente; elegir sólo en el eje físico y llamarlo tu modelo es cómo **B** acaba
+presentándose como *"el Module"*.
+
 ### Package by Component (Paquete por Componente):
+
+*Eje físico — cómo se empaqueta el código. Clean Architecture cap. 34.*
 
 En el enfoque de paquete por componente fomenta la creación de componentes reutilizables e independientes con un fuerte énfasis en visualizar la arquitectura.
 
+**Ambas formas de abajo van en el eje físico.** **A** talla el **Bounded context** en componentes
+de capacidad con shells finos en los bordes — la forma que dibuja Robert C.
+Martin en el Missing Chapter; **B** eleva cada tecnología de adaptadores a
+componente propio. En ambas, el grafo de dependencias *es* la documentación.
+
+**A — un componente por capacidad**
+
+```text
+shop/               # Bounded context
+├── gui/            # shell: enrutado, serialización, filtros de auth
+├── console/        # shell: jobs CLI, comandos de admin
+├── customer/       # componente: gestión de clientes
+├── sales/          # componente: checkout
+├── search/         # componente: búsqueda de productos, sólo lectura
+├── product/        # componente: catálogo
+├── data-source/    # persistencia y adaptadores externos compartidos
+└── shared-kernel/  # Money, Email, AggregateId
+```
+
+Un componente posee todo lo que su capacidad necesita, **las cuatro capas
+incluidas** — que es exactamente lo que lo convierte en componente y no en
+paquete. Por eso `gui/` y `console/` son shells: enrutado, serialización,
+filtros de auth, view models. El handler HTTP del checkout vive junto al negocio
+al que sirve.
+
+**Qué hay dentro de un componente**
+
+```text
+customer/                           # componente: gestión de clientes
+├── CustomerController              # punto de entrada del componente
+├── CustomerInterceptor             # auth, rate limit, validación
+├── RegisterCustomerCommand         # Command
+├── RegisterCustomerCommandUseCase  # Application layer
+├── CustomerQueryUseCase            # Query use case
+├── Customer                        # Entity: las reglas de negocio viven aquí
+├── CustomerBoundary                # contrato DTO para otros componentes
+├── CustomerRepository              # port, implementado hacia fuera
+└── CustomerRepositoryPostgres      # Secondary adapter
+```
+
+```text
+sales/                        # componente: checkout
+├── CheckoutController        # punto de entrada del componente
+├── PlaceOrderCommand         # Command
+├── PlaceOrderCommandUseCase  # Application layer
+├── Order                     # Aggregate root
+├── OrderLine                 # Entity
+├── OrderPlaced               # Domain event
+├── SalesBoundary             # contrato DTO para otros componentes
+├── OrderRepository           # port
+├── OrderRepositoryPostgres   # Secondary adapter
+└── OrderEventPublisher       # Secondary adapter
+```
+
+Tres reglas son las que convierten esas carpetas en componentes:
+
+- **Sin meter las manos.** `sales/` nunca importa `customer/Customer`. Pide
+  `CustomerBoundary` — una interfaz declarada en `sales/` e implementada por
+  `customer/`, así la dependencia sigue apuntando hacia dentro — o se suscribe a
+  `CustomerRegistered`.
+- **Dependencias sólo hacia dentro.** `gui, console → sales, customer, product,
+  search → data-source`, y `Order` no conoce nada hacia fuera.
+- **Un componente es una unidad de build y de despliegue.** `buildSrc/` (módulos
+  de Gradle/Maven, ArchUnit, dependency-cruiser) afirma las dos reglas
+  anteriores. Sin eso, "componente" es sólo un nombre de carpeta y la
+  arquitectura deja de gritar.
+
+El riesgo de esta forma se ve en el propio árbol: `CheckoutController` está una
+línea por encima de `Order`. Nada *estructural* evita que un framework se cuele
+en el **Domain** — lo que lo evita es la aserción en `buildSrc/`, y por eso la
+tercera regla no es opcional.
+
+**B — un componente por tecnología de adaptadores**
+
+```text
+ordering/                           # Bounded context
+├── ordering-domain/                # puro: sin dependencia de frameworks
+│   ├── order/                      # Order, OrderLine, OrderPlaced
+│   ├── pricing/                    # PricingPolicy, Money
+│   └── ports/                      # OrderRepository, EventBus, Clock
+├── ordering-application/           # Command/Query use cases, Domain services
+├── ordering-api-rest/              # primary adapter: controladores HTTP
+├── ordering-api-console/           # primary adapter: comandos programados
+├── ordering-persistence-postgres/  # secondary adapter: repositorios
+├── ordering-persistence-elastic/   # secondary adapter: read models
+├── ordering-messaging-rabbit/      # secondary adapter: Domain events
+└── buildSrc/                       # reglas de dependencias (ArchUnit)
+```
+
+Aquí la arquitectura grita a nivel de build: `ordering-domain` no puede depender de un framework, y la regla que lo mantiene honesto vive en `buildSrc/` (ArchUnit, reglas de módulos de Gradle o el equivalente). Es también la forma que permite que un **Bounded context** reutilice `ordering-persistence-postgres/` mientras otro se queda sólo con `ordering-domain/` y sus propios adaptadores.
+
+**¿Hermanos en plano o carpetas anidadas?**
+
+| | `ordering-domain/` como hermano | `ordering/domain/` como carpeta |
+| --- | --- | --- |
+| El build ve | un módulo: classpath, versión y despliegue propios | una carpeta dentro de un módulo: **un solo** classpath |
+| ¿`Order` puede importar un framework? | no — no está en ese classpath | sí, y el build no dice nada |
+| Lo reutiliza otro Bounded context | `dependsOn(':ordering-domain')` | imposible: una subcarpeta no es una dependencia |
+
+El prefijo `ordering-` es el precio de esa propiedad. En Gradle, Maven o npm
+workspaces un módulo se direcciona por un **nombre de artefacto único global**,
+así que `domain/` y `application/` colisionan en cuanto cae un segundo **Bounded
+context** en el mismo repo. Las carpetas anidadas dicen las mismas palabras, pero
+entonces la frase de arriba es falsa: son documentación, y la documentación se
+oxida.
+
+Anidar sigue siendo la opción honesta cuando despliegues un único artefacto y tu
+toolchain no tiene límites de módulo baratos — un paquete de Composer, un paquete
+de Python, un módulo de Go — siempre que una regla estática afirme la dirección
+(phparkitect, Deptrac, import-linter, depguard, ArchUnit sobre paquetes). Sin esa
+regla las carpetas son un deseo, y **C/D** son mejor uso de ellas.
+
+Para un monorepo ordenado, agrupa los módulos sin aplanar la raíz del repo:
+
+```text
+ordering/                               # Bounded context
+├── components/                         # carpeta de agrupación, no es un módulo
+│   ├── ordering-domain/                # módulo: nombre de artefacto único
+│   ├── ordering-application/
+│   ├── ordering-api-rest/
+│   ├── ordering-api-console/
+│   └── ordering-persistence-postgres/
+└── buildSrc/                           # reglas sobre todos los módulos
+```
+
+
 ### Package by Feature (Paquete por Funcionalidad):
+
+*Ambos ejes — una carpeta de feature vertical puede llevar la agrupación del modelo. DDD cap. 5 + Clean Architecture cap. 34.*
 
 En este enfoque, el código se organiza según las características o funcionalidades del sistema.
 Cada característica o módulo tiene su propio paquete o directorio, y todas las clases, módulos o componentes relacionados necesarios para esa característica se agrupan dentro de ese paquete.
 Este enfoque enfatiza la organización del código de una manera que refleje las características orientadas al usuario de la aplicación.
 
+**Aquí cruzamos al eje de modelo.** **C** convierte cada **Module** en un **Aggregate root** — el criterio que la carta recomienda como punto de partida. **D** convierte cada **Module** en una capacidad de usuario, que es lo que obtenemos cuando una feature la mantiene un solo equipo pero abarca varios Aggregate roots.
+
+**C — Modules alrededor de los Aggregate roots**
+
+```text
+ordering/                             # Bounded context
+├── checkout/                         # Aggregate root: Order
+│   ├── ui/                           # User interface + Primary adapters
+│   │   ├── PlaceOrderController
+│   │   └── OrderPresenter
+│   ├── application/                  # Application layer
+│   │   ├── PlaceOrderCommand
+│   │   └── PlaceOrderCommandUseCase
+│   ├── domain/                       # Domain layer + Domain model
+│   │   ├── Order                     # Aggregate root
+│   │   ├── OrderLine                 # Entity
+│   │   └── OrderPlaced               # Domain event
+│   └── secondary-adapters/           # Secondary adapters (Infra dentro)
+│       ├── OrderRepositoryPostgres
+│       └── OrderEventPublisher
+├── pricing/                          # Aggregate root: PricingPolicy
+│   ├── ui/
+│   ├── application/
+│   ├── domain/
+│   └── secondary-adapters/
+├── inventory/                        # Aggregate root: StockReservation
+├── shipping/                         # Aggregate root: Shipment
+└── shared/                           # sólo: Money, AggregateId, EventBus
+```
+
+Esta es la carta **Module** vista desde el sistema de ficheros: las cartas de *Territory* viven *dentro* del Module en lugar de rodearlo.
+
+Nombra a la carpeta de salida `secondary-adapters/`, no `adapters/`: un Module tiene
+dos zonas de adaptadores y `ui/` ya posee la primaria, así que un `adapters/` a secas
+pregunta *"¿cuál de las dos?"*. Y **Infrastructure layer** no es hermana de esas
+zonas — en la baraja es la carta que vive *dentro* de Secondary adapters, y por eso el
+driver de Postgres y el cliente de Rabbit cuelgan de `secondary-adapters/` en lugar de
+ocupar una cuarta carpeta de primer nivel. `checkout/` nunca entra en `inventory/domain/` — reacciona a `OrderPlaced` o llama a una interfaz publicada; si no, habremos reconstruido el monolito con nombres de carpeta más bonitos.
+
+**D — Modules como capacidades que componen otros Modules**
+
+```text
+ordering/                                   # Bounded context
+├── guest-checkout/                         # compone Order + Pricing
+│   ├── ui/                                 # User interface + Primary adapters
+│   │   └── GuestCheckoutController
+│   ├── application/                        # Application layer
+│   │   ├── GuestCheckoutCommandUseCase
+│   │   └── GuestCheckoutQueryUseCase
+│   ├── domain/                             # sin Aggregate root propio
+│   │   └── GuestCart                       # Entity
+│   └── secondary-adapters/                 # Secondary adapters
+├── order-tracking/                         # sólo lectura: Query use cases
+│   ├── application/
+│   │   └── OrderTimelineQueryUseCase
+│   └── secondary-adapters/
+│       └── OrderTimelineReadModelPostgres
+├── returns/                                # Aggregate root: ReturnRequest
+│   └── domain/
+│       ├── ReturnRequest                   # Aggregate root
+│       └── ReturnRequested                 # Domain event
+└── modules/                                # Modules reutilizados por features
+    ├── order/
+    ├── pricing/
+    └── inventory/
+```
+
+La carpeta de la feature es nuestra unidad de localidad del cambio y `modules/` la unidad de cohesión. La tensión a vigilar es que `guest-checkout/` y `order-tracking/` entren en los internos la una de la otra: ahí es exactamente donde **Low Coupling** y **High Cohesion** demuestran su valor.
+
 ### Qué criterio escoger para segmentar el **Bounded context** en **Modules**
 
 Usar el concepto de **Package by Feature** busca crear una estructura de código clara y fácilmente comprensible. La elección depende de las necesidades y objetivos específicos del proyecto. Algunos proyectos pueden beneficiarse más de organizar el código según las características, mientras que otros pueden encontrar más adecuado organizar el código según componentes técnicos. La clave es hacer que la arquitectura del sistema "grite" su propósito y funcionalidad.
+
+| | **Package by Component** | **Package by Feature** |
+| --- | --- | --- |
+| Decide sobre | sólo el eje físico | el eje físico, idealmente calcando el del modelo |
+| De dónde vienen los nombres | de roles de arquitectura y tecnologías | del lenguaje ubícuo (Aggregate root, capacidad) |
+| Autoridad | Martin, Clean Architecture cap. 34 | Evans, DDD cap. 5 + cap. 6 |
+| La carpeta responde a | *¿qué tipo de cosa es esta?* | *¿qué capacidad de negocio es esta?* |
+| Grita | arquitectura, grafo de dependencias | vocabulario del dominio |
+| Localidad del cambio | débil — una feature toca N árboles | fuerte — una feature, un árbol |
+| Nos cuesta | saltar entre árboles para leer una feature | código de adaptadores duplicado por Module |
+| Funciona mejor cuando | los adaptadores cambian a menudo, los componentes se reutilizan entre Bounded contexts | una feature se corresponde con un Aggregate root |
 
 En un mundo ideal, un **Aggregate root** puede ser un buen punto de partida, pero se ha de estudiar en cada caso.
 
@@ -59,6 +288,8 @@ En el libro de Domain-Driven Design escrito por Eric Evans hace referencia a los
 ### Para profundizar más...
 
 [Domain-Driven Design: Chapter 5 - A Model Expressed in Software - Modules](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+
+[Domain-Driven Design: Chapter 6 - The Lifecycle and Topology of Aggregates](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
 
 [Clean architecture: Chapter 34 - The missing chapter - Package by feature](https://www.goodreads.com/book/show/18043011-clean-architecture)
 
