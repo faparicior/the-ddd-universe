@@ -170,31 +170,53 @@ const copy = isEs
 // Default static output (aggregate + feature + events + archtests, bc = "ordering")
 const defaultTree = isEs
 	? `ordering/                             # Bounded context
-├── order/                            # Aggregate root: Order
-│   ├── ui/                           # Primary adapters (HTTP / CLI)
-│   ├── application/                  # Command & Query use cases
-│   ├── domain/                       # Order, OrderLine, OrderPlaced
-│   └── secondary-adapters/           # OrderRepositoryPostgres, EventPublisher
-├── pricing/                          # Aggregate root: PricingPolicy
+├── order/                            # Module (Aggregate root: Order)
+│   ├── ui/                           # Primary adapters
+│   │   ├── PlaceOrderController
+│   │   └── PlaceOrderConsoleCommand
+│   ├── application/                  # Application layer
+│   │   ├── PlaceOrderCommand
+│   │   ├── PlaceOrderCommandUseCase
+│   │   └── PlaceOrderResponse        # Response (Presenter)
+│   ├── domain/                       # Domain layer
+│   │   ├── Order                     # Aggregate root
+│   │   ├── OrderLine                 # Entity
+│   │   ├── OrderPlaced               # Domain event
+│   │   └── OrderRepository           # Port
+│   └── secondary-adapters/           # Secondary adapters (Infra dentro)
+│       ├── OrderRepositoryPostgres
+│       └── OrderEventPublisher
+├── pricing/                          # Module (Aggregate root: PricingPolicy)
 │   ├── ui/
 │   ├── application/
 │   ├── domain/                       # PricingPolicy, reacciona a OrderPlaced
 │   └── secondary-adapters/
-├── inventory/                        # Aggregate root: StockReservation
+├── inventory/                        # Module (Aggregate root: StockReservation)
 ├── shared/                           # sólo: Money, AggregateId, EventBus, Clock
 └── architecture-tests/               # ArchUnit / Deptrac / import-linter`
 	: `ordering/                             # Bounded context
-├── order/                            # Aggregate root: Order
-│   ├── ui/                           # Primary adapters (HTTP / CLI)
-│   ├── application/                  # Command & Query use cases
-│   ├── domain/                       # Order, OrderLine, OrderPlaced
-│   └── secondary-adapters/           # OrderRepositoryPostgres, EventPublisher
-├── pricing/                          # Aggregate root: PricingPolicy
+├── order/                            # Module (Aggregate root: Order)
+│   ├── ui/                           # Primary adapters
+│   │   ├── PlaceOrderController
+│   │   └── PlaceOrderConsoleCommand
+│   ├── application/                  # Application layer
+│   │   ├── PlaceOrderCommand
+│   │   ├── PlaceOrderCommandUseCase
+│   │   └── PlaceOrderResponse        # Response (Presenter)
+│   ├── domain/                       # Domain layer
+│   │   ├── Order                     # Aggregate root
+│   │   ├── OrderLine                 # Entity
+│   │   ├── OrderPlaced               # Domain event
+│   │   └── OrderRepository           # Port
+│   └── secondary-adapters/           # Secondary adapters (Infra inside)
+│       ├── OrderRepositoryPostgres
+│       └── OrderEventPublisher
+├── pricing/                          # Module (Aggregate root: PricingPolicy)
 │   ├── ui/
 │   ├── application/
 │   ├── domain/                       # PricingPolicy, reacts to OrderPlaced
 │   └── secondary-adapters/
-├── inventory/                        # Aggregate root: StockReservation
+├── inventory/                        # Module (Aggregate root: StockReservation)
 ├── shared/                           # only: Money, AggregateId, EventBus, Clock
 └── architecture-tests/               # ArchUnit / Deptrac / import-linter`;
 
@@ -463,57 +485,106 @@ const promptId = `${idPrefix}-prompt`;
 			const sharedComment = es
 				? 'sólo: Money, AggregateId, EventBus, Clock'
 				: 'only: Money, AggregateId, EventBus, Clock';
-			const modLabel = isAgg ? 'Aggregate root' : es ? 'Capacidad' : 'Capability';
+			const infraNote = es ? 'Secondary adapters (Infra dentro)' : 'Secondary adapters (Infra inside)';
+			const trafficFile =
+				traffic === 'events'
+					? `OrderPlaced               # Domain event`
+					: `${contract1}            # ${es ? 'contrato publicado' : 'published contract'}`;
+			const publisherLine =
+				traffic === 'events'
+					? `\n│       └── OrderEventPublisher`
+					: '';
 
-			tree = `${bc}/                             # Bounded context
-├── ${m1}/                            # ${modLabel}: ${agg1}
-│   ├── ui/                           # Primary adapters (HTTP / CLI)
-│   ├── application/                  # Command & Query use cases
-│   ├── domain/                       # ${agg1}, OrderLine, ${traffic === 'events' ? 'OrderPlaced' : contract1}
-│   └── secondary-adapters/           # OrderRepositoryPostgres${traffic === 'events' ? ', EventPublisher' : ''}
-├── ${m2}/                          # ${modLabel}: ${agg2}
+			if (isAgg) {
+				tree = `${bc}/                             # Bounded context
+├── ${m1}/                            # Module (Aggregate root: ${agg1})
+│   ├── ui/                           # Primary adapters
+│   │   ├── PlaceOrderController
+│   │   └── PlaceOrderConsoleCommand
+│   ├── application/                  # Application layer
+│   │   ├── PlaceOrderCommand
+│   │   ├── PlaceOrderCommandUseCase
+│   │   └── PlaceOrderResponse        # Response (Presenter)
+│   ├── domain/                       # Domain layer
+│   │   ├── ${agg1}                     # Aggregate root
+│   │   ├── OrderLine                 # Entity
+│   │   ├── ${trafficFile}
+│   │   └── OrderRepository           # Port
+│   └── secondary-adapters/           # ${infraNote}
+│       ├── OrderRepositoryPostgres${publisherLine}
+├── ${m2}/                          # Module (Aggregate root: ${agg2})
 │   ├── ui/
 │   ├── application/
 │   ├── domain/                       # ${m2DomainComment}
 │   └── secondary-adapters/
-├── ${m3}/                        # ${modLabel}: ${agg3}
+├── ${m3}/                        # Module (Aggregate root: ${agg3})
 ├── shared/                           # ${sharedComment}
 ${enforceLine}`;
+			} else {
+				const capLabel = es ? 'Capacidad' : 'Capability';
+				tree = `${bc}/                             # Bounded context
+├── ${m1}/                         # Module (${capLabel}: Order + Cart)
+│   ├── ui/                           # Primary adapters
+│   │   ├── CheckoutController
+│   │   └── CartController
+│   ├── application/                  # Application layer
+│   │   ├── PlaceOrderCommandUseCase
+│   │   └── AddToCartCommandUseCase
+│   ├── domain/                       # Domain layer
+│   │   ├── order/                    # Aggregate root: Order, OrderLine
+│   │   ├── cart/                     # Aggregate root: Cart, CartItem
+│   │   └── ${trafficFile}
+│   └── secondary-adapters/           # ${infraNote}
+│       ├── OrderRepositoryPostgres
+│       └── CartRepositoryRedis${publisherLine}
+├── ${m2}/                          # Module (${capLabel}: ${agg2}, Category)
+│   ├── ui/
+│   ├── application/
+│   ├── domain/                       # ${m2DomainComment}
+│   └── secondary-adapters/
+├── ${m3}/                          # Module (${capLabel}: ${agg3})
+├── shared/                           # ${sharedComment}
+${enforceLine}`;
+			}
 		} else if (packaging === 'component') {
-			const shellWeb = es
-				? 'shell de entrega: rutas HTTP, controladores, auth'
-				: 'delivery shell: HTTP routes, controllers, auth';
-			const shellCli = es
-				? 'shell de entrega: jobs CLI, comandos de admin'
-				: 'delivery shell: CLI jobs, admin commands';
-			const pubNote =
-				traffic === 'events'
-					? es
-						? 'público: Domain event'
-						: 'public: Domain event'
-					: es
-						? 'público: contrato síncrono'
-						: 'public: sync contract';
+			const shellWeb = es ? 'Delivery shell (HTTP)' : 'Delivery shell (HTTP)';
+			const shellCli = es ? 'Delivery shell (CLI / jobs)' : 'Delivery shell (CLI / jobs)';
+			const pubBoundary = es ? 'frontera pública (interfaz + DTOs)' : 'public boundary (interface + DTOs)';
+			const internalLabel = es ? 'package-private / interno' : 'package-private / internal';
 			const enforceLine =
 				enforcement === 'build'
 					? es
 						? `└── buildSrc/                         # cada componente es un módulo de build`
 						: `└── buildSrc/                         # each component is a build module`
 					: es
-						? `└── architecture-tests/               # verifica acceso sólo vía frontera pública`
-						: `└── architecture-tests/               # asserts access only via public boundary`;
+						? `└── architecture-tests/               # verifica acceso sólo vía api/`
+						: `└── architecture-tests/               # asserts access only via api/`;
+			const apiTrafficLine =
+				traffic === 'events'
+					? `\n│   │   └── OrderPlaced               # Domain event`
+					: `\n│   │   └── ${contract2}Client      # ${es ? 'cliente del contrato' : 'contract client'}`;
+			const internalDomain = isAgg
+				? `│       ├── ${agg1}                     # Aggregate root
+│       ├── OrderLine                 # Entity`
+				: `│       ├── order/                    # Aggregate root: Order, OrderLine
+│       ├── cart/                     # Aggregate root: Cart, CartItem`;
 
 			tree = `${bc}/                             # Bounded context
 ├── web/                              # ${shellWeb}
+│   ├── CheckoutController            # ${es ? `llama a ${contract1}` : `calls ${contract1}`}
+│   └── AuthFilter
 ├── console/                          # ${shellCli}
-├── ${m1}/                            # component
-│   ├── ${contract1}                 # ${es ? 'frontera pública (interfaz + DTOs)' : 'public boundary (interface + DTOs)'}
-│   ├── PlaceOrderCommandUseCase      # ${es ? 'interno' : 'internal'}
-│   ├── ${agg1}                         # ${es ? 'interno: Aggregate root' : 'internal: Aggregate root'}
-│   ├── ${traffic === 'events' ? 'OrderPlaced' : `${contract2}Client`}                   # ${pubNote}
-│   └── OrderRepositoryPostgres       # ${es ? 'interno: Secondary adapter' : 'internal: Secondary adapter'}
-├── ${m2}/                          # component (${contract2})
-├── ${m3}/                        # component
+├── ${m1}/                            # Component
+│   ├── api/                          # ${pubBoundary}
+│   │   ├── ${contract1}
+│   │   └── OrderDto${apiTrafficLine}
+│   └── internal/                     # ${internalLabel}
+│       ├── PlaceOrderCommandUseCase
+${internalDomain}
+│       ├── OrderRepository           # Port
+│       └── OrderRepositoryPostgres   # Secondary adapter
+├── ${m2}/                          # Component (api/ + internal/)
+├── ${m3}/                        # Component (api/ + internal/)
 ├── shared/                           # Money, AggregateId, EventBus, Clock
 ${enforceLine}`;
 		} else {
@@ -523,26 +594,47 @@ ${enforceLine}`;
 			const cliMod = `${bc}-api-console`;
 			const dbMod = `${bc}-persistence-postgres`;
 			const msgMod = `${bc}-messaging-rabbit`;
-			const m2Note =
+			const m1Details = isAgg
+				? `│   │   ├── ${agg1}                     # Aggregate root
+│   │   ├── OrderLine                 # Entity
+│   │   ├── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}
+│   │   └── OrderRepository           # Port`
+				: `│   │   ├── order/                    # Aggregate root: Order, OrderLine
+│   │   ├── cart/                     # Aggregate root: Cart, CartItem
+│   │   └── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}`;
+			const m2Details = isAgg
+				? `│   │   ├── ${agg2}             # Aggregate root
+│   │   └── PricingRule`
+				: `│   │   ├── ${agg2}                   # Aggregate root
+│   │   └── Category`;
+			const lastMod =
 				traffic === 'events'
-					? es
-						? `DDD Module: ${agg2} (reacciona a eventos)`
-						: `DDD Module: ${agg2} (reacts to events)`
-					: es
-						? `DDD Module: ${agg2} (${contract2})`
-						: `DDD Module: ${agg2} (${contract2})`;
+					? `└── ${msgMod}/      # secondary adapter (Domain events)
+    └── RabbitEventPublisher`
+					: `└── ${bc}-contracts/             # ${es ? 'contratos publicados entre Modules' : 'published contracts between Modules'}
+    ├── ${contract1}
+    └── ${contract2}`;
 
 			tree = `${bc}/                             # Bounded context
 ├── ${domainMod}/                # ${es ? 'puro: sin frameworks (módulo de build)' : 'pure: no frameworks (build module)'}
-│   ├── ${m1}/                        # DDD Module: ${agg1}, OrderLine, ${traffic === 'events' ? 'OrderPlaced' : contract1}
-│   ├── ${m2}/                      # ${m2Note}
-│   ├── ${m3}/                    # DDD Module: ${agg3}
-│   └── ports/                        # OrderRepository, EventBus, Clock
-├── ${appMod}/           # Command & Query use cases
-├── ${apiMod}/              # primary adapter: HTTP
-├── ${cliMod}/           # primary adapter: CLI / workers
-├── ${dbMod}/  # secondary adapter: Postgres
-${traffic === 'events' ? `└── ${msgMod}/      # secondary adapter: Domain events` : `└── ${bc}-contracts/             # ${es ? 'contratos publicados entre Modules' : 'published contracts between Modules'}`}`;
+│   ├── ${m1}/                        # DDD Module
+${m1Details}
+│   ├── ${m2}/                      # DDD Module
+${m2Details}
+│   └── ${m3}/                    # DDD Module (${agg3})
+├── ${appMod}/           # ${es ? 'casos de uso (módulo de build)' : 'use cases (build module)'}
+│   ├── ${m1}/
+│   │   └── PlaceOrderCommandUseCase
+│   └── ${m2}/
+│       └── ${isAgg ? 'CalculatePriceQueryUseCase' : 'SearchCatalogQueryUseCase'}
+├── ${apiMod}/              # primary adapter (HTTP)
+│   ├── ${isAgg ? 'OrderController' : 'CheckoutController'}
+│   └── ${isAgg ? 'PricingController' : 'CatalogController'}
+├── ${cliMod}/           # primary adapter (CLI / workers)
+├── ${dbMod}/  # secondary adapter (Postgres)
+│   ├── OrderRepositoryPostgres
+│   └── ${isAgg ? 'PricingRepositoryPostgres' : 'CatalogRepositoryPostgres'}
+${lastMod}`;
 		}
 
 		const rules: string[] = [];

@@ -76,10 +76,11 @@ ordering/                             # Bounded context
 ├── checkout/                         # Aggregate root: Order
 │   ├── ui/                           # User interface + Primary adapters
 │   │   ├── PlaceOrderController
-│   │   └── OrderPresenter
+│   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
 │   │   ├── PlaceOrderCommand
-│   │   └── PlaceOrderCommandUseCase
+│   │   ├── PlaceOrderCommandUseCase
+│   │   └── PlaceOrderResponse        # Response (Presenter)
 │   ├── domain/                       # Domain layer + Domain model
 │   │   ├── Order                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
