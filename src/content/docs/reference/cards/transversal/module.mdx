@@ -43,173 +43,32 @@ component** concept.
 
 ### Two decisions, not one
 
-Those last words carry two different decisions, and mixing them is what makes this
-section an unmanageable decision tree.
+Those last words carry two different decisions, and mixing them is what makes
+packaging discussions hard to untangle:
 
 | Axis | It decides | Its values | Where it comes from |
 | --- | --- | --- | --- |
 | **Model** — the DDD **Module** | how the *concepts* are grouped | by responsibility/aspect, by Aggregate root, by capability | Evans, DDD ch. 5 (Modules) + ch. 6 (Aggregates) |
-| **Physical** — packaging | how the *code and the deployment* are grouped | by layer, by technology component, by vertical feature, with thin shells | Martin, Clean Architecture ch. 34 + hexagonal |
+| **Physical** — packaging | how the *code and build units* are grouped | by feature, by component, by hexagonal build modules | Simon Brown in Clean Architecture ch. 34 + hexagonal |
 
-A **Module** is first a concept **in the model**: it names one aspect of the domain
-in the ubiquitous language, and the code should be a *projection* of it. Whether it
-also becomes a folder, a namespace or a Gradle module is a second decision. So you
-play **one value from each axis** — never one out of four: **C** and **D** are
-model-axis choices, **A** and **B** are physical-axis choices. `pricing/` grouped by
-Aggregate root and packaged as `ordering-domain/pricing/` is a single coherent play;
-choosing only on the physical axis and calling it your model is how **B** ends up
-being presented as *"the Module"*.
-
-### Package by Component
-
-*Physical axis — how the code is packaged. Clean Architecture ch. 34.*
-
-This approach fosters the creation of reusable, independent components with a
-strong emphasis on visualizing the architecture.
-
-**Both shapes below sit on the physical axis.** **A** carves the **Bounded context** into capability
-components with thin shells at the edges — the shape Robert C. Martin draws in
-the Missing Chapter; **B** promotes every adapter technology to a component of
-its own. In both, the dependency graph *is* the documentation.
-
-**A — one component per capability**
-
-```text
-shop/               # Bounded context
-├── gui/            # shell: routing, serialisation, auth filters
-├── console/        # shell: CLI jobs, admin commands
-├── customer/       # component: customer management
-├── sales/          # component: checkout
-├── search/         # component: product search, read side only
-├── product/        # component: catalog
-├── data-source/    # shared persistence + external adapters
-└── shared-kernel/  # Money, Email, AggregateId
-```
-
-A component owns everything its capability needs, **all four layers included** —
-which is precisely what makes it a component instead of a package. So `gui/` and
-`console/` are shells: routing, serialisation, auth filters, view models. The
-HTTP handler of the checkout lives next to the business it serves.
-
-**What is inside a component**
-
-```text
-customer/                           # component: customer management
-├── CustomerController              # entry point of this component
-├── CustomerInterceptor             # auth, rate limit, validation
-├── RegisterCustomerCommand         # Command
-├── RegisterCustomerCommandUseCase  # Application layer
-├── CustomerQueryUseCase            # Query use case
-├── Customer                        # Entity: the business rules live here
-├── CustomerBoundary                # DTO contract for other components
-├── CustomerRepository              # port, implemented outward
-└── CustomerRepositoryPostgres      # Secondary adapter
-```
-
-```text
-sales/                        # component: checkout
-├── CheckoutController        # entry point of this component
-├── PlaceOrderCommand         # Command
-├── PlaceOrderCommandUseCase  # Application layer
-├── Order                     # Aggregate root
-├── OrderLine                 # Entity
-├── OrderPlaced               # Domain event
-├── SalesBoundary             # DTO contract for other components
-├── OrderRepository           # port
-├── OrderRepositoryPostgres   # Secondary adapter
-└── OrderEventPublisher       # Secondary adapter
-```
-
-Three rules are what turn those folders into components:
-
-- **No reach-in.** `sales/` never imports `customer/Customer`. It asks
-  `CustomerBoundary` — an interface declared in `sales/` and implemented by
-  `customer/`, so the dependency still points inward — or it subscribes to
-  `CustomerRegistered`.
-- **Inward dependencies only.** `gui, console → sales, customer, product,
-  search → data-source`, and `Order` knows nothing outward.
-- **A component is a build and deploy unit.** `buildSrc/` (Gradle/Maven modules,
-  ArchUnit, dependency-cruiser) asserts the two rules above. Without that,
-  "component" is just a folder name and the architecture stops screaming.
-
-The risk of this shape is visible in the tree: `CheckoutController` sits one line
-above `Order`. Nothing *structural* stops a framework leaking into the **Domain**
-— the assertion in `buildSrc/` is what does, and that is why the third rule is
-not optional.
-
-**B — one component per adapter technology**
-
-```text
-ordering/                           # Bounded context
-├── ordering-domain/                # pure: no framework dependency
-│   ├── order/                      # Order, OrderLine, OrderPlaced
-│   ├── pricing/                    # PricingPolicy, Money
-│   └── ports/                      # OrderRepository, EventBus, Clock
-├── ordering-application/           # Command/Query use cases, Domain services
-├── ordering-api-rest/              # primary adapter: HTTP controllers
-├── ordering-api-console/           # primary adapter: scheduled commands
-├── ordering-persistence-postgres/  # secondary adapter: repositories
-├── ordering-persistence-elastic/   # secondary adapter: read models
-├── ordering-messaging-rabbit/      # secondary adapter: Domain event publishing
-└── buildSrc/                       # component dependency rules (ArchUnit)
-```
-
-Here the architecture screams at build level: `ordering-domain` cannot depend on
-a framework, and the rule that keeps it honest lives in `buildSrc/` (ArchUnit,
-Gradle module rules, or the equivalent). This is also the shape that lets one
-**Bounded context** reuse `ordering-persistence-postgres/` while another one
-keeps only `ordering-domain/` and its own adapters.
-
-**Flat siblings or nested folders?**
-
-| | `ordering-domain/` as a sibling | `ordering/domain/` as a folder |
-| --- | --- | --- |
-| The build sees | a module: own classpath, own version, own deployable | a folder inside one module: **one** classpath |
-| Can `Order` import a framework? | no — it is not on that classpath | yes, and the build says nothing |
-| Another Bounded context reuses it | `dependsOn(':ordering-domain')` | impossible: a subfolder is not a dependency |
-
-The `ordering-` prefix is the price of that property. In Gradle, Maven or npm
-workspaces a module is addressed by a **globally unique name**, so `domain/` and
-`application/` collide as soon as a second **Bounded context** lands in the same
-repo. The nested folders hold the same words, but then the sentence above is
-false: they are documentation, and documentation rots.
-
-Nested is still the honest choice when you ship one artifact and your toolchain
-has no cheap module boundaries — one Composer package, one Python package, one Go
-module — as long as a static rule enforces the direction (phparkitect, Deptrac,
-import-linter, depguard, ArchUnit on packages). Without that rule the folders are
-a wish, and **C/D** are the better spend of them.
-
-For a tidy monorepo, group the modules without flattening the repo root:
-
-```text
-ordering/                               # Bounded context
-├── components/                         # grouping folder only, not a module
-│   ├── ordering-domain/                # module: unique artifact name
-│   ├── ordering-application/
-│   ├── ordering-api-rest/
-│   ├── ordering-api-console/
-│   └── ordering-persistence-postgres/
-└── buildSrc/                           # rules asserted over all modules
-```
-
+A **Module** is first a concept **in the model**: it names one aspect of the
+domain in the ubiquitous language, and the code should be a *projection* of it.
+Whether it becomes a folder, a namespace, or a separate build module is a
+second decision. You choose **one value on each axis** — for example, grouping
+the model around Aggregate roots (`order/`, `pricing/`) while choosing whichever
+physical layout best fits your team and toolchain.
 
 ### Package by Feature
 
-*Both axes — a vertical feature folder can carry the model grouping. DDD ch. 5 + Clean Architecture ch. 34.*
+*Both axes aligned — vertical slices mirroring the model. DDD ch. 5 + Simon Brown in Clean Architecture ch. 34.*
 
-In this approach the code is organized according to the features or
-functionalities of the system. Each feature or module has its own package or
-directory, and all the related classes, modules, or components needed for that
-feature are grouped within it. This emphasizes organizing code in a way that
-reflects the user-oriented features of the application.
+In this approach, code is organized around the features or business capabilities
+of the system. Each **Module** has its own directory, and all the layers needed
+for that slice live inside it. This makes the codebase scream the domain
+vocabulary and keeps changes localized.
 
-**Here we cross to the model axis.** **C** makes each **Module** an **Aggregate root** — the
-criterion the card recommends as a starting point. **D** makes each **Module** a
-user-facing capability, which is what you get when a feature is owned by one team
-but spans several Aggregate roots.
-
-**C — Modules around Aggregate roots**
+Using an **Aggregate root** as the Module boundary is the starting point the
+card recommends:
 
 ```text
 ordering/                             # Bounded context
@@ -240,66 +99,109 @@ ordering/                             # Bounded context
 This is the **Module** card seen from the file system: the *Territory* cards sit
 *inside* the Module rather than around it.
 
-Name the outbound folder `secondary-adapters/`, not `adapters/`: a Module has two
-adapter zones and `ui/` already owns the primary one, so a bare `adapters/` asks
-*"which one?"*. And **Infrastructure layer** is not a sibling of those zones — in
-the deck it is the card that lives *inside* Secondary adapters, which is why the
-Postgres driver and the Rabbit client hang under `secondary-adapters/` instead of
-occupying a fourth top-level folder. `checkout/` never reaches into
-`inventory/domain/` — it reacts to `OrderPlaced` or calls a published interface,
-otherwise we have rebuilt the monolith with nicer folder names.
+Name the outbound folder `secondary-adapters/`, not `adapters/`: a Module has
+two adapter zones and `ui/` already owns the primary one, so a bare `adapters/`
+asks *"which one?"*. And **Infrastructure layer** is not a sibling of those
+zones — in the deck it is the card that lives *inside* Secondary adapters, which
+is why the Postgres driver and the Rabbit client hang under
+`secondary-adapters/` instead of occupying a separate top-level folder.
+`checkout/` never reaches into `inventory/domain/` — it reacts to `OrderPlaced`
+or calls a published interface; otherwise we have rebuilt the monolith with
+nicer folder names.
 
-**D — Modules as capabilities that compose other Modules**
+When a user-facing feature spans several Aggregate roots (for example, a guest
+checkout flow or a read-only order timeline), avoid letting features reach into
+each other's internals: keep the core Modules cohesive around their Aggregate
+roots and orchestrate them from a thin feature or query slice through their
+public interfaces or **Domain events**.
+
+### Package by Component
+
+*Physical axis — coarse-grained components behind a public boundary. Simon Brown in Clean Architecture ch. 34.*
+
+This approach fosters reusable, independent components with strong
+encapsulation. In Simon Brown's *Package by Component* (the *Missing Chapter* of
+*Clean Architecture*), delivery shells (`web/`, `console/`) stay **outside** the
+components, while each component bundles its business logic and persistence
+behind a single public boundary:
 
 ```text
-ordering/                                   # Bounded context
-├── guest-checkout/                         # composes Order + Pricing
-│   ├── ui/                                 # User interface + Primary adapters
-│   │   └── GuestCheckoutController
-│   ├── application/                        # Application layer
-│   │   ├── GuestCheckoutCommandUseCase
-│   │   └── GuestCheckoutQueryUseCase
-│   ├── domain/                             # no own Aggregate root
-│   │   └── GuestCart                       # Entity
-│   └── secondary-adapters/                 # Secondary adapters
-├── order-tracking/                         # read-only: Query use cases
-│   ├── application/
-│   │   └── OrderTimelineQueryUseCase
-│   └── secondary-adapters/
-│       └── OrderTimelineReadModelPostgres
-├── returns/                                # Aggregate root: ReturnRequest
-│   └── domain/
-│       ├── ReturnRequest                   # Aggregate root
-│       └── ReturnRequested                 # Domain event
-└── modules/                                # Modules reused by the features
-    ├── order/
-    ├── pricing/
-    └── inventory/
+shop/                 # Bounded context
+├── web/              # delivery shell: HTTP routing, controllers, auth filters
+├── console/          # delivery shell: CLI jobs, admin commands
+├── customer/         # component: customer management
+├── sales/            # component: checkout
+├── product/          # component: catalog
+└── shared/           # Money, Email, AggregateId
 ```
 
-The feature folder is our change-locality unit and `modules/` is our cohesion
-unit. The tension to watch is `guest-checkout/` and `order-tracking/` reaching
-into each other's internals: that is exactly where **Low Coupling** and **High
-Cohesion** earn their keep.
+Inside a component, only the boundary contract and DTOs/events are public; the
+rest stays package-private or internal:
+
+```text
+sales/                        # component: checkout
+├── SalesComponent            # public boundary (interface + DTOs)
+├── PlaceOrderCommand         # internal
+├── PlaceOrderCommandUseCase  # internal: Application layer
+├── Order                     # internal: Aggregate root
+├── OrderLine                 # internal: Entity
+├── OrderPlaced               # public: Domain event
+├── OrderRepository           # internal: port
+├── OrderRepositoryPostgres   # internal: Secondary adapter
+└── OrderEventPublisher       # internal: Secondary adapter
+```
+
+Three rules turn those folders into real components:
+
+- **Talk only through the boundary.** `web/` and `sales/` never import
+  `customer/Customer` directly; they call `CustomerComponent`'s public contract
+  or subscribe to `CustomerRegistered`.
+- **Keep internals private.** Entities, use cases, and repositories remain
+  internal to the component so callers cannot couple to implementation details.
+- **Enforce boundaries automatically.** Promote components to build modules
+  (Gradle/Maven/workspaces) for compile-time isolation, or enforce package rules
+  with architecture tests (ArchUnit, Deptrac, import-linter, dependency-cruiser).
+  Without enforcement, folders quickly rot into wishful thinking.
+
+#### What about splitting by adapter technology?
+
+In hexagonal architectures, teams sometimes split the physical build by
+architectural ring and adapter technology instead:
+
+```text
+ordering/                           # Bounded context
+├── ordering-domain/                # pure: no framework dependency
+│   ├── order/                      # DDD Module: Order, OrderLine, OrderPlaced
+│   ├── pricing/                    # DDD Module: PricingPolicy, Money
+│   └── ports/                      # OrderRepository, EventBus, Clock
+├── ordering-application/           # Command/Query use cases, Domain services
+├── ordering-api-rest/              # primary adapter: HTTP controllers
+├── ordering-api-console/           # primary adapter: CLI / scheduled commands
+├── ordering-persistence-postgres/  # secondary adapter: repositories
+└── ordering-messaging-rabbit/      # secondary adapter: Domain event publishing
+```
+
+Notice how the two axes still work independently here: the **physical axis**
+isolates frameworks at compile time and lets different apps of the **same**
+Bounded context (for example, an HTTP API and a CLI worker) reuse
+`ordering-domain/` and `ordering-application/`, while the **model axis** still
+organizes the domain into DDD **Modules** (`order/`, `pricing/`) inside
+`ordering-domain/`.
 
 ### Which criterion to choose for segmenting the **Bounded context** into **Modules**
 
-Using **Package by Feature** seeks a clear, easily understandable code
-structure. The choice depends on the specific needs and goals of the project.
-Some projects benefit more from organizing code by features, while others may
-find organizing by technical components more suitable. The key is making the
-system's architecture "scream" its purpose and functionality.
+The choice depends on the needs of the project, team structure, and toolchain.
+The key is making the system's architecture "scream" its domain purpose while
+keeping boundaries enforceable.
 
-| | **Package by Component** | **Package by Feature** |
-| --- | --- | --- |
-| It decides about | the physical axis only | the physical axis, ideally mirroring the model |
-| Where the names come from | architecture roles and technologies | the ubiquitous language (Aggregate root, capability) |
-| Authority | Martin, Clean Architecture ch. 34 | Evans, DDD ch. 5 + ch. 6 |
-| The folder answers | *what kind of thing is this?* | *what business capability is this?* |
-| It screams | architecture, dependency graph | domain vocabulary |
-| Change locality | weak — one feature touches N trees | strong — one feature, one tree |
-| It costs | jumping between trees to read one feature | adapter code duplicated per Module |
-| Works best when | adapters change often, components are reused across Bounded contexts | one feature maps to one Aggregate root |
+| | **Package by Feature** | **Package by Component** | **Hexagonal build modules** |
+| --- | --- | --- | --- |
+| Primary grouping | Feature / Aggregate root (vertical slice) | Coarse-grained capability component | Architectural ring / adapter technology |
+| Where DDD Modules live | Top-level feature folders | Each component | Inside the domain module (`order/`, `pricing/`) |
+| UI / entry points | Inside each feature (`ui/`) | Outside in delivery shells (`web/`, `console/`) | Dedicated primary-adapter modules |
+| Change locality | Strong — one feature, one tree | Strong for domain + persistence; UI in shell | Weak — one feature touches multiple modules |
+| Boundary enforcement | Architecture tests (ArchUnit, Deptrac, etc.) | Visibility (`internal`/package-private) or build modules | Compile-time classpath isolation |
+| Works best when | One feature maps cleanly to one Aggregate root | You want strict encapsulation behind a component API | Strict framework isolation or multiple apps share one domain |
 
 In an ideal world, an **Aggregate root** can be a good starting point, but it
 must be studied case by case.
@@ -324,6 +226,6 @@ since each module should focus on one idea/responsibility.
 
 [Domain-Driven Design: Chapter 6 — The Lifecycle and Topology of Aggregates](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
 
-[Clean Architecture: Chapter 34 — The Missing Chapter — Package by feature](https://www.goodreads.com/book/show/18043011-clean-architecture)
+[Clean Architecture: Chapter 34 — The Missing Chapter (Simon Brown)](https://www.goodreads.com/book/show/18043011-clean-architecture)
 
 [Implementing Domain-Driven Design: Chapter 9 — Modules](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
