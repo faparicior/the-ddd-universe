@@ -10,6 +10,7 @@ sidebar:
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import ModuleQuestionnaire from '../../../../../../components/ModuleQuestionnaire.astro';
 
 <CardHero src="/img/cards/transversal/territory/transversal-territory-module-header.png" alt="El mapa del tablero con la posición de Module" title="Module" description="La carta 'Module' representa el concepto de 'Vertical slicing' en un 'Bounded context'." tag="transversal-cards" />
 
@@ -203,35 +204,10 @@ En el libro de Domain-Driven Design escrito por Eric Evans hace referencia a los
 ## Cuestionario para articular tus Modules
 
 La carta impresa define el concepto, pero llevarlo al sistema de ficheros exige
-tomar decisiones concretas. Responde a estas seis preguntas con tu equipo antes
-de crear la estructura de carpetas:
+tomar decisiones concretas. Usa este cuestionario interactivo para probar cada
+combinación, ver el árbol de carpetas resultante y generar un prompt a medida:
 
-1. **¿Qué da nombre a cada Module?** *(Eje de modelo)*
-   - Si cada flujo gira en torno a un **Aggregate root** claro (`order/`, `pricing/`, `inventory/`), empieza por ahí *(opción por defecto)*.
-   - Si el negocio piensa en **capacidades más amplias** (`onboarding/`, `billing/`), agrupa por capacidad y mantén los Aggregate roots dentro.
-
-2. **¿Dónde viven los puntos de entrada (HTTP, CLI, UI)?** *(Eje físico)*
-   - **Dentro de cada Module (`ui/`)** si priorizas cambiar una feature tocando un único árbol (**Package by Feature**).
-   - **Fuera, en shells (`web/`, `console/`)** si quieres encapsular dominio y persistencia detrás de una interfaz pública (**Package by Component**).
-   - **En módulos de build separados (`ordering-api-rest/`)** si necesitas aislamiento de frameworks en compilación o varias apps del mismo Bounded context comparten dominio (**Módulos hexagonales de build**).
-
-3. **¿Cómo se comunican dos Modules entre sí?** *(Acoplamiento)*
-   - Por defecto, mediante **Domain events** para mantener bajo acoplamiento.
-   - Si necesitas una llamada síncrona, hazlo a través de una **interfaz o contrato publicado** — nunca importando entidades o repositorios internos del otro Module.
-
-4. **¿Qué pasa cuando una feature abarca varios Modules?** *(Orquestación)*
-   - Crea un corte fino de orquestación o lectura (por ejemplo, `order-tracking/`) que componga los Modules implicados por sus contratos públicos o eventos, sin entrar en sus internos.
-
-5. **¿Qué tiene permiso para vivir en `shared/`?** *(Límite de lo transversal)*
-   - Sólo tipos comunes y primitivas sin lógica de negocio (`Money`, `AggregateId`, `EventBus`, `Clock`). Si entran entidades o casos de uso, `shared/` acaba convirtiéndose en un segundo dominio acoplado a todo.
-
-6. **¿Cómo evitarás que las fronteras se degraden con los plazos?** *(Imposición)*
-   - Con **módulos de build** (Gradle, Maven, workspaces) para que lo imponga el compilador, o con **tests de arquitectura en CI** (ArchUnit, Deptrac, import-linter, dependency-cruiser) si todo vive en un solo paquete.
-
-**Comprobación final — el test de navegación del glosario:** pregunta a alguien
-del dominio *«¿dónde están las reglas de precio?»*. Si llega hasta ellas por el
-nombre de la carpeta, el modelo sobrevivió a la decisión de empaquetado; si la
-respuesta empieza por una carpeta técnica o de framework, ganó el eje físico.
+<ModuleQuestionnaire lang="es" />
 
 ## Practica con IA
 

@@ -1,0 +1,1133 @@
+---
+/**
+ * ModuleQuestionnaire — interactive decision tool for the transversal/module card.
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens.
+ * Renders the default configuration statically in HTML so search indexing
+ * (Pagefind) and no-JS reading work out of the box.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'mq' } = Astro.props;
+const isEs = lang === 'es';
+
+const copy = isEs
+	? {
+			badge: 'Cuestionario interactivo',
+			heading: 'Diseña la estructura de tus Modules',
+			intro:
+				'Responde a estas cuatro decisiones para ver el árbol de carpetas resultante, las reglas que debes vigilar y un prompt listo para usar con IA.',
+			bcLabel: 'Nombre de tu Bounded context',
+			bcHint: 'Minúsculas y guiones (por ejemplo: ordering, billing, catalog).',
+			q1Legend: '1. ¿Qué da nombre a cada Module? (Eje de modelo)',
+			q1Opts: [
+				{
+					value: 'aggregate',
+					title: 'Aggregate root',
+					desc: 'Un Module por Aggregate root (order/, pricing/, inventory/). Opción por defecto.',
+				},
+				{
+					value: 'capability',
+					title: 'Capacidad de negocio',
+					desc: 'Agrupa flujos amplios (checkout/, catalog/, returns/) con sus Aggregate roots dentro.',
+				},
+			],
+			q2Legend: '2. ¿Dónde viven los puntos de entrada? (Eje físico)',
+			q2Opts: [
+				{
+					value: 'feature',
+					title: 'Package by Feature',
+					desc: 'ui/ vive dentro de cada Module. Un cambio de feature toca un solo árbol.',
+				},
+				{
+					value: 'component',
+					title: 'Package by Component',
+					desc: 'web/ y console/ quedan fuera como shells; cada componente expone una frontera pública.',
+				},
+				{
+					value: 'hexagonal',
+					title: 'Módulos hexagonales de build',
+					desc: 'Separación por anillos en compilación, manteniendo los Modules dentro del dominio.',
+				},
+			],
+			q3Legend: '3. ¿Cómo se comunican dos Modules entre sí?',
+			q3Opts: [
+				{
+					value: 'events',
+					title: 'Domain events',
+					desc: 'Comunicación asíncrona y desacoplada (por defecto).',
+				},
+				{
+					value: 'interface',
+					title: 'Interfaz publicada',
+					desc: 'Llamada síncrona a un contrato explícito, nunca a entidades internas.',
+				},
+			],
+			q4Legend: '4. ¿Cómo impones las fronteras en el tiempo?',
+			q4Opts: [
+				{
+					value: 'archtests',
+					title: 'Tests de arquitectura en CI',
+					desc: 'ArchUnit, Deptrac, import-linter o dependency-cruiser sobre carpetas.',
+				},
+				{
+					value: 'build',
+					title: 'Módulos de build',
+					desc: 'Gradle, Maven o workspaces: el compilador impide imports ilegales.',
+				},
+			],
+			treeTitle: 'Estructura de carpetas sugerida',
+			rulesTitle: 'Reglas clave para esta combinación',
+			promptTitle: 'Prompt personalizado para IA',
+			copyTreeLabel: 'Copiar árbol',
+			copyPromptLabel: 'Copiar prompt',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+			glossaryLabel: 'Test de navegación del glosario:',
+			glossaryText:
+				'pregunta a alguien del dominio «¿dónde están las reglas de precio?». Si llega por nombre de carpeta, ganó el modelo; si acaba en una carpeta de framework, ganó el eje físico.',
+			resetLabel: 'Restablecer por defecto',
+		}
+	: {
+			badge: 'Interactive questionnaire',
+			heading: 'Shape your Module folder structure',
+			intro:
+				'Answer these four decisions to preview the resulting folder tree, the guardrails to enforce, and a tailored prompt ready for AI.',
+			bcLabel: 'Bounded context name',
+			bcHint: 'Lowercase kebab-case (for example: ordering, billing, catalog).',
+			q1Legend: '1. What names each Module? (Model axis)',
+			q1Opts: [
+				{
+					value: 'aggregate',
+					title: 'Aggregate root',
+					desc: 'One Module per Aggregate root (order/, pricing/, inventory/). Default.',
+				},
+				{
+					value: 'capability',
+					title: 'Business capability',
+					desc: 'Groups broader flows (checkout/, catalog/, returns/) with their Aggregate roots inside.',
+				},
+			],
+			q2Legend: '2. Where do entry points live? (Physical axis)',
+			q2Opts: [
+				{
+					value: 'feature',
+					title: 'Package by Feature',
+					desc: 'ui/ lives inside each Module. Changing a feature touches one folder tree.',
+				},
+				{
+					value: 'component',
+					title: 'Package by Component',
+					desc: 'web/ and console/ stay outside as shells; each component exposes a public boundary.',
+				},
+				{
+					value: 'hexagonal',
+					title: 'Hexagonal build modules',
+					desc: 'Compile-time ring separation, keeping DDD Modules inside the domain module.',
+				},
+			],
+			q3Legend: '3. How do two Modules talk to each other?',
+			q3Opts: [
+				{
+					value: 'events',
+					title: 'Domain events',
+					desc: 'Asynchronous, loosely coupled communication (default).',
+				},
+				{
+					value: 'interface',
+					title: 'Published interface',
+					desc: 'Synchronous call to an explicit contract — never internal entities.',
+				},
+			],
+			q4Legend: '4. How will you enforce boundaries over time?',
+			q4Opts: [
+				{
+					value: 'archtests',
+					title: 'Architecture tests in CI',
+					desc: 'ArchUnit, Deptrac, import-linter, or dependency-cruiser on folders.',
+				},
+				{
+					value: 'build',
+					title: 'Build modules',
+					desc: 'Gradle, Maven, or workspaces: the compiler blocks illegal imports.',
+				},
+			],
+			treeTitle: 'Suggested folder structure',
+			rulesTitle: 'Key guardrails for this setup',
+			promptTitle: 'Tailored AI prompt',
+			copyTreeLabel: 'Copy tree',
+			copyPromptLabel: 'Copy prompt',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+			glossaryLabel: 'Glossary navigation test:',
+			glossaryText:
+				'ask a domain expert "where are the pricing rules?". If they find them by folder name, the model survived; if the answer starts with a framework folder, the physical axis won.',
+			resetLabel: 'Reset defaults',
+		};
+
+// Default static output (aggregate + feature + events + archtests, bc = "ordering")
+const defaultTree = isEs
+	? `ordering/                             # Bounded context
+├── order/                            # Aggregate root: Order
+│   ├── ui/                           # Primary adapters (HTTP / CLI)
+│   ├── application/                  # Command & Query use cases
+│   ├── domain/                       # Order, OrderLine, OrderPlaced
+│   └── secondary-adapters/           # OrderRepositoryPostgres, EventPublisher
+├── pricing/                          # Aggregate root: PricingPolicy
+│   ├── ui/
+│   ├── application/
+│   ├── domain/                       # PricingPolicy, reacciona a OrderPlaced
+│   └── secondary-adapters/
+├── inventory/                        # Aggregate root: StockReservation
+├── shared/                           # sólo: Money, AggregateId, EventBus, Clock
+└── architecture-tests/               # ArchUnit / Deptrac / import-linter`
+	: `ordering/                             # Bounded context
+├── order/                            # Aggregate root: Order
+│   ├── ui/                           # Primary adapters (HTTP / CLI)
+│   ├── application/                  # Command & Query use cases
+│   ├── domain/                       # Order, OrderLine, OrderPlaced
+│   └── secondary-adapters/           # OrderRepositoryPostgres, EventPublisher
+├── pricing/                          # Aggregate root: PricingPolicy
+│   ├── ui/
+│   ├── application/
+│   ├── domain/                       # PricingPolicy, reacts to OrderPlaced
+│   └── secondary-adapters/
+├── inventory/                        # Aggregate root: StockReservation
+├── shared/                           # only: Money, AggregateId, EventBus, Clock
+└── architecture-tests/               # ArchUnit / Deptrac / import-linter`;
+
+const defaultRules = isEs
+	? [
+			'Un Module por Aggregate root: las capas viven dentro de cada carpeta vertical y nunca importan el domain/ de otro Module.',
+			'Comunicación mediante Domain events (OrderPlaced): evita dependencias directas entre hermanos; para vistas multi-Module crea un corte fino de lectura u orquestación.',
+			'Añade tests de arquitectura en CI que prohíban imports entre Modules y entidades o casos de uso dentro de shared/.',
+		]
+	: [
+			'One Module per Aggregate root: layers live inside each vertical slice and never import another Module’s domain/.',
+			'Communicate via Domain events (OrderPlaced): avoid direct sibling dependencies; for cross-Module flows, add a thin orchestration or read slice.',
+			'Add CI architecture tests forbidding cross-Module internal imports and forbidding entities or use cases inside shared/.',
+		];
+
+const defaultPrompt = isEs
+	? `Dado el Bounded context "ordering": [DESCRIBE TU MODELO].
+Propón la estructura de carpetas aplicando la carta transversal/module con estas decisiones:
+- Agrupación del modelo: por Aggregate root
+- Empaquetado físico: Package by Feature (capas ui/, application/, domain/, secondary-adapters/ dentro de cada Module)
+- Comunicación entre Modules: Domain events (sin imports a internos de otros Modules)
+- Imposición de fronteras: tests de arquitectura en CI (ArchUnit / Deptrac / import-linter)
+- Código compartido: sólo primitivas sin lógica de negocio en shared/
+Justifica qué agrupa cada Module y qué reglas de CI añadirías.`
+	: `Given the "ordering" Bounded context: [DESCRIBE YOUR MODEL].
+Propose the folder structure applying the transversal/module card with these decisions:
+- Model grouping: around Aggregate roots
+- Physical packaging: Package by Feature (ui/, application/, domain/, secondary-adapters/ inside each Module)
+- Cross-Module communication: Domain events (no imports into other Modules' internals)
+- Boundary enforcement: CI architecture tests (ArchUnit / Deptrac / import-linter)
+- Shared code: only primitives without business rules in shared/
+Justify what each Module owns and which CI rules you would add.`;
+
+const headingId = `${idPrefix}-heading`;
+const bcInputId = `${idPrefix}-bc`;
+const bcHelpId = `${idPrefix}-bc-help`;
+const treeId = `${idPrefix}-tree`;
+const rulesId = `${idPrefix}-rules`;
+const promptId = `${idPrefix}-prompt`;
+---
+
+<section
+	class="dddu-mq"
+	data-mq-root
+	data-lang={lang}
+	data-copied-msg={copy.copiedMsg}
+	data-failed-msg={copy.failedMsg}
+	aria-labelledby={headingId}
+>
+	<div class="dddu-mq__head">
+		<span class="dddu-mq__badge">❖ {copy.badge}</span>
+		<button type="button" class="dddu-mq__reset" data-mq-reset>
+			{copy.resetLabel}
+		</button>
+	</div>
+
+	<div class="dddu-mq__body">
+		<h3 id={headingId} class="dddu-mq__title">{copy.heading}</h3>
+		<p class="dddu-mq__intro">{copy.intro}</p>
+
+		<form class="dddu-mq__form" aria-labelledby={headingId} data-mq-form>
+			<div class="dddu-mq__bc">
+				<label for={bcInputId} class="dddu-mq__label">{copy.bcLabel}</label>
+				<input
+					type="text"
+					id={bcInputId}
+					name="bc"
+					value="ordering"
+					maxlength="32"
+					autocomplete="off"
+					autocorrect="off"
+					autocapitalize="none"
+					spellcheck="false"
+					enterkeyhint="done"
+					aria-describedby={bcHelpId}
+					class="dddu-mq__input"
+				/>
+				<span id={bcHelpId} class="dddu-mq__hint">{copy.bcHint}</span>
+			</div>
+
+			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.q1Legend}</legend>
+				<div class="dddu-mq__options">
+					{copy.q1Opts.map((opt, idx) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-model-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-model-${opt.value}`}
+								name="model"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.q2Legend}</legend>
+				<div class="dddu-mq__options">
+					{copy.q2Opts.map((opt, idx) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-packaging-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-packaging-${opt.value}`}
+								name="packaging"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.q3Legend}</legend>
+				<div class="dddu-mq__options">
+					{copy.q3Opts.map((opt, idx) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-traffic-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-traffic-${opt.value}`}
+								name="traffic"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.q4Legend}</legend>
+				<div class="dddu-mq__options">
+					{copy.q4Opts.map((opt, idx) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-enforcement-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-enforcement-${opt.value}`}
+								name="enforcement"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+		</form>
+
+		<div class="dddu-mq__output" aria-live="polite">
+			<div class="dddu-mq__panel">
+				<div class="dddu-mq__panel-head">
+					<span>{copy.treeTitle}</span>
+					<span class="dddu-mq__copy-wrap">
+						<button
+							type="button"
+							class="dddu-mq__copy-btn"
+							command="--copy"
+							commandfor={treeId}
+						>
+							{copy.copyTreeLabel}
+						</button>
+						<span class="dddu-mq__copy-tip" role="status"></span>
+					</span>
+				</div>
+				<pre class="dddu-mq__code"><code id={treeId} data-mq-tree>{defaultTree}</code></pre>
+			</div>
+
+			<div class="dddu-mq__rules-box">
+				<div class="dddu-mq__panel-head">
+					<span>{copy.rulesTitle}</span>
+				</div>
+				<ul class="dddu-mq__rules" id={rulesId} data-mq-rules>
+					{defaultRules.map((rule) => <li>{rule}</li>)}
+				</ul>
+			</div>
+
+			<div class="dddu-mq__panel">
+				<div class="dddu-mq__panel-head">
+					<span>⌘ {copy.promptTitle}</span>
+					<span class="dddu-mq__copy-wrap">
+						<button
+							type="button"
+							class="dddu-mq__copy-btn"
+							command="--copy"
+							commandfor={promptId}
+						>
+							{copy.copyPromptLabel}
+						</button>
+						<span class="dddu-mq__copy-tip" role="status"></span>
+					</span>
+				</div>
+				<pre class="dddu-mq__code dddu-mq__code--wrap"><code id={promptId} data-mq-prompt>{defaultPrompt}</code></pre>
+			</div>
+
+			<p class="dddu-mq__glossary">
+				<strong>{copy.glossaryLabel}</strong> {copy.glossaryText}
+			</p>
+		</div>
+	</div>
+</section>
+
+<script>
+	function sanitizeBc(raw: string): string {
+		const cleaned = raw
+			.toLowerCase()
+			.trim()
+			.replace(/[^a-z0-9-]+/g, '-')
+			.replace(/^-+|-+$/g, '');
+		return cleaned || 'ordering';
+	}
+
+	function buildOutput(
+		lang: string,
+		bc: string,
+		model: string,
+		packaging: string,
+		traffic: string,
+		enforcement: string
+	) {
+		const es = lang === 'es';
+		const isAgg = model === 'aggregate';
+		const m1 = isAgg ? 'order' : 'checkout';
+		const m2 = isAgg ? 'pricing' : 'catalog';
+		const m3 = isAgg ? 'inventory' : 'returns';
+		const agg1 = isAgg ? 'Order' : 'Order';
+		const agg2 = isAgg ? 'PricingPolicy' : 'Product';
+		const agg3 = isAgg ? 'StockReservation' : 'ReturnRequest';
+		const contract1 = isAgg ? 'OrderBoundary' : 'CheckoutBoundary';
+		const contract2 = isAgg ? 'PricingBoundary' : 'CatalogBoundary';
+
+		let tree = '';
+		if (packaging === 'feature') {
+			const m2DomainComment =
+				traffic === 'events'
+					? es
+						? `${agg2}, reacciona a OrderPlaced`
+						: `${agg2}, reacts to OrderPlaced`
+					: es
+						? `${agg2}, expone ${contract2}`
+						: `${agg2}, exposes ${contract2}`;
+			const enforceLine =
+				enforcement === 'build'
+					? es
+						? `└── buildSrc/                         # módulos de build y reglas de dependencias`
+						: `└── buildSrc/                         # build modules and dependency rules`
+					: es
+						? `└── architecture-tests/               # ArchUnit / Deptrac / import-linter`
+						: `└── architecture-tests/               # ArchUnit / Deptrac / import-linter`;
+			const sharedComment = es
+				? 'sólo: Money, AggregateId, EventBus, Clock'
+				: 'only: Money, AggregateId, EventBus, Clock';
+			const modLabel = isAgg ? 'Aggregate root' : es ? 'Capacidad' : 'Capability';
+
+			tree = `${bc}/                             # Bounded context
+├── ${m1}/                            # ${modLabel}: ${agg1}
+│   ├── ui/                           # Primary adapters (HTTP / CLI)
+│   ├── application/                  # Command & Query use cases
+│   ├── domain/                       # ${agg1}, OrderLine, ${traffic === 'events' ? 'OrderPlaced' : contract1}
+│   └── secondary-adapters/           # OrderRepositoryPostgres${traffic === 'events' ? ', EventPublisher' : ''}
+├── ${m2}/                          # ${modLabel}: ${agg2}
+│   ├── ui/
+│   ├── application/
+│   ├── domain/                       # ${m2DomainComment}
+│   └── secondary-adapters/
+├── ${m3}/                        # ${modLabel}: ${agg3}
+├── shared/                           # ${sharedComment}
+${enforceLine}`;
+		} else if (packaging === 'component') {
+			const shellWeb = es
+				? 'shell de entrega: rutas HTTP, controladores, auth'
+				: 'delivery shell: HTTP routes, controllers, auth';
+			const shellCli = es
+				? 'shell de entrega: jobs CLI, comandos de admin'
+				: 'delivery shell: CLI jobs, admin commands';
+			const pubNote =
+				traffic === 'events'
+					? es
+						? 'público: Domain event'
+						: 'public: Domain event'
+					: es
+						? 'público: contrato síncrono'
+						: 'public: sync contract';
+			const enforceLine =
+				enforcement === 'build'
+					? es
+						? `└── buildSrc/                         # cada componente es un módulo de build`
+						: `└── buildSrc/                         # each component is a build module`
+					: es
+						? `└── architecture-tests/               # verifica acceso sólo vía frontera pública`
+						: `└── architecture-tests/               # asserts access only via public boundary`;
+
+			tree = `${bc}/                             # Bounded context
+├── web/                              # ${shellWeb}
+├── console/                          # ${shellCli}
+├── ${m1}/                            # component
+│   ├── ${contract1}                 # ${es ? 'frontera pública (interfaz + DTOs)' : 'public boundary (interface + DTOs)'}
+│   ├── PlaceOrderCommandUseCase      # ${es ? 'interno' : 'internal'}
+│   ├── ${agg1}                         # ${es ? 'interno: Aggregate root' : 'internal: Aggregate root'}
+│   ├── ${traffic === 'events' ? 'OrderPlaced' : `${contract2}Client`}                   # ${pubNote}
+│   └── OrderRepositoryPostgres       # ${es ? 'interno: Secondary adapter' : 'internal: Secondary adapter'}
+├── ${m2}/                          # component (${contract2})
+├── ${m3}/                        # component
+├── shared/                           # Money, AggregateId, EventBus, Clock
+${enforceLine}`;
+		} else {
+			const domainMod = `${bc}-domain`;
+			const appMod = `${bc}-application`;
+			const apiMod = `${bc}-api-rest`;
+			const cliMod = `${bc}-api-console`;
+			const dbMod = `${bc}-persistence-postgres`;
+			const msgMod = `${bc}-messaging-rabbit`;
+			const m2Note =
+				traffic === 'events'
+					? es
+						? `DDD Module: ${agg2} (reacciona a eventos)`
+						: `DDD Module: ${agg2} (reacts to events)`
+					: es
+						? `DDD Module: ${agg2} (${contract2})`
+						: `DDD Module: ${agg2} (${contract2})`;
+
+			tree = `${bc}/                             # Bounded context
+├── ${domainMod}/                # ${es ? 'puro: sin frameworks (módulo de build)' : 'pure: no frameworks (build module)'}
+│   ├── ${m1}/                        # DDD Module: ${agg1}, OrderLine, ${traffic === 'events' ? 'OrderPlaced' : contract1}
+│   ├── ${m2}/                      # ${m2Note}
+│   ├── ${m3}/                    # DDD Module: ${agg3}
+│   └── ports/                        # OrderRepository, EventBus, Clock
+├── ${appMod}/           # Command & Query use cases
+├── ${apiMod}/              # primary adapter: HTTP
+├── ${cliMod}/           # primary adapter: CLI / workers
+├── ${dbMod}/  # secondary adapter: Postgres
+${traffic === 'events' ? `└── ${msgMod}/      # secondary adapter: Domain events` : `└── ${bc}-contracts/             # ${es ? 'contratos publicados entre Modules' : 'published contracts between Modules'}`}`;
+		}
+
+		const rules: string[] = [];
+		if (packaging === 'feature') {
+			rules.push(
+				es
+					? isAgg
+						? 'Un Module por Aggregate root: las capas viven dentro de cada carpeta vertical y nunca importan el domain/ de otro Module.'
+						: 'Un Module por capacidad: mantén los Aggregate roots encapsulados dentro de cada carpeta y evita cruzar fronteras entre capacidades.'
+					: isAgg
+						? 'One Module per Aggregate root: layers live inside each vertical slice and never import another Module’s domain/.'
+						: 'One Module per capability: keep Aggregate roots encapsulated inside each folder and avoid reaching across capabilities.'
+			);
+		} else if (packaging === 'component') {
+			rules.push(
+				es
+					? 'Mantén los controladores fuera (web/, console/) y deja entidades, casos de uso y repositorios como internos/package-private detrás de la frontera pública.'
+					: 'Keep controllers outside (web/, console/) and mark entities, use cases, and repositories internal/package-private behind the public boundary.'
+			);
+		} else {
+			rules.push(
+				es
+					? `Aísla ${bc}-domain/ sin dependencias de framework; el eje de modelo sigue vivo dentro mediante paquetes claros (${m1}/, ${m2}/, ${m3}/).`
+					: `Keep ${bc}-domain/ free of framework dependencies; the model axis still lives inside it as clear packages (${m1}/, ${m2}/, ${m3}/).`
+			);
+		}
+
+		if (traffic === 'events') {
+			rules.push(
+				es
+					? 'Comunicación mediante Domain events (OrderPlaced): evita dependencias directas entre hermanos; para vistas multi-Module crea un corte fino de lectura u orquestación.'
+					: 'Communicate via Domain events (OrderPlaced): avoid direct sibling dependencies; for cross-Module flows, add a thin orchestration or read slice.'
+			);
+		} else {
+			rules.push(
+				es
+					? 'Comunicación síncrona sólo por interfaz publicada (DTOs/contratos explícitos): nunca expongas entidades ni repositorios de otro Module.'
+					: 'Synchronous calls go strictly through a published interface (explicit DTOs/contracts): never expose another Module’s entities or repositories.'
+			);
+		}
+
+		if (enforcement === 'build') {
+			rules.push(
+				es
+					? 'El compilador y los módulos de build garantizan el aislamiento; mantén shared/ limitado a primitivas sin lógica de negocio (Money, AggregateId, EventBus, Clock).'
+					: 'Build modules and the compiler enforce isolation; keep shared/ limited to primitives without business rules (Money, AggregateId, EventBus, Clock).'
+			);
+		} else {
+			rules.push(
+				es
+					? 'Añade tests de arquitectura en CI (ArchUnit, Deptrac, import-linter, dependency-cruiser) que prohíban imports entre Modules y entidades o casos de uso dentro de shared/.'
+					: 'Add CI architecture tests (ArchUnit, Deptrac, import-linter, dependency-cruiser) forbidding cross-Module internal imports and entities/use cases in shared/.'
+			);
+		}
+
+		const modelDesc = es
+			? isAgg
+				? 'por Aggregate root'
+				: 'por capacidad de negocio'
+			: isAgg
+				? 'around Aggregate roots'
+				: 'by business capability';
+		const packDesc = es
+			? packaging === 'feature'
+				? 'Package by Feature (capas ui/, application/, domain/, secondary-adapters/ dentro de cada Module)'
+				: packaging === 'component'
+					? 'Package by Component (shells web/ y console/ fuera; cada componente tras una frontera pública)'
+					: `Módulos hexagonales de build (${bc}-domain/ puro con los Modules dentro)`
+			: packaging === 'feature'
+				? 'Package by Feature (ui/, application/, domain/, secondary-adapters/ inside each Module)'
+				: packaging === 'component'
+					? 'Package by Component (web/ and console/ shells outside; each component behind a public boundary)'
+					: `Hexagonal build modules (pure ${bc}-domain/ with DDD Modules inside)`;
+		const trafficDesc = es
+			? traffic === 'events'
+				? 'Domain events (sin imports a internos de otros Modules)'
+				: 'Interfaces publicadas / contratos síncronos (sin exponer entidades internas)'
+			: traffic === 'events'
+				? 'Domain events (no imports into other Modules’ internals)'
+				: 'Published interfaces / sync contracts (never exposing internal entities)';
+		const enforceDesc = es
+			? enforcement === 'build'
+				? 'módulos de build (aislamiento en tiempo de compilación)'
+				: 'tests de arquitectura en CI (ArchUnit / Deptrac / import-linter)'
+			: enforcement === 'build'
+				? 'build modules (compile-time isolation)'
+				: 'CI architecture tests (ArchUnit / Deptrac / import-linter)';
+
+		const prompt = es
+			? `Dado el Bounded context "${bc}": [DESCRIBE TU MODELO].
+Propón la estructura de carpetas aplicando la carta transversal/module con estas decisiones:
+- Agrupación del modelo: ${modelDesc}
+- Empaquetado físico: ${packDesc}
+- Comunicación entre Modules: ${trafficDesc}
+- Imposición de fronteras: ${enforceDesc}
+- Código compartido: sólo primitivas sin lógica de negocio en shared/
+Justifica qué agrupa cada Module y qué reglas de CI o de build añadirías.`
+			: `Given the "${bc}" Bounded context: [DESCRIBE YOUR MODEL].
+Propose the folder structure applying the transversal/module card with these decisions:
+- Model grouping: ${modelDesc}
+- Physical packaging: ${packDesc}
+- Cross-Module communication: ${trafficDesc}
+- Boundary enforcement: ${enforceDesc}
+- Shared code: only primitives without business rules in shared/
+Justify what each Module owns and which CI or build rules you would add.`;
+
+		return { tree, rules, prompt };
+	}
+
+	function initQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-mq-root]').forEach((root) => {
+			if (root.dataset.mqReady === '1') return;
+			root.dataset.mqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-mq-form]');
+			const treeEl = root.querySelector<HTMLElement>('[data-mq-tree]');
+			const rulesEl = root.querySelector<HTMLElement>('[data-mq-rules]');
+			const promptEl = root.querySelector<HTMLElement>('[data-mq-prompt]');
+			const resetBtn = root.querySelector<HTMLButtonElement>('[data-mq-reset]');
+			const lang = root.dataset.lang || 'en';
+
+			if (!form || !treeEl || !rulesEl || !promptEl) return;
+
+			const render = () => {
+				const data = new FormData(form);
+				const bc = sanitizeBc(String(data.get('bc') || 'ordering'));
+				const model = String(data.get('model') || 'aggregate');
+				const packaging = String(data.get('packaging') || 'feature');
+				const traffic = String(data.get('traffic') || 'events');
+				const enforcement = String(data.get('enforcement') || 'archtests');
+
+				const out = buildOutput(lang, bc, model, packaging, traffic, enforcement);
+				treeEl.textContent = out.tree;
+				promptEl.textContent = out.prompt;
+
+				rulesEl.replaceChildren(
+					...out.rules.map((text) => {
+						const li = document.createElement('li');
+						li.textContent = text;
+						return li;
+					})
+				);
+			};
+
+			form.addEventListener('submit', (e) => e.preventDefault());
+			form.addEventListener('change', render);
+			form.addEventListener('input', (e) => {
+				if ((e.target as HTMLElement)?.getAttribute('name') === 'bc') render();
+			});
+
+			resetBtn?.addEventListener('click', () => {
+				form.reset();
+				render();
+			});
+		});
+	}
+
+	// Copy button handling using Invoker Commands with clean single-path fallback
+	const copyTimers = new WeakMap<HTMLElement, number>();
+	let lastCopyMessage = '';
+
+	function reportCopy(button: HTMLElement, ok: boolean) {
+		const root = button.closest<HTMLElement>('[data-mq-root]');
+		const tip = button.nextElementSibling as HTMLElement | null;
+		const existing = copyTimers.get(button);
+		if (existing) window.clearTimeout(existing);
+
+		button.removeAttribute('data-copied');
+		button.removeAttribute('data-failed');
+
+		let message = ok
+			? root?.dataset.copiedMsg || 'Copied'
+			: root?.dataset.failedMsg || 'Copy failed';
+		if (message === lastCopyMessage) message += '\u00A0';
+		lastCopyMessage = message;
+
+		if (tip) tip.textContent = '';
+		void button.offsetWidth;
+		button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+		if (tip) {
+			requestAnimationFrame(() => {
+				tip.textContent = message;
+			});
+		}
+
+		copyTimers.set(
+			button,
+			window.setTimeout(() => {
+				button.removeAttribute('data-copied');
+				button.removeAttribute('data-failed');
+				if (tip) tip.textContent = '';
+			}, 2000)
+		);
+	}
+
+	async function runCopy(button: HTMLElement, target: HTMLElement) {
+		const text = target.innerText.trim();
+		if (!text) return;
+		try {
+			await navigator.clipboard.writeText(text);
+			reportCopy(button, true);
+		} catch {
+			reportCopy(button, false);
+		}
+	}
+
+	if (!(window as unknown as { __ddduMqCopyBound?: boolean }).__ddduMqCopyBound) {
+		(window as unknown as { __ddduMqCopyBound?: boolean }).__ddduMqCopyBound = true;
+		if ('CommandEvent' in window) {
+			document.addEventListener(
+				'command',
+				(event: Event) => {
+					const cmdEvent = event as Event & {
+						command?: string;
+						source?: HTMLElement;
+					};
+					if (
+						cmdEvent.command === '--copy' &&
+						cmdEvent.source?.classList.contains('dddu-mq__copy-btn') &&
+						event.target instanceof HTMLElement
+					) {
+						runCopy(cmdEvent.source, event.target);
+					}
+				},
+				true
+			);
+		} else {
+			document.addEventListener('click', (event) => {
+				if (event.defaultPrevented) return;
+				const button = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+					'button.dddu-mq__copy-btn[command="--copy"]'
+				);
+				if (!button) return;
+				const targetId = button.getAttribute('commandfor');
+				const target = targetId ? document.getElementById(targetId) : null;
+				if (target) runCopy(button, target);
+			});
+		}
+	}
+
+	initQuestionnaires();
+	document.addEventListener('astro:page-load', initQuestionnaires);
+</script>
+
+<style is:global>
+	.dddu-mq {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.75rem;
+		overflow: hidden;
+		accent-color: var(--dddu-accent);
+	}
+
+	.dddu-mq__head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		padding-block: 10px;
+		padding-inline: 14px;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dddu-mq__badge {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-mq__reset {
+		background: transparent;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding-block: 0.3rem;
+		padding-inline: 0.6rem;
+		min-block-size: 32px;
+		cursor: pointer;
+	}
+
+	.dddu-mq__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-mq__reset:focus-visible,
+	.dddu-mq__copy-btn:focus-visible,
+	.dddu-mq__input:focus-visible,
+	.dddu-mq__option input:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	.dddu-mq__body {
+		padding: 1.25rem;
+	}
+
+	.dddu-mq__title {
+		margin-block: 0 0.35rem !important;
+		font-size: 1.15rem !important;
+		color: var(--dddu-text);
+	}
+
+	.dddu-mq__intro {
+		margin-block: 0 1.25rem !important;
+		font-size: 0.95rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-mq__bc {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.3rem;
+		margin-block-end: 1.25rem;
+	}
+
+	.dddu-mq__label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-mq__input {
+		font-family: var(--dddu-font-mono);
+		font-size: max(1rem, 0.9rem);
+		line-height: 1.4;
+		color: var(--dddu-text);
+		background: var(--dddu-bg);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		padding-block: 0.5rem;
+		padding-inline: 0.75rem;
+		min-block-size: 44px;
+		inline-size: min(100%, 20rem);
+		box-sizing: border-box;
+	}
+
+	.dddu-mq__hint {
+		font-size: 0.8rem;
+		color: var(--dddu-soft);
+	}
+
+	.dddu-mq__group {
+		border: 0;
+		padding: 0;
+		margin-block: 0 1.25rem;
+		margin-inline: 0;
+	}
+
+	.dddu-mq__legend {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+		margin-block-end: 0.55rem;
+		padding: 0;
+	}
+
+	.dddu-mq__options {
+		display: grid;
+		gap: 0.55rem;
+	}
+
+	.dddu-mq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.65rem;
+		padding-block: 0.65rem;
+		padding-inline: 0.8rem;
+		min-block-size: 48px;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	.dddu-mq__option:hover {
+		border-color: var(--dddu-soft);
+	}
+
+	.dddu-mq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+
+	.dddu-mq__option input[type='radio'] {
+		margin-block-start: 0.25rem;
+		flex: none;
+		inline-size: 1.05rem;
+		block-size: 1.05rem;
+		cursor: pointer;
+	}
+
+	@supports not (accent-color: auto) {
+		.dddu-mq__option {
+			position: relative;
+			padding-inline-start: 2.25rem;
+		}
+		.dddu-mq__option input[type='radio'] {
+			position: absolute;
+			clip-path: inset(50%);
+			overflow: hidden;
+			width: 1px;
+			height: 1px;
+			margin: -1px;
+			padding: 0;
+			border: 0;
+			white-space: nowrap;
+		}
+		.dddu-mq__option input[type='radio'] + .dddu-mq__opt-text::before {
+			content: '';
+			position: absolute;
+			inset-inline-start: 0.8rem;
+			inset-block-start: 0.9rem;
+			inline-size: 1rem;
+			block-size: 1rem;
+			border: 2px solid var(--dddu-border);
+			border-radius: 50%;
+			background: var(--dddu-bg);
+			box-sizing: border-box;
+		}
+		.dddu-mq__option input[type='radio']:checked + .dddu-mq__opt-text::before {
+			border-color: var(--dddu-accent);
+			background: radial-gradient(circle, var(--dddu-accent) 45%, transparent 50%);
+		}
+		.dddu-mq__option input[type='radio']:focus-visible + .dddu-mq__opt-text::before {
+			outline: 2px solid var(--dddu-accent);
+			outline-offset: 2px;
+		}
+	}
+
+	.dddu-mq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.9rem;
+		line-height: 1.4;
+	}
+
+	.dddu-mq__opt-text strong {
+		color: var(--dddu-text);
+		font-weight: 600;
+	}
+
+	.dddu-mq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.84rem;
+	}
+
+	.dddu-mq__output {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		margin-block-start: 1.25rem;
+		padding-block-start: 1.25rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+
+	.dddu-mq__panel,
+	.dddu-mq__rules-box {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		overflow: hidden;
+	}
+
+	.dddu-mq__panel-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding-block: 8px;
+		padding-inline: 12px;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-mq__copy-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.dddu-mq__copy-btn {
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding-block: 0.25rem;
+		padding-inline: 0.6rem;
+		min-inline-size: 24px;
+		min-block-size: 28px;
+		cursor: pointer;
+	}
+
+	.dddu-mq__copy-btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-mq__copy-btn[data-copied] {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-mq__copy-tip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		color: var(--dddu-accent);
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+
+	.dddu-mq__copy-btn[data-copied] + .dddu-mq__copy-tip,
+	.dddu-mq__copy-btn[data-failed] + .dddu-mq__copy-tip {
+		opacity: 1;
+	}
+
+	.dddu-mq__code {
+		margin: 0 !important;
+		padding: 1rem !important;
+		background: var(--dddu-bg) !important;
+		border: 0 !important;
+		overflow-x: auto;
+	}
+
+	.dddu-mq__code code {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		line-height: 1.65;
+		color: var(--dddu-text);
+		background: none;
+		padding: 0;
+		white-space: pre;
+	}
+
+	.dddu-mq__code--wrap code {
+		white-space: pre-wrap;
+	}
+
+	.dddu-mq__rules {
+		margin: 0 !important;
+		padding-block: 0.85rem;
+		padding-inline: 1.75rem 1rem;
+		font-size: 0.92rem;
+		line-height: 1.6;
+		color: var(--dddu-prose);
+	}
+
+	.dddu-mq__rules li + li {
+		margin-block-start: 0.45rem;
+	}
+
+	.dddu-mq__glossary {
+		margin: 0 !important;
+		padding: 0.85rem 1rem;
+		border-inline-start: 3px solid var(--dddu-accent);
+		background: var(--dddu-bg);
+		border-radius: 0 4px 4px 0;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-mq__glossary strong {
+		color: var(--dddu-text);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dddu-mq__option,
+		.dddu-mq__copy-tip {
+			transition: none;
+		}
+	}
+</style>
