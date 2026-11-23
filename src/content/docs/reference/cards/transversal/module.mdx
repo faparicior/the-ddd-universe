@@ -212,12 +212,45 @@ system, and at the same time all components of the module are related — which
 makes it easy to understand what the module does as an autonomous subsystem,
 since each module should focus on one idea/responsibility.
 
+## Questionnaire to shape your Modules
+
+The printed card states the concept, but turning it into a folder structure
+requires concrete decisions. Walk through these six questions with your team
+before creating the directories:
+
+1. **What names each Module?** *(Model axis)*
+   - If each flow centers on a clear **Aggregate root** (`order/`, `pricing/`, `inventory/`), start there *(default)*.
+   - If the business thinks in **broader capabilities** (`onboarding/`, `billing/`), group by capability and keep the Aggregate roots inside.
+
+2. **Where do entry points (HTTP, CLI, UI) live?** *(Physical axis)*
+   - **Inside each Module (`ui/`)** if you want to change a feature within a single folder tree (**Package by Feature**).
+   - **Outside, in delivery shells (`web/`, `console/`)** if you want to hide domain and persistence behind a public component boundary (**Package by Component**).
+   - **In dedicated build modules (`ordering-api-rest/`)** if you need compile-time framework isolation or multiple apps of the same Bounded context share one domain (**Hexagonal build modules**).
+
+3. **How do two Modules talk to each other?** *(Coupling)*
+   - Default to **Domain events** to keep coupling low.
+   - When you need a synchronous call, go through a **published interface or contract** — never import another Module's internal entities or repositories.
+
+4. **What happens when a feature spans several Modules?** *(Orchestration)*
+   - Create a thin orchestration or read slice (for example, `order-tracking/`) that composes the involved Modules through their public contracts or events, without reaching into their internals.
+
+5. **What is allowed inside `shared/`?** *(Transversal boundary)*
+   - Only shared primitives and value types without business rules (`Money`, `AggregateId`, `EventBus`, `Clock`). Once entities or use cases land there, `shared/` quietly becomes a second domain coupled to everything.
+
+6. **How will you keep the boundaries from eroding under deadlines?** *(Enforcement)*
+   - Use **build modules** (Gradle, Maven, workspaces) so the compiler enforces them, or add **architecture tests in CI** (ArchUnit, Deptrac, import-linter, dependency-cruiser) if everything lives in one package.
+
+**Final check — the glossary navigation test:** ask a domain expert (or a new
+teammate) *"where are the pricing rules?"*. If they can find them by folder
+name, the model survived your packaging choice; if the answer starts with a
+technical or framework folder, the physical axis won.
+
 ## Practice with AI
 
 <PromptBox
   label="Try with AI"
   title="Vertical slicing of the bounded context"
-  prompt={`Given this Bounded context: [MODEL]. Propose Modules as vertical slicing around its Aggregate roots (package by feature), applying Low Coupling / High Cohesion. Justify what each module groups and what stays transversal (card: transversal/module).`}
+  prompt={`Given this Bounded context: [MODEL]. Answer the Module card questionnaire (model grouping, physical packaging, cross-Module communication, what belongs in shared/, and how to enforce boundaries) and propose the folder structure applying Low Coupling / High Cohesion (card: transversal/module).`}
 />
 
 ### Go deeper
