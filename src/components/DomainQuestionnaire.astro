@@ -332,6 +332,9 @@ const outputId = `${idPrefix}-output`;
 const cardId = `${idPrefix}-card`;
 const rulesId = `${idPrefix}-rules`;
 const promptId = `${idPrefix}-prompt`;
+const defaultLiveSummary = isEs
+	? 'Reglas altas · Cambio alto · Sin SaaS · Glosario vivo'
+	: 'High complexity · High volatility · No SaaS · Living glossary';
 ---
 
 <section
@@ -350,12 +353,14 @@ const promptId = `${idPrefix}-prompt`;
 	</div>
 
 	<div class="dddu-dq__sticky" data-dq-sticky data-tone={defaultView.tone}>
-		<div class="dddu-dq__sticky-main">
-			<strong class="dddu-dq__sticky-name" data-dq-live-name>{defaultView.name}</strong>
-			<span class="dddu-dq__pill" data-dq-live-badge>{defaultView.badge}</span>
-			<span class="dddu-dq__sticky-summary" data-dq-live-summary>{defaultView.strategy}</span>
+		<div class="dddu-dq__sticky-row">
+			<div class="dddu-dq__sticky-id">
+				<strong class="dddu-dq__sticky-name" data-dq-live-name>{defaultView.name}</strong>
+				<span class="dddu-dq__pill" data-dq-live-badge>{defaultView.badge}</span>
+			</div>
+			<a class="dddu-dq__sticky-jump" href={`#${outputId}`}>{copy.jumpLabel}</a>
 		</div>
-		<a class="dddu-dq__sticky-jump" href={`#${outputId}`}>{copy.jumpLabel}</a>
+		<div class="dddu-dq__sticky-summary" data-dq-live-summary>{defaultLiveSummary}</div>
 	</div>
 
 	<div class="dddu-dq__body">
@@ -917,11 +922,23 @@ Deliver:
 					coreChart
 				);
 
+				const es = lang === 'es';
+				const liveSummary = [
+					complexity === 'high' ? (es ? 'Reglas altas' : 'High complexity') : es ? 'Reglas bajas' : 'Low complexity',
+					volatility === 'high' ? (es ? 'Cambio alto' : 'High volatility') : es ? 'Estable' : 'Stable',
+					saas === 'no' ? (es ? 'Sin SaaS' : 'No SaaS') : saas === 'partial' ? (es ? 'SaaS parcial' : 'Partial SaaS') : 'SaaS',
+					glossary ? (es ? 'Glosario vivo' : 'Living glossary') : '',
+					eventStorming ? 'EventStorming' : '',
+					coreChart ? 'Core Chart' : '',
+				]
+					.filter(Boolean)
+					.join(' · ');
+
 				diagEl.dataset.tone = out.view.tone;
 				if (stickyEl) stickyEl.dataset.tone = out.view.tone;
 				if (liveNameEl) liveNameEl.textContent = out.view.name;
 				if (liveBadgeEl) flashIfChanged(liveBadgeEl, out.view.badge, stickyEl || liveBadgeEl);
-				if (liveSummaryEl) flashIfChanged(liveSummaryEl, out.view.strategy, stickyEl || liveSummaryEl);
+				if (liveSummaryEl) flashIfChanged(liveSummaryEl, liveSummary, stickyEl || liveSummaryEl);
 
 				nameEl.textContent = out.view.name;
 				flashIfChanged(badgeEl, out.view.badge);
@@ -1058,10 +1075,9 @@ Deliver:
 		top: var(--sl-nav-height, 3.5rem);
 		z-index: 5;
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		padding-block: 0.5rem;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding-block: 0.55rem;
 		padding-inline: 1rem;
 		margin: 0 !important;
 		background: var(--dddu-surface-strong);
@@ -1069,39 +1085,48 @@ Deliver:
 		font-size: 0.8rem;
 	}
 
-	.dddu-dq__sticky-main {
+	.dddu-dq__sticky-row {
+		margin: 0 !important;
 		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.dddu-dq__sticky-id {
+		margin: 0 !important;
+		display: inline-flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.45rem;
 		min-inline-size: 0;
-		flex: 1;
 	}
 
 	.dddu-dq__sticky-name {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.8rem;
+		font-size: 0.82rem;
 		color: var(--dddu-text);
 	}
 
 	.dddu-dq__sticky-summary {
+		margin: 0 !important;
 		color: var(--dddu-muted);
-		font-size: 0.78rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		max-inline-size: 26rem;
+		font-size: 0.76rem;
+		line-height: 1.4;
+		white-space: normal;
 	}
 
 	.dddu-dq__sticky-jump {
+		margin: 0 !important;
 		flex: none;
+		white-space: nowrap;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.7rem;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
 		text-decoration: none;
 		color: var(--dddu-accent);
-		padding: 0.25rem 0.5rem;
+		padding: 0.25rem 0.55rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		background: var(--dddu-bg);
@@ -1346,6 +1371,7 @@ Deliver:
 		margin-block-start: 1.25rem;
 		padding-block-start: 1.25rem;
 		border-top: 1px solid var(--dddu-border);
+		scroll-margin-top: calc(var(--sl-nav-height, 3.5rem) + 7.5rem);
 	}
 
 	.dddu-dq__panel,

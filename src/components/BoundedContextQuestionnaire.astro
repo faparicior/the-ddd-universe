@@ -508,8 +508,8 @@ const canvasId = `${idPrefix}-canvas`;
 const rulesId = `${idPrefix}-rules`;
 const promptId = `${idPrefix}-prompt`;
 const defaultLiveSummary = isEs
-	? 'ACL (entrada) · OHS + PL (salida) · Integration events'
-	: 'ACL (in) · OHS + PL (out) · Integration events';
+	? 'Lenguaje · Integration events · ↓ ACL · ↑ OHS + Published Language · BD dedicada'
+	: 'Language · Integration events · ↓ ACL · ↑ OHS + Published Language · Dedicated DB';
 ---
 
 <section
@@ -528,12 +528,14 @@ const defaultLiveSummary = isEs
 	</div>
 
 	<div class="dddu-bcq__sticky" data-bcq-sticky>
-		<div class="dddu-bcq__sticky-main">
-			<strong class="dddu-bcq__sticky-name" data-bcq-live-name>{defaultCanvasView.name}</strong>
-			<span class="dddu-bcq__pill dddu-bcq__pill--accent" data-bcq-live-badge>{defaultCanvasView.domain}</span>
-			<span class="dddu-bcq__sticky-summary" data-bcq-live-summary>{defaultLiveSummary}</span>
+		<div class="dddu-bcq__sticky-row">
+			<div class="dddu-bcq__sticky-id">
+				<strong class="dddu-bcq__sticky-name" data-bcq-live-name>{defaultCanvasView.name}</strong>
+				<span class="dddu-bcq__pill dddu-bcq__pill--accent" data-bcq-live-badge>{defaultCanvasView.domain}</span>
+			</div>
+			<a class="dddu-bcq__sticky-jump" href={`#${outputId}`}>{copy.jumpLabel}</a>
 		</div>
-		<a class="dddu-bcq__sticky-jump" href={`#${outputId}`}>{copy.jumpLabel}</a>
+		<div class="dddu-bcq__sticky-summary" data-bcq-live-summary>{defaultLiveSummary}</div>
 	</div>
 
 	<div class="dddu-bcq__body">
@@ -1540,6 +1542,18 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 
 				const v = out.canvasView;
 				const es = lang === 'es';
+				const driverShort =
+					driver === 'language'
+						? es
+							? 'Lenguaje'
+							: 'Language'
+						: driver === 'team'
+							? es
+								? 'Equipo'
+								: 'Team'
+							: es
+								? 'Cambio/NFRs'
+								: 'Change/NFRs';
 				const intShort =
 					integration === 'events'
 						? 'Integration events'
@@ -1550,9 +1564,17 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 							: es
 								? 'Híbrido'
 								: 'Hybrid';
-				const liveSummary = es
-					? `${v.inTag} (entrada) · ${v.outTag} (salida) · ${intShort}`
-					: `${v.inTag} (in) · ${v.outTag} (out) · ${intShort}`;
+				const liveSummary = [
+					driverShort,
+					intShort,
+					`↓ ${v.inTag}`,
+					`↑ ${v.outTag}`,
+					useCanvas ? 'Canvas' : '',
+					useMessageFlow ? 'Message Flow' : '',
+					dedicatedDb ? (es ? 'BD dedicada' : 'Dedicated DB') : '',
+				]
+					.filter(Boolean)
+					.join(' · ');
 
 				const flashEl = (el: HTMLElement) => {
 					el.removeAttribute('data-changed');
@@ -1712,10 +1734,9 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 		top: var(--sl-nav-height, 3.5rem);
 		z-index: 5;
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		padding-block: 0.5rem;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding-block: 0.55rem;
 		padding-inline: 1rem;
 		margin: 0 !important;
 		background: var(--dddu-surface-strong);
@@ -1723,39 +1744,48 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 		font-size: 0.8rem;
 	}
 
-	.dddu-bcq__sticky-main {
+	.dddu-bcq__sticky-row {
+		margin: 0 !important;
 		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.dddu-bcq__sticky-id {
+		margin: 0 !important;
+		display: inline-flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.45rem;
 		min-inline-size: 0;
-		flex: 1;
 	}
 
 	.dddu-bcq__sticky-name {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.8rem;
+		font-size: 0.82rem;
 		color: var(--dddu-text);
 	}
 
 	.dddu-bcq__sticky-summary {
+		margin: 0 !important;
 		color: var(--dddu-muted);
-		font-size: 0.78rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		max-inline-size: 26rem;
+		font-size: 0.76rem;
+		line-height: 1.4;
+		white-space: normal;
 	}
 
 	.dddu-bcq__sticky-jump {
+		margin: 0 !important;
 		flex: none;
+		white-space: nowrap;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.7rem;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
 		text-decoration: none;
 		color: var(--dddu-accent);
-		padding: 0.25rem 0.5rem;
+		padding: 0.25rem 0.55rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		background: var(--dddu-bg);
@@ -1988,6 +2018,7 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 		margin-block-start: 1.25rem;
 		padding-block-start: 1.25rem;
 		border-top: 1px solid var(--dddu-border);
+		scroll-margin-top: calc(var(--sl-nav-height, 3.5rem) + 7.5rem);
 	}
 
 	.dddu-bcq__panel,
