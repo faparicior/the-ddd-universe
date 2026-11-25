@@ -116,9 +116,9 @@ const copy = isEs
 			ui: {
 				subdomainLabel: 'Subdomain:',
 				strategyLabel: 'Estrategia',
-				modelLabel: 'Patrón de implementación',
-				investmentLabel: 'Inversión recomendada',
-				watchoutLabel: 'Riesgo principal',
+				modelLabel: 'Domain model y Domain services',
+				evolutionLabel: 'Domain layer y ritmo de cambio',
+				watchoutLabel: 'Riesgo principal y foco',
 			},
 		}
 	: {
@@ -222,9 +222,9 @@ const copy = isEs
 			ui: {
 				subdomainLabel: 'Subdomain:',
 				strategyLabel: 'Strategy',
-				modelLabel: 'Implementation pattern',
-				investmentLabel: 'Recommended investment',
-				watchoutLabel: 'Main pitfall',
+				modelLabel: 'Domain model & Domain services',
+				evolutionLabel: 'Domain layer & rate of change',
+				watchoutLabel: 'Main pitfall & focus',
 			},
 		};
 
@@ -234,19 +234,19 @@ const defaultView = isEs
 			name: 'dynamic-pricing',
 			badge: 'Core subdomain',
 			tone: 'core',
-			strategy: 'Construir a medida (Build in-house)',
-			model: 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Arquitectura Hexagonal)',
-			investment: 'Máxima prioridad: mejor talento, iteración continua con expertos del dominio y tests exhaustivos.',
-			watchout: 'Infra-invertir con atajos CRUD o delegarlo a un proveedor rígido que frene tu ventaja competitiva.',
+			strategy: 'Construir a medida (Build in-house) — sin SaaS estándar que cubra tus reglas.',
+			model: 'Rich Domain Model: Aggregates con invariantes, Value Objects y Domain Services para políticas cruzadas.',
+			evolution: 'Alta volatilidad: Domain layer 100% libre de frameworks + Domain Events para iterar reglas sin romper adaptadores.',
+			watchout: 'Infra-invertir con atajos CRUD donde está tu ventaja competitiva. Prácticas: Glosario vivo.',
 		}
 	: {
 			name: 'dynamic-pricing',
 			badge: 'Core subdomain',
 			tone: 'core',
-			strategy: 'Build in-house (bespoke)',
-			model: 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Hexagonal Architecture)',
-			investment: 'Top priority: strongest engineers, tight collaboration with domain experts, and thorough testing.',
-			watchout: 'Under-investing with CRUD shortcuts or outsourcing it to a rigid vendor that slows your edge.',
+			strategy: 'Build in-house (bespoke) — no off-the-shelf SaaS captures your rules.',
+			model: 'Rich Domain Model: invariant-enforcing Aggregates, Value Objects, and Domain Services for cross-aggregate policies.',
+			evolution: 'High volatility: keep Domain layer 100% framework-free + use Domain Events to iterate rules safely.',
+			watchout: 'Under-investing with CRUD shortcuts where your edge lives. Practices: Living glossary.',
 		};
 
 const defaultMd = isEs
@@ -512,8 +512,8 @@ const promptId = `${idPrefix}-prompt`;
 							<span class="dddu-dq__diag-val" data-dq-model>{defaultView.model}</span>
 						</div>
 						<div class="dddu-dq__diag-cell">
-							<span class="dddu-dq__diag-label">{copy.ui.investmentLabel}</span>
-							<span class="dddu-dq__diag-val" data-dq-investment>{defaultView.investment}</span>
+							<span class="dddu-dq__diag-label">{copy.ui.evolutionLabel}</span>
+							<span class="dddu-dq__diag-val" data-dq-evolution>{defaultView.evolution}</span>
 						</div>
 						<div class="dddu-dq__diag-cell">
 							<span class="dddu-dq__diag-label">{copy.ui.watchoutLabel}</span>
@@ -613,51 +613,81 @@ const promptId = `${idPrefix}-prompt`;
 
 		const strategy = es
 			? type === 'core'
-				? 'Construir a medida (Build in-house)'
+				? saas === 'partial'
+					? 'Híbrido Core: construye el núcleo diferenciador a medida e integra la parte estándar vía ACL.'
+					: 'Construir a medida (Build in-house) — sin SaaS estándar que cubra tus reglas.'
 				: type === 'supporting'
-					? 'Construir simple y acotado (Keep it lean)'
-					: 'Comprar / adoptar SaaS o librería (Buy / Adopt)'
+					? diff === 'high' && saas === 'yes'
+						? 'Revisar frontera: usa SaaS para lo genérico y separa en un Core pequeño lo realmente diferencial.'
+						: saas === 'partial'
+							? 'Adoptar base existente y añadir sólo las adaptaciones mínimas necesarias.'
+							: 'Construir simple y acotado (Keep it lean) sin sobre-ingeniería táctica.'
+					: 'Comprar / adoptar SaaS o librería probada detrás de un Anti-Corruption Layer.'
 			: type === 'core'
-				? 'Build in-house (bespoke)'
+				? saas === 'partial'
+					? 'Hybrid Core: build the differentiating core bespoke and integrate standard parts behind an ACL.'
+					: 'Build in-house (bespoke) — no off-the-shelf SaaS captures your rules.'
 				: type === 'supporting'
-					? 'Build lean and simple (Keep it simple)'
-					: 'Buy / adopt proven SaaS or library';
+					? diff === 'high' && saas === 'yes'
+						? 'Re-check boundary: use SaaS for commodity parts and carve out the true differentiator as Core.'
+						: saas === 'partial'
+							? 'Adopt an existing tool and add only the minimal custom glue needed.'
+							: 'Build lean and simple (Keep it lean) without tactical over-engineering.'
+					: 'Buy / adopt a proven SaaS or library behind an Anti-Corruption Layer.';
 
 		const model = es
-			? type === 'core'
-				? 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Arquitectura Hexagonal)'
-				: type === 'supporting'
-					? 'Transaction Script o Active Record bien acotado dentro de su Bounded context'
-					: 'Adaptador fino / Anti-Corruption Layer envolviendo proveedor SaaS o librería'
-			: type === 'core'
-				? 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Hexagonal Architecture)'
-				: type === 'supporting'
-					? 'Lean Transaction Script or Active Record neatly isolated in its Bounded context'
-					: 'Thin adapter / Anti-Corruption Layer wrapping a proven SaaS or library';
+			? complexity === 'high'
+				? type === 'generic'
+					? 'Aunque las reglas son complejas, delega en el SaaS y protege tu Domain model con un ACL fino.'
+					: 'Rich Domain Model: Aggregates con invariantes, Value Objects y Domain Services para políticas cruzadas.'
+				: type === 'generic'
+					? 'Adaptador fino sin Domain model propio: evita duplicar entidades del proveedor.'
+					: 'Modelo ligero (Transaction Script / Active Record): evita Aggregates pesados y Domain Services innecesarios.'
+			: complexity === 'high'
+				? type === 'generic'
+					? 'Rules are complex, so let the proven SaaS own them and guard your Domain model with a thin ACL.'
+					: 'Rich Domain Model: invariant-enforcing Aggregates, Value Objects, and Domain Services for cross-aggregate policies.'
+				: type === 'generic'
+					? 'Thin adapter with no bespoke Domain model: avoid mirroring vendor entities.'
+					: 'Lean model (Transaction Script / Active Record): avoid heavy Aggregates and unnecessary Domain Services.';
 
-		const investment = es
-			? type === 'core'
-				? 'Máxima prioridad: mejor talento, iteración continua con expertos del dominio y tests exhaustivos.'
-				: type === 'supporting'
-					? 'Inversión moderada: código claro y mantenible sin sobre-ingeniería táctica.'
-					: 'Mínima inversión propia: integra rápido y protege tu Core frente a cambios del proveedor.'
-			: type === 'core'
-				? 'Top priority: strongest engineers, tight collaboration with domain experts, and thorough testing.'
-				: type === 'supporting'
-					? 'Moderate investment: clean, maintainable code without tactical over-engineering.'
-					: 'Minimal bespoke effort: integrate quickly and shield your Core from vendor churn.';
+		const evolution = es
+			? volatility === 'high'
+				? 'Alta volatilidad: Domain layer 100% libre de frameworks + Domain Events para iterar reglas sin romper adaptadores.'
+				: 'Reglas estables: mantén la Domain layer limpia con puertos sencillos, sin abstracciones especulativas.'
+			: volatility === 'high'
+				? 'High volatility: keep Domain layer 100% framework-free + use Domain Events to iterate rules safely.'
+				: 'Stable rules: keep the Domain layer clean with simple ports and avoid speculative abstractions.';
 
-		const watchout = es
-			? type === 'core'
-				? 'Infra-invertir con atajos CRUD o delegarlo a un proveedor rígido que frene tu ventaja competitiva.'
-				: type === 'supporting'
-					? 'Sobre-ingenierizar con patrones tácticos pesados que roban tiempo al Core.'
-					: 'Reinventar la rueda construyendo in-house un problema ya resuelto en el mercado.'
-			: type === 'core'
-				? 'Under-investing with CRUD shortcuts or outsourcing it to a rigid vendor that slows your edge.'
-				: type === 'supporting'
-					? 'Over-engineering with heavy tactical patterns that steal focus from the Core.'
-					: 'Reinventing the wheel by building an already-solved commodity problem in-house.';
+		const activePractices = [
+			glossary ? (es ? 'Glosario vivo' : 'Living glossary') : '',
+			eventStorming ? 'EventStorming' : '',
+			coreChart ? 'Core Domain Chart' : '',
+		].filter(Boolean);
+
+		const practicesSuffix = activePractices.length
+			? es
+				? ` Prácticas: ${activePractices.join(', ')}.`
+				: ` Practices: ${activePractices.join(', ')}.`
+			: '';
+
+		const watchout =
+			(es
+				? type === 'core'
+					? 'Infra-invertir con atajos CRUD donde está tu ventaja competitiva.'
+					: type === 'supporting'
+						? complexity === 'high'
+							? 'Cuidado: complejidad alta sin diferenciación — encapsula bien sin robar foco al Core.'
+							: 'Sobre-ingenierizar con patrones tácticos pesados que roban tiempo al Core.'
+						: 'Reinventar la rueda construyendo in-house un problema ya resuelto en el mercado.'
+				: type === 'core'
+					? 'Under-investing with CRUD shortcuts where your edge lives.'
+					: type === 'supporting'
+						? complexity === 'high'
+							? 'Watch out: high complexity without differentiation — isolate cleanly without starving the Core.'
+							: 'Over-engineering with heavy tactical patterns that steal focus from the Core.'
+						: 'Reinventing the wheel by building an already-solved commodity problem in-house.') +
+			practicesSuffix;
 
 		const rules: string[] = [];
 		if (type === 'core') {
@@ -737,8 +767,8 @@ const promptId = `${idPrefix}-prompt`;
 | --- | --- |
 | **Tipo de Subdomain** | **${badge}** |
 | **Estrategia** | ${strategy} |
-| **Patrón de implementación** | ${model} |
-| **Inversión recomendada** | ${investment} |
+| **Domain model y Domain services** | ${model} |
+| **Domain layer y ritmo de cambio** | ${evolution} |
 | **Riesgo principal** | ${watchout} |
 
 ## Glosario inicial (Lenguaje Ubicuo)
@@ -755,8 +785,8 @@ const promptId = `${idPrefix}-prompt`;
 | --- | --- |
 | **Subdomain type** | **${badge}** |
 | **Strategy** | ${strategy} |
-| **Implementation pattern** | ${model} |
-| **Recommended investment** | ${investment} |
+| **Domain model & Domain services** | ${model} |
+| **Domain layer & rate of change** | ${evolution} |
 | **Main pitfall** | ${watchout} |
 
 ## Starter Glossary (Ubiquitous Language)
@@ -798,7 +828,7 @@ Deliver:
 3. List 3–5 open questions to resolve with domain experts.`;
 
 		return {
-			view: { name: area, badge, tone: type, strategy, model, investment, watchout },
+			view: { name: area, badge, tone: type, strategy, model, evolution, watchout },
 			md,
 			rules,
 			prompt,
@@ -816,7 +846,7 @@ Deliver:
 			const badgeEl = root.querySelector<HTMLElement>('[data-dq-badge]');
 			const strategyEl = root.querySelector<HTMLElement>('[data-dq-strategy]');
 			const modelEl = root.querySelector<HTMLElement>('[data-dq-model]');
-			const investmentEl = root.querySelector<HTMLElement>('[data-dq-investment]');
+			const evolutionEl = root.querySelector<HTMLElement>('[data-dq-evolution]');
 			const watchoutEl = root.querySelector<HTMLElement>('[data-dq-watchout]');
 			const mdEl = root.querySelector<HTMLTextAreaElement>('[data-dq-md]');
 			const rulesEl = root.querySelector<HTMLElement>('[data-dq-rules]');
@@ -831,7 +861,7 @@ Deliver:
 				!badgeEl ||
 				!strategyEl ||
 				!modelEl ||
-				!investmentEl ||
+				!evolutionEl ||
 				!watchoutEl ||
 				!mdEl ||
 				!rulesEl ||
@@ -868,7 +898,7 @@ Deliver:
 				badgeEl.textContent = out.view.badge;
 				strategyEl.textContent = out.view.strategy;
 				modelEl.textContent = out.view.model;
-				investmentEl.textContent = out.view.investment;
+				evolutionEl.textContent = out.view.evolution;
 				watchoutEl.textContent = out.view.watchout;
 				mdEl.value = out.md;
 				promptEl.textContent = out.prompt;
@@ -1346,10 +1376,12 @@ Deliver:
 	.dddu-dq__diag-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: stretch;
 		gap: 0.65rem;
 	}
 
 	.dddu-dq__diag-cell {
+		margin: 0 !important;
 		padding: 0.7rem 0.8rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
