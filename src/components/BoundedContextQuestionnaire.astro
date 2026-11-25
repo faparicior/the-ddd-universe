@@ -132,7 +132,7 @@ const copy = isEs
 			canvasTitle: 'Mini Bounded Context Canvas y mapa de integración',
 			rulesTitle: 'Reglas clave para esta configuración',
 			promptTitle: 'Prompt personalizado para IA',
-			copyCanvasLabel: 'Copiar canvas',
+			copyCanvasLabel: 'Copiar Markdown',
 			copyPromptLabel: 'Copiar prompt',
 			copiedMsg: 'Copiado',
 			failedMsg: 'Error al copiar',
@@ -140,6 +140,15 @@ const copy = isEs
 			litmusText:
 				'toma un sustantivo central (como «Product» o «Customer») y pide a dos equipos que lo definan. Si listan atributos o ciclos de vida incompatibles, acabas de encontrar una frontera de Bounded context.',
 			resetLabel: 'Restablecer por defecto',
+			ui: {
+				driverLabel: 'Motor:',
+				inTitle: 'Entrada (Downstream)',
+				centerTitle: 'Dentro de la frontera',
+				outTitle: 'Salida (Upstream)',
+				langLabel: 'Lenguaje Ubicuo local',
+				dbLabel: 'Persistencia',
+				artifactsLabel: 'Artefactos',
+			},
 		}
 	: {
 			badge: 'Interactive questionnaire',
@@ -259,7 +268,7 @@ const copy = isEs
 			canvasTitle: 'Mini Bounded Context Canvas & integration map',
 			rulesTitle: 'Key guardrails for this setup',
 			promptTitle: 'Tailored AI prompt',
-			copyCanvasLabel: 'Copy canvas',
+			copyCanvasLabel: 'Copy Markdown',
 			copyPromptLabel: 'Copy prompt',
 			copiedMsg: 'Copied',
 			failedMsg: 'Copy failed',
@@ -267,36 +276,131 @@ const copy = isEs
 			litmusText:
 				'pick a core noun (like "Product" or "Customer") and ask two teams to define it. If they give incompatible attributes or lifecycle rules, you have found a Bounded context boundary.',
 			resetLabel: 'Reset defaults',
+			ui: {
+				driverLabel: 'Driver:',
+				inTitle: 'Inbound (Downstream)',
+				centerTitle: 'Inside the boundary',
+				outTitle: 'Outbound (Upstream)',
+				langLabel: 'Local Ubiquitous Language',
+				dbLabel: 'Persistence',
+				artifactsLabel: 'Artifacts',
+			},
 		};
 
 // Default static output (core + language + events + inbound: acl + outbound: ohs + dedicatedDb, bc = "shipping")
-const defaultCanvas = isEs
-	? `BOUNDED CONTEXT: shipping
-├── Clasificación:   Core domain (modelo rico a medida)
-├── Motor frontera:  Divergencia del Lenguaje Ubicuo
-├── Lenguaje local:  Parcel, Carrier, TrackingNumber, DeliveryWindow
-├── Integración:     Integration events (asíncrono)
-├── Entrada (D):     Anti-Corruption Layer (ACL) hacia adentro
-├── Salida (U):      Open Host Service + Published Language hacia afuera
-├── Almacenamiento:  Base de datos dedicada (propiedad exclusiva de shipping)
-│
-├── Entrada (Inbound — Downstream)
-│   └── [Upstream: ordering] --(OrderConfirmed)--> [ACL] --> ScheduleShipmentCommand
-└── Salida (Outbound — Upstream)
-    └── [OHS + Published Language] --> ShipmentDispatched (v1) --> [Downstream: notifications, billing]`
-	: `BOUNDED CONTEXT: shipping
-├── Classification:  Core domain (rich bespoke model)
-├── Boundary driver: Ubiquitous Language split
-├── Local language:  Parcel, Carrier, TrackingNumber, DeliveryWindow
-├── Integration:     Integration events (async)
-├── Inbound (D):     Anti-Corruption Layer (ACL) inward
-├── Outbound (U):    Open Host Service + Published Language outward
-├── Persistence:     Dedicated data store (owned exclusively by shipping)
-│
-├── Inbound (Downstream)
-│   └── [Upstream: ordering] --(OrderConfirmed)--> [ACL] --> ScheduleShipmentCommand
-└── Outbound (Upstream)
-    └── [OHS + Published Language] --> ShipmentDispatched (v1) --> [Downstream: notifications, billing]`;
+const defaultCanvasView = isEs
+	? {
+			name: 'shipping',
+			badge: 'Core domain',
+			driver: 'Divergencia del Lenguaje Ubicuo',
+			inTag: 'ACL',
+			inItems: ['Upstream: ordering → OrderConfirmed', 'Traducido a CommandUseCase local'],
+			terms: ['Parcel', 'Carrier', 'TrackingNumber', 'DeliveryWindow'],
+			db: 'Base de datos dedicada (propiedad exclusiva de shipping)',
+			dbWarn: false,
+			artifacts: [] as string[],
+			outTag: 'OHS + Published Language',
+			outItems: ['ShipmentDispatched (v1)', 'Downstream: notifications, billing'],
+		}
+	: {
+			name: 'shipping',
+			badge: 'Core domain',
+			driver: 'Ubiquitous Language split',
+			inTag: 'ACL',
+			inItems: ['Upstream: ordering → OrderConfirmed', 'Translated to local CommandUseCase'],
+			terms: ['Parcel', 'Carrier', 'TrackingNumber', 'DeliveryWindow'],
+			db: 'Dedicated data store (owned exclusively by shipping)',
+			dbWarn: false,
+			artifacts: [] as string[],
+			outTag: 'OHS + Published Language',
+			outItems: ['ShipmentDispatched (v1)', 'Downstream: notifications, billing'],
+		};
+
+const defaultCanvasMd = isEs
+	? `# Bounded Context Canvas: shipping
+
+> **Propósito:** _[Describe en 1–2 frases qué problema de negocio resuelve \`shipping\` y qué queda explícitamente fuera.]_
+
+## 1. Resumen estratégico
+
+| Dimensión | Decisión |
+| --- | --- |
+| **Clasificación estratégica** | Core domain (modelo rico a medida) |
+| **Motor de la frontera** | Divergencia del Lenguaje Ubicuo |
+| **Propiedad de equipo** | _[Equipo dueño de \`shipping\`]_ |
+| **Estilo de integración** | Integration events (asíncrono) |
+| **Entrada (Downstream)** | Anti-Corruption Layer (ACL) hacia adentro |
+| **Salida (Upstream)** | Open Host Service + Published Language hacia afuera |
+| **Persistencia** | Base de datos dedicada (propiedad exclusiva de shipping) |
+
+## 2. Lenguaje Ubicuo local
+
+| Término | Significado en \`shipping\` | Conflicto / polisemia en otros contextos |
+| --- | --- | --- |
+| \`Parcel\` | _[Definición local]_ | _[Ej. en \`catalog\` es \`Product\`]_ |
+| \`Carrier\` | _[Definición local]_ | _[Si aplica]_ |
+| \`TrackingNumber\` | _[Definición local]_ | _[Si aplica]_ |
+| \`DeliveryWindow\` | _[Definición local]_ | _[Si aplica]_ |
+
+## 3. Comunicación de entrada (Inbound — Downstream)
+
+| Tipo | Mensaje / Contrato | Origen (Upstream) | Protección | Acción local |
+| --- | --- | --- | --- | --- |
+| Integration event | \`OrderConfirmed\` | \`ordering\` | ACL | \`CommandUseCase\` local |
+
+## 4. Comunicación de salida (Outbound — Upstream)
+
+| Tipo | Contrato público | Consumidores (Downstream) | Patrón |
+| --- | --- | --- | --- |
+| Integration event | \`ShipmentDispatched (v1)\` | \`notifications\`, \`billing\` | OHS + Published Language |
+
+## 5. Decisiones de negocio y preguntas abiertas
+
+- **Decisiones clave:** _[Ej. selección de transportista, política de reintentos]_
+- **Supuestos:** _[Ej. la dirección ya llega validada desde \`ordering\`]_
+- **Preguntas abiertas:** _[Dudas pendientes con negocio o equipos vecinos]_`
+	: `# Bounded Context Canvas: shipping
+
+> **Purpose:** _[Describe in 1–2 sentences what business capability \`shipping\` owns and what is explicitly out of scope.]_
+
+## 1. Strategic Summary
+
+| Dimension | Decision |
+| --- | --- |
+| **Strategic classification** | Core domain (rich bespoke model) |
+| **Boundary driver** | Ubiquitous Language split |
+| **Team ownership** | _[Team owning \`shipping\`]_ |
+| **Integration style** | Integration events (async) |
+| **Inbound (Downstream)** | Anti-Corruption Layer (ACL) inward |
+| **Outbound (Upstream)** | Open Host Service + Published Language outward |
+| **Persistence** | Dedicated data store (owned exclusively by shipping) |
+
+## 2. Local Ubiquitous Language
+
+| Term | Meaning in \`shipping\` | Conflict / polysemy in neighboring contexts |
+| --- | --- | --- |
+| \`Parcel\` | _[Local definition]_ | _[e.g. in \`catalog\` it is \`Product\`]_ |
+| \`Carrier\` | _[Local definition]_ | _[If applicable]_ |
+| \`TrackingNumber\` | _[Local definition]_ | _[If applicable]_ |
+| \`DeliveryWindow\` | _[Local definition]_ | _[If applicable]_ |
+
+## 3. Inbound Communication (Downstream)
+
+| Kind | Message / Contract | Source (Upstream) | Protection | Local action |
+| --- | --- | --- | --- | --- |
+| Integration event | \`OrderConfirmed\` | \`ordering\` | ACL | local \`CommandUseCase\` |
+
+## 4. Outbound Communication (Upstream)
+
+| Kind | Public contract | Consumers (Downstream) | Pattern |
+| --- | --- | --- | --- |
+| Integration event | \`ShipmentDispatched (v1)\` | \`notifications\`, \`billing\` | OHS + Published Language |
+
+## 5. Business Decisions & Open Questions
+
+- **Key business decisions:** _[e.g. carrier selection, retry policy]_
+- **Assumptions:** _[e.g. address is already validated by \`ordering\`]_
+- **Open questions:** _[Unresolved doubts with domain experts or neighboring teams]_`;
 
 const defaultRules = isEs
 	? [
@@ -526,7 +630,72 @@ const promptId = `${idPrefix}-prompt`;
 						<span class="dddu-bcq__copy-tip" role="status"></span>
 					</span>
 				</div>
-				<pre class="dddu-bcq__code"><code id={canvasId} data-bcq-canvas>{defaultCanvas}</code></pre>
+				<div class="dddu-bcq__canvas" data-bcq-canvas-view>
+					<div class="dddu-bcq__canvas-top">
+						<div class="dddu-bcq__canvas-id">
+							<strong class="dddu-bcq__canvas-name" data-bcq-name>{defaultCanvasView.name}</strong>
+							<span class="dddu-bcq__pill dddu-bcq__pill--accent" data-bcq-class>{defaultCanvasView.badge}</span>
+						</div>
+						<div class="dddu-bcq__canvas-driver">
+							<span>{copy.ui.driverLabel}</span>
+							<strong data-bcq-driver>{defaultCanvasView.driver}</strong>
+						</div>
+					</div>
+
+					<div class="dddu-bcq__flow">
+						<div class="dddu-bcq__col dddu-bcq__col--edge">
+							<div class="dddu-bcq__col-head">
+								<span>{copy.ui.inTitle}</span>
+								<span class="dddu-bcq__pill" data-bcq-in-tag>{defaultCanvasView.inTag}</span>
+							</div>
+							<ul class="dddu-bcq__col-list" data-bcq-in-list>
+								{defaultCanvasView.inItems.map((item) => <li>{item}</li>)}
+							</ul>
+						</div>
+
+						<div class="dddu-bcq__arrow" aria-hidden="true">→</div>
+
+						<div class="dddu-bcq__col dddu-bcq__col--core">
+							<div class="dddu-bcq__col-head">
+								<span>{copy.ui.centerTitle}</span>
+							</div>
+							<div class="dddu-bcq__meta-block">
+								<span class="dddu-bcq__meta-label">{copy.ui.langLabel}</span>
+								<div class="dddu-bcq__chips" data-bcq-terms>
+									{defaultCanvasView.terms.map((term) => <span class="dddu-bcq__chip">{term}</span>)}
+								</div>
+							</div>
+							<div class="dddu-bcq__meta-block">
+								<span class="dddu-bcq__meta-label">{copy.ui.dbLabel}</span>
+								<p class="dddu-bcq__meta-val" data-bcq-db>{defaultCanvasView.db}</p>
+							</div>
+							<div class="dddu-bcq__meta-block" data-bcq-artifacts-wrap hidden>
+								<span class="dddu-bcq__meta-label">{copy.ui.artifactsLabel}</span>
+								<div class="dddu-bcq__chips" data-bcq-artifacts></div>
+							</div>
+						</div>
+
+						<div class="dddu-bcq__arrow" aria-hidden="true">→</div>
+
+						<div class="dddu-bcq__col dddu-bcq__col--edge">
+							<div class="dddu-bcq__col-head">
+								<span>{copy.ui.outTitle}</span>
+								<span class="dddu-bcq__pill" data-bcq-out-tag>{defaultCanvasView.outTag}</span>
+							</div>
+							<ul class="dddu-bcq__col-list" data-bcq-out-list>
+								{defaultCanvasView.outItems.map((item) => <li>{item}</li>)}
+							</ul>
+						</div>
+					</div>
+				</div>
+				<textarea
+					id={canvasId}
+					class="dddu-bcq__sr-only"
+					readonly
+					tabindex="-1"
+					aria-hidden="true"
+					data-bcq-canvas-md
+				>{defaultCanvasMd}</textarea>
 			</div>
 
 			<div class="dddu-bcq__rules-box">
@@ -655,82 +824,213 @@ const promptId = `${idPrefix}-prompt`;
 				? `Dedicated data store (owned exclusively by ${bc})`
 				: '⚠️ Risk: avoid shared tables; isolate schema ownership per context';
 
+		const classShort =
+			classification === 'core'
+				? 'Core domain'
+				: classification === 'supporting'
+					? 'Supporting'
+					: 'Generic';
+
 		const inTag =
 			inbound === 'acl'
-				? '[ACL]'
+				? 'ACL'
 				: inbound === 'customer-supplier'
-					? '[Customer-Supplier]'
-					: '[Conformist]';
+					? 'Customer-Supplier'
+					: 'Conformist';
 
 		const outTag =
 			outbound === 'ohs'
-				? '[OHS + Published Language]'
+				? 'OHS + Published Language'
 				: outbound === 'supplier'
-					? '[Customer-Supplier]'
-					: '';
+					? 'Customer-Supplier'
+					: es
+						? 'Solo consumidor'
+						: 'Consumer-only';
 
-		const inboundLine =
+		const inItems =
 			integration === 'api'
 				? es
-					? `    └── [Upstream: ordering] --(HTTP / gRPC)--> ${inTag} --> CommandUseCase local`
-					: `    └── [Upstream: ordering] --(HTTP / gRPC)--> ${inTag} --> local CommandUseCase`
+					? ['Upstream: ordering → HTTP / gRPC', 'Traducido a CommandUseCase local']
+					: ['Upstream: ordering → HTTP / gRPC', 'Translated to local CommandUseCase']
 				: integration === 'hybrid'
 					? es
-						? `    ├── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> CommandUseCase local\n    └── [Upstream: catalog] --(GET /products)--> ${inTag} --> Value Object local`
-						: `    ├── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> local CommandUseCase\n    └── [Upstream: catalog] --(GET /products)--> ${inTag} --> local Value Object`
+						? ['Upstream: ordering → OrderConfirmed', 'Upstream: catalog → GET /products']
+						: ['Upstream: ordering → OrderConfirmed', 'Upstream: catalog → GET /products']
 					: es
-						? `    └── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> CommandUseCase local`
-						: `    └── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> local CommandUseCase`;
+						? ['Upstream: ordering → OrderConfirmed', 'Traducido a CommandUseCase local']
+						: ['Upstream: ordering → OrderConfirmed', 'Translated to local CommandUseCase'];
 
-		const outboundLine =
+		const outItems =
 			outbound === 'none'
-				? es
-					? '    └── (Sin contratos públicos todavía — sólo consume de upstreams)'
-					: '    └── (No public contracts yet — consumer-only)'
+				? [
+						es
+							? 'Sin contratos públicos todavía (sólo consume)'
+							: 'No public contracts yet (consumer-only)',
+					]
 				: integration === 'api'
 					? es
-						? `    └── ${outTag} --> API REST/gRPC (${bc} v1) --> [Downstream]`
-						: `    └── ${outTag} --> REST/gRPC API (${bc} v1) --> [Downstream]`
+						? [`API REST/gRPC (${bc} v1)`, 'Downstream: clientes síncronos']
+						: [`REST/gRPC API (${bc} v1)`, 'Downstream: sync clients']
 					: integration === 'hybrid'
 						? es
-							? `    ├── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream]\n    └── ${outTag} --> API REST/gRPC (${bc} v1) --> [Consumidores síncronos]`
-							: `    ├── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream]\n    └── ${outTag} --> REST/gRPC API (${bc} v1) --> [Sync consumers]`
+							? [`Integration event (${bc}.completed v1)`, `API REST/gRPC (${bc} v1)`]
+							: [`Integration event (${bc}.completed v1)`, `REST/gRPC API (${bc} v1)`]
 						: es
-							? `    └── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream: notifications, billing]`
-							: `    └── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream: notifications, billing]`;
+							? [`${bc}.completed (v1)`, 'Downstream: notifications, billing']
+							: [`${bc}.completed (v1)`, 'Downstream: notifications, billing'];
+
+		const termsByBc: Record<string, string[]> = {
+			shipping: ['Parcel', 'Carrier', 'TrackingNumber', 'DeliveryWindow'],
+			ordering: ['Order', 'OrderLine', 'Checkout', 'OrderStatus'],
+			billing: ['Invoice', 'Payment', 'CreditNote', 'TaxLine'],
+			catalog: ['Product', 'Category', 'Sku', 'Listing'],
+			inventory: ['StockItem', 'Warehouse', 'Reservation', 'Replenishment'],
+		};
+		const terms =
+			termsByBc[bc] ||
+			(es
+				? [`${bc}-aggregate`, 'Regla local', 'ValueObject', 'Evento local']
+				: [`${bc}-aggregate`, 'Local invariant', 'ValueObject', 'Local event']);
 
 		const artifacts: string[] = [];
 		if (useCanvas) artifacts.push('Bounded Context Canvas');
-		if (useMessageFlow) artifacts.push('Domain Message Flow Modelling');
-		const artifactsLine = artifacts.length
-			? `\n├── ${es ? 'Artefactos:      ' : 'Artifacts:       '}${artifacts.join(' + ')}`
+		if (useMessageFlow) artifacts.push('Domain Message Flow');
+
+		const canvasView = {
+			name: bc,
+			badge: classShort,
+			driver: driverLabel,
+			inTag,
+			inItems,
+			terms,
+			db: dbLabel,
+			dbWarn: !dedicatedDb,
+			artifacts,
+			outTag,
+			outItems,
+		};
+
+		const artifactsMdRow = artifacts.length
+			? `\n| **${es ? 'Artefactos de diseño' : 'Design artifacts'}** | ${artifacts.join(' + ')} |`
 			: '';
 
-		const canvas = es
-			? `BOUNDED CONTEXT: ${bc}
-├── Clasificación:   ${classLabel}
-├── Motor frontera:  ${driverLabel}
-├── Integración:     ${integrationLabel}
-├── Entrada (D):     ${inboundLabel}
-├── Salida (U):      ${outboundLabel}
-├── Almacenamiento:  ${dbLabel}${artifactsLine}
-│
-├── Entrada (Inbound — Downstream)
-${inboundLine}
-└── Salida (Outbound — Upstream)
-${outboundLine}`
-			: `BOUNDED CONTEXT: ${bc}
-├── Classification:  ${classLabel}
-├── Boundary driver: ${driverLabel}
-├── Integration:     ${integrationLabel}
-├── Inbound (D):     ${inboundLabel}
-├── Outbound (U):    ${outboundLabel}
-├── Persistence:     ${dbLabel}${artifactsLine}
-│
-├── Inbound (Downstream)
-${inboundLine}
-└── Outbound (Upstream)
-${outboundLine}`;
+		const langRows = terms
+			.map((term, idx) =>
+				es
+					? `| \`${term}\` | _[Definición local]_ | ${idx === 0 ? `_[Ej. término distinto en otro contexto]_` : `_[Si aplica]_`} |`
+					: `| \`${term}\` | _[Local definition]_ | ${idx === 0 ? `_[e.g. different term in another context]_` : `_[If applicable]_`} |`
+			)
+			.join('\n');
+
+		const inRows =
+			integration === 'api'
+				? es
+					? `| API síncrona | \`HTTP / gRPC\` | \`ordering\` | ${inTag} | \`CommandUseCase\` local |`
+					: `| Sync API | \`HTTP / gRPC\` | \`ordering\` | ${inTag} | local \`CommandUseCase\` |`
+				: integration === 'hybrid'
+					? es
+						? `| Integration event | \`OrderConfirmed\` | \`ordering\` | ${inTag} | \`CommandUseCase\` local |\n| Query síncrona | \`GET /products\` | \`catalog\` | ${inTag} | \`ValueObject\` local |`
+						: `| Integration event | \`OrderConfirmed\` | \`ordering\` | ${inTag} | local \`CommandUseCase\` |\n| Sync query | \`GET /products\` | \`catalog\` | ${inTag} | local \`ValueObject\` |`
+					: es
+						? `| Integration event | \`OrderConfirmed\` | \`ordering\` | ${inTag} | \`CommandUseCase\` local |`
+						: `| Integration event | \`OrderConfirmed\` | \`ordering\` | ${inTag} | local \`CommandUseCase\` |`;
+
+		const outRows =
+			outbound === 'none'
+				? es
+					? `| _Ninguno_ | _Sin contratos públicos aún_ | _Solo consumidor_ | ${outTag} |`
+					: `| _None_ | _No public contracts yet_ | _Consumer-only_ | ${outTag} |`
+				: integration === 'api'
+					? es
+						? `| API síncrona | \`REST / gRPC (${bc} v1)\` | _[Consumidores síncronos]_ | ${outTag} |`
+						: `| Sync API | \`REST / gRPC (${bc} v1)\` | _[Sync consumers]_ | ${outTag} |`
+					: integration === 'hybrid'
+						? es
+							? `| Integration event | \`${bc}.completed (v1)\` | \`notifications\`, \`billing\` | ${outTag} |\n| API síncrona | \`REST / gRPC (${bc} v1)\` | _[Consumidores síncronos]_ | ${outTag} |`
+							: `| Integration event | \`${bc}.completed (v1)\` | \`notifications\`, \`billing\` | ${outTag} |\n| Sync API | \`REST / gRPC (${bc} v1)\` | _[Sync consumers]_ | ${outTag} |`
+						: es
+							? `| Integration event | \`${bc}.completed (v1)\` | \`notifications\`, \`billing\` | ${outTag} |`
+							: `| Integration event | \`${bc}.completed (v1)\` | \`notifications\`, \`billing\` | ${outTag} |`;
+
+		const canvasMd = es
+			? `# Bounded Context Canvas: ${bc}
+
+> **Propósito:** _[Describe en 1–2 frases qué problema de negocio resuelve \`${bc}\` y qué queda explícitamente fuera.]_
+
+## 1. Resumen estratégico
+
+| Dimensión | Decisión |
+| --- | --- |
+| **Clasificación estratégica** | ${classLabel} |
+| **Motor de la frontera** | ${driverLabel} |
+| **Propiedad de equipo** | _[Equipo dueño de \`${bc}\`]_ |
+| **Estilo de integración** | ${integrationLabel} |
+| **Entrada (Downstream)** | ${inboundLabel} |
+| **Salida (Upstream)** | ${outboundLabel} |
+| **Persistencia** | ${dbLabel} |${artifactsMdRow}
+
+## 2. Lenguaje Ubicuo local
+
+| Término | Significado en \`${bc}\` | Conflicto / polisemia en otros contextos |
+| --- | --- | --- |
+${langRows}
+
+## 3. Comunicación de entrada (Inbound — Downstream)
+
+| Tipo | Mensaje / Contrato | Origen (Upstream) | Protección | Acción local |
+| --- | --- | --- | --- | --- |
+${inRows}
+
+## 4. Comunicación de salida (Outbound — Upstream)
+
+| Tipo | Contrato público | Consumidores (Downstream) | Patrón |
+| --- | --- | --- | --- |
+${outRows}
+
+## 5. Decisiones de negocio y preguntas abiertas
+
+- **Decisiones clave:** _[Reglas críticas que decide \`${bc}\`]_
+- **Supuestos:** _[Qué asume sobre los datos o contratos externos]_
+- **Preguntas abiertas:** _[Dudas pendientes con negocio o equipos vecinos]_`
+			: `# Bounded Context Canvas: ${bc}
+
+> **Purpose:** _[Describe in 1–2 sentences what business capability \`${bc}\` owns and what is explicitly out of scope.]_
+
+## 1. Strategic Summary
+
+| Dimension | Decision |
+| --- | --- |
+| **Strategic classification** | ${classLabel} |
+| **Boundary driver** | ${driverLabel} |
+| **Team ownership** | _[Team owning \`${bc}\`]_ |
+| **Integration style** | ${integrationLabel} |
+| **Inbound (Downstream)** | ${inboundLabel} |
+| **Outbound (Upstream)** | ${outboundLabel} |
+| **Persistence** | ${dbLabel} |${artifactsMdRow}
+
+## 2. Local Ubiquitous Language
+
+| Term | Meaning in \`${bc}\` | Conflict / polysemy in neighboring contexts |
+| --- | --- | --- |
+${langRows}
+
+## 3. Inbound Communication (Downstream)
+
+| Kind | Message / Contract | Source (Upstream) | Protection | Local action |
+| --- | --- | --- | --- | --- |
+${inRows}
+
+## 4. Outbound Communication (Upstream)
+
+| Kind | Public contract | Consumers (Downstream) | Pattern |
+| --- | --- | --- | --- |
+${outRows}
+
+## 5. Business Decisions & Open Questions
+
+- **Key business decisions:** _[Critical rules owned by \`${bc}\`]_
+- **Assumptions:** _[What it assumes about external data or contracts]_
+- **Open questions:** _[Unresolved doubts with domain experts or neighboring teams]_`;
 
 		const rules: string[] = [];
 		if (classification === 'core') {
@@ -883,7 +1183,7 @@ Analyze and design its boundaries applying the transversal/bounded-context card 
 - Outbound contract (Upstream): ${outboundLabel}${extraPromptEn ? `\n${extraPromptEn}` : ''}
 Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2) inbound/outbound contracts (producer vs. consumer), and (3) challenge every boundary by pointing out where one model could leak into another.`;
 
-		return { canvas, rules, prompt };
+		return { canvasView, canvasMd, rules, prompt };
 	}
 
 	function initBcQuestionnaires() {
@@ -892,13 +1192,57 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 			root.dataset.bcqReady = '1';
 
 			const form = root.querySelector<HTMLFormElement>('[data-bcq-form]');
-			const canvasEl = root.querySelector<HTMLElement>('[data-bcq-canvas]');
+			const canvasMdEl = root.querySelector<HTMLTextAreaElement>('[data-bcq-canvas-md]');
+			const nameEl = root.querySelector<HTMLElement>('[data-bcq-name]');
+			const classEl = root.querySelector<HTMLElement>('[data-bcq-class]');
+			const driverEl = root.querySelector<HTMLElement>('[data-bcq-driver]');
+			const inTagEl = root.querySelector<HTMLElement>('[data-bcq-in-tag]');
+			const inListEl = root.querySelector<HTMLElement>('[data-bcq-in-list]');
+			const termsEl = root.querySelector<HTMLElement>('[data-bcq-terms]');
+			const dbEl = root.querySelector<HTMLElement>('[data-bcq-db]');
+			const artifactsWrap = root.querySelector<HTMLElement>('[data-bcq-artifacts-wrap]');
+			const artifactsEl = root.querySelector<HTMLElement>('[data-bcq-artifacts]');
+			const outTagEl = root.querySelector<HTMLElement>('[data-bcq-out-tag]');
+			const outListEl = root.querySelector<HTMLElement>('[data-bcq-out-list]');
 			const rulesEl = root.querySelector<HTMLElement>('[data-bcq-rules]');
 			const promptEl = root.querySelector<HTMLElement>('[data-bcq-prompt]');
 			const resetBtn = root.querySelector<HTMLButtonElement>('[data-bcq-reset]');
 			const lang = root.dataset.lang || 'en';
 
-			if (!form || !canvasEl || !rulesEl || !promptEl) return;
+			if (
+				!form ||
+				!canvasMdEl ||
+				!nameEl ||
+				!classEl ||
+				!driverEl ||
+				!inTagEl ||
+				!inListEl ||
+				!termsEl ||
+				!dbEl ||
+				!artifactsWrap ||
+				!artifactsEl ||
+				!outTagEl ||
+				!outListEl ||
+				!rulesEl ||
+				!promptEl
+			) {
+				return;
+			}
+
+			const makeList = (items: string[]) =>
+				items.map((text) => {
+					const li = document.createElement('li');
+					li.textContent = text;
+					return li;
+				});
+
+			const makeChips = (items: string[]) =>
+				items.map((text) => {
+					const span = document.createElement('span');
+					span.className = 'dddu-bcq__chip';
+					span.textContent = text;
+					return span;
+				});
 
 			const render = () => {
 				const data = new FormData(form);
@@ -924,16 +1268,24 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 					useMessageFlow,
 					dedicatedDb
 				);
-				canvasEl.textContent = out.canvas;
-				promptEl.textContent = out.prompt;
 
-				rulesEl.replaceChildren(
-					...out.rules.map((text) => {
-						const li = document.createElement('li');
-						li.textContent = text;
-						return li;
-					})
-				);
+				const v = out.canvasView;
+				nameEl.textContent = v.name;
+				classEl.textContent = v.badge;
+				driverEl.textContent = v.driver;
+				inTagEl.textContent = v.inTag;
+				inListEl.replaceChildren(...makeList(v.inItems));
+				termsEl.replaceChildren(...makeChips(v.terms));
+				dbEl.textContent = v.db;
+				dbEl.toggleAttribute('data-warn', v.dbWarn);
+				artifactsWrap.hidden = v.artifacts.length === 0;
+				artifactsEl.replaceChildren(...makeChips(v.artifacts));
+				outTagEl.textContent = v.outTag;
+				outListEl.replaceChildren(...makeList(v.outItems));
+
+				canvasMdEl.value = out.canvasMd;
+				promptEl.textContent = out.prompt;
+				rulesEl.replaceChildren(...makeList(out.rules));
 			};
 
 			form.addEventListener('submit', (e) => e.preventDefault());
@@ -988,7 +1340,10 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 	}
 
 	async function runBcCopy(button: HTMLElement, target: HTMLElement) {
-		const text = target.innerText.trim();
+		const text =
+			target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+				? target.value.trim()
+				: target.innerText.trim();
 		if (!text) return;
 		try {
 			await navigator.clipboard.writeText(text);
@@ -1355,6 +1710,200 @@ Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2)
 
 	.dddu-bcq__code--wrap code {
 		white-space: pre-wrap;
+	}
+
+	.dddu-bcq__sr-only {
+		position: absolute;
+		clip-path: inset(50%);
+		overflow: hidden;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		border: 0;
+		white-space: nowrap;
+	}
+
+	.dddu-bcq__canvas {
+		padding: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+
+	.dddu-bcq__canvas-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.65rem;
+		padding-block-end: 0.75rem;
+		border-bottom: 1px dashed var(--dddu-border);
+	}
+
+	.dddu-bcq__canvas-id {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.dddu-bcq__canvas-name {
+		font-family: var(--dddu-font-mono);
+		font-size: 1rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-bcq__canvas-driver {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.35rem;
+		font-size: 0.8rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-bcq__canvas-driver strong {
+		color: var(--dddu-text);
+		font-weight: 600;
+	}
+
+	.dddu-bcq__pill {
+		display: inline-flex;
+		align-items: center;
+		padding-block: 0.15rem;
+		padding-inline: 0.45rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-bcq__pill--accent {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bcq__flow {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.35fr) auto minmax(0, 1fr);
+		align-items: stretch;
+		gap: 0.6rem;
+	}
+
+	.dddu-bcq__arrow {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: var(--dddu-font-mono);
+		font-size: 1.05rem;
+		color: var(--dddu-accent);
+		user-select: none;
+	}
+
+	.dddu-bcq__col {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+		padding: 0.75rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+
+	.dddu-bcq__col--core {
+		border: 2px solid var(--dddu-accent);
+		background: var(--dddu-bg);
+	}
+
+	.dddu-bcq__col-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.4rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-bcq__col--core .dddu-bcq__col-head {
+		color: var(--dddu-accent);
+		font-weight: 600;
+	}
+
+	.dddu-bcq__col-list {
+		margin: 0 !important;
+		padding-inline-start: 1.1rem;
+		font-size: 0.82rem;
+		line-height: 1.5;
+		color: var(--dddu-prose);
+	}
+
+	.dddu-bcq__col-list li + li {
+		margin-block-start: 0.35rem;
+	}
+
+	.dddu-bcq__meta-block {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+
+	.dddu-bcq__meta-block[hidden] {
+		display: none;
+	}
+
+	.dddu-bcq__meta-label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--dddu-soft);
+	}
+
+	.dddu-bcq__meta-val {
+		margin: 0 !important;
+		font-size: 0.82rem;
+		line-height: 1.45;
+		color: var(--dddu-text);
+	}
+
+	.dddu-bcq__meta-val[data-warn] {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bcq__chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+
+	.dddu-bcq__chip {
+		padding-block: 0.15rem;
+		padding-inline: 0.45rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: var(--dddu-text);
+	}
+
+	@media (max-width: 780px) {
+		.dddu-bcq__flow {
+			grid-template-columns: 1fr;
+		}
+		.dddu-bcq__arrow {
+			transform: rotate(90deg);
+			padding-block: 0.1rem;
+		}
 	}
 
 	.dddu-bcq__rules {
