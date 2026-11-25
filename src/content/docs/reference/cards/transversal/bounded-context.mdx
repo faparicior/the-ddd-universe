@@ -117,6 +117,10 @@ outward** (when serving downstream consumers):
 
 <ContextBoundaryDiagram lang="en" />
 
+:::note[Upstream ≠ data direction (and OHS is not read-only)]
+In Context Mapping, **Upstream** means *"who defines and owns the contract"* (the provider), not *"data only flows out"*. An **Open Host Service (OHS)** can expose **reads** (`Queries`), **writes** (`Commands`, e.g. `POST /shipments`), and **public events** (`Integration events`) through a stable, versioned **Published Language**.
+:::
+
 To design and document context boundaries and message flows, the **DDD Crew**
 community (co-created by Nick Tune, Michael Plöd, Kenny Baas-Schwegler, and
 contributors) maintains the [**Bounded Context Canvas**](https://github.com/ddd-crew/bounded-context-canvas)
