@@ -1,6 +1,6 @@
 ---
 title: "Domain"
-description: "Es transversal sólo a nivel de 'Domain', no como sus compañeras de categoría como 'Bounded context' o 'Module'."
+description: "Es transversal sólo a nivel de 'Domain' (Domain layer, Domain services y Domain model), no como 'Bounded context' o 'Module'."
 cards:
   - transversal/domain
 sidebar:
@@ -10,32 +10,94 @@ sidebar:
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import DomainQuestionnaire from '../../../../../../components/DomainQuestionnaire.astro';
 
-<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="El mapa del tablero con la posición de Domain" title="Domain" description="Es transversal sólo a nivel de 'Domain', no como sus compañeras de categoría como 'Bounded context' o 'Module'." tag="transversal-cards" />
+<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="El mapa del tablero con la posición de Domain" title="Domain" description="Es transversal sólo a nivel de 'Domain' (Domain layer, Domain services y Domain model), no como 'Bounded context' o 'Module'." tag="transversal-cards" />
 
-Esta carta es una *Territory card*. No se materializa en carpeta, interfaz o clase a nivel de código, pero es importante como idea a reflejar por sí misma. Por eso existe la carta.
+Esta carta es una **Territory card** transversal, pero a diferencia de
+**Bounded context** (que engloba todo el tablero) o **Module** (que corta todas
+las capas en vertical), **Domain** es transversal únicamente al **núcleo de
+negocio**: agrupa **Domain layer**, **Domain services** y **Domain model**.
+
+No se materializa en una sola clase o interfaz, pero existe como carta propia
+para proteger una regla irrenunciable: **todo lo que es negocio puro vive dentro
+de este territorio, libre de frameworks e infraestructura.**
 
 ## Especificaciones
 
 <CardSpread front="/img/cards/transversal/territory/transversal-territory-domain.png" reverse="/img/cards/transversal/territory/transversal-territory-domain-reverse.png" alt="Domain" />
-Al ser una *Territory card*, su **complejidad es de 0**
+Al ser una *Territory card*, su **complejidad es de 0**.
 
-Su **función principal** es representar todo lo que engloba el negocio. Lo que sea negocio va dentro de este territorio sin discusión.
+Su **función principal** es representar el corazón del negocio dentro de un
+**Bounded context** — el espacio donde se proyecta el *Problem space* en reglas,
+invariantes y **Lenguaje Ubicuo** sin contaminación técnica.
 
-Representa el "Problem space", donde se ubican las necesidades y objetivos de los usuarios, las partes interesadas o "Stakeholders" y el "Application context" para el que está diseñado el sistema.
+Como **relaciones**, engloba de forma transversal las tres zonas interiores del
+tablero: **Domain layer**, **Domain services** y **Domain model** (*Aggregate
+root*, *Aggregate*, *Entity*, *Value object* y *Domain events*).
 
-El dominio encapsula el conocimiento, actividades y la influencia de diversas partes interesadas. Esto incluye comprender las complejidades de las operaciones comerciales, el flujo de trabajo de diferentes usuarios, las reglas que rigen los procesos y los objetivos que se espera que el sistema logre.
+### Qué vive en cada zona del territorio `Domain`
 
-Desarrollar una comprensión profunda del dominio requiere colaboración entre diferentes roles dentro del proyecto. Esto incluye a expertos del dominio, analistas de negocios, desarrolladores... El DDD promueve equipos interfuncionales que trabajan juntos para refinar el modelo de dominio, asegurando que todos compartan una comprensión común del espacio del problema. De ahí que sea tan importante el concepto de Lenguaje ubiquo que promueve la carta "Domain".
+| Zona del tablero | Qué representa | Qué vive aquí | Qué está prohibido |
+| --- | --- | --- | --- |
+| **Domain layer** | La frontera de pureza del núcleo de negocio | Puertos (interfaces de repositorio), excepciones de dominio y contratos puros | Frameworks web, ORMs, clientes HTTP, anotaciones de infraestructura |
+| **Domain services** | Lógica de negocio sin estado que involucra varios conceptos | Políticas o cálculos que no pertenecen a un solo *Aggregate* (ej. cálculo de tarifas o descuentos cruzados) | Orquestación de casos de uso, transacciones o llamadas a BD/APIs |
+| **Domain model** | El corazón táctico con estado e invariantes | *Aggregate roots*, *Aggregates*, *Entities*, *Value objects* y *Domain events* | Objetos anémicos (solo getters/setters) o lógica de presentación |
 
-Básicamente cada concepto debería tener sentido de cara a negocio y debería constar en un glosario para darle contexto. Si hay algo importante de verdad en un bounded context, este sería un glosario bien definido. El glosario es imprescindible. Alinea todos los que conforman el equipo y la parte de negocio. También es la manera más fácil de incorporar miembros nuevos al equipo.
+### Lenguaje Ubicuo y glosario vivo
 
-Como **relaciones**, podemos poner todos los elementos y capas que contiene, como *Domain layer*, *Domain services*, *Domain model*, *Aggregates* y *Value objects*.
+Comprender el negocio exige colaboración continua entre expertos del dominio,
+producto y desarrollo. De esa colaboración nace el **Lenguaje Ubicuo**: un
+vocabulario compartido que se usa igual en las conversaciones con negocio, en la
+documentación y dentro de este territorio `Domain`.
+
+Tres reglas para que funcione de verdad:
+
+- **Acotado por Bounded context:** el Lenguaje Ubicuo es preciso y sin
+  contradicciones **dentro de cada Bounded context** (evita forzar un glosario
+  único corporativo donde todos discuten qué significa `Customer` o `Product`).
+- **Reflejado 1:1 en el código:** si negocio habla de `Parcel` o `CreditNote`,
+  esas palabras deben nombrar tus *Aggregates*, *Value objects*, *Domain
+  services* y *Domain events* — no `ItemData` ni `RecordManager`.
+- **Glosario vivo, no wiki muerta:** un glosario claro acelera el onboarding y
+  destapa dudas: cualquier término sin definición inequívoca es una pregunta
+  pendiente con negocio.
+
+### Cuánta riqueza invertir en este territorio (*Core*, *Supporting*, *Generic*)
+
+Aunque **Domain** en el tablero representa el núcleo de negocio dentro del
+código, **no todos los Bounded contexts necesitan la misma riqueza de modelado**.
+Clasificar el **Subdomain** (espacio del problema) te dice cuánto invertir en tu
+*Domain model* y *Domain services*:
+
+| Subdomain | Cómo modelar el territorio `Domain` | Ejemplo en e-commerce |
+| --- | --- | --- |
+| **Core** | **Modelo rico a medida:** *Aggregates* estrictos, *Value objects*, *Domain services* y *Domain events* | Pricing dinámico, recomendaciones, logística propia |
+| **Supporting** | **Modelo sencillo y pragmático:** evita sobre-ingeniería táctica si un flujo claro basta | Backoffice de catálogo, moderación interna |
+| **Generic** | **Mínimo código propio:** delega en SaaS o librerías detrás de un *Anti-Corruption Layer* | Pagos (Stripe), autenticación (Auth0), emails |
+
+## Cuestionario para decidir cuánto invertir en tu Domain
+
+Usa este cuestionario para clasificar el área de negocio (*Core / Supporting /
+Generic*), decidir qué nivel de riqueza aplicar en tu `Domain layer`, `Domain
+services` y `Domain model`, y generar un prompt a medida:
+
+<DomainQuestionnaire lang="es" />
 
 ## Practica con IA
 
 <PromptBox
   label="Prueba con IA"
-  title="Extrae el glosario ubicuo"
-  prompt={`A partir de este código/README: [SOURCE]. Extrae un glosario ubicuo: término, definición en una frase orientada a negocio, y marca sinónimos ambiguos o términos que colisionan. Un término sin definición clara es una pregunta pendiente (carta: transversal/domain).`}
+  title="Diseña el núcleo de Domain y extrae el glosario ubicuo"
+  prompt={`A partir de este código/README: [SOURCE]. (1) Clasifica qué partes son Core, Supporting o Generic para decidir la riqueza del territorio Domain. (2) Propón qué conceptos van en Domain model (Aggregates, Value objects, Domain events) y qué reglas sin estado pertenecen a Domain services, manteniendo la Domain layer libre de frameworks. (3) Extrae un glosario ubicuo (término, definición de negocio y sinónimos ambiguos o colisiones) (carta: transversal/domain).`}
 />
+
+### Para profundizar más...
+
+[Domain-Driven Design: Chapters 1 & 2 — Crunching Knowledge & Communication and the Use of Language](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+
+[Domain-Driven Design: Chapter 5 — A Model Expressed in Software (Entities, Value Objects & Services)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+
+[Implementing Domain-Driven Design: Chapter 2 — Domains, Subdomains, and Bounded Contexts](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+
+[Learning Domain-Driven Design: Chapters 1 & 2 — Analyzing Business Domains & Discovering Domain Knowledge (Vlad Khononov)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

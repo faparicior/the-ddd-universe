@@ -1,6 +1,6 @@
 ---
 title: "Domain"
-description: "Transversal only at the 'Domain' level, unlike its category mates 'Bounded context' or 'Module'."
+description: "Transversal only at the 'Domain' level (Domain layer, Domain services, and Domain model), unlike 'Bounded context' or 'Module'."
 cards:
   - transversal/domain
 sidebar:
@@ -11,50 +11,94 @@ level: middle
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import DomainQuestionnaire from '../../../../../components/DomainQuestionnaire.astro';
 
-<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="The board map highlighting where Domain lives" title="Domain" description="Transversal only at the 'Domain' level, unlike its category mates 'Bounded context' or 'Module'." level="middle" tag="transversal-cards" />
+<CardHero src="/img/cards/transversal/territory/transversal-territory-domain-header.png" alt="The board map highlighting where Domain lives" title="Domain" description="Transversal only at the 'Domain' level (Domain layer, Domain services, and Domain model), unlike 'Bounded context' or 'Module'." level="middle" tag="transversal-cards" />
 
-This card is a *Territory card*. It does not materialize as a folder, interface,
-or class at code level, but it is important as an idea to reflect on its own.
-That is why the card exists.
+This card is a transversal **Territory card**, but unlike **Bounded context**
+(which wraps the entire board) or **Module** (which slices all layers
+vertically), **Domain** is transversal strictly across the **business core**:
+it encompasses **Domain layer**, **Domain services**, and **Domain model**.
+
+It does not materialize as a single class or interface, yet it exists as its
+own card to guard one non-negotiable rule: **everything that is pure business
+lives inside this territory, free of frameworks and infrastructure.**
 
 ## Specifications
 
 <CardSpread front="/img/cards/transversal/territory/transversal-territory-domain.png" reverse="/img/cards/transversal/territory/transversal-territory-domain-reverse.png" alt="Domain" />
 Being a *Territory card*, **its complexity is 0**.
 
-Its **main function** is to represent everything the business encompasses.
-Anything that is business goes inside this territory without discussion.
+Its **main mission** is to represent the heart of the business inside a
+**Bounded context** — where the *Problem space* is projected into rules,
+invariants, and **Ubiquitous Language** without technical contamination.
 
-It represents the "Problem space", where the needs and goals of the users, the
-stakeholders, and the "Application context" the system is designed for are
-located.
+As **relations**, it spans the three inner zones of the board: **Domain layer**,
+**Domain services**, and **Domain model** (*Aggregate root*, *Aggregate*,
+*Entity*, *Value object*, and *Domain events*).
 
-The domain encapsulates the knowledge, activities, and influence of diverse
-stakeholders. This includes understanding the complexities of business
-operations, the workflow of different users, the rules governing the processes,
-and the goals the system is expected to achieve.
+### What lives in each zone of the `Domain` territory
 
-Developing a deep understanding of the domain requires collaboration between
-different roles within the project — domain experts, business analysts,
-developers… DDD promotes cross-functional teams working together to refine the
-domain model, ensuring everyone shares a common understanding of the problem
-space. That is why the concept of Ubiquitous Language, promoted by the "Domain"
-card, is so important.
+| Board zone | What it represents | What lives here | What is forbidden |
+| --- | --- | --- | --- |
+| **Domain layer** | The purity boundary of the business core | Ports (repository interfaces), domain exceptions, pure contracts | Web frameworks, ORMs, HTTP clients, infrastructure annotations |
+| **Domain services** | Stateless business logic spanning multiple concepts | Policies or calculations that do not fit naturally inside a single *Aggregate* (e.g. pricing or cross-aggregate rules) | Use-case orchestration, transactions, or DB/API calls |
+| **Domain model** | The tactical heart holding state and invariants | *Aggregate roots*, *Aggregates*, *Entities*, *Value objects*, and *Domain events* | Anemic data bags (getters/setters only) or presentation logic |
 
-Basically every concept should make sense for the business and should be in a
-glossary to give it context. If there is one truly important thing in a bounded
-context, it would be a well-defined glossary. The glossary is essential. It
-aligns everyone on the team and the business side. It is also the easiest way to
-onboard new members to the team.
+### Ubiquitous Language and a living glossary
 
-As **relations**, we can list all the elements and layers it contains: *Domain
-layer*, *Domain services*, *Domain model*, *Aggregates*, and *Value objects*.
+Understanding the business requires ongoing collaboration between domain
+experts, product, and engineers. That collaboration yields the **Ubiquitous
+Language**: a shared vocabulary spoken identically in business conversations,
+documentation, and inside this `Domain` territory.
+
+Three rules make it work in practice:
+
+- **Scoped per Bounded context:** the Ubiquitous Language is precise and
+  unambiguous **inside each Bounded context** (avoid forcing one giant
+  corporate glossary where teams argue over `Customer` or `Product`).
+- **Mirrored 1:1 in code:** if the business says `Parcel` or `CreditNote`,
+  those exact words should name your *Aggregates*, *Value objects*, *Domain
+  services*, and *Domain events* — not `ItemData` or `RecordManager`.
+- **Living glossary, not a dead wiki:** a clear glossary speeds up onboarding
+  and exposes gaps: any term without a crisp definition is an open question
+  for domain experts.
+
+### How much richness to invest (*Core*, *Supporting*, *Generic*)
+
+While **Domain** on the board represents the business core in code, **not every
+Bounded context deserves the same modeling richness**. Classifying the
+underlying **Subdomain** (problem space) guides how much to invest in your
+*Domain model* and *Domain services*:
+
+| Subdomain | How to shape the `Domain` territory | E-commerce example |
+| --- | --- | --- |
+| **Core** | **Rich bespoke model:** strict *Aggregates*, *Value objects*, *Domain services*, and *Domain events* | Dynamic pricing, recommendations, custom logistics |
+| **Supporting** | **Lean, pragmatic model:** avoid tactical over-engineering when a clean flow suffices | Catalog backoffice, internal review moderation |
+| **Generic** | **Minimal bespoke code:** delegate to SaaS or libraries behind an *Anti-Corruption Layer* | Payments (Stripe), authentication (Auth0), emails |
+
+## Questionnaire to decide how much to invest in your Domain
+
+Use this questionnaire to classify the business area (*Core / Supporting /
+Generic*), decide how richly to model your `Domain layer`, `Domain services`,
+and `Domain model`, and generate a tailored AI prompt:
+
+<DomainQuestionnaire lang="en" />
 
 ## Practice with AI
 
 <PromptBox
   label="Try with AI"
-  title="Extract the ubiquitous language"
-  prompt={`From this code/README: [SOURCE]. Extract a ubiquitous-language glossary: term, one-sentence business-oriented definition, and flag ambiguous synonyms or colliding terms. A term without a clear definition is a pending question (card: transversal/domain).`}
+  title="Design the Domain core and extract the ubiquitous language"
+  prompt={`From this code/README: [SOURCE]. (1) Classify which parts are Core, Supporting, or Generic to decide how rich the Domain territory should be. (2) Propose which concepts belong in the Domain model (Aggregates, Value objects, Domain events) and which stateless policies belong in Domain services, keeping the Domain layer free of frameworks. (3) Extract a ubiquitous-language glossary (term, business definition, and ambiguous synonyms or collisions) (card: transversal/domain).`}
 />
+
+### Go deeper
+
+[Domain-Driven Design: Chapters 1 & 2 — Crunching Knowledge & Communication and the Use of Language](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+
+[Domain-Driven Design: Chapter 5 — A Model Expressed in Software (Entities, Value Objects & Services)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+
+[Implementing Domain-Driven Design: Chapter 2 — Domains, Subdomains, and Bounded Contexts](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+
+[Learning Domain-Driven Design: Chapters 1 & 2 — Analyzing Business Domains & Discovering Domain Knowledge (Vlad Khononov)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

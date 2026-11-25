@@ -1,0 +1,1449 @@
+---
+/**
+ * DomainQuestionnaire — interactive Subdomain classifier & Ubiquitous Language starter
+ * for the transversal/domain card.
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens.
+ * Renders the default configuration statically in HTML so search indexing
+ * (Pagefind) and no-JS reading work out of the box.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'dq' } = Astro.props;
+const isEs = lang === 'es';
+
+const copy = isEs
+	? {
+			badge: 'Cuestionario interactivo',
+			heading: 'Clasifica un Subdomain y prepara su Glosario',
+			intro:
+				'Evalúa un área de tu negocio con estas cuatro preguntas para clasificarla en Core, Supporting o Generic, elegir su estrategia técnica y generar un prompt a medida.',
+			areaLabel: 'Nombre del área / Subdomain',
+			areaHint: 'Minúsculas y guiones (por ejemplo: dynamic-pricing, catalog, payments).',
+			q1Legend: '1. ¿Diferencia a tu empresa frente a la competencia?',
+			q1Opts: [
+				{
+					value: 'high',
+					title: 'Sí, es nuestra ventaja competitiva',
+					desc: 'Si lo hacemos mejor que nadie, ganamos clientes o margen.',
+				},
+				{
+					value: 'medium',
+					title: 'Es necesario, pero no diferencial',
+					desc: 'El negocio lo necesita para operar, pero no es por lo que nos eligen.',
+				},
+				{
+					value: 'low',
+					title: 'Es un estándar del mercado',
+					desc: 'Todas las empresas del sector lo necesitan prácticamente igual.',
+				},
+			],
+			q2Legend: '2. ¿Cómo de complejas son sus reglas de negocio?',
+			q2Opts: [
+				{
+					value: 'high',
+					title: 'Altas: invariantes, políticas y casos límite',
+					desc: 'Hay cálculos, excepciones de negocio o decisiones frecuentes de expertos.',
+				},
+				{
+					value: 'low',
+					title: 'Bajas: CRUD o flujos sencillos',
+					desc: 'Pocas invariantes; la mayoría son altas, bajas, modificaciones y consultas.',
+				},
+			],
+			q3Legend: '3. ¿Con qué frecuencia cambian sus reglas?',
+			q3Opts: [
+				{
+					value: 'high',
+					title: 'Alta: experimentos y evolución continua',
+					desc: 'Negocio cambia políticas cada semana o mes para adaptarse al mercado.',
+				},
+				{
+					value: 'low',
+					title: 'Baja: estable en el tiempo',
+					desc: 'Las reglas apenas cambian salvo ajustes normativos o puntuales.',
+				},
+			],
+			q4Legend: '4. ¿Existe una solución comercial / SaaS madura que lo resuelva?',
+			q4Opts: [
+				{
+					value: 'no',
+					title: 'No, depende de conocimiento propio',
+					desc: 'Ningún producto estándar captura nuestras reglas específicas.',
+				},
+				{
+					value: 'partial',
+					title: 'Parcialmente, requiere adaptación',
+					desc: 'Hay herramientas, pero necesitan lógica propia alrededor.',
+				},
+				{
+					value: 'yes',
+					title: 'Sí, existe SaaS o librería probada',
+					desc: 'Stripe, Auth0, SendGrid, un ERP o similar lo cubren de sobra.',
+				},
+			],
+			q5Legend: '5. Prácticas de descubrimiento recomendadas',
+			q5Checks: [
+				{
+					name: 'glossary',
+					title: 'Glosario vivo por Bounded context',
+					desc: 'Registra cada término del Lenguaje Ubicuo y refléjalo 1:1 en el código.',
+				},
+				{
+					name: 'eventStorming',
+					title: 'Big Picture EventStorming con negocio',
+					desc: 'Mapea eventos de negocio, actores y puntos de fricción antes de modelar.',
+				},
+				{
+					name: 'coreChart',
+					title: 'Core Domain Chart con stakeholders',
+					desc: 'Alinea diferenciación frente a complejidad para priorizar inversión.',
+				},
+			],
+			resultTitle: 'Diagnóstico del Subdomain y estrategia',
+			rulesTitle: 'Reglas clave para esta clasificación',
+			promptTitle: 'Prompt personalizado para IA',
+			copyCardLabel: 'Copiar Markdown',
+			copyPromptLabel: 'Copiar prompt',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+			litmusLabel: 'Test del Lenguaje Ubicuo:',
+			litmusText:
+				'abre una clase de tu dominio y léela en voz alta a alguien de negocio. Si tienes que traducir nombres técnicos («Manager», «Helper», «Record») a palabras del negocio, el Lenguaje Ubicuo aún no ha llegado al código.',
+			resetLabel: 'Restablecer por defecto',
+			ui: {
+				subdomainLabel: 'Subdomain:',
+				strategyLabel: 'Estrategia',
+				modelLabel: 'Patrón de implementación',
+				investmentLabel: 'Inversión recomendada',
+				watchoutLabel: 'Riesgo principal',
+			},
+		}
+	: {
+			badge: 'Interactive questionnaire',
+			heading: 'Classify a Subdomain and seed its Glossary',
+			intro:
+				'Evaluate a business area with these four questions to classify it as Core, Supporting, or Generic, pick the right implementation strategy, and generate a tailored AI prompt.',
+			areaLabel: 'Business area / Subdomain name',
+			areaHint: 'Lowercase kebab-case (for example: dynamic-pricing, catalog, payments).',
+			q1Legend: '1. Does this area differentiate you from competitors?',
+			q1Opts: [
+				{
+					value: 'high',
+					title: 'Yes — it is our competitive advantage',
+					desc: 'Doing this better than anyone else wins customers or margin.',
+				},
+				{
+					value: 'medium',
+					title: 'Necessary, but not differentiating',
+					desc: 'The business needs it to operate, but it is not why customers choose us.',
+				},
+				{
+					value: 'low',
+					title: 'Standard market commodity',
+					desc: 'Every company in the industry solves this in roughly the same way.',
+				},
+			],
+			q2Legend: '2. How complex are its business rules?',
+			q2Opts: [
+				{
+					value: 'high',
+					title: 'High: rich invariants, policies, and edge cases',
+					desc: 'Involves calculations, domain policies, or frequent expert decisions.',
+				},
+				{
+					value: 'low',
+					title: 'Low: straightforward CRUD or simple flows',
+					desc: 'Few invariants; mostly storing, updating, and querying records.',
+				},
+			],
+			q3Legend: '3. How often do its rules change?',
+			q3Opts: [
+				{
+					value: 'high',
+					title: 'High: frequent experiments and evolution',
+					desc: 'Business tweaks rules weekly or monthly to respond to the market.',
+				},
+				{
+					value: 'low',
+					title: 'Low: stable over time',
+					desc: 'Rules rarely change outside occasional regulatory or minor updates.',
+				},
+			],
+			q4Legend: '4. Does a mature off-the-shelf / SaaS product solve it?',
+			q4Opts: [
+				{
+					value: 'no',
+					title: 'No — it relies on proprietary know-how',
+					desc: 'No standard product captures our specific business rules.',
+				},
+				{
+					value: 'partial',
+					title: 'Partially — needs custom tailoring',
+					desc: 'Tools exist, but we still need custom logic around them.',
+				},
+				{
+					value: 'yes',
+					title: 'Yes — proven SaaS or library fits well',
+					desc: 'Stripe, Auth0, SendGrid, an ERP, or similar covers it cleanly.',
+				},
+			],
+			q5Legend: '5. Recommended discovery practices',
+			q5Checks: [
+				{
+					name: 'glossary',
+					title: 'Living glossary per Bounded context',
+					desc: 'Capture every Ubiquitous Language term and reflect it 1:1 in code.',
+				},
+				{
+					name: 'eventStorming',
+					title: 'Big Picture EventStorming with domain experts',
+					desc: 'Map business events, actors, and hotspots before designing models.',
+				},
+				{
+					name: 'coreChart',
+					title: 'Core Domain Chart with stakeholders',
+					desc: 'Plot differentiation vs. complexity to prioritize engineering investment.',
+				},
+			],
+			resultTitle: 'Subdomain diagnosis & strategy',
+			rulesTitle: 'Key guardrails for this classification',
+			promptTitle: 'Tailored AI prompt',
+			copyCardLabel: 'Copy Markdown',
+			copyPromptLabel: 'Copy prompt',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+			litmusLabel: 'Ubiquitous Language litmus test:',
+			litmusText:
+				'open a domain class and read it aloud to a domain expert. If you have to translate technical names ("Manager", "Helper", "Record") into business words, the Ubiquitous Language has not reached the code yet.',
+			resetLabel: 'Reset defaults',
+			ui: {
+				subdomainLabel: 'Subdomain:',
+				strategyLabel: 'Strategy',
+				modelLabel: 'Implementation pattern',
+				investmentLabel: 'Recommended investment',
+				watchoutLabel: 'Main pitfall',
+			},
+		};
+
+// Default static output (dynamic-pricing: high diff + high complexity + high volatility + no SaaS + glossary)
+const defaultView = isEs
+	? {
+			name: 'dynamic-pricing',
+			badge: 'Core subdomain',
+			tone: 'core',
+			strategy: 'Construir a medida (Build in-house)',
+			model: 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Arquitectura Hexagonal)',
+			investment: 'Máxima prioridad: mejor talento, iteración continua con expertos del dominio y tests exhaustivos.',
+			watchout: 'Infra-invertir con atajos CRUD o delegarlo a un proveedor rígido que frene tu ventaja competitiva.',
+		}
+	: {
+			name: 'dynamic-pricing',
+			badge: 'Core subdomain',
+			tone: 'core',
+			strategy: 'Build in-house (bespoke)',
+			model: 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Hexagonal Architecture)',
+			investment: 'Top priority: strongest engineers, tight collaboration with domain experts, and thorough testing.',
+			watchout: 'Under-investing with CRUD shortcuts or outsourcing it to a rigid vendor that slows your edge.',
+		};
+
+const defaultMd = isEs
+	? `# Subdomain: dynamic-pricing
+
+## Clasificación estratégica
+
+| Dimensión | Resultado |
+| --- | --- |
+| **Tipo de Subdomain** | **Core subdomain** |
+| **Estrategia** | Construir a medida (Build in-house) |
+| **Patrón de implementación** | Rich Domain Model (Aggregates, Value Objects, Domain Events, Arquitectura Hexagonal) |
+| **Inversión recomendada** | Máxima prioridad: mejor talento, iteración continua con expertos del dominio y tests exhaustivos. |
+| **Riesgo principal** | Infra-invertir con atajos CRUD o delegarlo a un proveedor rígido que frene tu ventaja competitiva. |
+
+## Glosario inicial (Lenguaje Ubicuo)
+
+| Término | Definición orientada a negocio | Sinónimos a evitar / colisiones |
+| --- | --- | --- |
+| _[Término 1]_ | _[Definición en una frase consensuada con negocio]_ | _[Ej. no llamarlo «Item» o «Record»]_ |
+| _[Término 2]_ | _[Definición en una frase consensuada con negocio]_ | _[Si cambia de sentido en otro contexto, anótalo]_ |
+
+## Próximos pasos
+- Mantener un glosario vivo acotado a cada Bounded context y reflejarlo 1:1 en el código.`
+	: `# Subdomain: dynamic-pricing
+
+## Strategic Classification
+
+| Dimension | Result |
+| --- | --- |
+| **Subdomain type** | **Core subdomain** |
+| **Strategy** | Build in-house (bespoke) |
+| **Implementation pattern** | Rich Domain Model (Aggregates, Value Objects, Domain Events, Hexagonal Architecture) |
+| **Recommended investment** | Top priority: strongest engineers, tight collaboration with domain experts, and thorough testing. |
+| **Main pitfall** | Under-investing with CRUD shortcuts or outsourcing it to a rigid vendor that slows your edge. |
+
+## Starter Glossary (Ubiquitous Language)
+
+| Term | Business-oriented definition | Synonyms to avoid / collisions |
+| --- | --- | --- |
+| _[Term 1]_ | _[One-sentence definition agreed with domain experts]_ | _[e.g. avoid calling it "Item" or "Record"]_ |
+| _[Term 2]_ | _[One-sentence definition agreed with domain experts]_ | _[Note if it means something else in another context]_ |
+
+## Next Steps
+- Keep a living glossary scoped to each Bounded context and mirror it 1:1 in code.`;
+
+const defaultRules = isEs
+	? [
+			'Core subdomain: invierte aquí el modelado táctico rico (Aggregates, Value Objects, Domain Events) y mantén un Lenguaje Ubicuo impecable.',
+			'No diseñes un glosario corporativo único para toda la empresa: haz que el lenguaje sea preciso dentro de cada Bounded context que implemente este subdominio.',
+			'Refleja el glosario 1:1 en clases, métodos y eventos: si negocio cambia un término, refactoriza el código para que el modelo no se divorcie del negocio.',
+		]
+	: [
+			'Core subdomain: invest rich tactical modeling here (Aggregates, Value Objects, Domain Events) and guard a crisp Ubiquitous Language.',
+			'Do not force one giant corporate glossary: keep terminology precise inside each Bounded context implementing this subdomain.',
+			'Mirror the glossary 1:1 in classes, methods, and events: when business refines a term, refactor the code so the model stays aligned.',
+		];
+
+const defaultPrompt = isEs
+	? `Analiza el área de negocio "dynamic-pricing" a partir de este contexto/código: [DESCRIBE TU NEGOCIO O PEGA TU README].
+Aplicando la carta transversal/domain:
+- Clasificación detectada: Core subdomain (Construir a medida (Build in-house) — Rich Domain Model)
+- Prácticas activas: glosario vivo por Bounded context
+Entrega:
+1. Valida o cuestiona si "dynamic-pricing" es realmente Core (y qué partes internas deberían separarse como Supporting o Generic).
+2. Extrae un glosario ubicuo inicial en tabla (Término | Definición de negocio | Sinónimos ambiguos o colisiones con otras áreas).
+3. Lista 3–5 preguntas abiertas para validar con expertos del dominio.`
+	: `Analyze the "dynamic-pricing" business area from this context/code: [DESCRIBE YOUR BUSINESS OR PASTE YOUR README].
+Applying the transversal/domain card:
+- Detected classification: Core subdomain (Build in-house (bespoke) — Rich Domain Model)
+- Active practices: living glossary per Bounded context
+Deliver:
+1. Validate or challenge whether "dynamic-pricing" is truly Core (and which sub-parts should be carved out as Supporting or Generic).
+2. Extract a starter Ubiquitous Language glossary table (Term | Business definition | Ambiguous synonyms or collisions with other areas).
+3. List 3–5 open questions to resolve with domain experts.`;
+
+const headingId = `${idPrefix}-heading`;
+const areaInputId = `${idPrefix}-area`;
+const areaHelpId = `${idPrefix}-area-help`;
+const cardId = `${idPrefix}-card`;
+const rulesId = `${idPrefix}-rules`;
+const promptId = `${idPrefix}-prompt`;
+---
+
+<section
+	class="dddu-dq"
+	data-dq-root
+	data-lang={lang}
+	data-copied-msg={copy.copiedMsg}
+	data-failed-msg={copy.failedMsg}
+	aria-labelledby={headingId}
+>
+	<div class="dddu-dq__head">
+		<span class="dddu-dq__badge">❖ {copy.badge}</span>
+		<button type="button" class="dddu-dq__reset" data-dq-reset>
+			{copy.resetLabel}
+		</button>
+	</div>
+
+	<div class="dddu-dq__body">
+		<h3 id={headingId} class="dddu-dq__title">{copy.heading}</h3>
+		<p class="dddu-dq__intro">{copy.intro}</p>
+
+		<form class="dddu-dq__form" aria-labelledby={headingId} data-dq-form>
+			<div class="dddu-dq__area">
+				<label for={areaInputId} class="dddu-dq__label">{copy.areaLabel}</label>
+				<input
+					type="text"
+					id={areaInputId}
+					name="area"
+					value="dynamic-pricing"
+					maxlength="36"
+					autocomplete="off"
+					autocorrect="off"
+					autocapitalize="none"
+					spellcheck="false"
+					enterkeyhint="done"
+					aria-describedby={areaHelpId}
+					class="dddu-dq__input"
+				/>
+				<span id={areaHelpId} class="dddu-dq__hint">{copy.areaHint}</span>
+			</div>
+
+			<fieldset class="dddu-dq__group">
+				<legend class="dddu-dq__legend">{copy.q1Legend}</legend>
+				<div class="dddu-dq__options">
+					{copy.q1Opts.map((opt, idx) => (
+						<label class="dddu-dq__option" for={`${idPrefix}-diff-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-diff-${opt.value}`}
+								name="diff"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-dq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-dq__group">
+				<legend class="dddu-dq__legend">{copy.q2Legend}</legend>
+				<div class="dddu-dq__options">
+					{copy.q2Opts.map((opt, idx) => (
+						<label class="dddu-dq__option" for={`${idPrefix}-complex-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-complex-${opt.value}`}
+								name="complexity"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-dq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-dq__group">
+				<legend class="dddu-dq__legend">{copy.q3Legend}</legend>
+				<div class="dddu-dq__options">
+					{copy.q3Opts.map((opt, idx) => (
+						<label class="dddu-dq__option" for={`${idPrefix}-vol-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-vol-${opt.value}`}
+								name="volatility"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-dq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-dq__group">
+				<legend class="dddu-dq__legend">{copy.q4Legend}</legend>
+				<div class="dddu-dq__options">
+					{copy.q4Opts.map((opt, idx) => (
+						<label class="dddu-dq__option" for={`${idPrefix}-saas-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-saas-${opt.value}`}
+								name="saas"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-dq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-dq__group">
+				<legend class="dddu-dq__legend">{copy.q5Legend}</legend>
+				<div class="dddu-dq__options">
+					{copy.q5Checks.map((chk) => (
+						<label class="dddu-dq__option" for={`${idPrefix}-opt-${chk.name}`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-opt-${chk.name}`}
+								name={chk.name}
+								value="1"
+								checked={chk.name === 'glossary'}
+							/>
+							<span class="dddu-dq__opt-text">
+								<strong>{chk.title}</strong>
+								<span>{chk.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+		</form>
+
+		<div class="dddu-dq__output" aria-live="polite">
+			<div class="dddu-dq__panel">
+				<div class="dddu-dq__panel-head">
+					<span>{copy.resultTitle}</span>
+					<span class="dddu-dq__copy-wrap">
+						<button
+							type="button"
+							class="dddu-dq__copy-btn"
+							command="--copy"
+							commandfor={cardId}
+						>
+							{copy.copyCardLabel}
+						</button>
+						<span class="dddu-dq__copy-tip" role="status"></span>
+					</span>
+				</div>
+
+				<div class="dddu-dq__diag" data-dq-diag data-tone={defaultView.tone}>
+					<div class="dddu-dq__diag-top">
+						<div class="dddu-dq__diag-id">
+							<span class="dddu-dq__diag-kicker">{copy.ui.subdomainLabel}</span>
+							<strong class="dddu-dq__diag-name" data-dq-name>{defaultView.name}</strong>
+						</div>
+						<span class="dddu-dq__pill" data-dq-badge>{defaultView.badge}</span>
+					</div>
+
+					<div class="dddu-dq__diag-grid">
+						<div class="dddu-dq__diag-cell">
+							<span class="dddu-dq__diag-label">{copy.ui.strategyLabel}</span>
+							<strong class="dddu-dq__diag-val" data-dq-strategy>{defaultView.strategy}</strong>
+						</div>
+						<div class="dddu-dq__diag-cell">
+							<span class="dddu-dq__diag-label">{copy.ui.modelLabel}</span>
+							<span class="dddu-dq__diag-val" data-dq-model>{defaultView.model}</span>
+						</div>
+						<div class="dddu-dq__diag-cell">
+							<span class="dddu-dq__diag-label">{copy.ui.investmentLabel}</span>
+							<span class="dddu-dq__diag-val" data-dq-investment>{defaultView.investment}</span>
+						</div>
+						<div class="dddu-dq__diag-cell">
+							<span class="dddu-dq__diag-label">{copy.ui.watchoutLabel}</span>
+							<span class="dddu-dq__diag-val" data-dq-watchout>{defaultView.watchout}</span>
+						</div>
+					</div>
+				</div>
+
+				<textarea
+					id={cardId}
+					class="dddu-dq__sr-only"
+					readonly
+					tabindex="-1"
+					aria-hidden="true"
+					data-dq-md
+				>{defaultMd}</textarea>
+			</div>
+
+			<div class="dddu-dq__rules-box">
+				<div class="dddu-dq__panel-head">
+					<span>{copy.rulesTitle}</span>
+				</div>
+				<ul class="dddu-dq__rules" id={rulesId} data-dq-rules>
+					{defaultRules.map((rule) => <li>{rule}</li>)}
+				</ul>
+			</div>
+
+			<div class="dddu-dq__panel">
+				<div class="dddu-dq__panel-head">
+					<span>⌘ {copy.promptTitle}</span>
+					<span class="dddu-dq__copy-wrap">
+						<button
+							type="button"
+							class="dddu-dq__copy-btn"
+							command="--copy"
+							commandfor={promptId}
+						>
+							{copy.copyPromptLabel}
+						</button>
+						<span class="dddu-dq__copy-tip" role="status"></span>
+					</span>
+				</div>
+				<pre class="dddu-dq__code dddu-dq__code--wrap"><code id={promptId} data-dq-prompt>{defaultPrompt}</code></pre>
+			</div>
+
+			<p class="dddu-dq__litmus">
+				<strong>{copy.litmusLabel}</strong> {copy.litmusText}
+			</p>
+		</div>
+	</div>
+</section>
+
+<script>
+	function sanitizeAreaName(raw: string): string {
+		const cleaned = raw
+			.toLowerCase()
+			.trim()
+			.replace(/[^a-z0-9-]+/g, '-')
+			.replace(/^-+|-+$/g, '');
+		return cleaned || 'dynamic-pricing';
+	}
+
+	function buildDomainOutput(
+		lang: string,
+		area: string,
+		diff: string,
+		complexity: string,
+		volatility: string,
+		saas: string,
+		glossary: boolean,
+		eventStorming: boolean,
+		coreChart: boolean
+	) {
+		const es = lang === 'es';
+
+		let type: 'core' | 'supporting' | 'generic' = 'supporting';
+		if (diff === 'low' && saas === 'yes') {
+			type = 'generic';
+		} else if (diff === 'low' && complexity === 'low' && volatility === 'low') {
+			type = 'generic';
+		} else if (diff === 'high' && (complexity === 'high' || volatility === 'high' || saas === 'no')) {
+			type = 'core';
+		} else if (diff === 'high' && saas === 'yes') {
+			type = 'supporting';
+		} else if (saas === 'yes' && diff !== 'high') {
+			type = 'generic';
+		} else {
+			type = 'supporting';
+		}
+
+		const badge =
+			type === 'core'
+				? 'Core subdomain'
+				: type === 'supporting'
+					? 'Supporting subdomain'
+					: 'Generic subdomain';
+
+		const strategy = es
+			? type === 'core'
+				? 'Construir a medida (Build in-house)'
+				: type === 'supporting'
+					? 'Construir simple y acotado (Keep it lean)'
+					: 'Comprar / adoptar SaaS o librería (Buy / Adopt)'
+			: type === 'core'
+				? 'Build in-house (bespoke)'
+				: type === 'supporting'
+					? 'Build lean and simple (Keep it simple)'
+					: 'Buy / adopt proven SaaS or library';
+
+		const model = es
+			? type === 'core'
+				? 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Arquitectura Hexagonal)'
+				: type === 'supporting'
+					? 'Transaction Script o Active Record bien acotado dentro de su Bounded context'
+					: 'Adaptador fino / Anti-Corruption Layer envolviendo proveedor SaaS o librería'
+			: type === 'core'
+				? 'Rich Domain Model (Aggregates, Value Objects, Domain Events, Hexagonal Architecture)'
+				: type === 'supporting'
+					? 'Lean Transaction Script or Active Record neatly isolated in its Bounded context'
+					: 'Thin adapter / Anti-Corruption Layer wrapping a proven SaaS or library';
+
+		const investment = es
+			? type === 'core'
+				? 'Máxima prioridad: mejor talento, iteración continua con expertos del dominio y tests exhaustivos.'
+				: type === 'supporting'
+					? 'Inversión moderada: código claro y mantenible sin sobre-ingeniería táctica.'
+					: 'Mínima inversión propia: integra rápido y protege tu Core frente a cambios del proveedor.'
+			: type === 'core'
+				? 'Top priority: strongest engineers, tight collaboration with domain experts, and thorough testing.'
+				: type === 'supporting'
+					? 'Moderate investment: clean, maintainable code without tactical over-engineering.'
+					: 'Minimal bespoke effort: integrate quickly and shield your Core from vendor churn.';
+
+		const watchout = es
+			? type === 'core'
+				? 'Infra-invertir con atajos CRUD o delegarlo a un proveedor rígido que frene tu ventaja competitiva.'
+				: type === 'supporting'
+					? 'Sobre-ingenierizar con patrones tácticos pesados que roban tiempo al Core.'
+					: 'Reinventar la rueda construyendo in-house un problema ya resuelto en el mercado.'
+			: type === 'core'
+				? 'Under-investing with CRUD shortcuts or outsourcing it to a rigid vendor that slows your edge.'
+				: type === 'supporting'
+					? 'Over-engineering with heavy tactical patterns that steal focus from the Core.'
+					: 'Reinventing the wheel by building an already-solved commodity problem in-house.';
+
+		const rules: string[] = [];
+		if (type === 'core') {
+			rules.push(
+				es
+					? 'Core subdomain: invierte aquí el modelado táctico rico (Aggregates, Value Objects, Domain Events) y mantén un Lenguaje Ubicuo impecable.'
+					: 'Core subdomain: invest rich tactical modeling here (Aggregates, Value Objects, Domain Events) and guard a crisp Ubiquitous Language.'
+			);
+		} else if (type === 'supporting') {
+			rules.push(
+				es
+					? 'Supporting subdomain: mantén el diseño sencillo y pragmático; no apliques complejidad táctica innecesaria si un flujo limpio basta.'
+					: 'Supporting subdomain: keep design pragmatic and lean; avoid unnecessary tactical ceremony when a clean, simple flow suffices.'
+			);
+		} else {
+			rules.push(
+				es
+					? 'Generic subdomain: evita construirlo desde cero; encapsula el proveedor detrás de un Anti-Corruption Layer para poder sustituirlo sin dolor.'
+					: 'Generic subdomain: avoid building from scratch; wrap the vendor behind an Anti-Corruption Layer so you can swap it safely.'
+			);
+		}
+
+		if (diff === 'high' && saas === 'yes') {
+			rules.push(
+				es
+					? 'Señal de alerta: dijiste que es diferenciador pero existe un SaaS maduro. Verifica qué parte concreta te diferencia (Core) y deja el resto en el SaaS (Generic).'
+					: 'Watch out: you marked this as differentiating while a mature SaaS exists. Isolate the exact differentiating piece as Core and leave the commodity part to SaaS.'
+			);
+		}
+
+		rules.push(
+			es
+				? 'No diseñes un glosario corporativo único para toda la empresa: haz que el lenguaje sea preciso dentro de cada Bounded context que implemente este subdominio.'
+				: 'Do not force one giant corporate glossary: keep terminology precise inside each Bounded context implementing this subdomain.'
+		);
+
+		if (glossary) {
+			rules.push(
+				es
+					? 'Refleja el glosario 1:1 en clases, métodos y eventos: si negocio cambia un término, refactoriza el código para que el modelo no se divorcie del negocio.'
+					: 'Mirror the glossary 1:1 in classes, methods, and events: when business refines a term, refactor the code so the model stays aligned.'
+			);
+		}
+		if (eventStorming) {
+			rules.push(
+				es
+					? 'Usa Big Picture EventStorming con expertos del dominio para descubrir eventos, actores y puntos calientes antes de trazar Bounded contexts.'
+					: 'Run Big Picture EventStorming with domain experts to uncover business events, actors, and hotspots before drawing Bounded contexts.'
+			);
+		}
+		if (coreChart) {
+			rules.push(
+				es
+					? 'Sitúa este subdominio en un Core Domain Chart junto al resto de áreas para acordar con negocio dónde concentrar el presupuesto de ingeniería.'
+					: 'Plot this subdomain on a Core Domain Chart alongside neighboring areas to align with stakeholders on engineering investment.'
+			);
+		}
+
+		const nextStepsEs = [
+			glossary ? '- Mantener un glosario vivo acotado a cada Bounded context y reflejarlo 1:1 en el código.' : '',
+			eventStorming ? '- Realizar un Big Picture EventStorming con expertos de negocio para mapear el flujo real.' : '',
+			coreChart ? '- Revisar su posición en el Core Domain Chart trimestralmente (un Core puede volverse Commodity).' : '',
+		].filter(Boolean);
+
+		const nextStepsEn = [
+			glossary ? '- Keep a living glossary scoped to each Bounded context and mirror it 1:1 in code.' : '',
+			eventStorming ? '- Run a Big Picture EventStorming workshop with domain experts to map real flows.' : '',
+			coreChart ? '- Review its position on the Core Domain Chart quarterly (Core capabilities can commoditize).' : '',
+		].filter(Boolean);
+
+		const md = es
+			? `# Subdomain: ${area}
+
+## Clasificación estratégica
+
+| Dimensión | Resultado |
+| --- | --- |
+| **Tipo de Subdomain** | **${badge}** |
+| **Estrategia** | ${strategy} |
+| **Patrón de implementación** | ${model} |
+| **Inversión recomendada** | ${investment} |
+| **Riesgo principal** | ${watchout} |
+
+## Glosario inicial (Lenguaje Ubicuo)
+
+| Término | Definición orientada a negocio | Sinónimos a evitar / colisiones |
+| --- | --- | --- |
+| _[Término 1]_ | _[Definición en una frase consensuada con negocio]_ | _[Ej. no llamarlo «Item» o «Record»]_ |
+| _[Término 2]_ | _[Definición en una frase consensuada con negocio]_ | _[Si cambia de sentido en otro contexto, anótalo]_ |${nextStepsEs.length ? `\n\n## Próximos pasos\n${nextStepsEs.join('\n')}` : ''}`
+			: `# Subdomain: ${area}
+
+## Strategic Classification
+
+| Dimension | Result |
+| --- | --- |
+| **Subdomain type** | **${badge}** |
+| **Strategy** | ${strategy} |
+| **Implementation pattern** | ${model} |
+| **Recommended investment** | ${investment} |
+| **Main pitfall** | ${watchout} |
+
+## Starter Glossary (Ubiquitous Language)
+
+| Term | Business-oriented definition | Synonyms to avoid / collisions |
+| --- | --- | --- |
+| _[Term 1]_ | _[One-sentence definition agreed with domain experts]_ | _[e.g. avoid calling it "Item" or "Record"]_ |
+| _[Term 2]_ | _[One-sentence definition agreed with domain experts]_ | _[Note if it means something else in another context]_ |${nextStepsEn.length ? `\n\n## Next Steps\n${nextStepsEn.join('\n')}` : ''}`;
+
+		const practicesEs = [
+			glossary ? 'glosario vivo por Bounded context' : '',
+			eventStorming ? 'Big Picture EventStorming' : '',
+			coreChart ? 'Core Domain Chart' : '',
+		]
+			.filter(Boolean)
+			.join(', ');
+		const practicesEn = [
+			glossary ? 'living glossary per Bounded context' : '',
+			eventStorming ? 'Big Picture EventStorming' : '',
+			coreChart ? 'Core Domain Chart' : '',
+		]
+			.filter(Boolean)
+			.join(', ');
+
+		const prompt = es
+			? `Analiza el área de negocio "${area}" a partir de este contexto/código: [DESCRIBE TU NEGOCIO O PEGA TU README].
+Aplicando la carta transversal/domain:
+- Clasificación detectada: ${badge} (${strategy} — ${model})${practicesEs ? `\n- Prácticas activas: ${practicesEs}` : ''}
+Entrega:
+1. Valida o cuestiona si "${area}" es realmente ${badge} (y qué partes internas deberían separarse como Core, Supporting o Generic).
+2. Extrae un glosario ubicuo inicial en tabla (Término | Definición de negocio | Sinónimos ambiguos o colisiones con otras áreas).
+3. Lista 3–5 preguntas abiertas para validar con expertos del dominio.`
+			: `Analyze the "${area}" business area from this context/code: [DESCRIBE YOUR BUSINESS OR PASTE YOUR README].
+Applying the transversal/domain card:
+- Detected classification: ${badge} (${strategy} — ${model})${practicesEn ? `\n- Active practices: ${practicesEn}` : ''}
+Deliver:
+1. Validate or challenge whether "${area}" is truly a ${badge} (and which sub-parts should be carved out as Core, Supporting, or Generic).
+2. Extract a starter Ubiquitous Language glossary table (Term | Business definition | Ambiguous synonyms or collisions with other areas).
+3. List 3–5 open questions to resolve with domain experts.`;
+
+		return {
+			view: { name: area, badge, tone: type, strategy, model, investment, watchout },
+			md,
+			rules,
+			prompt,
+		};
+	}
+
+	function initDomainQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-dq-root]').forEach((root) => {
+			if (root.dataset.dqReady === '1') return;
+			root.dataset.dqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-dq-form]');
+			const diagEl = root.querySelector<HTMLElement>('[data-dq-diag]');
+			const nameEl = root.querySelector<HTMLElement>('[data-dq-name]');
+			const badgeEl = root.querySelector<HTMLElement>('[data-dq-badge]');
+			const strategyEl = root.querySelector<HTMLElement>('[data-dq-strategy]');
+			const modelEl = root.querySelector<HTMLElement>('[data-dq-model]');
+			const investmentEl = root.querySelector<HTMLElement>('[data-dq-investment]');
+			const watchoutEl = root.querySelector<HTMLElement>('[data-dq-watchout]');
+			const mdEl = root.querySelector<HTMLTextAreaElement>('[data-dq-md]');
+			const rulesEl = root.querySelector<HTMLElement>('[data-dq-rules]');
+			const promptEl = root.querySelector<HTMLElement>('[data-dq-prompt]');
+			const resetBtn = root.querySelector<HTMLButtonElement>('[data-dq-reset]');
+			const lang = root.dataset.lang || 'en';
+
+			if (
+				!form ||
+				!diagEl ||
+				!nameEl ||
+				!badgeEl ||
+				!strategyEl ||
+				!modelEl ||
+				!investmentEl ||
+				!watchoutEl ||
+				!mdEl ||
+				!rulesEl ||
+				!promptEl
+			) {
+				return;
+			}
+
+			const render = () => {
+				const data = new FormData(form);
+				const area = sanitizeAreaName(String(data.get('area') || 'dynamic-pricing'));
+				const diff = String(data.get('diff') || 'high');
+				const complexity = String(data.get('complexity') || 'high');
+				const volatility = String(data.get('volatility') || 'high');
+				const saas = String(data.get('saas') || 'no');
+				const glossary = data.get('glossary') === '1';
+				const eventStorming = data.get('eventStorming') === '1';
+				const coreChart = data.get('coreChart') === '1';
+
+				const out = buildDomainOutput(
+					lang,
+					area,
+					diff,
+					complexity,
+					volatility,
+					saas,
+					glossary,
+					eventStorming,
+					coreChart
+				);
+
+				diagEl.dataset.tone = out.view.tone;
+				nameEl.textContent = out.view.name;
+				badgeEl.textContent = out.view.badge;
+				strategyEl.textContent = out.view.strategy;
+				modelEl.textContent = out.view.model;
+				investmentEl.textContent = out.view.investment;
+				watchoutEl.textContent = out.view.watchout;
+				mdEl.value = out.md;
+				promptEl.textContent = out.prompt;
+
+				rulesEl.replaceChildren(
+					...out.rules.map((text) => {
+						const li = document.createElement('li');
+						li.textContent = text;
+						return li;
+					})
+				);
+			};
+
+			form.addEventListener('submit', (e) => e.preventDefault());
+			form.addEventListener('change', render);
+			form.addEventListener('input', (e) => {
+				if ((e.target as HTMLElement)?.getAttribute('name') === 'area') render();
+			});
+
+			resetBtn?.addEventListener('click', () => {
+				form.reset();
+				render();
+			});
+		});
+	}
+
+	const dqCopyTimers = new WeakMap<HTMLElement, number>();
+	let lastDqCopyMessage = '';
+
+	function reportDqCopy(button: HTMLElement, ok: boolean) {
+		const root = button.closest<HTMLElement>('[data-dq-root]');
+		const tip = button.nextElementSibling as HTMLElement | null;
+		const existing = dqCopyTimers.get(button);
+		if (existing) window.clearTimeout(existing);
+
+		button.removeAttribute('data-copied');
+		button.removeAttribute('data-failed');
+
+		let message = ok
+			? root?.dataset.copiedMsg || 'Copied'
+			: root?.dataset.failedMsg || 'Copy failed';
+		if (message === lastDqCopyMessage) message += '\u00A0';
+		lastDqCopyMessage = message;
+
+		if (tip) tip.textContent = '';
+		void button.offsetWidth;
+		button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+		if (tip) {
+			requestAnimationFrame(() => {
+				tip.textContent = message;
+			});
+		}
+
+		dqCopyTimers.set(
+			button,
+			window.setTimeout(() => {
+				button.removeAttribute('data-copied');
+				button.removeAttribute('data-failed');
+				if (tip) tip.textContent = '';
+			}, 2000)
+		);
+	}
+
+	async function runDqCopy(button: HTMLElement, target: HTMLElement) {
+		const text =
+			target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+				? target.value.trim()
+				: target.innerText.trim();
+		if (!text) return;
+		try {
+			await navigator.clipboard.writeText(text);
+			reportDqCopy(button, true);
+		} catch {
+			reportDqCopy(button, false);
+		}
+	}
+
+	if (!(window as unknown as { __ddduDqCopyBound?: boolean }).__ddduDqCopyBound) {
+		(window as unknown as { __ddduDqCopyBound?: boolean }).__ddduDqCopyBound = true;
+		if ('CommandEvent' in window) {
+			document.addEventListener(
+				'command',
+				(event: Event) => {
+					const cmdEvent = event as Event & {
+						command?: string;
+						source?: HTMLElement;
+					};
+					if (
+						cmdEvent.command === '--copy' &&
+						cmdEvent.source?.classList.contains('dddu-dq__copy-btn') &&
+						event.target instanceof HTMLElement
+					) {
+						runDqCopy(cmdEvent.source, event.target);
+					}
+				},
+				true
+			);
+		} else {
+			document.addEventListener('click', (event) => {
+				if (event.defaultPrevented) return;
+				const button = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+					'button.dddu-dq__copy-btn[command="--copy"]'
+				);
+				if (!button) return;
+				const targetId = button.getAttribute('commandfor');
+				const target = targetId ? document.getElementById(targetId) : null;
+				if (target) runDqCopy(button, target);
+			});
+		}
+	}
+
+	initDomainQuestionnaires();
+	document.addEventListener('astro:page-load', initDomainQuestionnaires);
+</script>
+
+<style is:global>
+	.dddu-dq {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.75rem;
+		overflow: hidden;
+		accent-color: var(--dddu-accent);
+	}
+
+	.dddu-dq__head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		padding-block: 10px;
+		padding-inline: 14px;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dddu-dq__badge {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-dq__reset {
+		background: transparent;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding-block: 0.3rem;
+		padding-inline: 0.6rem;
+		min-block-size: 32px;
+		cursor: pointer;
+	}
+
+	.dddu-dq__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-dq__reset:focus-visible,
+	.dddu-dq__copy-btn:focus-visible,
+	.dddu-dq__input:focus-visible,
+	.dddu-dq__option input:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	.dddu-dq__body {
+		padding: 1.25rem;
+	}
+
+	.dddu-dq__title {
+		margin-block: 0 0.35rem !important;
+		font-size: 1.15rem !important;
+		color: var(--dddu-text);
+	}
+
+	.dddu-dq__intro {
+		margin-block: 0 1.25rem !important;
+		font-size: 0.95rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-dq__area {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.3rem;
+		margin-block-end: 1.25rem;
+	}
+
+	.dddu-dq__label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-dq__input {
+		font-family: var(--dddu-font-mono);
+		font-size: max(1rem, 0.9rem);
+		line-height: 1.4;
+		color: var(--dddu-text);
+		background: var(--dddu-bg);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		padding-block: 0.5rem;
+		padding-inline: 0.75rem;
+		min-block-size: 44px;
+		inline-size: min(100%, 22rem);
+		box-sizing: border-box;
+	}
+
+	.dddu-dq__hint {
+		font-size: 0.8rem;
+		color: var(--dddu-soft);
+	}
+
+	.dddu-dq__group {
+		border: 0;
+		padding: 0;
+		margin-block: 0 1.25rem;
+		margin-inline: 0;
+	}
+
+	.dddu-dq__legend {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+		margin-block-end: 0.55rem;
+		padding: 0;
+	}
+
+	.dddu-dq__options {
+		display: grid;
+		gap: 0.55rem;
+	}
+
+	.dddu-dq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.65rem;
+		padding-block: 0.65rem;
+		padding-inline: 0.8rem;
+		min-block-size: 48px;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	.dddu-dq__option:hover {
+		border-color: var(--dddu-soft);
+	}
+
+	.dddu-dq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+
+	.dddu-dq__option input[type='radio'],
+	.dddu-dq__option input[type='checkbox'] {
+		margin-block-start: 0.25rem;
+		flex: none;
+		inline-size: 1.05rem;
+		block-size: 1.05rem;
+		cursor: pointer;
+	}
+
+	@supports not (accent-color: auto) {
+		.dddu-dq__option {
+			position: relative;
+			padding-inline-start: 2.25rem;
+		}
+		.dddu-dq__option input[type='radio'],
+		.dddu-dq__option input[type='checkbox'] {
+			position: absolute;
+			clip-path: inset(50%);
+			overflow: hidden;
+			width: 1px;
+			height: 1px;
+			margin: -1px;
+			padding: 0;
+			border: 0;
+			white-space: nowrap;
+		}
+		.dddu-dq__option input[type='radio'] + .dddu-dq__opt-text::before,
+		.dddu-dq__option input[type='checkbox'] + .dddu-dq__opt-text::before {
+			content: '';
+			position: absolute;
+			inset-inline-start: 0.8rem;
+			inset-block-start: 0.9rem;
+			inline-size: 1rem;
+			block-size: 1rem;
+			border: 2px solid var(--dddu-border);
+			border-radius: 50%;
+			background: var(--dddu-bg);
+			box-sizing: border-box;
+		}
+		.dddu-dq__option input[type='checkbox'] + .dddu-dq__opt-text::before {
+			border-radius: 3px;
+		}
+		.dddu-dq__option input[type='radio']:checked + .dddu-dq__opt-text::before {
+			border-color: var(--dddu-accent);
+			background: radial-gradient(circle, var(--dddu-accent) 45%, transparent 50%);
+		}
+		.dddu-dq__option input[type='checkbox']:checked + .dddu-dq__opt-text::before {
+			border-color: var(--dddu-accent);
+			background: var(--dddu-accent);
+		}
+		.dddu-dq__option input[type='radio']:focus-visible + .dddu-dq__opt-text::before,
+		.dddu-dq__option input[type='checkbox']:focus-visible + .dddu-dq__opt-text::before {
+			outline: 2px solid var(--dddu-accent);
+			outline-offset: 2px;
+		}
+	}
+
+	.dddu-dq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.9rem;
+		line-height: 1.4;
+	}
+
+	.dddu-dq__opt-text strong {
+		color: var(--dddu-text);
+		font-weight: 600;
+	}
+
+	.dddu-dq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.84rem;
+	}
+
+	.dddu-dq__output {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		margin-block-start: 1.25rem;
+		padding-block-start: 1.25rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+
+	.dddu-dq__panel,
+	.dddu-dq__rules-box {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		overflow: hidden;
+	}
+
+	.dddu-dq__panel-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding-block: 8px;
+		padding-inline: 12px;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-dq__copy-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.dddu-dq__copy-btn {
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding-block: 0.25rem;
+		padding-inline: 0.6rem;
+		min-inline-size: 24px;
+		min-block-size: 28px;
+		cursor: pointer;
+	}
+
+	.dddu-dq__copy-btn:hover,
+	.dddu-dq__copy-btn[data-copied] {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-dq__copy-tip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		color: var(--dddu-accent);
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+
+	.dddu-dq__copy-btn[data-copied] + .dddu-dq__copy-tip,
+	.dddu-dq__copy-btn[data-failed] + .dddu-dq__copy-tip {
+		opacity: 1;
+	}
+
+	.dddu-dq__diag {
+		padding: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.dddu-dq__diag-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding-block-end: 0.7rem;
+		border-bottom: 1px dashed var(--dddu-border);
+	}
+
+	.dddu-dq__diag-id {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.45rem;
+	}
+
+	.dddu-dq__diag-kicker {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--dddu-soft);
+	}
+
+	.dddu-dq__diag-name {
+		font-family: var(--dddu-font-mono);
+		font-size: 1rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-dq__pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.2rem 0.55rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-dq__diag[data-tone='supporting'] .dddu-dq__pill {
+		border-color: color-mix(in srgb, #3b82f6 60%, var(--dddu-border));
+		background: color-mix(in srgb, #3b82f6 14%, var(--dddu-bg));
+		color: var(--dddu-text);
+	}
+
+	.dddu-dq__diag[data-tone='generic'] .dddu-dq__pill {
+		border-color: var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+	}
+
+	.dddu-dq__diag-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.65rem;
+	}
+
+	.dddu-dq__diag-cell {
+		padding: 0.7rem 0.8rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.dddu-dq__diag-label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.66rem;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--dddu-soft);
+	}
+
+	.dddu-dq__diag-val {
+		font-size: 0.84rem;
+		line-height: 1.45;
+		color: var(--dddu-text);
+	}
+
+	.dddu-dq__sr-only {
+		position: absolute;
+		clip-path: inset(50%);
+		overflow: hidden;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		border: 0;
+		white-space: nowrap;
+	}
+
+	.dddu-dq__code {
+		margin: 0 !important;
+		padding: 1rem !important;
+		background: var(--dddu-bg) !important;
+		border: 0 !important;
+		overflow-x: auto;
+	}
+
+	.dddu-dq__code code {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		line-height: 1.65;
+		color: var(--dddu-text);
+		background: none;
+		padding: 0;
+		white-space: pre;
+	}
+
+	.dddu-dq__code--wrap code {
+		white-space: pre-wrap;
+	}
+
+	.dddu-dq__rules {
+		margin: 0 !important;
+		padding-block: 0.85rem;
+		padding-inline: 1.75rem 1rem;
+		font-size: 0.92rem;
+		line-height: 1.6;
+		color: var(--dddu-prose);
+	}
+
+	.dddu-dq__rules li + li {
+		margin-block-start: 0.45rem;
+	}
+
+	.dddu-dq__litmus {
+		margin: 0 !important;
+		padding: 0.85rem 1rem;
+		border-inline-start: 3px solid var(--dddu-accent);
+		background: var(--dddu-bg);
+		border-radius: 0 4px 4px 0;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-dq__litmus strong {
+		color: var(--dddu-text);
+	}
+
+	@media (max-width: 680px) {
+		.dddu-dq__diag-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dddu-dq__option,
+		.dddu-dq__copy-tip {
+			transition: none;
+		}
+	}
+</style>
