@@ -1,0 +1,462 @@
+---
+/**
+ * ContextBoundaryDiagram — visual directional Context Mapping diagram
+ * (ACL inward + OHS/Published Language outward) with Markdown/Mermaid copy.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	id?: string;
+}
+
+const { lang = 'en', id = 'cbd-md' } = Astro.props;
+const isEs = lang === 'es';
+
+const copy = isEs
+	? {
+			header: 'Context Mapping · Direccionalidad',
+			copyBtn: 'Copiar Markdown',
+			copied: 'Copiado',
+			failed: 'Error al copiar',
+			upstreamTag: 'Upstream',
+			upstreamName: 'ordering / ERP legacy',
+			inFlow: 'modelo ajeno',
+			aclBadge: 'ACL',
+			aclDesc: 'protege tu dominio hacia adentro (Downstream)',
+			coreName: 'Shipping',
+			coreDesc: 'Lenguaje Ubicuo limpio',
+			ohsBadge: 'OHS + PL',
+			ohsDesc: 'expone API / eventos versionados hacia afuera (Upstream)',
+			outFlow: 'Published Language',
+			downstreamTag: 'Downstream',
+			downstreamName: 'billing, notifications',
+			markdown: `\`\`\`mermaid
+flowchart TD
+    UP["Upstream: ordering / ERP legacy"]
+    subgraph BC["Bounded Context: Shipping"]
+        ACL["ACL — protege tu dominio hacia adentro (Downstream)"]
+        CORE["Shipping — Lenguaje Ubicuo limpio"]
+        OHS["OHS + PL — expone API / eventos versionados (Upstream)"]
+        ACL --> CORE --> OHS
+    end
+    DOWN["Downstream: billing, notifications"]
+
+    UP -->|"modelo ajeno"| ACL
+    OHS -->|"Published Language"| DOWN
+\`\`\``,
+		}
+	: {
+			header: 'Context Mapping · Directionality',
+			copyBtn: 'Copy Markdown',
+			copied: 'Copied',
+			failed: 'Copy failed',
+			upstreamTag: 'Upstream',
+			upstreamName: 'ordering / legacy ERP',
+			inFlow: 'foreign model',
+			aclBadge: 'ACL',
+			aclDesc: 'protects your domain inward (Downstream)',
+			coreName: 'Shipping',
+			coreDesc: 'clean Ubiquitous Language',
+			ohsBadge: 'OHS + PL',
+			ohsDesc: 'exposes versioned API / events outward (Upstream)',
+			outFlow: 'Published Language',
+			downstreamTag: 'Downstream',
+			downstreamName: 'billing, notifications',
+			markdown: `\`\`\`mermaid
+flowchart TD
+    UP["Upstream: ordering / legacy ERP"]
+    subgraph BC["Bounded Context: Shipping"]
+        ACL["ACL — protects your domain inward (Downstream)"]
+        CORE["Shipping — clean Ubiquitous Language"]
+        OHS["OHS + PL — exposes versioned API / events (Upstream)"]
+        ACL --> CORE --> OHS
+    end
+    DOWN["Downstream: billing, notifications"]
+
+    UP -->|"foreign model"| ACL
+    OHS -->|"Published Language"| DOWN
+\`\`\``,
+		};
+---
+
+<figure
+	class="dddu-cbd"
+	data-cbd-root
+	data-copied-msg={copy.copied}
+	data-failed-msg={copy.failed}
+>
+	<div class="dddu-cbd__head">
+		<span class="dddu-cbd__title">◈ {copy.header}</span>
+		<span class="dddu-cbd__copy-wrap">
+			<button
+				type="button"
+				class="dddu-cbd__copy-btn"
+				command="--copy"
+				commandfor={id}
+			>
+				{copy.copyBtn}
+			</button>
+			<span class="dddu-cbd__copy-tip" role="status"></span>
+		</span>
+	</div>
+
+	<div class="dddu-cbd__canvas">
+		<div class="dddu-cbd__node dddu-cbd__node--ext">
+			<span class="dddu-cbd__pill">{copy.upstreamTag}</span>
+			<strong>{copy.upstreamName}</strong>
+		</div>
+
+		<div class="dddu-cbd__connector" aria-hidden="true">
+			<span class="dddu-cbd__line"></span>
+			<span class="dddu-cbd__flow-label">{copy.inFlow}</span>
+			<span class="dddu-cbd__arrow">▼</span>
+		</div>
+
+		<div class="dddu-cbd__context">
+			<div class="dddu-cbd__band dddu-cbd__band--acl">
+				<span class="dddu-cbd__badge dddu-cbd__badge--acl">{copy.aclBadge}</span>
+				<span class="dddu-cbd__band-text">{copy.aclDesc}</span>
+			</div>
+			<div class="dddu-cbd__band dddu-cbd__band--core">
+				<strong class="dddu-cbd__core-name">{copy.coreName}</strong>
+				<span class="dddu-cbd__band-text">{copy.coreDesc}</span>
+			</div>
+			<div class="dddu-cbd__band dddu-cbd__band--ohs">
+				<span class="dddu-cbd__badge dddu-cbd__badge--ohs">{copy.ohsBadge}</span>
+				<span class="dddu-cbd__band-text">{copy.ohsDesc}</span>
+			</div>
+		</div>
+
+		<div class="dddu-cbd__connector" aria-hidden="true">
+			<span class="dddu-cbd__line"></span>
+			<span class="dddu-cbd__flow-label">{copy.outFlow}</span>
+			<span class="dddu-cbd__arrow">▼</span>
+		</div>
+
+		<div class="dddu-cbd__node dddu-cbd__node--ext">
+			<span class="dddu-cbd__pill">{copy.downstreamTag}</span>
+			<strong>{copy.downstreamName}</strong>
+		</div>
+	</div>
+
+	<textarea
+		id={id}
+		class="dddu-cbd__sr-only"
+		readonly
+		tabindex="-1"
+		aria-hidden="true"
+	>{copy.markdown}</textarea>
+</figure>
+
+<script>
+	const cbdTimers = new WeakMap<HTMLElement, number>();
+	let lastCbdMsg = '';
+
+	function reportCbdCopy(button: HTMLElement, ok: boolean) {
+		const root = button.closest<HTMLElement>('[data-cbd-root]');
+		const tip = button.nextElementSibling as HTMLElement | null;
+		const existing = cbdTimers.get(button);
+		if (existing) window.clearTimeout(existing);
+
+		button.removeAttribute('data-copied');
+		button.removeAttribute('data-failed');
+
+		let message = ok
+			? root?.dataset.copiedMsg || 'Copied'
+			: root?.dataset.failedMsg || 'Copy failed';
+		if (message === lastCbdMsg) message += '\u00A0';
+		lastCbdMsg = message;
+
+		if (tip) tip.textContent = '';
+		void button.offsetWidth;
+		button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+		if (tip) {
+			requestAnimationFrame(() => {
+				tip.textContent = message;
+			});
+		}
+
+		cbdTimers.set(
+			button,
+			window.setTimeout(() => {
+				button.removeAttribute('data-copied');
+				button.removeAttribute('data-failed');
+				if (tip) tip.textContent = '';
+			}, 2000)
+		);
+	}
+
+	async function runCbdCopy(button: HTMLElement, target: HTMLElement) {
+		const text =
+			target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+				? target.value.trim()
+				: target.innerText.trim();
+		if (!text) return;
+		try {
+			await navigator.clipboard.writeText(text);
+			reportCbdCopy(button, true);
+		} catch {
+			reportCbdCopy(button, false);
+		}
+	}
+
+	if (!(window as unknown as { __ddduCbdCopyBound?: boolean }).__ddduCbdCopyBound) {
+		(window as unknown as { __ddduCbdCopyBound?: boolean }).__ddduCbdCopyBound = true;
+		if ('CommandEvent' in window) {
+			document.addEventListener(
+				'command',
+				(event: Event) => {
+					const cmdEvent = event as Event & {
+						command?: string;
+						source?: HTMLElement;
+					};
+					if (
+						cmdEvent.command === '--copy' &&
+						cmdEvent.source?.classList.contains('dddu-cbd__copy-btn') &&
+						event.target instanceof HTMLElement
+					) {
+						runCbdCopy(cmdEvent.source, event.target);
+					}
+				},
+				true
+			);
+		} else {
+			document.addEventListener('click', (event) => {
+				if (event.defaultPrevented) return;
+				const button = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+					'button.dddu-cbd__copy-btn[command="--copy"]'
+				);
+				if (!button) return;
+				const targetId = button.getAttribute('commandfor');
+				const target = targetId ? document.getElementById(targetId) : null;
+				if (target) runCbdCopy(button, target);
+			});
+		}
+	}
+</script>
+
+<style is:global>
+	.dddu-cbd {
+		margin-block: 1.5rem !important;
+		margin-inline: 0 !important;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: hidden;
+	}
+
+	.dddu-cbd__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding-block: 8px;
+		padding-inline: 12px;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-cbd__title {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cbd__copy-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.dddu-cbd__copy-btn {
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding-block: 0.25rem;
+		padding-inline: 0.6rem;
+		min-inline-size: 24px;
+		min-block-size: 28px;
+		cursor: pointer;
+	}
+
+	.dddu-cbd__copy-btn:hover,
+	.dddu-cbd__copy-btn[data-copied] {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cbd__copy-btn:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	.dddu-cbd__copy-tip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		color: var(--dddu-accent);
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+
+	.dddu-cbd__copy-btn[data-copied] + .dddu-cbd__copy-tip,
+	.dddu-cbd__copy-btn[data-failed] + .dddu-cbd__copy-tip {
+		opacity: 1;
+	}
+
+	.dddu-cbd__canvas {
+		padding: 1.25rem 1rem;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		background: var(--dddu-bg);
+	}
+
+	.dddu-cbd__node {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+		padding: 0.5rem 0.9rem;
+		border: 1px dashed var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		font-size: 0.86rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-cbd__pill {
+		padding: 0.12rem 0.45rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-bg);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-cbd__connector {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.1rem;
+		padding-block: 0.25rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-cbd__line {
+		inline-size: 2px;
+		block-size: 12px;
+		background: var(--dddu-border);
+	}
+
+	.dddu-cbd__flow-label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-soft);
+	}
+
+	.dddu-cbd__arrow {
+		font-size: 0.7rem;
+		line-height: 1;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cbd__context {
+		inline-size: min(100%, 34rem);
+		border: 2px solid var(--dddu-accent);
+		border-radius: 6px;
+		overflow: hidden;
+		background: var(--dddu-surface);
+	}
+
+	.dddu-cbd__band {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.65rem;
+		padding: 0.7rem 0.95rem;
+		border-bottom: 1px solid var(--dddu-border);
+	}
+
+	.dddu-cbd__band:last-child {
+		border-bottom: 0;
+	}
+
+	.dddu-cbd__band--acl {
+		background: color-mix(in srgb, #3b82f6 9%, var(--dddu-surface));
+	}
+
+	.dddu-cbd__band--core {
+		background: var(--dddu-bg);
+		padding-block: 0.9rem;
+	}
+
+	.dddu-cbd__band--ohs {
+		background: color-mix(in srgb, #22c55e 9%, var(--dddu-surface));
+	}
+
+	.dddu-cbd__badge {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-inline-size: 5.2rem;
+		padding: 0.2rem 0.5rem;
+		border-radius: 3px;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+
+	.dddu-cbd__badge--acl {
+		border: 1px solid color-mix(in srgb, #3b82f6 55%, var(--dddu-border));
+		background: color-mix(in srgb, #3b82f6 16%, var(--dddu-bg));
+		color: var(--dddu-text);
+	}
+
+	.dddu-cbd__badge--ohs {
+		border: 1px solid color-mix(in srgb, #22c55e 55%, var(--dddu-border));
+		background: color-mix(in srgb, #22c55e 16%, var(--dddu-bg));
+		color: var(--dddu-text);
+	}
+
+	.dddu-cbd__core-name {
+		min-inline-size: 5.2rem;
+		text-align: center;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.95rem;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cbd__band-text {
+		font-size: 0.84rem;
+		color: var(--dddu-prose);
+		flex: 1 1 14rem;
+	}
+
+	.dddu-cbd__sr-only {
+		position: absolute;
+		clip-path: inset(50%);
+		overflow: hidden;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		border: 0;
+		white-space: nowrap;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dddu-cbd__copy-tip {
+			transition: none;
+		}
+	}
+</style>

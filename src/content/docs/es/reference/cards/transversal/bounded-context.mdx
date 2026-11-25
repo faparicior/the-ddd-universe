@@ -11,6 +11,7 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import BoundedContextQuestionnaire from '../../../../../../components/BoundedContextQuestionnaire.astro';
+import ContextBoundaryDiagram from '../../../../../../components/ContextBoundaryDiagram.astro';
 
 <CardHero src="/img/cards/transversal/territory/transversal-territory-bounded-context-header.png" alt="El mapa del tablero con la posición de Bounded context" title="Bounded context" description="La carta 'Bounded context' engloba todos los conceptos del resto de la baraja." tag="transversal-cards" />
 
@@ -117,21 +118,7 @@ hecho, la combinación más habitual y sana en un Bounded context **Core** es
 Service + Published Language hacia afuera** (al exponer contrato a
 consumidores downstream):
 
-```text
-[Upstream: ordering / ERP legacy]
-        │  modelo ajeno
-        ▼
-   ┌──────────┐
-   │   ACL    │  ← protege tu dominio hacia adentro (Downstream)
-   ├──────────┤
-   │ Shipping │  Lenguaje Ubicuo limpio
-   ├──────────┤
-   │  OHS+PL  │  ← expone API / eventos versionados hacia afuera (Upstream)
-   └──────────┘
-        │  Published Language
-        ▼
-[Downstream: billing, notifications]
-```
+<ContextBoundaryDiagram lang="es" />
 
 Para diseñar y documentar estas fronteras y flujos de mensajes, la comunidad
 **DDD Crew** (impulsada por Nick Tune, Michael Plöd, Kenny Baas-Schwegler y más

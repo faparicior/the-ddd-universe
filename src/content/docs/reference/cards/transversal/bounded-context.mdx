@@ -12,6 +12,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import BoundedContextQuestionnaire from '../../../../../components/BoundedContextQuestionnaire.astro';
+import ContextBoundaryDiagram from '../../../../../components/ContextBoundaryDiagram.astro';
 
 <CardHero src="/img/cards/transversal/territory/transversal-territory-bounded-context-header.png" alt="The board map highlighting where Bounded context lives" title="Bounded context" description="The 'Bounded context' card encompasses every concept of the rest of the deck." level="middle" tag="transversal-cards" />
 
@@ -114,21 +115,7 @@ common healthy setup for a **Core** Bounded context combines **ACL inward**
 (when consuming upstream systems) with **Open Host Service + Published Language
 outward** (when serving downstream consumers):
 
-```text
-[Upstream: ordering / legacy ERP]
-        │  foreign model
-        ▼
-   ┌──────────┐
-   │   ACL    │  ← protects your domain inward (Downstream)
-   ├──────────┤
-   │ Shipping │  clean Ubiquitous Language
-   ├──────────┤
-   │  OHS+PL  │  ← exposes versioned API / events outward (Upstream)
-   └──────────┘
-        │  Published Language
-        ▼
-[Downstream: billing, notifications]
-```
+<ContextBoundaryDiagram lang="en" />
 
 To design and document context boundaries and message flows, the **DDD Crew**
 community (co-created by Nick Tune, Michael Plöd, Kenny Baas-Schwegler, and
