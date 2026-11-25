@@ -107,6 +107,7 @@ const copy = isEs
 			glossaryText:
 				'pregunta a alguien del dominio «¿dónde están las reglas de precio?». Si llega por nombre de carpeta, ganó el modelo; si acaba en una carpeta de framework, ganó el eje físico.',
 			resetLabel: 'Restablecer por defecto',
+			jumpLabel: 'Ver resultado ↓',
 		}
 	: {
 			badge: 'Interactive questionnaire',
@@ -201,6 +202,7 @@ const copy = isEs
 			glossaryText:
 				'ask a domain expert "where are the pricing rules?". If they find them by folder name, the model survived; if the answer starts with a framework folder, the physical axis won.',
 			resetLabel: 'Reset defaults',
+			jumpLabel: 'Jump to result ↓',
 		};
 
 // Default static output (aggregate + feature + events + archtests, bc = "ordering")
@@ -289,9 +291,14 @@ Justify what each Module owns and which CI rules you would add.`;
 const headingId = `${idPrefix}-heading`;
 const bcInputId = `${idPrefix}-bc`;
 const bcHelpId = `${idPrefix}-bc-help`;
+const outputId = `${idPrefix}-output`;
 const treeId = `${idPrefix}-tree`;
 const rulesId = `${idPrefix}-rules`;
 const promptId = `${idPrefix}-prompt`;
+const defaultLiveBadge = 'Package by Feature';
+const defaultLiveSummary = isEs
+	? 'Aggregate root · Domain events · Tests CI'
+	: 'Aggregate root · Domain events · CI tests';
 ---
 
 <section
@@ -307,6 +314,15 @@ const promptId = `${idPrefix}-prompt`;
 		<button type="button" class="dddu-mq__reset" data-mq-reset>
 			{copy.resetLabel}
 		</button>
+	</div>
+
+	<div class="dddu-mq__sticky" data-mq-sticky>
+		<div class="dddu-mq__sticky-main">
+			<strong class="dddu-mq__sticky-name" data-mq-live-name>ordering/</strong>
+			<span class="dddu-mq__pill" data-mq-live-badge>{defaultLiveBadge}</span>
+			<span class="dddu-mq__sticky-summary" data-mq-live-summary>{defaultLiveSummary}</span>
+		</div>
+		<a class="dddu-mq__sticky-jump" href={`#${outputId}`}>{copy.jumpLabel}</a>
 	</div>
 
 	<div class="dddu-mq__body">
@@ -438,7 +454,7 @@ const promptId = `${idPrefix}-prompt`;
 			</fieldset>
 		</form>
 
-		<div class="dddu-mq__output" aria-live="polite">
+		<div class="dddu-mq__output" id={outputId} aria-live="polite">
 			<div class="dddu-mq__panel">
 				<div class="dddu-mq__panel-head">
 					<span>{copy.treeTitle}</span>
@@ -933,6 +949,10 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			root.dataset.mqReady = '1';
 
 			const form = root.querySelector<HTMLFormElement>('[data-mq-form]');
+			const stickyEl = root.querySelector<HTMLElement>('[data-mq-sticky]');
+			const liveNameEl = root.querySelector<HTMLElement>('[data-mq-live-name]');
+			const liveBadgeEl = root.querySelector<HTMLElement>('[data-mq-live-badge]');
+			const liveSummaryEl = root.querySelector<HTMLElement>('[data-mq-live-summary]');
 			const treeEl = root.querySelector<HTMLElement>('[data-mq-tree]');
 			const rulesEl = root.querySelector<HTMLElement>('[data-mq-rules]');
 			const promptEl = root.querySelector<HTMLElement>('[data-mq-prompt]');
@@ -940,6 +960,12 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			const lang = root.dataset.lang || 'en';
 
 			if (!form || !treeEl || !rulesEl || !promptEl) return;
+
+			const flashEl = (el: HTMLElement) => {
+				el.removeAttribute('data-changed');
+				void el.offsetWidth;
+				el.setAttribute('data-changed', '1');
+			};
 
 			const render = () => {
 				const data = new FormData(form);
@@ -953,7 +979,40 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const domainTypes = data.get('domainTypes') === '1';
 
 				const out = buildOutput(lang, bc, model, packaging, traffic, enforcement, cqrs, useCaseFolders, domainTypes);
-				treeEl.textContent = out.tree;
+
+				const es = lang === 'es';
+				const liveBadge =
+					packaging === 'feature'
+						? 'Package by Feature'
+						: packaging === 'component'
+							? 'Package by Component'
+							: es
+								? 'Módulos hexagonales'
+								: 'Hexagonal modules';
+				const extras = [
+					cqrs ? 'CQRS' : '',
+					useCaseFolders ? 'Screaming' : '',
+					domainTypes ? (es ? 'Tipos domain/' : 'domain/ types') : '',
+				].filter(Boolean);
+				const liveSummary = [
+					model === 'aggregate' ? 'Aggregate root' : es ? 'Capacidad' : 'Capability',
+					traffic === 'events' ? 'Domain events' : es ? 'Interfaz publicada' : 'Published interface',
+					enforcement === 'build' ? (es ? 'Módulos build' : 'Build modules') : es ? 'Tests CI' : 'CI tests',
+					...extras,
+				].join(' · ');
+
+				if (liveNameEl) liveNameEl.textContent = `${bc}/`;
+				const badgeChanged = liveBadgeEl && liveBadgeEl.textContent !== liveBadge;
+				const summaryChanged = liveSummaryEl && liveSummaryEl.textContent !== liveSummary;
+				if (liveBadgeEl) liveBadgeEl.textContent = liveBadge;
+				if (liveSummaryEl) liveSummaryEl.textContent = liveSummary;
+				if (stickyEl && (badgeChanged || summaryChanged)) flashEl(stickyEl);
+
+				if (treeEl.textContent !== out.tree) {
+					treeEl.textContent = out.tree;
+					const panel = treeEl.closest<HTMLElement>('.dddu-mq__panel');
+					if (panel) flashEl(panel);
+				}
 				promptEl.textContent = out.prompt;
 
 				rulesEl.replaceChildren(
@@ -1071,8 +1130,81 @@ Justify what each Module owns and which CI or build rules you would add.`;
 		border-radius: 4px;
 		background: var(--dddu-surface);
 		margin-block: 1.75rem;
-		overflow: hidden;
+		overflow: clip;
 		accent-color: var(--dddu-accent);
+	}
+
+	.dddu-mq__sticky {
+		position: sticky;
+		top: var(--sl-nav-height, 3.5rem);
+		z-index: 5;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding-block: 0.5rem;
+		padding-inline: 1rem;
+		margin: 0 !important;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-size: 0.8rem;
+	}
+
+	.dddu-mq__sticky-main {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		min-inline-size: 0;
+		flex: 1;
+	}
+
+	.dddu-mq__sticky-name {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-mq__pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.16rem 0.5rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-mq__sticky-summary {
+		color: var(--dddu-muted);
+		font-size: 0.78rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		max-inline-size: 26rem;
+	}
+
+	.dddu-mq__sticky-jump {
+		flex: none;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		text-decoration: none;
+		color: var(--dddu-accent);
+		padding: 0.25rem 0.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+	}
+
+	.dddu-mq__sticky-jump:hover {
+		border-color: var(--dddu-accent);
 	}
 
 	.dddu-mq__head {
@@ -1172,31 +1304,34 @@ Justify what each Module owns and which CI or build rules you would add.`;
 	.dddu-mq__group {
 		border: 0;
 		padding: 0;
-		margin-block: 0 1.25rem;
+		margin-block: 0 0.95rem;
 		margin-inline: 0;
 	}
 
 	.dddu-mq__legend {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.82rem;
+		font-size: 0.8rem;
 		font-weight: 600;
 		color: var(--dddu-text);
-		margin-block-end: 0.55rem;
+		margin-block-end: 0.45rem;
 		padding: 0;
 	}
 
 	.dddu-mq__options {
 		display: grid;
-		gap: 0.55rem;
+		grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+		align-items: stretch;
+		gap: 0.45rem;
 	}
 
 	.dddu-mq__option {
+		margin: 0 !important;
 		display: flex;
 		align-items: flex-start;
-		gap: 0.65rem;
-		padding-block: 0.65rem;
-		padding-inline: 0.8rem;
-		min-block-size: 48px;
+		gap: 0.55rem;
+		padding-block: 0.5rem;
+		padding-inline: 0.65rem;
+		min-block-size: 44px;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		background: var(--dddu-bg);
@@ -1413,10 +1548,27 @@ Justify what each Module owns and which CI or build rules you would add.`;
 		color: var(--dddu-text);
 	}
 
+	@keyframes dddu-mq-flash {
+		0% {
+			box-shadow: 0 0 0 2px var(--dddu-accent);
+			background-color: var(--dddu-accent-low);
+		}
+		100% {
+			box-shadow: 0 0 0 0 transparent;
+		}
+	}
+
+	.dddu-mq [data-changed='1'] {
+		animation: dddu-mq-flash 0.55s ease-out;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.dddu-mq__option,
 		.dddu-mq__copy-tip {
 			transition: none;
+		}
+		.dddu-mq [data-changed='1'] {
+			animation: none;
 		}
 	}
 </style>
