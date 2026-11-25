@@ -1,0 +1,1393 @@
+---
+/**
+ * BoundedContextQuestionnaire — interactive decision tool for the transversal/bounded-context card.
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens.
+ * Renders the default configuration statically in HTML so search indexing
+ * (Pagefind) and no-JS reading work out of the box.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'bcq' } = Astro.props;
+const isEs = lang === 'es';
+
+const copy = isEs
+	? {
+			badge: 'Cuestionario interactivo',
+			heading: 'Diseña las fronteras de tu Bounded context',
+			intro:
+				'Responde a estas decisiones estratégicas para previsualizar un mini Bounded Context Canvas, las reglas que debes vigilar y un prompt listo para usar con IA.',
+			bcLabel: 'Nombre de tu Bounded context',
+			bcHint: 'Minúsculas y guiones (por ejemplo: shipping, ordering, billing).',
+			q1Legend: '1. ¿Cuál es su clasificación estratégica? (Espacio del problema)',
+			q1Opts: [
+				{
+					value: 'core',
+					title: 'Core domain',
+					desc: 'Ventaja competitiva clave. Invierte en un Lenguaje Ubicuo rico y modelo propio.',
+				},
+				{
+					value: 'supporting',
+					title: 'Supporting subdomain',
+					desc: 'Necesario para el negocio pero no diferencial. Mantén el modelo pragmático y sencillo.',
+				},
+				{
+					value: 'generic',
+					title: 'Generic subdomain',
+					desc: 'Problema resuelto (pagos, auth, notificaciones). Prioriza SaaS o librerías tras una frontera fina.',
+				},
+			],
+			q2Legend: '2. ¿Qué señal principal justifica esta frontera?',
+			q2Opts: [
+				{
+					value: 'language',
+					title: 'Divergencia del Lenguaje Ubicuo',
+					desc: 'Un mismo término (ej. Product o Customer) tiene significados distintos en otros contextos.',
+				},
+				{
+					value: 'team',
+					title: 'Propiedad de equipo (Ley de Conway)',
+					desc: 'Un equipo autónomo posee este contexto de extremo a extremo sin compartir código interno.',
+				},
+				{
+					value: 'lifecycle',
+					title: 'Ritmo de cambio o requisitos no funcionales',
+					desc: 'Necesita desplegar, escalar o protegerse de forma independiente al resto del sistema.',
+				},
+			],
+			q3Legend: '3. ¿Cómo se integra con otros Bounded contexts?',
+			q3Opts: [
+				{
+					value: 'events',
+					title: 'Integration events (asíncrono)',
+					desc: 'Publica eventos de contrato público; otros contextos reaccionan sin acoplamiento temporal.',
+				},
+				{
+					value: 'api',
+					title: 'API publicada (síncrono)',
+					desc: 'Expone una API explícita (REST/gRPC) para consultas o comandos con respuesta inmediata.',
+				},
+				{
+					value: 'hybrid',
+					title: 'Híbrido (API + Events)',
+					desc: 'API síncrona para comandos/consultas y eventos públicos para notificar cambios de estado.',
+				},
+			],
+			q4Legend: '4. Protección de entrada — cuando eres Downstream (hacia adentro)',
+			q4Opts: [
+				{
+					value: 'acl',
+					title: 'Anti-Corruption Layer (ACL)',
+					desc: 'Traduce los modelos upstream en la frontera para que nunca contaminen tu dominio.',
+				},
+				{
+					value: 'customer-supplier',
+					title: 'Customer-Supplier (como Customer)',
+					desc: 'Negocias el contrato con el equipo upstream para que atienda tus necesidades.',
+				},
+				{
+					value: 'conformist',
+					title: 'Conformist',
+					desc: 'Adoptas el modelo upstream tal cual porque traducirlo cuesta más que el valor que aporta.',
+				},
+			],
+			q5Legend: '5. Contrato de salida — cuando eres Upstream (hacia afuera)',
+			q5Opts: [
+				{
+					value: 'ohs',
+					title: 'Open Host Service + Published Language',
+					desc: 'Expones un contrato público, limpio y versionado (API y/o eventos) para múltiples consumidores.',
+				},
+				{
+					value: 'supplier',
+					title: 'Customer-Supplier (como Supplier)',
+					desc: 'Evolucionas el contrato en coordinación directa con un equipo consumidor clave.',
+				},
+				{
+					value: 'none',
+					title: 'Solo consumidor (sin consumidores externos aún)',
+					desc: 'Consume de contextos upstream pero todavía no expone contratos hacia otros contextos.',
+				},
+			],
+			q6Legend: '6. Prácticas de diseño y aislamiento recomendadas',
+			q6Checks: [
+				{
+					name: 'canvas',
+					title: 'Documentar con Bounded Context Canvas',
+					desc: 'Registra misión, Lenguaje Ubicuo, contratos de entrada/salida y decisiones de negocio.',
+				},
+				{
+					name: 'messageFlow',
+					title: 'Trazar con Domain Message Flow Modelling',
+					desc: 'Dibuja comandos, consultas y eventos entre contextos para los escenarios clave.',
+				},
+				{
+					name: 'dedicatedDb',
+					title: 'Almacenamiento dedicado (sin BD compartida)',
+					desc: 'Ningún otro Bounded context lee ni escribe directamente en tus tablas internas.',
+				},
+			],
+			canvasTitle: 'Mini Bounded Context Canvas y mapa de integración',
+			rulesTitle: 'Reglas clave para esta configuración',
+			promptTitle: 'Prompt personalizado para IA',
+			copyCanvasLabel: 'Copiar canvas',
+			copyPromptLabel: 'Copiar prompt',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+			litmusLabel: 'Test de polisemia del lenguaje:',
+			litmusText:
+				'toma un sustantivo central (como «Product» o «Customer») y pide a dos equipos que lo definan. Si listan atributos o ciclos de vida incompatibles, acabas de encontrar una frontera de Bounded context.',
+			resetLabel: 'Restablecer por defecto',
+		}
+	: {
+			badge: 'Interactive questionnaire',
+			heading: 'Shape your Bounded context boundaries',
+			intro:
+				'Answer these strategic decisions to preview a mini Bounded Context Canvas, the guardrails to enforce, and a tailored prompt ready for AI.',
+			bcLabel: 'Bounded context name',
+			bcHint: 'Lowercase kebab-case (for example: shipping, ordering, billing).',
+			q1Legend: '1. What is its strategic classification? (Problem space)',
+			q1Opts: [
+				{
+					value: 'core',
+					title: 'Core domain',
+					desc: 'Key competitive differentiator. Invest in a rich Ubiquitous Language and bespoke model.',
+				},
+				{
+					value: 'supporting',
+					title: 'Supporting subdomain',
+					desc: 'Necessary for the business, not a differentiator. Keep the model lean and pragmatic.',
+				},
+				{
+					value: 'generic',
+					title: 'Generic subdomain',
+					desc: 'Solved problem (payments, auth, notifications). Prefer SaaS or libraries behind a thin boundary.',
+				},
+			],
+			q2Legend: '2. What is the primary signal driving this boundary?',
+			q2Opts: [
+				{
+					value: 'language',
+					title: 'Ubiquitous Language split',
+					desc: 'The same term (e.g. Product or Customer) means different things in neighboring contexts.',
+				},
+				{
+					value: 'team',
+					title: 'Team ownership (Conway’s Law)',
+					desc: 'One autonomous team owns this context end-to-end without shared internal code.',
+				},
+				{
+					value: 'lifecycle',
+					title: 'Rate of change or NFRs',
+					desc: 'Needs independent deployment cadence, scaling, or security isolation from the rest.',
+				},
+			],
+			q3Legend: '3. How does it integrate with other Bounded contexts?',
+			q3Opts: [
+				{
+					value: 'events',
+					title: 'Integration events (async)',
+					desc: 'Publishes public contract events; other contexts react without temporal coupling.',
+				},
+				{
+					value: 'api',
+					title: 'Published API (sync)',
+					desc: 'Exposes an explicit API (REST/gRPC) for queries or immediate commands.',
+				},
+				{
+					value: 'hybrid',
+					title: 'Hybrid (API + Events)',
+					desc: 'Sync API for commands/queries plus async Integration events for state notifications.',
+				},
+			],
+			q4Legend: '4. Inbound protection — when Downstream (inward)',
+			q4Opts: [
+				{
+					value: 'acl',
+					title: 'Anti-Corruption Layer (ACL)',
+					desc: 'Translates foreign upstream models at the boundary so they never leak into your domain.',
+				},
+				{
+					value: 'customer-supplier',
+					title: 'Customer-Supplier (as Customer)',
+					desc: 'Negotiate the contract with the upstream team so it evolves with your needs.',
+				},
+				{
+					value: 'conformist',
+					title: 'Conformist',
+					desc: 'Adopt the upstream model directly when translation cost outweighs strategic value.',
+				},
+			],
+			q5Legend: '5. Outbound contract — when Upstream (outward)',
+			q5Opts: [
+				{
+					value: 'ohs',
+					title: 'Open Host Service + Published Language',
+					desc: 'Expose a clean, versioned public contract (API and/or events) for multiple consumers.',
+				},
+				{
+					value: 'supplier',
+					title: 'Customer-Supplier (as Supplier)',
+					desc: 'Evolve the contract in direct coordination with a key downstream consumer team.',
+				},
+				{
+					value: 'none',
+					title: 'Consumer-only (no external consumers yet)',
+					desc: 'Consumes from upstream contexts without exposing public contracts to others yet.',
+				},
+			],
+			q6Legend: '6. Recommended design and isolation practices',
+			q6Checks: [
+				{
+					name: 'canvas',
+					title: 'Document with Bounded Context Canvas',
+					desc: 'Capture mission, Ubiquitous Language, inbound/outbound contracts, and business decisions.',
+				},
+				{
+					name: 'messageFlow',
+					title: 'Trace with Domain Message Flow Modelling',
+					desc: 'Map commands, queries, and events across context boundaries for key scenarios.',
+				},
+				{
+					name: 'dedicatedDb',
+					title: 'Dedicated data store (no shared DB)',
+					desc: 'No other Bounded context reads or writes directly to your internal tables.',
+				},
+			],
+			canvasTitle: 'Mini Bounded Context Canvas & integration map',
+			rulesTitle: 'Key guardrails for this setup',
+			promptTitle: 'Tailored AI prompt',
+			copyCanvasLabel: 'Copy canvas',
+			copyPromptLabel: 'Copy prompt',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+			litmusLabel: 'Language polysemy test:',
+			litmusText:
+				'pick a core noun (like "Product" or "Customer") and ask two teams to define it. If they give incompatible attributes or lifecycle rules, you have found a Bounded context boundary.',
+			resetLabel: 'Reset defaults',
+		};
+
+// Default static output (core + language + events + inbound: acl + outbound: ohs + dedicatedDb, bc = "shipping")
+const defaultCanvas = isEs
+	? `BOUNDED CONTEXT: shipping
+├── Clasificación:   Core domain (modelo rico a medida)
+├── Motor frontera:  Divergencia del Lenguaje Ubicuo
+├── Lenguaje local:  Parcel, Carrier, TrackingNumber, DeliveryWindow
+├── Integración:     Integration events (asíncrono)
+├── Entrada (D):     Anti-Corruption Layer (ACL) hacia adentro
+├── Salida (U):      Open Host Service + Published Language hacia afuera
+├── Almacenamiento:  Base de datos dedicada (propiedad exclusiva de shipping)
+│
+├── Entrada (Inbound — Downstream)
+│   └── [Upstream: ordering] --(OrderConfirmed)--> [ACL] --> ScheduleShipmentCommand
+└── Salida (Outbound — Upstream)
+    └── [OHS + Published Language] --> ShipmentDispatched (v1) --> [Downstream: notifications, billing]`
+	: `BOUNDED CONTEXT: shipping
+├── Classification:  Core domain (rich bespoke model)
+├── Boundary driver: Ubiquitous Language split
+├── Local language:  Parcel, Carrier, TrackingNumber, DeliveryWindow
+├── Integration:     Integration events (async)
+├── Inbound (D):     Anti-Corruption Layer (ACL) inward
+├── Outbound (U):    Open Host Service + Published Language outward
+├── Persistence:     Dedicated data store (owned exclusively by shipping)
+│
+├── Inbound (Downstream)
+│   └── [Upstream: ordering] --(OrderConfirmed)--> [ACL] --> ScheduleShipmentCommand
+└── Outbound (Upstream)
+    └── [OHS + Published Language] --> ShipmentDispatched (v1) --> [Downstream: notifications, billing]`;
+
+const defaultRules = isEs
+	? [
+			'Core domain: invierte en un modelo rico y un Lenguaje Ubicuo propio dentro de shipping; evita atajos CRUD donde reside tu ventaja competitiva.',
+			'Usa el lenguaje como brújula: un término externo (como Order o Product) se traduce al entrar a su significado local (ej. Parcel).',
+			'Distingue Domain events internos de Integration events públicos: publica contratos finos y versionados para no filtrar tus Aggregates.',
+			'Hacia adentro (ACL): traduce cada evento o DTO upstream en un Command/Use Case local; ningún mensaje externo muta directamente un Aggregate.',
+			'Hacia afuera (OHS + Published Language): mantén compatibilidad hacia atrás con contratos versionados y tests de contrato para tus consumidores.',
+			'Propiedad exclusiva de datos: ningún otro Bounded context accede a las tablas de shipping; toda lectura externa pasa por eventos o API.',
+		]
+	: [
+			'Core domain: invest in a rich domain model and Ubiquitous Language inside shipping; avoid CRUD shortcuts where your differentiator lives.',
+			'Let language drive the boundary: external terms (like Order or Product) are translated at the edge into their local meaning (e.g. Parcel).',
+			'Separate internal Domain events from public Integration events: publish slim, versioned contracts so internal Aggregates never leak.',
+			'Inward (ACL): translate every upstream event or DTO into a local Command/Use Case; no external message mutates an Aggregate directly.',
+			'Outward (OHS + Published Language): maintain backward compatibility with versioned schemas and contract tests for your consumers.',
+			'Exclusive data ownership: no other Bounded context queries shipping’s tables directly; external reads go through events or an explicit API.',
+		];
+
+const defaultPrompt = isEs
+	? `Dado este dominio o funcionalidad: [DESCRIBE TU DOMINIO / FEATURE] alrededor del Bounded context "shipping".
+Analiza y diseña sus fronteras aplicando la carta transversal/bounded-context con estas decisiones:
+- Clasificación estratégica: Core domain (modelo rico y Lenguaje Ubicuo propio)
+- Motor principal de la frontera: divergencia del Lenguaje Ubicuo (polisemia de términos)
+- Integración con otros contextos: Integration events (asíncrono, distinguiendo eventos internos de contratos públicos)
+- Protección de entrada (Downstream): Anti-Corruption Layer (ACL) traduciendo modelos upstream a Commands locales
+- Contrato de salida (Upstream): Open Host Service + Published Language versionado para múltiples consumidores
+- Aislamiento de datos: base de datos dedicada sin tablas compartidas
+Entrega: (1) glosario local y términos en conflicto con contextos vecinos, (2) contratos de entrada/salida (productor vs. consumidor), y (3) cuestiona cada frontera señalando dónde podría filtrarse un modelo dentro de otro.`
+	: `Given this domain or feature: [DESCRIBE YOUR DOMAIN / FEATURE] around the "shipping" Bounded context.
+Analyze and design its boundaries applying the transversal/bounded-context card with these decisions:
+- Strategic classification: Core domain (rich model and bespoke Ubiquitous Language)
+- Primary boundary driver: Ubiquitous Language split (polysemous terms)
+- Cross-context integration: Integration events (async, separating internal Domain events from public contracts)
+- Inbound protection (Downstream): Anti-Corruption Layer (ACL) translating upstream models into local Commands
+- Outbound contract (Upstream): Open Host Service + versioned Published Language for multiple consumers
+- Data isolation: dedicated data store with no shared tables
+Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2) inbound/outbound contracts (producer vs. consumer), and (3) challenge every boundary by pointing out where one model could leak into another.`;
+
+const headingId = `${idPrefix}-heading`;
+const bcInputId = `${idPrefix}-bc`;
+const bcHelpId = `${idPrefix}-bc-help`;
+const canvasId = `${idPrefix}-canvas`;
+const rulesId = `${idPrefix}-rules`;
+const promptId = `${idPrefix}-prompt`;
+---
+
+<section
+	class="dddu-bcq"
+	data-bcq-root
+	data-lang={lang}
+	data-copied-msg={copy.copiedMsg}
+	data-failed-msg={copy.failedMsg}
+	aria-labelledby={headingId}
+>
+	<div class="dddu-bcq__head">
+		<span class="dddu-bcq__badge">❖ {copy.badge}</span>
+		<button type="button" class="dddu-bcq__reset" data-bcq-reset>
+			{copy.resetLabel}
+		</button>
+	</div>
+
+	<div class="dddu-bcq__body">
+		<h3 id={headingId} class="dddu-bcq__title">{copy.heading}</h3>
+		<p class="dddu-bcq__intro">{copy.intro}</p>
+
+		<form class="dddu-bcq__form" aria-labelledby={headingId} data-bcq-form>
+			<div class="dddu-bcq__bc">
+				<label for={bcInputId} class="dddu-bcq__label">{copy.bcLabel}</label>
+				<input
+					type="text"
+					id={bcInputId}
+					name="bc"
+					value="shipping"
+					maxlength="32"
+					autocomplete="off"
+					autocorrect="off"
+					autocapitalize="none"
+					spellcheck="false"
+					enterkeyhint="done"
+					aria-describedby={bcHelpId}
+					class="dddu-bcq__input"
+				/>
+				<span id={bcHelpId} class="dddu-bcq__hint">{copy.bcHint}</span>
+			</div>
+
+			<fieldset class="dddu-bcq__group">
+				<legend class="dddu-bcq__legend">{copy.q1Legend}</legend>
+				<div class="dddu-bcq__options">
+					{copy.q1Opts.map((opt, idx) => (
+						<label class="dddu-bcq__option" for={`${idPrefix}-class-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-class-${opt.value}`}
+								name="classification"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-bcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-bcq__group">
+				<legend class="dddu-bcq__legend">{copy.q2Legend}</legend>
+				<div class="dddu-bcq__options">
+					{copy.q2Opts.map((opt, idx) => (
+						<label class="dddu-bcq__option" for={`${idPrefix}-driver-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-driver-${opt.value}`}
+								name="driver"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-bcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-bcq__group">
+				<legend class="dddu-bcq__legend">{copy.q3Legend}</legend>
+				<div class="dddu-bcq__options">
+					{copy.q3Opts.map((opt, idx) => (
+						<label class="dddu-bcq__option" for={`${idPrefix}-integration-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-integration-${opt.value}`}
+								name="integration"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-bcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-bcq__group">
+				<legend class="dddu-bcq__legend">{copy.q4Legend}</legend>
+				<div class="dddu-bcq__options">
+					{copy.q4Opts.map((opt, idx) => (
+						<label class="dddu-bcq__option" for={`${idPrefix}-inbound-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-inbound-${opt.value}`}
+								name="inbound"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-bcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-bcq__group">
+				<legend class="dddu-bcq__legend">{copy.q5Legend}</legend>
+				<div class="dddu-bcq__options">
+					{copy.q5Opts.map((opt, idx) => (
+						<label class="dddu-bcq__option" for={`${idPrefix}-outbound-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-outbound-${opt.value}`}
+								name="outbound"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-bcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-bcq__group">
+				<legend class="dddu-bcq__legend">{copy.q6Legend}</legend>
+				<div class="dddu-bcq__options">
+					{copy.q6Checks.map((chk) => (
+						<label class="dddu-bcq__option" for={`${idPrefix}-opt-${chk.name}`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-opt-${chk.name}`}
+								name={chk.name}
+								value="1"
+								checked={chk.name === 'dedicatedDb'}
+							/>
+							<span class="dddu-bcq__opt-text">
+								<strong>{chk.title}</strong>
+								<span>{chk.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+		</form>
+
+		<div class="dddu-bcq__output" aria-live="polite">
+			<div class="dddu-bcq__panel">
+				<div class="dddu-bcq__panel-head">
+					<span>{copy.canvasTitle}</span>
+					<span class="dddu-bcq__copy-wrap">
+						<button
+							type="button"
+							class="dddu-bcq__copy-btn"
+							command="--copy"
+							commandfor={canvasId}
+						>
+							{copy.copyCanvasLabel}
+						</button>
+						<span class="dddu-bcq__copy-tip" role="status"></span>
+					</span>
+				</div>
+				<pre class="dddu-bcq__code"><code id={canvasId} data-bcq-canvas>{defaultCanvas}</code></pre>
+			</div>
+
+			<div class="dddu-bcq__rules-box">
+				<div class="dddu-bcq__panel-head">
+					<span>{copy.rulesTitle}</span>
+				</div>
+				<ul class="dddu-bcq__rules" id={rulesId} data-bcq-rules>
+					{defaultRules.map((rule) => <li>{rule}</li>)}
+				</ul>
+			</div>
+
+			<div class="dddu-bcq__panel">
+				<div class="dddu-bcq__panel-head">
+					<span>⌘ {copy.promptTitle}</span>
+					<span class="dddu-bcq__copy-wrap">
+						<button
+							type="button"
+							class="dddu-bcq__copy-btn"
+							command="--copy"
+							commandfor={promptId}
+						>
+							{copy.copyPromptLabel}
+						</button>
+						<span class="dddu-bcq__copy-tip" role="status"></span>
+					</span>
+				</div>
+				<pre class="dddu-bcq__code dddu-bcq__code--wrap"><code id={promptId} data-bcq-prompt>{defaultPrompt}</code></pre>
+			</div>
+
+			<p class="dddu-bcq__litmus">
+				<strong>{copy.litmusLabel}</strong> {copy.litmusText}
+			</p>
+		</div>
+	</div>
+</section>
+
+<script>
+	function sanitizeBcName(raw: string): string {
+		const cleaned = raw
+			.toLowerCase()
+			.trim()
+			.replace(/[^a-z0-9-]+/g, '-')
+			.replace(/^-+|-+$/g, '');
+		return cleaned || 'shipping';
+	}
+
+	function buildBcOutput(
+		lang: string,
+		bc: string,
+		classification: string,
+		driver: string,
+		integration: string,
+		inbound: string,
+		outbound: string,
+		useCanvas: boolean,
+		useMessageFlow: boolean,
+		dedicatedDb: boolean
+	) {
+		const es = lang === 'es';
+
+		const classLabel = es
+			? classification === 'core'
+				? 'Core domain (modelo rico a medida)'
+				: classification === 'supporting'
+					? 'Supporting subdomain (modelo pragmático)'
+					: 'Generic subdomain (SaaS / librería tras adaptador)'
+			: classification === 'core'
+				? 'Core domain (rich bespoke model)'
+				: classification === 'supporting'
+					? 'Supporting subdomain (pragmatic lean model)'
+					: 'Generic subdomain (SaaS / library behind adapter)';
+
+		const driverLabel = es
+			? driver === 'language'
+				? 'Divergencia del Lenguaje Ubicuo'
+				: driver === 'team'
+					? 'Propiedad exclusiva de un equipo (Ley de Conway)'
+					: 'Ritmo de cambio y requisitos no funcionales'
+			: driver === 'language'
+				? 'Ubiquitous Language split'
+				: driver === 'team'
+					? 'Single-team ownership (Conway’s Law)'
+					: 'Rate of change & non-functional requirements';
+
+		const integrationLabel = es
+			? integration === 'events'
+				? 'Integration events (asíncrono)'
+				: integration === 'api'
+					? 'API publicada (síncrono)'
+					: 'Híbrido (API síncrona + Integration events)'
+			: integration === 'events'
+				? 'Integration events (async)'
+				: integration === 'api'
+					? 'Published API (sync)'
+					: 'Hybrid (sync API + Integration events)';
+
+		const inboundLabel = es
+			? inbound === 'acl'
+				? 'Anti-Corruption Layer (ACL) hacia adentro'
+				: inbound === 'customer-supplier'
+					? 'Customer-Supplier (como Customer)'
+					: 'Conformist (adopta contrato upstream)'
+			: inbound === 'acl'
+				? 'Anti-Corruption Layer (ACL) inward'
+				: inbound === 'customer-supplier'
+					? 'Customer-Supplier (as Customer)'
+					: 'Conformist (adopts upstream contract)';
+
+		const outboundLabel = es
+			? outbound === 'ohs'
+				? 'Open Host Service + Published Language hacia afuera'
+				: outbound === 'supplier'
+					? 'Customer-Supplier (como Supplier)'
+					: 'Solo consumidor (sin contrato público aún)'
+			: outbound === 'ohs'
+				? 'Open Host Service + Published Language outward'
+				: outbound === 'supplier'
+					? 'Customer-Supplier (as Supplier)'
+					: 'Consumer-only (no public contract yet)';
+
+		const dbLabel = es
+			? dedicatedDb
+				? `Base de datos dedicada (propiedad exclusiva de ${bc})`
+				: '⚠️ Riesgo: evita tablas compartidas; aísla el esquema por contexto'
+			: dedicatedDb
+				? `Dedicated data store (owned exclusively by ${bc})`
+				: '⚠️ Risk: avoid shared tables; isolate schema ownership per context';
+
+		const inTag =
+			inbound === 'acl'
+				? '[ACL]'
+				: inbound === 'customer-supplier'
+					? '[Customer-Supplier]'
+					: '[Conformist]';
+
+		const outTag =
+			outbound === 'ohs'
+				? '[OHS + Published Language]'
+				: outbound === 'supplier'
+					? '[Customer-Supplier]'
+					: '';
+
+		const inboundLine =
+			integration === 'api'
+				? es
+					? `    └── [Upstream: ordering] --(HTTP / gRPC)--> ${inTag} --> CommandUseCase local`
+					: `    └── [Upstream: ordering] --(HTTP / gRPC)--> ${inTag} --> local CommandUseCase`
+				: integration === 'hybrid'
+					? es
+						? `    ├── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> CommandUseCase local\n    └── [Upstream: catalog] --(GET /products)--> ${inTag} --> Value Object local`
+						: `    ├── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> local CommandUseCase\n    └── [Upstream: catalog] --(GET /products)--> ${inTag} --> local Value Object`
+					: es
+						? `    └── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> CommandUseCase local`
+						: `    └── [Upstream: ordering] --(OrderConfirmed)--> ${inTag} --> local CommandUseCase`;
+
+		const outboundLine =
+			outbound === 'none'
+				? es
+					? '    └── (Sin contratos públicos todavía — sólo consume de upstreams)'
+					: '    └── (No public contracts yet — consumer-only)'
+				: integration === 'api'
+					? es
+						? `    └── ${outTag} --> API REST/gRPC (${bc} v1) --> [Downstream]`
+						: `    └── ${outTag} --> REST/gRPC API (${bc} v1) --> [Downstream]`
+					: integration === 'hybrid'
+						? es
+							? `    ├── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream]\n    └── ${outTag} --> API REST/gRPC (${bc} v1) --> [Consumidores síncronos]`
+							: `    ├── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream]\n    └── ${outTag} --> REST/gRPC API (${bc} v1) --> [Sync consumers]`
+						: es
+							? `    └── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream: notifications, billing]`
+							: `    └── ${outTag} --> Integration event (${bc}.completed v1) --> [Downstream: notifications, billing]`;
+
+		const artifacts: string[] = [];
+		if (useCanvas) artifacts.push('Bounded Context Canvas');
+		if (useMessageFlow) artifacts.push('Domain Message Flow Modelling');
+		const artifactsLine = artifacts.length
+			? `\n├── ${es ? 'Artefactos:      ' : 'Artifacts:       '}${artifacts.join(' + ')}`
+			: '';
+
+		const canvas = es
+			? `BOUNDED CONTEXT: ${bc}
+├── Clasificación:   ${classLabel}
+├── Motor frontera:  ${driverLabel}
+├── Integración:     ${integrationLabel}
+├── Entrada (D):     ${inboundLabel}
+├── Salida (U):      ${outboundLabel}
+├── Almacenamiento:  ${dbLabel}${artifactsLine}
+│
+├── Entrada (Inbound — Downstream)
+${inboundLine}
+└── Salida (Outbound — Upstream)
+${outboundLine}`
+			: `BOUNDED CONTEXT: ${bc}
+├── Classification:  ${classLabel}
+├── Boundary driver: ${driverLabel}
+├── Integration:     ${integrationLabel}
+├── Inbound (D):     ${inboundLabel}
+├── Outbound (U):    ${outboundLabel}
+├── Persistence:     ${dbLabel}${artifactsLine}
+│
+├── Inbound (Downstream)
+${inboundLine}
+└── Outbound (Upstream)
+${outboundLine}`;
+
+		const rules: string[] = [];
+		if (classification === 'core') {
+			rules.push(
+				es
+					? `Core domain: invierte en un modelo rico y un Lenguaje Ubicuo propio dentro de ${bc}; evita atajos CRUD donde reside tu ventaja competitiva.`
+					: `Core domain: invest in a rich domain model and Ubiquitous Language inside ${bc}; avoid CRUD shortcuts where your differentiator lives.`
+			);
+		} else if (classification === 'supporting') {
+			rules.push(
+				es
+					? `Supporting subdomain: mantén ${bc} simple y bien acotado (incluso Transaction Script o Active Record) para reservar la complejidad táctica al Core.`
+					: `Supporting subdomain: keep ${bc} lean and well-bounded (even Transaction Script or Active Record) so tactical effort stays focused on the Core.`
+			);
+		} else {
+			rules.push(
+				es
+					? `Generic subdomain: no reinventes la rueda en ${bc}; encapsula un proveedor SaaS o librería probada detrás de un adaptador fino.`
+					: `Generic subdomain: do not reinvent the wheel in ${bc}; wrap a proven SaaS or library behind a thin adapter.`
+			);
+		}
+
+		if (driver === 'language') {
+			rules.push(
+				es
+					? `Usa el lenguaje como brújula: cualquier término importado de otro contexto se traduce al entrar en ${bc} a su significado local.`
+					: `Let language drive the boundary: any term imported from another context is translated at ${bc}’s edge into its local meaning.`
+			);
+		} else if (driver === 'team') {
+			rules.push(
+				es
+					? `Alineación con equipo: un único equipo debe poseer ${bc} (nunca dividas un mismo Bounded context entre dos equipos con prioridades opuestas).`
+					: `Team alignment: a single team should own ${bc} (never split one Bounded context across two teams with competing priorities).`
+			);
+		} else {
+			rules.push(
+				es
+					? `Autonomía operativa: ${bc} debe poder desplegarse, escalar y versionar sus contratos sin coordinar despliegues sincronizados (distributed monolith).`
+					: `Operational autonomy: ${bc} must deploy, scale, and version its contracts independently without synchronized releases (avoid a distributed monolith).`
+			);
+		}
+
+		if (integration === 'events') {
+			rules.push(
+				es
+					? 'Distingue Domain events internos de Integration events públicos: publica contratos finos y versionados para no filtrar tus Aggregates.'
+					: 'Separate internal Domain events from public Integration events: publish slim, versioned contracts so internal Aggregates never leak.'
+			);
+		} else if (integration === 'api') {
+			rules.push(
+				es
+					? 'API síncrona: diseña DTOs estables y explícitos; nunca expongas entidades internas ni cadenas de llamadas síncronas profundas.'
+					: 'Sync API: design explicit, versioned DTOs; never expose internal entities or deep synchronous call chains.'
+			);
+		} else {
+			rules.push(
+				es
+					? 'Enfoque híbrido: usa la API síncrona sólo cuando el cliente necesite respuesta inmediata y delega las notificaciones de estado a Integration events.'
+					: 'Hybrid integration: reserve the sync API for immediate request/response needs and broadcast state changes via Integration events.'
+			);
+		}
+
+		if (inbound === 'acl') {
+			rules.push(
+				es
+					? 'Hacia adentro (ACL): traduce mensajes y DTOs externos en la frontera hacia Commands o Value Objects locales; ningún mensaje externo muta directamente un Aggregate.'
+					: 'Inward (ACL): translate external messages and DTOs at the edge into local Commands or Value Objects; no external message mutates an Aggregate directly.'
+			);
+		} else if (inbound === 'customer-supplier') {
+			rules.push(
+				es
+					? 'Hacia adentro (Customer-Supplier): acuerda pruebas de contrato (consumer-driven contracts) y un canal explícito con el equipo upstream para negociar cambios.'
+					: 'Inward (Customer-Supplier): establish consumer-driven contract tests and an explicit backlog channel with the upstream team to negotiate changes.'
+			);
+		} else {
+			rules.push(
+				es
+					? 'Hacia adentro (Conformist): úsalo conscientemente sólo en contextos Supporting/Generic; si el modelo upstream empieza a frenar tu Core, introduce un ACL.'
+					: 'Inward (Conformist): use intentionally only in Supporting/Generic contexts; if the upstream model starts distorting your Core, introduce an ACL.'
+			);
+		}
+
+		if (outbound === 'ohs') {
+			rules.push(
+				es
+					? 'Hacia afuera (OHS + Published Language): mantén compatibilidad hacia atrás con esquemas versionados y tests de contrato para no romper a tus consumidores.'
+					: 'Outward (OHS + Published Language): maintain backward compatibility with versioned schemas and contract tests so consumers never break.'
+			);
+		} else if (outbound === 'supplier') {
+			rules.push(
+				es
+					? 'Hacia afuera (Supplier): coordina la evolución del contrato con tu consumidor clave sin acoplar tu modelo interno a sus requisitos particulares.'
+					: 'Outward (Supplier): coordinate contract evolution with your key consumer without coupling your internal domain model to their private needs.'
+			);
+		}
+
+		if (dedicatedDb) {
+			rules.push(
+				es
+					? `Propiedad exclusiva de datos: ningún otro Bounded context accede a las tablas de ${bc}; toda integración pasa por contratos explícitos.`
+					: `Exclusive data ownership: no other Bounded context queries ${bc}’s tables directly; all integration goes through explicit contracts.`
+			);
+		}
+		if (useCanvas) {
+			rules.push(
+				es
+					? 'Revisa el Bounded Context Canvas con negocio y desarrollo antes de codificar para validar responsabilidades y lenguaje.'
+					: 'Review the Bounded Context Canvas with domain experts and engineers before coding to validate responsibilities and language.'
+			);
+		}
+		if (useMessageFlow) {
+			rules.push(
+				es
+					? 'Usa Domain Message Flow Modelling para detectar dependencias circulares o acoplamiento excesivo entre contextos.'
+					: 'Use Domain Message Flow Modelling to spot circular dependencies or chatty coupling between contexts.'
+			);
+		}
+
+		const extraPromptEs = [
+			useCanvas ? '- Incluye un borrador relleno del Bounded Context Canvas (misión, decisiones de negocio, lenguaje y contratos)' : '',
+			useMessageFlow ? '- Traza el flujo de mensajes (Domain Message Flow) para los 2 escenarios principales' : '',
+			dedicatedDb ? '- Aislamiento de datos: base de datos dedicada sin tablas compartidas' : '',
+		]
+			.filter(Boolean)
+			.join('\n');
+
+		const extraPromptEn = [
+			useCanvas ? '- Include a filled draft of the Bounded Context Canvas (mission, business decisions, language, and contracts)' : '',
+			useMessageFlow ? '- Trace the message flow (Domain Message Flow) for the 2 main scenarios' : '',
+			dedicatedDb ? '- Data isolation: dedicated data store with no shared tables' : '',
+		]
+			.filter(Boolean)
+			.join('\n');
+
+		const prompt = es
+			? `Dado este dominio o funcionalidad: [DESCRIBE TU DOMINIO / FEATURE] alrededor del Bounded context "${bc}".
+Analiza y diseña sus fronteras aplicando la carta transversal/bounded-context con estas decisiones:
+- Clasificación estratégica: ${classLabel}
+- Motor principal de la frontera: ${driverLabel}
+- Integración con otros contextos: ${integrationLabel}
+- Protección de entrada (Downstream): ${inboundLabel}
+- Contrato de salida (Upstream): ${outboundLabel}${extraPromptEs ? `\n${extraPromptEs}` : ''}
+Entrega: (1) glosario local y términos en conflicto con contextos vecinos, (2) contratos de entrada/salida (productor vs. consumidor), y (3) cuestiona cada frontera señalando dónde podría filtrarse un modelo dentro de otro.`
+			: `Given this domain or feature: [DESCRIBE YOUR DOMAIN / FEATURE] around the "${bc}" Bounded context.
+Analyze and design its boundaries applying the transversal/bounded-context card with these decisions:
+- Strategic classification: ${classLabel}
+- Primary boundary driver: ${driverLabel}
+- Cross-context integration: ${integrationLabel}
+- Inbound protection (Downstream): ${inboundLabel}
+- Outbound contract (Upstream): ${outboundLabel}${extraPromptEn ? `\n${extraPromptEn}` : ''}
+Deliver: (1) local glossary and conflicting terms with neighboring contexts, (2) inbound/outbound contracts (producer vs. consumer), and (3) challenge every boundary by pointing out where one model could leak into another.`;
+
+		return { canvas, rules, prompt };
+	}
+
+	function initBcQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-bcq-root]').forEach((root) => {
+			if (root.dataset.bcqReady === '1') return;
+			root.dataset.bcqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-bcq-form]');
+			const canvasEl = root.querySelector<HTMLElement>('[data-bcq-canvas]');
+			const rulesEl = root.querySelector<HTMLElement>('[data-bcq-rules]');
+			const promptEl = root.querySelector<HTMLElement>('[data-bcq-prompt]');
+			const resetBtn = root.querySelector<HTMLButtonElement>('[data-bcq-reset]');
+			const lang = root.dataset.lang || 'en';
+
+			if (!form || !canvasEl || !rulesEl || !promptEl) return;
+
+			const render = () => {
+				const data = new FormData(form);
+				const bc = sanitizeBcName(String(data.get('bc') || 'shipping'));
+				const classification = String(data.get('classification') || 'core');
+				const driver = String(data.get('driver') || 'language');
+				const integration = String(data.get('integration') || 'events');
+				const inbound = String(data.get('inbound') || 'acl');
+				const outbound = String(data.get('outbound') || 'ohs');
+				const useCanvas = data.get('canvas') === '1';
+				const useMessageFlow = data.get('messageFlow') === '1';
+				const dedicatedDb = data.get('dedicatedDb') === '1';
+
+				const out = buildBcOutput(
+					lang,
+					bc,
+					classification,
+					driver,
+					integration,
+					inbound,
+					outbound,
+					useCanvas,
+					useMessageFlow,
+					dedicatedDb
+				);
+				canvasEl.textContent = out.canvas;
+				promptEl.textContent = out.prompt;
+
+				rulesEl.replaceChildren(
+					...out.rules.map((text) => {
+						const li = document.createElement('li');
+						li.textContent = text;
+						return li;
+					})
+				);
+			};
+
+			form.addEventListener('submit', (e) => e.preventDefault());
+			form.addEventListener('change', render);
+			form.addEventListener('input', (e) => {
+				if ((e.target as HTMLElement)?.getAttribute('name') === 'bc') render();
+			});
+
+			resetBtn?.addEventListener('click', () => {
+				form.reset();
+				render();
+			});
+		});
+	}
+
+	// Copy button handling using Invoker Commands with clean single-path fallback
+	const bcCopyTimers = new WeakMap<HTMLElement, number>();
+	let lastBcCopyMessage = '';
+
+	function reportBcCopy(button: HTMLElement, ok: boolean) {
+		const root = button.closest<HTMLElement>('[data-bcq-root]');
+		const tip = button.nextElementSibling as HTMLElement | null;
+		const existing = bcCopyTimers.get(button);
+		if (existing) window.clearTimeout(existing);
+
+		button.removeAttribute('data-copied');
+		button.removeAttribute('data-failed');
+
+		let message = ok
+			? root?.dataset.copiedMsg || 'Copied'
+			: root?.dataset.failedMsg || 'Copy failed';
+		if (message === lastBcCopyMessage) message += '\u00A0';
+		lastBcCopyMessage = message;
+
+		if (tip) tip.textContent = '';
+		void button.offsetWidth;
+		button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+		if (tip) {
+			requestAnimationFrame(() => {
+				tip.textContent = message;
+			});
+		}
+
+		bcCopyTimers.set(
+			button,
+			window.setTimeout(() => {
+				button.removeAttribute('data-copied');
+				button.removeAttribute('data-failed');
+				if (tip) tip.textContent = '';
+			}, 2000)
+		);
+	}
+
+	async function runBcCopy(button: HTMLElement, target: HTMLElement) {
+		const text = target.innerText.trim();
+		if (!text) return;
+		try {
+			await navigator.clipboard.writeText(text);
+			reportBcCopy(button, true);
+		} catch {
+			reportBcCopy(button, false);
+		}
+	}
+
+	if (!(window as unknown as { __ddduBcqCopyBound?: boolean }).__ddduBcqCopyBound) {
+		(window as unknown as { __ddduBcqCopyBound?: boolean }).__ddduBcqCopyBound = true;
+		if ('CommandEvent' in window) {
+			document.addEventListener(
+				'command',
+				(event: Event) => {
+					const cmdEvent = event as Event & {
+						command?: string;
+						source?: HTMLElement;
+					};
+					if (
+						cmdEvent.command === '--copy' &&
+						cmdEvent.source?.classList.contains('dddu-bcq__copy-btn') &&
+						event.target instanceof HTMLElement
+					) {
+						runBcCopy(cmdEvent.source, event.target);
+					}
+				},
+				true
+			);
+		} else {
+			document.addEventListener('click', (event) => {
+				if (event.defaultPrevented) return;
+				const button = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+					'button.dddu-bcq__copy-btn[command="--copy"]'
+				);
+				if (!button) return;
+				const targetId = button.getAttribute('commandfor');
+				const target = targetId ? document.getElementById(targetId) : null;
+				if (target) runBcCopy(button, target);
+			});
+		}
+	}
+
+	initBcQuestionnaires();
+	document.addEventListener('astro:page-load', initBcQuestionnaires);
+</script>
+
+<style is:global>
+	.dddu-bcq {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.75rem;
+		overflow: hidden;
+		accent-color: var(--dddu-accent);
+	}
+
+	.dddu-bcq__head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		padding-block: 10px;
+		padding-inline: 14px;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dddu-bcq__badge {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bcq__reset {
+		background: transparent;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding-block: 0.3rem;
+		padding-inline: 0.6rem;
+		min-block-size: 32px;
+		cursor: pointer;
+	}
+
+	.dddu-bcq__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-bcq__reset:focus-visible,
+	.dddu-bcq__copy-btn:focus-visible,
+	.dddu-bcq__input:focus-visible,
+	.dddu-bcq__option input:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	.dddu-bcq__body {
+		padding: 1.25rem;
+	}
+
+	.dddu-bcq__title {
+		margin-block: 0 0.35rem !important;
+		font-size: 1.15rem !important;
+		color: var(--dddu-text);
+	}
+
+	.dddu-bcq__intro {
+		margin-block: 0 1.25rem !important;
+		font-size: 0.95rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-bcq__bc {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.3rem;
+		margin-block-end: 1.25rem;
+	}
+
+	.dddu-bcq__label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-bcq__input {
+		font-family: var(--dddu-font-mono);
+		font-size: max(1rem, 0.9rem);
+		line-height: 1.4;
+		color: var(--dddu-text);
+		background: var(--dddu-bg);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		padding-block: 0.5rem;
+		padding-inline: 0.75rem;
+		min-block-size: 44px;
+		inline-size: min(100%, 20rem);
+		box-sizing: border-box;
+	}
+
+	.dddu-bcq__hint {
+		font-size: 0.8rem;
+		color: var(--dddu-soft);
+	}
+
+	.dddu-bcq__group {
+		border: 0;
+		padding: 0;
+		margin-block: 0 1.25rem;
+		margin-inline: 0;
+	}
+
+	.dddu-bcq__legend {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+		margin-block-end: 0.55rem;
+		padding: 0;
+	}
+
+	.dddu-bcq__options {
+		display: grid;
+		gap: 0.55rem;
+	}
+
+	.dddu-bcq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.65rem;
+		padding-block: 0.65rem;
+		padding-inline: 0.8rem;
+		min-block-size: 48px;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		cursor: pointer;
+		transition: border-color 0.15s ease, background-color 0.15s ease;
+	}
+
+	.dddu-bcq__option:hover {
+		border-color: var(--dddu-soft);
+	}
+
+	.dddu-bcq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+
+	.dddu-bcq__option input[type='radio'],
+	.dddu-bcq__option input[type='checkbox'] {
+		margin-block-start: 0.25rem;
+		flex: none;
+		inline-size: 1.05rem;
+		block-size: 1.05rem;
+		cursor: pointer;
+	}
+
+	@supports not (accent-color: auto) {
+		.dddu-bcq__option {
+			position: relative;
+			padding-inline-start: 2.25rem;
+		}
+		.dddu-bcq__option input[type='radio'],
+		.dddu-bcq__option input[type='checkbox'] {
+			position: absolute;
+			clip-path: inset(50%);
+			overflow: hidden;
+			width: 1px;
+			height: 1px;
+			margin: -1px;
+			padding: 0;
+			border: 0;
+			white-space: nowrap;
+		}
+		.dddu-bcq__option input[type='radio'] + .dddu-bcq__opt-text::before,
+		.dddu-bcq__option input[type='checkbox'] + .dddu-bcq__opt-text::before {
+			content: '';
+			position: absolute;
+			inset-inline-start: 0.8rem;
+			inset-block-start: 0.9rem;
+			inline-size: 1rem;
+			block-size: 1rem;
+			border: 2px solid var(--dddu-border);
+			border-radius: 50%;
+			background: var(--dddu-bg);
+			box-sizing: border-box;
+		}
+		.dddu-bcq__option input[type='checkbox'] + .dddu-bcq__opt-text::before {
+			border-radius: 3px;
+		}
+		.dddu-bcq__option input[type='radio']:checked + .dddu-bcq__opt-text::before {
+			border-color: var(--dddu-accent);
+			background: radial-gradient(circle, var(--dddu-accent) 45%, transparent 50%);
+		}
+		.dddu-bcq__option input[type='checkbox']:checked + .dddu-bcq__opt-text::before {
+			border-color: var(--dddu-accent);
+			background: var(--dddu-accent);
+		}
+		.dddu-bcq__option input[type='radio']:focus-visible + .dddu-bcq__opt-text::before,
+		.dddu-bcq__option input[type='checkbox']:focus-visible + .dddu-bcq__opt-text::before {
+			outline: 2px solid var(--dddu-accent);
+			outline-offset: 2px;
+		}
+	}
+
+	.dddu-bcq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.9rem;
+		line-height: 1.4;
+	}
+
+	.dddu-bcq__opt-text strong {
+		color: var(--dddu-text);
+		font-weight: 600;
+	}
+
+	.dddu-bcq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.84rem;
+	}
+
+	.dddu-bcq__output {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		margin-block-start: 1.25rem;
+		padding-block-start: 1.25rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+
+	.dddu-bcq__panel,
+	.dddu-bcq__rules-box {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		overflow: hidden;
+	}
+
+	.dddu-bcq__panel-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding-block: 8px;
+		padding-inline: 12px;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-bcq__copy-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.dddu-bcq__copy-btn {
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding-block: 0.25rem;
+		padding-inline: 0.6rem;
+		min-inline-size: 24px;
+		min-block-size: 28px;
+		cursor: pointer;
+	}
+
+	.dddu-bcq__copy-btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bcq__copy-btn[data-copied] {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bcq__copy-tip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		color: var(--dddu-accent);
+		opacity: 0;
+		transition: opacity 0.15s ease;
+	}
+
+	.dddu-bcq__copy-btn[data-copied] + .dddu-bcq__copy-tip,
+	.dddu-bcq__copy-btn[data-failed] + .dddu-bcq__copy-tip {
+		opacity: 1;
+	}
+
+	.dddu-bcq__code {
+		margin: 0 !important;
+		padding: 1rem !important;
+		background: var(--dddu-bg) !important;
+		border: 0 !important;
+		overflow-x: auto;
+	}
+
+	.dddu-bcq__code code {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		line-height: 1.65;
+		color: var(--dddu-text);
+		background: none;
+		padding: 0;
+		white-space: pre;
+	}
+
+	.dddu-bcq__code--wrap code {
+		white-space: pre-wrap;
+	}
+
+	.dddu-bcq__rules {
+		margin: 0 !important;
+		padding-block: 0.85rem;
+		padding-inline: 1.75rem 1rem;
+		font-size: 0.92rem;
+		line-height: 1.6;
+		color: var(--dddu-prose);
+	}
+
+	.dddu-bcq__rules li + li {
+		margin-block-start: 0.45rem;
+	}
+
+	.dddu-bcq__litmus {
+		margin: 0 !important;
+		padding: 0.85rem 1rem;
+		border-inline-start: 3px solid var(--dddu-accent);
+		background: var(--dddu-bg);
+		border-radius: 0 4px 4px 0;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-bcq__litmus strong {
+		color: var(--dddu-text);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dddu-bcq__option,
+		.dddu-bcq__copy-tip {
+			transition: none;
+		}
+	}
+</style>

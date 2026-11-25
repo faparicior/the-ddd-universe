@@ -10,36 +10,164 @@ sidebar:
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import BoundedContextQuestionnaire from '../../../../../../components/BoundedContextQuestionnaire.astro';
 
 <CardHero src="/img/cards/transversal/territory/transversal-territory-bounded-context-header.png" alt="El mapa del tablero con la posición de Bounded context" title="Bounded context" description="La carta 'Bounded context' engloba todos los conceptos del resto de la baraja." tag="transversal-cards" />
 
-Es importante tenerla si decidimos usar las cartas para estimar el alcance de una *feature* y decidimos que pertenece a otro *Bounded context* o necesitamos colaborar con él.
+Es una **Territory card** transversal. Resulta clave cuando usamos la baraja
+para estimar el alcance de una *feature* y descubrimos que parte de ella
+pertenece a otro **Bounded context** — o que necesitamos colaborar con él a
+través de una frontera explícita.
 
 ## Especificaciones
 
 <CardSpread front="/img/cards/transversal/territory/transversal-territory-bounded-context.png" reverse="/img/cards/transversal/territory/transversal-territory-bounded-context-reverse.png" alt="Bounded context" />
-Como **principal** concepto, podemos decir que representa una unidad indivisible de negocio. Lo difícil de un *Bounded context* a veces es descubrir qué es indivisible y qué no lo es. Para descubrirlo debemos recurrir a actividades como el *Event storming*.
+Al ser una *Territory card*, tiene una **complejidad de 0**.
 
-Para ayudarnos a decidirlo, podemos recurrir a sus **características** más concretas, que en este caso sería pensar en una unidad que pueda ser independiente del resto y autosuficiente. Su manera de comunicarse con los otros *Bounded context* es a través de eventos de dominio. Cuando algo importante sucede en el *Domain*, un *Domain event* se genera y sale al exterior. Ese *Domain event* puede ser de interés para nuestro *Bounded context*, y a su vez, nuestros *Domain events* pueden interesar a otros *Bounded context*.
+Su **misión principal**: definir una **frontera lingüística y de modelo**
+explícita (espacio de la solución) dentro de la cual un **Lenguaje Ubicuo** y un
+**Modelo de Dominio** concretos son válidos sin ambigüedad.
 
-Puede sonar extraño juntar el concepto de autosuficiente y que otros eventos alteren el estado de nuestros *Aggregate*. Un evento del exterior puede alterar el estado de alguno de nuestros *Aggregate*, pero eso no quiere decir que en si, nuestro *Bounded context* es autosuficiente, ya que la relación de información de los *Aggregate* que contiene son coherentes entre ellos.
+Como **características** más concretas: es una unidad **autónoma** con su propio
+modelo, su propio vocabulario y la propiedad exclusiva de sus datos. Los Bounded
+contexts no son fijos para siempre — los equipos los dividen o fusionan a medida
+que evolucionan el negocio y la organización —, por lo que descubrir límites
+útiles suele requerir dinámicas colaborativas como el **EventStorming**.
 
-Por eso a veces es complicado a simple vista ver los límites de un contexto.
+Al ser transversal, se **relaciona** con todas las demás cartas de la baraja:
+cada capa, Aggregate, Command, Query y Event vive *dentro* de un Bounded
+context.
 
-Para organizar cómo se influencian los eventos entre los *Bounded contexts*, existen métodos como el [**Bounded context canvas**](https://github.com/ddd-crew/bounded-context-canvas) junto con el [**Domain message flow modelling**](https://github.com/ddd-crew/domain-message-flow-modelling?tab=readme-ov-file) que propone Nick Tune.
+### Una misma palabra, modelos distintos
 
-#### Bounded context canvas example template
+La forma más rápida de entender por qué existen los Bounded contexts es la
+**polisemia**: una misma palabra significa cosas distintas en distintas áreas
+del negocio. Intentar meter todo en una sola clase `Product` para toda la
+empresa acaba creando un modelo contradictorio e inmantenible:
+
+| Bounded context | Qué significa `Product` aquí | Atributos y reglas clave |
+| --- | --- | --- |
+| **Catalog** | Artículo expuesto a compradores | Título, descripción, imágenes, categorías, slug SEO |
+| **Pricing** | SKU vendible con reglas comerciales | Precio base, divisa, descuentos, tipo impositivo |
+| **Inventory** | Unidad almacenable en stock | Ubicación en almacén, cantidad disponible, reservas |
+| **Shipping** | Paquete físico a transportar | Peso, dimensiones, frágil, restricciones de transportista |
+
+Dentro de cada Bounded context, el modelo se mantiene pequeño, coherente y libre
+de contradicciones.
+
+### Subdomain vs. Bounded context vs. Module
+
+Estos tres conceptos transversales suelen mezclarse. Cada uno responde a una
+pregunta distinta:
+
+| Concepto | Espacio | Qué representa | Pregunta principal que responde |
+| --- | --- | --- | --- |
+| **Domain / Subdomain** | Espacio del problema | Un área coherente de actividad de negocio (Core, Supporting, Generic) | *¿Qué hace el negocio y dónde está nuestra ventaja competitiva?* |
+| **Bounded context** | Espacio de la solución | Una frontera explícita para un Lenguaje Ubicuo, modelo y equipo | *¿Dónde es válido este modelo y quién es su dueño?* |
+| **Module** | Dentro de un Bounded context | Un corte vertical cohesionado (a menudo alrededor de un Aggregate root) | *¿Cómo organizamos conceptos y código dentro de un mismo contexto?* |
+
+### Heurísticas para descubrir fronteras
+
+Los límites rara vez son obvios el primer día. Busca estas señales durante un
+EventStorming o una revisión de arquitectura:
+
+| Señal | En qué fijarse |
+| --- | --- |
+| **Divergencia lingüística** | Dos grupos usan la misma palabra con sentidos distintos, o palabras distintas para lo mismo. |
+| **Propiedad de equipo (Ley de Conway)** | Un Bounded context debería pertenecer a un solo equipo — nunca dividas un mismo contexto entre dos equipos con prioridades opuestas. |
+| **Clasificación estratégica** | Separa capacidades **Core** (modelo rico a medida) de **Supporting** o **Generic** (soluciones sencillas o de terceros). |
+| **Ciclo de vida y ritmo de cambio** | Capacidades que evolucionan a ritmos muy distintos o tienen distintos dueños de negocio. |
+| **Requisitos no funcionales** | Diferencias marcadas en escalado, disponibilidad, cumplimiento normativo o seguridad. |
+
+### Comunicación y Context Mapping
+
+Los Bounded contexts son **autónomos**, no islas aisladas. Colaboran mediante
+contratos explícitos usando tanto estilos **asíncronos** como **síncronos**:
+
+- **Asíncrono (Integration events / comandos asíncronos):** Cuando ocurre algo
+  relevante en nuestro dominio, generamos un **Domain event** interno y — si
+  interesa a otros contextos — publicamos un **Integration event** fino y
+  versionado para no filtrar nuestros Aggregates internos.
+- **Síncrono (Open Host Service + Published Language):** Cuando un consumidor
+  necesita respuesta inmediata o una consulta, el contexto expone una API
+  explícita y versionada (REST, gRPC, GraphQL) basada en DTOs, nunca en
+  entidades internas.
+
+Puede sonar contradictorio hablar de autonomía cuando eventos externos influyen
+en nuestro estado. La clave está en **proteger la frontera**: un evento externo
+nunca muta directamente uno de nuestros **Aggregates**. En su lugar, un
+adaptador de entrada — a menudo un **Anti-Corruption Layer (ACL)** — traduce ese
+mensaje externo a un **Command** local que invoca un **Use case** propio,
+manteniendo intactas las invariantes de nuestros Aggregates.
+
+Los patrones de **Context Mapping** describen cómo se relacionan dos contextos:
+
+| Patrón | Cuándo usarlo |
+| --- | --- |
+| **Anti-Corruption Layer (ACL)** | Protege un contexto Core de un modelo upstream legacy, complejo o externo traduciendo en la frontera. |
+| **Open Host Service (OHS) + Published Language** | Un contexto upstream sirve a múltiples consumidores mediante un contrato público limpio y versionado. |
+| **Customer-Supplier** | Los equipos upstream y downstream colaboran y negocian juntos los cambios de contrato. |
+| **Conformist** | El downstream adopta el modelo upstream tal cual cuando traducirlo cuesta más que el valor estratégico que aporta (típico en Supporting/Generic). |
+| **Shared Kernel** | Dos equipos muy alineados comparten deliberadamente un subconjunto pequeño y muy gobernado del modelo (usar con moderación). |
+
+Estos patrones son **direccionales** (se aplican por cada relación
+upstream/downstream, no como una etiqueta única para todo el contexto). De
+hecho, la combinación más habitual y sana en un Bounded context **Core** es
+**ACL hacia adentro** (al consumir de sistemas upstream) junto con **Open Host
+Service + Published Language hacia afuera** (al exponer contrato a
+consumidores downstream):
+
+```text
+[Upstream: ordering / ERP legacy]
+        │  modelo ajeno
+        ▼
+   ┌──────────┐
+   │   ACL    │  ← protege tu dominio hacia adentro (Downstream)
+   ├──────────┤
+   │ Shipping │  Lenguaje Ubicuo limpio
+   ├──────────┤
+   │  OHS+PL  │  ← expone API / eventos versionados hacia afuera (Upstream)
+   └──────────┘
+        │  Published Language
+        ▼
+[Downstream: billing, notifications]
+```
+
+Para diseñar y documentar estas fronteras y flujos de mensajes, la comunidad
+**DDD Crew** (impulsada por Nick Tune, Michael Plöd, Kenny Baas-Schwegler y más
+colaboradores) mantiene el [**Bounded Context Canvas**](https://github.com/ddd-crew/bounded-context-canvas)
+y el [**Domain Message Flow Modelling**](https://github.com/ddd-crew/domain-message-flow-modelling?tab=readme-ov-file).
+
+### Plantilla de ejemplo: Bounded Context Canvas
 
 ![Bounded context canvas](/img/cards/transversal/territory/external/bounded-context-canvas-v5.jpg)
 
-#### Domain message flow modelling example template
+### Plantilla de ejemplo: Domain Message Flow Modelling
 
 ![Domain message flow modelling](/img/cards/transversal/territory/external/domain-message-flow.jpg)
+
+## Cuestionario para definir tu Bounded context
+
+La carta impresa define el concepto, pero trazar fronteras reales exige tomar
+decisiones estratégicas. Usa este cuestionario interactivo para probar cada
+combinación, ver un mini Bounded Context Canvas y generar un prompt a medida:
+
+<BoundedContextQuestionnaire lang="es" />
 
 ## Practica con IA
 
 <PromptBox
   label="Prueba con IA"
-  title="Descubre límites de contexto"
-  prompt={`Este es mi modelo/feature: [MODEL]. Propón candidatos a Bounded context autosuficientes, y para cada frontera indica qué Domain events cruzan y si somos productor o consumidor. Razona por qué cada límite es indivisible (carta: transversal/bounded-context).`}
+  title="Descubre y cuestiona límites de contexto"
+  prompt={`Este es mi dominio/feature: [MODEL]. Propón candidatos a Bounded context con su clasificación estratégica (Core / Supporting / Generic), lista términos polisémicos o en conflicto en el Lenguaje Ubicuo, y define para cada frontera el estilo de integración (Integration events vs. API síncrona) y el patrón de Context Mapping (ACL, OHS, Customer-Supplier, Conformist). Cuestiona cada frontera: ¿dónde podría filtrarse un modelo dentro de otro? (carta: transversal/bounded-context).`}
 />
+
+### Para profundizar más...
+
+[Domain-Driven Design: Chapter 14 — Maintaining Model Integrity](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+
+[Implementing Domain-Driven Design: Chapters 2 & 3 — Domains, Subdomains, Bounded Contexts, and Context Maps](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+
+[Learning Domain-Driven Design: Chapters 3 & 4 — Managing Domain Complexity & Integrating Bounded Contexts (Vlad Khononov)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+
+[DDD Crew — Bounded Context Canvas & Domain Message Flow Modelling](https://github.com/ddd-crew/bounded-context-canvas)
