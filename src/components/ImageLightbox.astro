@@ -1,0 +1,378 @@
+---
+/**
+ * ImageLightbox — site-wide native <dialog> lightbox for content images.
+ * Uses <dialog closedby="any"> + showModal() + CSS overscroll-behavior containment.
+ */
+const isEs = Astro.url.pathname.startsWith('/es/');
+const copy = isEs
+	? {
+			close: 'Cerrar imagen',
+			zoomPrefix: 'Ampliar imagen:',
+			fallbackTitle: 'Imagen ampliada',
+			zoomIn: '100%',
+			zoomOut: 'Ajustar',
+			zoomInAria: 'Ver a tamaño real (100%)',
+			zoomOutAria: 'Ajustar a la pantalla',
+		}
+	: {
+			close: 'Close image',
+			zoomPrefix: 'Zoom image:',
+			fallbackTitle: 'Enlarged image',
+			zoomIn: '100%',
+			zoomOut: 'Fit',
+			zoomInAria: 'View at original size (100%)',
+			zoomOutAria: 'Fit to screen',
+		};
+---
+
+<dialog
+	id="dddu-lightbox"
+	class="dddu-lightbox"
+	closedby="any"
+	aria-labelledby="dddu-lightbox-title"
+	data-zoom-prefix={copy.zoomPrefix}
+	data-fallback-title={copy.fallbackTitle}
+	data-zoom-in={copy.zoomIn}
+	data-zoom-out={copy.zoomOut}
+	data-zoom-in-aria={copy.zoomInAria}
+	data-zoom-out-aria={copy.zoomOutAria}
+>
+	<div class="dddu-lightbox__frame">
+		<div class="dddu-lightbox__bar">
+			<h1 id="dddu-lightbox-title" class="dddu-lightbox__caption">{copy.fallbackTitle}</h1>
+			<div class="dddu-lightbox__actions">
+				<button
+					type="button"
+					class="dddu-lightbox__zoom-btn"
+					data-lb-zoom
+					aria-pressed="false"
+					aria-label={copy.zoomInAria}
+					hidden
+				>
+					{copy.zoomIn}
+				</button>
+				<form method="dialog">
+					<button
+						type="submit"
+						class="dddu-lightbox__close"
+						aria-label={copy.close}
+						autofocus
+					>
+						<span aria-hidden="true">×</span>
+					</button>
+				</form>
+			</div>
+		</div>
+		<div class="dddu-lightbox__stage" data-lb-stage>
+			<img class="dddu-lightbox__img" src="" alt="" decoding="async" />
+		</div>
+	</div>
+</dialog>
+
+<script>
+	function initImageLightbox() {
+		const dialog = document.getElementById('dddu-lightbox') as HTMLDialogElement | null;
+		if (!dialog) return;
+
+		const imgEl = dialog.querySelector<HTMLImageElement>('.dddu-lightbox__img');
+		const titleEl = dialog.querySelector<HTMLElement>('#dddu-lightbox-title');
+		const zoomBtn = dialog.querySelector<HTMLButtonElement>('[data-lb-zoom]');
+		const stageEl = dialog.querySelector<HTMLElement>('[data-lb-stage]');
+		if (!imgEl || !titleEl || !zoomBtn || !stageEl) return;
+
+		const zoomPrefix = dialog.dataset.zoomPrefix || 'Zoom image:';
+		const fallbackTitle = dialog.dataset.fallbackTitle || 'Enlarged image';
+		const zoomInLabel = dialog.dataset.zoomIn || '100%';
+		const zoomOutLabel = dialog.dataset.zoomOut || 'Fit';
+		const zoomInAria = dialog.dataset.zoomInAria || 'View at original size (100%)';
+		const zoomOutAria = dialog.dataset.zoomOutAria || 'Fit to screen';
+
+		const setZoomed = (zoomed: boolean) => {
+			if (zoomed) {
+				dialog.setAttribute('data-zoomed', '1');
+			} else {
+				dialog.removeAttribute('data-zoomed');
+			}
+			zoomBtn.setAttribute('aria-pressed', String(zoomed));
+			zoomBtn.textContent = zoomed ? zoomOutLabel : zoomInLabel;
+			zoomBtn.setAttribute('aria-label', zoomed ? zoomOutAria : zoomInAria);
+			stageEl.scrollTop = 0;
+			stageEl.scrollLeft = 0;
+		};
+
+		const syncZoomAvailability = () => {
+			const canZoom =
+				imgEl.naturalWidth > imgEl.clientWidth + 4 ||
+				imgEl.naturalHeight > imgEl.clientHeight + 4;
+			zoomBtn.hidden = !canZoom && !dialog.hasAttribute('data-zoomed');
+			imgEl.dataset.canZoom = canZoom ? '1' : '0';
+		};
+
+		const openWith = (sourceImg: HTMLImageElement) => {
+			const src = sourceImg.currentSrc || sourceImg.src;
+			if (!src) return;
+			const alt = (sourceImg.alt || '').trim();
+			setZoomed(false);
+			zoomBtn.hidden = true;
+			imgEl.src = src;
+			imgEl.alt = alt || fallbackTitle;
+			titleEl.textContent = alt || fallbackTitle;
+			if (!dialog.open) {
+				dialog.showModal();
+			}
+			if (imgEl.complete) {
+				requestAnimationFrame(syncZoomAvailability);
+			}
+		};
+
+		// Bind dialog lifecycle & closedby fallback once per dialog instance
+		if (dialog.dataset.lbBound !== '1') {
+			dialog.dataset.lbBound = '1';
+
+			imgEl.addEventListener('load', () => {
+				if (dialog.open) requestAnimationFrame(syncZoomAvailability);
+			});
+
+			zoomBtn.addEventListener('click', () => {
+				setZoomed(!dialog.hasAttribute('data-zoomed'));
+			});
+
+			imgEl.addEventListener('click', () => {
+				if (imgEl.dataset.canZoom === '1' || dialog.hasAttribute('data-zoomed')) {
+					setZoomed(!dialog.hasAttribute('data-zoomed'));
+				}
+			});
+
+			dialog.addEventListener('close', () => {
+				dialog.returnValue = '';
+				setZoomed(false);
+			});
+
+			// Fallback for browsers without <dialog closedby="any"> support (e.g. Safari)
+			if (!('closedBy' in HTMLDialogElement.prototype)) {
+				const isOutside = (e: PointerEvent) => {
+					const r = dialog.getBoundingClientRect();
+					return (
+						e.clientX < r.left ||
+						e.clientX > r.right ||
+						e.clientY < r.top ||
+						e.clientY > r.bottom
+					);
+				};
+				let pressedOutside = false;
+				dialog.addEventListener('pointerdown', (e) => {
+					pressedOutside = isOutside(e);
+				});
+				dialog.addEventListener('pointerup', (e) => {
+					if (pressedOutside && isOutside(e)) {
+						dialog.close();
+					}
+					pressedOutside = false;
+				});
+			}
+		}
+
+		// Enhance all zoomable content images (skip linked images and tiny icons)
+		const candidates = document.querySelectorAll<HTMLImageElement>(
+			'.sl-markdown-content img:not([data-no-zoom])'
+		);
+
+		candidates.forEach((img) => {
+			if (img.dataset.lbReady === '1') return;
+			if (img.closest('a, button, .dddu-lightbox')) return;
+			if (img.naturalWidth > 0 && img.naturalWidth < 80) return;
+
+			img.dataset.lbReady = '1';
+			img.classList.add('dddu-zoomable');
+			img.setAttribute('tabindex', '0');
+			img.setAttribute('role', 'button');
+			const label = img.alt ? `${zoomPrefix} ${img.alt}` : zoomPrefix.replace(/:$/, '');
+			img.setAttribute('aria-label', label);
+
+			img.addEventListener('click', () => openWith(img));
+			img.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					openWith(img);
+				}
+			});
+		});
+	}
+
+	initImageLightbox();
+	document.addEventListener('astro:page-load', initImageLightbox);
+</script>
+
+<style is:global>
+	.dddu-zoomable {
+		cursor: zoom-in;
+		transition: transform 0.16s ease, box-shadow 0.16s ease;
+	}
+
+	.dddu-zoomable:hover {
+		box-shadow: 0 0 0 2px var(--dddu-accent);
+	}
+
+	.dddu-zoomable:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 3px;
+	}
+
+	dialog.dddu-lightbox {
+		padding: 0;
+		border: 1px solid var(--dddu-border);
+		border-radius: 6px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		max-inline-size: 96vw;
+		max-block-size: 96vh;
+		margin: auto;
+		box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+	}
+
+	dialog.dddu-lightbox[open] {
+		display: flex;
+		flex-direction: column;
+	}
+
+	dialog.dddu-lightbox:modal {
+		overscroll-behavior: contain;
+	}
+
+	dialog.dddu-lightbox::backdrop {
+		background-color: rgba(0, 0, 0, 0.8);
+		backdrop-filter: blur(4px);
+		overflow: hidden;
+		overscroll-behavior: contain;
+	}
+
+	.dddu-lightbox__frame {
+		display: flex;
+		flex-direction: column;
+		max-block-size: 96vh;
+		overflow: hidden;
+	}
+
+	.dddu-lightbox__bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-block: 0.5rem;
+		padding-inline: 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+
+	.dddu-lightbox__actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex: none;
+	}
+
+	.dddu-lightbox__caption {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem !important;
+		font-weight: 600;
+		line-height: 1.4 !important;
+		color: var(--dddu-text);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.dddu-lightbox__zoom-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-inline-size: 56px;
+		min-block-size: 36px;
+		padding-inline: 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		cursor: pointer;
+	}
+
+	.dddu-lightbox__zoom-btn[hidden] {
+		display: none;
+	}
+
+	.dddu-lightbox__zoom-btn:hover,
+	.dddu-lightbox__zoom-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-lightbox__close {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-inline-size: 36px;
+		min-block-size: 36px;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-text);
+		font-size: 1.35rem;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.dddu-lightbox__close:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-lightbox__zoom-btn:focus-visible,
+	.dddu-lightbox__close:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	.dddu-lightbox__stage {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.6rem;
+		overflow: auto;
+		background: var(--dddu-bg);
+	}
+
+	dialog.dddu-lightbox[data-zoomed='1'] .dddu-lightbox__stage {
+		display: block;
+	}
+
+	.dddu-lightbox__img {
+		display: block;
+		max-inline-size: calc(96vw - 1.5rem);
+		max-block-size: calc(96vh - 4.25rem);
+		inline-size: auto;
+		block-size: auto;
+		object-fit: contain;
+		border-radius: 2px;
+	}
+
+	.dddu-lightbox__img[data-can-zoom='1'] {
+		cursor: zoom-in;
+	}
+
+	dialog.dddu-lightbox[data-zoomed='1'] .dddu-lightbox__img {
+		max-inline-size: none;
+		max-block-size: none;
+		cursor: zoom-out;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dddu-zoomable {
+			transition: none;
+		}
+	}
+</style>

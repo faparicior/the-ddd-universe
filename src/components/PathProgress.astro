@@ -6,6 +6,7 @@
  * Everywhere else falls back to the default Starlight footer.
  */
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import ImageLightbox from './ImageLightbox.astro';
 import { getCollection } from 'astro:content';
 
 const isEs = Astro.url.pathname.startsWith('/es/');
@@ -67,6 +68,8 @@ const LEVEL_LABEL = {
 		</div>
 	</nav>
 )}
+
+<ImageLightbox />
 
 <style is:global>
 .path-progress {
