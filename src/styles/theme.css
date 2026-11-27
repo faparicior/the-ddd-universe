@@ -116,9 +116,9 @@ html:not([data-has-sidebar]) .content-panel:has(.dddu-landing) {
 	border-top: none;
 }
 
-/* Give Starlight's theme selector enough room so "Oscuro" doesn't truncate to "Osc..." */
+/* Give Starlight's theme selector enough room so "Automático" and "Oscuro" don't truncate */
 starlight-theme-select select {
-	width: calc(7.5em + var(--sl-inline-padding, 0.5rem) * 2);
+	width: calc(8.5em + var(--sl-inline-padding, 0.5rem) * 2);
 }
 
 /* Two-row header: remove Starlight outer padding and keep mobile menu toggle in Row 1 */
@@ -133,14 +133,11 @@ starlight-menu-button button {
 
 /* Centered 3-column docs block (Langfuse-style):
    on viewports wider than 97rem (1552px), keep left sidebar + content + right TOC
-   grouped together in the center with clean hairlines and generous inner breathing room. */
+   grouped together in the center with clean hairlines and generous inner breathing room.
+   Uses 100% (not 100vw) on the fixed sidebar so it stays pixel-aligned even when the page has a vertical scrollbar. */
 @media (min-width: 50rem) {
-	:root {
-		--dddu-gutter: max(0px, calc((100vw - var(--dddu-layout-max)) / 2));
-	}
-
 	html[data-has-sidebar] .sidebar-pane {
-		inset-inline-start: var(--dddu-gutter);
+		inset-inline-start: max(0px, calc((100% - var(--dddu-layout-max)) / 2));
 		background-color: var(--sl-color-bg);
 		border-inline-end: 1px solid var(--dddu-border);
 	}
