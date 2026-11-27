@@ -89,34 +89,42 @@
 	   system-mono sneaking into the sidebar */
 	--sl-font-mono: var(--dddu-font-mono);
 	--sl-font-system-mono: var(--dddu-font-mono);
+
+	/* Layout proportions (Langfuse-inspired: slimmer sidebars, wider main column) */
+	--sl-sidebar-width: 15.5rem;
+	--sl-content-width: 54rem;
 }
 
 /* ---------- Dark (default) ---------- */
 :root,
 [data-theme="dark"] {
-	/* palette */
-	--dddu-bg: #131111;
-	--dddu-prose: #ded9d9;
-	--dddu-surface: #191717;
-	--dddu-surface-strong: #201d1d;
-	--dddu-text: #f2eded;
-	--dddu-muted: #b8b2b2;
-	--dddu-soft: #858080;
-	--dddu-border: #343030;
+	/* palette: olive-neutral charcoal + mint interactive + highlighter mark */
+	--dddu-bg: #171714;
+	--dddu-prose: #dcdcd6;
+	--dddu-surface: #1e1e1b;
+	--dddu-surface-strong: #252522;
+	--dddu-text: #e8e8e4;
+	--dddu-muted: #b3b3ac;
+	--dddu-soft: #8f8f88;
+	--dddu-border: #33332e;
 	--dddu-accent: #78e5c1;
 	--dddu-accent-low: #102e25;
 	--dddu-accent-high: #c8f7e7;
 	--dddu-accent-text: #0c1713;
+	--dddu-mark-bg: #fbff81;
+	--dddu-mark-text: #171714;
+	--dddu-grid-minor: rgba(232, 232, 228, 0.01);
+	--dddu-grid-major: rgba(232, 232, 228, 0.024);
 
 	/* Starlight mapping */
-	--sl-color-white: #f2eded;
-	--sl-color-gray-1: #c9c3c3;
-	--sl-color-gray-2: #a49e9e;
-	--sl-color-gray-3: #858080;
-	--sl-color-gray-4: #6f6969;
-	--sl-color-gray-5: #343030;
-	--sl-color-gray-6: #191717;
-	--sl-color-gray-7: #131111;
+	--sl-color-white: #e8e8e4;
+	--sl-color-gray-1: #c8c8c1;
+	--sl-color-gray-2: #a3a39c;
+	--sl-color-gray-3: #8f8f88;
+	--sl-color-gray-4: #6e6e68;
+	--sl-color-gray-5: #33332e;
+	--sl-color-gray-6: #1e1e1b;
+	--sl-color-gray-7: #171714;
 	--sl-color-black: #0c1713;
 
 	--sl-color-accent: #78e5c1;
@@ -124,56 +132,60 @@
 	--sl-color-accent-high: #c8f7e7;
 	--sl-color-text-accent: #78e5c1;
 
-	--sl-color-bg: #131111;
-	--sl-color-bg-nav: #191717;
-	--sl-color-bg-sidebar: #191717;
-	--sl-color-bg-inline-code: #201d1d;
+	--sl-color-bg: #171714;
+	--sl-color-bg-nav: #1e1e1b;
+	--sl-color-bg-sidebar: #1e1e1b;
+	--sl-color-bg-inline-code: #252522;
 	--sl-color-bg-accent: #78e5c1;
-	--sl-color-hairline: #343030;
-	--sl-color-hairline-light: #343030;
-	--sl-color-hairline-shade: #131111;
+	--sl-color-hairline: #33332e;
+	--sl-color-hairline-light: #33332e;
+	--sl-color-hairline-shade: #171714;
 
 	--sl-backdrop-color: rgba(0, 0, 0, 0.55);
 }
 
 /* ---------- Light ---------- */
 [data-theme="light"] {
-	--dddu-bg: #f4f0f0;
-	--dddu-prose: #241f1f;
-	--dddu-surface: #ebe6e6;
-	--dddu-surface-strong: #e2dcdc;
-	--dddu-text: #1b1818;
-	--dddu-muted: #5f5959;
-	--dddu-soft: #696262;
-	--dddu-border: #cbc4c4;
+	--dddu-bg: #f6f6f3;
+	--dddu-prose: #2b2b28;
+	--dddu-surface: #edede8;
+	--dddu-surface-strong: #e5e5e1;
+	--dddu-text: #222220;
+	--dddu-muted: #52524d;
+	--dddu-soft: #666660;
+	--dddu-border: #cfcfc9;
 	--dddu-accent: #0f6f53;
 	--dddu-accent-low: #cdebdf;
 	--dddu-accent-high: #0c4938;
 	--dddu-accent-text: #ffffff;
+	--dddu-mark-bg: #fbff81;
+	--dddu-mark-text: #222220;
+	--dddu-grid-minor: rgba(34, 34, 32, 0.012);
+	--dddu-grid-major: rgba(34, 34, 32, 0.028);
 
-	--sl-color-white: #1b1818;
-	--sl-color-gray-1: #5f5959;
-	--sl-color-gray-2: #696262;
-	--sl-color-gray-3: #8a8484;
-	--sl-color-gray-4: #a49e9e;
-	--sl-color-gray-5: #cbc4c4;
-	--sl-color-gray-6: #e2dcdc;
-	--sl-color-gray-7: #f4f0f0;
-	--sl-color-black: #1b1818;
+	--sl-color-white: #222220;
+	--sl-color-gray-1: #3d3d38;
+	--sl-color-gray-2: #52524d;
+	--sl-color-gray-3: #666660;
+	--sl-color-gray-4: #9a9a92;
+	--sl-color-gray-5: #cfcfc9;
+	--sl-color-gray-6: #e5e5e1;
+	--sl-color-gray-7: #f6f6f3;
+	--sl-color-black: #222220;
 
 	--sl-color-accent: #0f6f53;
 	--sl-color-accent-low: #cdebdf;
 	--sl-color-accent-high: #0c4938;
 	--sl-color-text-accent: #0f6f53;
 
-	--sl-color-bg: #f4f0f0;
-	--sl-color-bg-nav: #ebe6e6;
-	--sl-color-bg-sidebar: #ebe6e6;
-	--sl-color-bg-inline-code: #e2dcdc;
+	--sl-color-bg: #f6f6f3;
+	--sl-color-bg-nav: #edede8;
+	--sl-color-bg-sidebar: #edede8;
+	--sl-color-bg-inline-code: #e5e5e1;
 	--sl-color-bg-accent: #0f6f53;
-	--sl-color-hairline: #cbc4c4;
-	--sl-color-hairline-light: #cbc4c4;
-	--sl-color-hairline-shade: #f4f0f0;
+	--sl-color-hairline: #cfcfc9;
+	--sl-color-hairline-light: #cfcfc9;
+	--sl-color-hairline-shade: #f6f6f3;
 }
 
 /* ---------- Starlight feel tweaks ---------- */
@@ -196,37 +208,38 @@ nav#starlight__sidebar {
 	font-feature-settings: 'ss01' 1;
 }
 nav#starlight__sidebar a {
-	font-size: 0.875rem;
-	line-height: 1.55;
+	font-size: 0.8125rem;
+	line-height: 1.5;
 }
 nav#starlight__sidebar .group-label .large {
 	font-family: var(--dddu-font-mono);
+	font-size: 0.8125rem;
 	font-weight: 600;
 	letter-spacing: -0.01em;
 }
 
-/* Hairline feel on nav and sidebar */
+/* Hairline feel on nav and sidebar; floating TOC without a heavy divider */
 site-header header {
 	border-bottom: 1px solid var(--dddu-border);
 	box-shadow: none !important;
 }
-right-sidebar {
-	border-left: 1px solid var(--dddu-border);
+.right-sidebar {
+	border-inline-start: none;
 }
 
 /* Right sidebar (On this page): same calibration as the left sidebar —
    one mono family, 0.8125rem links, 600-weight labels */
-right-sidebar starlight-toc,
-right-sidebar starlight-toc :is(a, summary) {
+.right-sidebar starlight-toc,
+.right-sidebar starlight-toc :is(a, summary) {
 	font-family: var(--dddu-font-mono);
 }
-right-sidebar starlight-toc a {
-	font-size: 0.875rem;
-	line-height: 1.55;
+.right-sidebar starlight-toc a {
+	font-size: 0.8125rem;
+	line-height: 1.5;
 	letter-spacing: -0.01em;
 }
-right-sidebar starlight-toc :is(summary, h2, .head) {
-	font-size: 0.875rem;
+.right-sidebar starlight-toc :is(summary, h2, .head) {
+	font-size: 0.8125rem;
 	font-weight: 600;
 	letter-spacing: -0.01em;
 }
@@ -240,20 +253,20 @@ nav#starlight__sidebar {
    code voice    = mono (code, prompts, inline code below) */
 .sl-markdown-content {
 	font-family: var(--dddu-font-sans);
-	font-size: 1.125rem;
+	font-size: 1rem;
 	line-height: 1.75;
 	color: var(--dddu-prose);
-	max-width: 46rem;
+	max-width: none;
 }
 
 .sl-markdown-content :is(p, ul, ol) {
-	margin-block: 1.1rem;
+	margin-block: 1rem;
 }
 .sl-markdown-content li::marker {
 	font-size: 0.9em;
 }
 .sl-markdown-content :is(ul, ol) li {
-	margin-block: 0.35rem;
+	margin-block: 0.3rem;
 }
 .sl-markdown-content strong {
 	font-weight: 650;
@@ -264,28 +277,44 @@ nav#starlight__sidebar {
 .sl-markdown-content :is(h1, h2, h3, h4) {
 	font-family: var(--dddu-font-sans);
 	letter-spacing: -0.02em;
-	line-height: 1.22;
+	line-height: 1.24;
 	font-weight: 650;
 	color: var(--dddu-text);
 }
 .sl-markdown-content h1 {
-	font-size: 2.2rem;
+	font-size: 1.95rem;
 	letter-spacing: -0.025em;
-	margin-block: 0 1.4rem;
+	margin-block: 0 1.25rem;
 }
 .sl-markdown-content h2 {
-	font-size: 1.5rem;
+	font-size: 1.45rem;
 	border-left: 0.22rem solid var(--sl-color-accent);
 	padding-left: 0.7rem;
-	margin-block: 3rem 1.1rem;
+	margin-block: 2.5rem 1rem;
 }
 .sl-markdown-content h3 {
 	font-size: 1.2rem;
-	margin-block: 2.2rem 0.9rem;
+	margin-block: 2rem 0.75rem;
 }
 .sl-markdown-content h4 {
-	font-size: 1.05rem;
-	margin-block: 1.8rem 0.7rem;
+	font-size: 1.02rem;
+	margin-block: 1.5rem 0.5rem;
+}
+
+/* Heading anchor links: clear gap via Starlight's custom property and quiet default */
+.sl-markdown-content .sl-heading-wrapper {
+	--sl-anchor-icon-gap: 0.45em;
+}
+.sl-markdown-content .sl-anchor-link {
+	color: var(--dddu-soft);
+	opacity: 0.35;
+	transition: opacity 0.15s ease, color 0.15s ease;
+}
+.sl-markdown-content .sl-anchor-link:hover,
+.sl-markdown-content .sl-anchor-link:focus-visible,
+.sl-markdown-content .sl-heading-wrapper:hover .sl-anchor-link {
+	opacity: 1;
+	color: var(--dddu-accent);
 }
 
 /* Figures/illustrations: clean, no frame (images ship their own framing) */
@@ -434,9 +463,32 @@ html[lang^='es'] .dddu-coming-soon.no-stamp::after {
 	content: none;
 }
 
-/* Tables read as part of the prose, keep mono only for cells' code */
+/* Tables: prose voice for cells, chrome mono voice for column headers */
 .sl-markdown-content table {
-	font-size: 0.98rem;
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.92rem;
+	line-height: 1.55;
+}
+.sl-markdown-content th {
+	font-family: var(--dddu-font-mono);
+	font-size: 0.72rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--dddu-soft);
+	text-align: left;
+	vertical-align: bottom;
+	padding: 0.75rem 1rem 0.75rem 0;
+	border-bottom: 1px solid var(--dddu-border);
+}
+.sl-markdown-content td {
+	padding: 0.85rem 1rem 0.85rem 0;
+	vertical-align: top;
+	border-bottom: 1px solid var(--dddu-border);
+}
+.sl-markdown-content :is(th, td):last-child {
+	padding-right: 0;
 }
 .sl-markdown-content :is(code, pre, kbd, samp) {
 	font-family: var(--dddu-font-mono);
@@ -465,25 +517,32 @@ starlight-page-title h1,
 h1#_top,
 .sl-styled-heading h1 {
 	font-family: var(--dddu-font-sans);
-	font-size: 2.2rem;
+	font-size: 1.95rem;
 	font-weight: 650;
-	letter-spacing: -0.028em;
-	line-height: 1.15;
+	letter-spacing: -0.025em;
+	line-height: 1.18;
 	color: var(--dddu-text);
 }
 
-/* Landing keeps its full monospace identity inside the docs container */
-.dddu-landing,
-.dddu-landing :is(h1, h2, h3, h4, h5, p, li, td, th, strong, a) {
-	font-family: var(--dddu-font-mono);
-}
+/* Landing expands to full content width inside Starlight's container */
 .sl-markdown-content:has(.dddu-landing) {
 	max-width: none;
 }
-body:has(.dddu-landing) starlight-page-title h1,
-body:has(.dddu-landing) h1#_top {
-	font-family: var(--dddu-font-mono);
-	letter-spacing: -0.03em;
+
+/* Editorial highlighter mark (used for headline emphasis) */
+.dddu-mark {
+	background: var(--dddu-mark-bg);
+	color: var(--dddu-mark-text);
+	padding: 0.02em 0.2em;
+	border-radius: 3px;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+}
+@media (forced-colors: active) {
+	.dddu-mark {
+		background: Highlight;
+		color: HighlightText;
+	}
 }
 
 /* ---------- Badges: quiet outlined labels, never solid pills ---------- */
@@ -525,21 +584,30 @@ nav#starlight__sidebar a .sl-badge {
 .dddu-card-hero {
 	margin: 0;
 }
-/* banner bleeds to the content-panel edges, like the original featured image */
+/* banner sits in a framed surface box, capped so text starts above the fold;
+   click-to-expand via ImageLightbox shows the full board diagram */
 .dddu-card-hero .dddu-card-hero__banner {
-	margin: -1.5rem calc(-1 * var(--sl-content-pad-x, 1.5rem)) 1.4rem;
+	margin: 0 0 1.4rem;
+	padding: 0.5rem;
+	border: 1px solid var(--dddu-border);
+	border-radius: 4px;
+	background: var(--dddu-surface);
+	overflow: hidden;
 }
 .dddu-card-hero .dddu-card-hero__banner img {
 	display: block;
 	width: 100%;
 	height: auto;
-	max-height: 520px;
+	max-height: 300px;
+	object-fit: contain;
+	border-radius: 2px;
 }
 .dddu-card-hero h1 {
 	margin: 0 0 0.75rem;
-	font-size: var(--sl-text-h1);
-	line-height: var(--sl-line-height-headings);
-	font-weight: 600;
+	font-size: 1.95rem;
+	line-height: 1.18;
+	font-weight: 650;
+	letter-spacing: -0.025em;
 	color: var(--sl-color-white);
 }
 .dddu-card-hero__lede {
