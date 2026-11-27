@@ -197,7 +197,7 @@ html[data-has-sidebar] .main-pane::before {
 [data-theme="dark"] {
 	/* palette: olive-neutral charcoal + mint interactive + highlighter mark */
 	--dddu-bg: #171714;
-	--dddu-prose: #dcdcd6;
+	--dddu-prose: #cfcfc8;
 	--dddu-surface: #1e1e1b;
 	--dddu-surface-strong: #252522;
 	--dddu-text: #e8e8e4;
@@ -245,7 +245,7 @@ html[data-has-sidebar] .main-pane::before {
 /* ---------- Light ---------- */
 [data-theme="light"] {
 	--dddu-bg: #f6f6f3;
-	--dddu-prose: #2b2b28;
+	--dddu-prose: #3a3a36;
 	--dddu-surface: #edede8;
 	--dddu-surface-strong: #e5e5e1;
 	--dddu-text: #222220;
@@ -502,9 +502,57 @@ summary,
 	color: var(--dddu-text);
 }
 
+/* Breadcrumb trail above PageTitle / CardHero (Langfuse-style) */
+.content-panel:has(.dddu-breadcrumb):not(:has(h1)) {
+	padding-bottom: 0;
+}
+.content-panel:has(.dddu-breadcrumb):not(:has(h1)) + .content-panel {
+	border-top: none;
+	padding-top: 0.75rem;
+}
+.dddu-breadcrumb {
+	margin: 0 0 0.75rem;
+}
+.dddu-breadcrumb ol {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	font-family: var(--dddu-font-sans);
+	font-size: 0.8125rem;
+	line-height: 1.4;
+	color: var(--dddu-muted);
+}
+.dddu-breadcrumb li {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0;
+}
+.dddu-breadcrumb__sep {
+	color: var(--dddu-soft);
+	font-size: 0.9rem;
+	line-height: 1;
+}
+.dddu-breadcrumb a {
+	color: var(--dddu-muted);
+	text-decoration: none;
+	transition: color 0.12s ease;
+}
+.dddu-breadcrumb a:hover {
+	color: var(--dddu-text);
+}
+.dddu-breadcrumb .is-current {
+	color: var(--dddu-text);
+	font-weight: 500;
+}
+
 /* ---------- Prose typography: role separation ----------
    reading voice = sans (prose, headings)
-   chrome voice  = mono (sidebar, TOC, labels — via --sl-font)
+   chrome voice  = sans (sidebar, TOC) + mono (labels, badges)
    code voice    = mono (code, prompts, inline code below) */
 .sl-markdown-content {
 	font-family: var(--dddu-font-sans);
@@ -524,16 +572,16 @@ summary,
 	margin-block: 0.3rem;
 }
 .sl-markdown-content strong {
-	font-weight: 650;
+	font-weight: 580;
 	color: var(--dddu-text);
 }
 
-/* Headings: medium-weight sans, editorial tracking; h2 keeps the accent bar (docs pages only) */
+/* Headings: calm medium-weight sans (Langfuse-style 520–540); h2 keeps the fine accent bar */
 .sl-markdown-content:not(:has(.dddu-landing)) :is(h1, h2, h3, h4) {
 	font-family: var(--dddu-font-sans);
 	letter-spacing: -0.02em;
 	line-height: 1.24;
-	font-weight: 650;
+	font-weight: 520;
 	color: var(--dddu-text);
 }
 .sl-markdown-content:not(:has(.dddu-landing)) h1 {
@@ -549,10 +597,12 @@ summary,
 }
 .sl-markdown-content:not(:has(.dddu-landing)) h3 {
 	font-size: 1.2rem;
+	font-weight: 540;
 	margin-block: 2rem 0.75rem;
 }
 .sl-markdown-content:not(:has(.dddu-landing)) h4 {
 	font-size: 1.02rem;
+	font-weight: 540;
 	margin-block: 1.5rem 0.5rem;
 }
 
@@ -773,7 +823,7 @@ h1#_top,
 .sl-styled-heading h1 {
 	font-family: var(--dddu-font-sans);
 	font-size: 1.95rem;
-	font-weight: 650;
+	font-weight: 520;
 	letter-spacing: -0.025em;
 	line-height: 1.18;
 	color: var(--dddu-text);
@@ -861,7 +911,7 @@ h1#_top,
 	margin: 0 0 0.75rem;
 	font-size: 1.95rem;
 	line-height: 1.18;
-	font-weight: 650;
+	font-weight: 520;
 	letter-spacing: -0.025em;
 	color: var(--sl-color-white);
 }

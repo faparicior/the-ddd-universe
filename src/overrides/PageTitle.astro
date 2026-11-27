@@ -1,14 +1,59 @@
 ---
 // Card pages and category index pages render their own <h1> banner-first
-// (CardHero / CategoryHero), so Starlight's PageTitle is suppressed for them.
-// The catalog landing (/reference/cards/, nothing after cards/) and every
-// other page keep Starlight's default <h1>.
+// (CardHero / CategoryHero), so Starlight's PageTitle <h1> is suppressed for them,
+// while still showing the clean breadcrumb trail above the banner.
+// Splash pages (home) suppress both breadcrumb and PageTitle.
 import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
 
 const isCardPage = /(^|\/)reference\/(cards\/.+|card-anatomy\/?$|card-anatomy\/)/.test(
 	Astro.url.pathname,
 );
 const isSplash = Astro.locals.starlightRoute.entry.data.template === 'splash';
+
+type SidebarEntry = (typeof Astro.locals.starlightRoute.sidebar)[number];
+type Crumb = { label: string; href?: string };
+
+function findTrail(entries: SidebarEntry[], trail: Crumb[] = []): Crumb[] | null {
+	for (const entry of entries) {
+		if (entry.type === 'link') {
+			if (entry.isCurrent) {
+				return [...trail, { label: entry.label }];
+			}
+		} else if (entry.type === 'group') {
+			const firstLink = entry.entries.find((e) => e.type === 'link');
+			const groupHref = firstLink && firstLink.type === 'link' ? firstLink.href : undefined;
+			const found = findTrail(entry.entries, [...trail, { label: entry.label, href: groupHref }]);
+			if (found) return found;
+		}
+	}
+	return null;
+}
+
+const trail = isSplash ? null : findTrail(Astro.locals.starlightRoute.sidebar);
+// Avoid duplicate consecutive labels (e.g. "01 · Foundations > Foundations" or "Cards > Catalog")
+const crumbs = trail ? trail.filter((c, i) => i === 0 || c.label !== trail[i - 1].label) : [];
 ---
+
+{!isSplash && crumbs.length > 1 && (
+	<nav class="dddu-breadcrumb" aria-label="Breadcrumb">
+		<ol>
+			{crumbs.map((crumb, i) => {
+				const isLast = i === crumbs.length - 1;
+				return (
+					<li>
+						{i > 0 && <span class="dddu-breadcrumb__sep" aria-hidden="true">›</span>}
+						{isLast || !crumb.href ? (
+							<span aria-current={isLast ? 'page' : undefined} class={isLast ? 'is-current' : undefined}>
+								{crumb.label}
+							</span>
+						) : (
+							<a href={crumb.href}>{crumb.label}</a>
+						)}
+					</li>
+				);
+			})}
+		</ol>
+	</nav>
+)}
 
 {isCardPage || isSplash ? null : <DefaultPageTitle />}
