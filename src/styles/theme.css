@@ -330,10 +330,79 @@ summary,
 	padding-inline-start: 0.4rem;
 }
 
-/* Hairline feel on nav */
+/* Hairline feel on nav + clean search input in both light and dark modes */
 site-header header {
 	border-bottom: 1px solid var(--dddu-border);
 	box-shadow: none !important;
+}
+@media (min-width: 50rem) {
+	site-search button[data-open-modal] {
+		background-color: var(--dddu-bg);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+	}
+	site-search button[data-open-modal]:hover {
+		border-color: var(--dddu-soft);
+		color: var(--dddu-text);
+	}
+}
+
+/* Soft Langfuse-style callouts / asides: neutral surface + 1px hairline border,
+   subtle semantic color only on the icon (and a whisper-tinted border for warnings) */
+.starlight-aside {
+	background-color: var(--dddu-surface);
+	border: 1px solid var(--dddu-border);
+	border-radius: 4px;
+	padding: 1rem 1.2rem;
+	color: var(--dddu-prose);
+}
+.starlight-aside--note {
+	--sl-color-asides-text-accent: var(--dddu-text);
+	--sl-color-asides-border: var(--dddu-border);
+	background-color: var(--dddu-surface);
+}
+.starlight-aside--note .starlight-aside__icon {
+	color: var(--dddu-muted);
+}
+.starlight-aside--tip {
+	--sl-color-asides-text-accent: var(--dddu-text);
+	--sl-color-asides-border: var(--dddu-border);
+	background-color: var(--dddu-surface);
+}
+.starlight-aside--tip .starlight-aside__icon {
+	color: var(--dddu-accent);
+}
+.starlight-aside--caution {
+	--sl-color-asides-text-accent: var(--dddu-text);
+	--sl-color-asides-border: color-mix(in srgb, #c9973f 38%, var(--dddu-border));
+	border-color: var(--sl-color-asides-border);
+	background-color: var(--dddu-surface);
+}
+.starlight-aside--caution .starlight-aside__icon {
+	color: #c9973f;
+}
+.starlight-aside--danger {
+	--sl-color-asides-text-accent: var(--dddu-text);
+	--sl-color-asides-border: color-mix(in srgb, #d97757 42%, var(--dddu-border));
+	border-color: var(--sl-color-asides-border);
+	background-color: var(--dddu-surface);
+}
+.starlight-aside--danger .starlight-aside__icon {
+	color: #d97757;
+}
+.starlight-aside__title {
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--dddu-text);
+}
+.starlight-aside__content {
+	font-size: 0.9375rem;
+	line-height: 1.65;
+	color: var(--dddu-prose);
+}
+.starlight-aside__content a {
+	color: var(--dddu-accent);
 }
 
 /* Right sidebar (On this page): matches left sidebar — Inter 13px, generous padding */
@@ -401,8 +470,8 @@ site-header header {
 }
 .sl-markdown-content:not(:has(.dddu-landing)) h2 {
 	font-size: 1.45rem;
-	border-left: 0.22rem solid var(--sl-color-accent);
-	padding-left: 0.7rem;
+	border-left: 2px solid var(--sl-color-accent);
+	padding-left: 0.65rem;
 	margin-block: 2.5rem 1rem;
 }
 .sl-markdown-content:not(:has(.dddu-landing)) h3 {
