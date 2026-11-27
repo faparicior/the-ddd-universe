@@ -8,6 +8,7 @@ import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
 const isCardPage = /(^|\/)reference\/(cards\/.+|card-anatomy\/?$|card-anatomy\/)/.test(
 	Astro.url.pathname,
 );
+const isSplash = Astro.locals.starlightRoute.entry.data.template === 'splash';
 ---
 
-{isCardPage ? null : <DefaultPageTitle />}
+{isCardPage || isSplash ? null : <DefaultPageTitle />}

@@ -90,9 +90,60 @@
 	--sl-font-mono: var(--dddu-font-mono);
 	--sl-font-system-mono: var(--dddu-font-mono);
 
-	/* Layout proportions (Langfuse-inspired: slimmer sidebars, wider main column) */
+	/* Layout proportions (Langfuse-inspired: slimmer sidebars, wider main column,
+	   all 3 columns centered together as one cohesive 1440px block on wide screens) */
 	--sl-sidebar-width: 15.5rem;
+	--dddu-layout-max: 90rem;
+}
+
+html[data-has-sidebar] {
 	--sl-content-width: 54rem;
+}
+html:not([data-has-sidebar]) {
+	--sl-content-width: 76rem;
+}
+
+/* Landing / splash: no duplicate empty PageTitle panel, no top search bar, full landing width */
+html:not([data-has-sidebar]) .content-panel:has(.sl-container:empty) {
+	display: none;
+}
+html:not([data-has-sidebar]) .content-panel:has(.dddu-landing) {
+	padding-top: 0;
+	border-top: none;
+}
+html:not([data-has-sidebar]) site-search {
+	display: none;
+}
+
+/* Centered 3-column docs block (Langfuse-style):
+   on viewports wider than 1440px, keep left sidebar + content + right TOC
+   grouped together in the center instead of pinning the sidebar to the screen edge. */
+@media (min-width: 50rem) {
+	:root {
+		--dddu-gutter: max(0px, calc((100vw - var(--dddu-layout-max)) / 2));
+	}
+
+	header.header {
+		padding-inline: calc(var(--dddu-gutter) + var(--sl-nav-pad-x));
+	}
+
+	html[data-has-sidebar] .sidebar-pane {
+		inset-inline-start: var(--dddu-gutter);
+		background-color: var(--sl-color-bg);
+		border-inline-end: 1px solid var(--dddu-border);
+	}
+
+	html[data-has-sidebar] .main-frame {
+		max-width: var(--dddu-layout-max);
+		width: 100%;
+		margin-inline: auto;
+	}
+}
+
+@media (min-width: 72rem) {
+	.right-sidebar {
+		width: var(--sl-sidebar-width);
+	}
 }
 
 /* ---------- Dark (default) ---------- */
