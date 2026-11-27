@@ -3,14 +3,13 @@ import config from 'virtual:starlight/user-config';
 
 import LanguageSelect from 'virtual:starlight/components/LanguageSelect';
 import Search from 'virtual:starlight/components/Search';
-import SiteTitle from 'virtual:starlight/components/SiteTitle';
 import SocialIcons from 'virtual:starlight/components/SocialIcons';
 import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
 
 const shouldRenderSearch =
 	config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
 
-const lang = Astro.locals.starlightRoute.lang;
+const { siteTitle, siteTitleHref, lang } = Astro.locals.starlightRoute;
 const isEs = lang.startsWith('es');
 const base = isEs ? '/es' : '';
 const pathname = Astro.url.pathname.replace(/^\/es(?=\/|$)/, '') || '/';
@@ -57,7 +56,18 @@ const tabs = [
 <div class="dddu-header">
 	<div class="dddu-header__row dddu-header__top">
 		<div class="dddu-header__inner dddu-header__top-inner">
-			<div class="title-wrapper sl-flex"><SiteTitle /></div>
+			<div class="title-wrapper sl-flex">
+				<a href={siteTitleHref} class="dddu-brand">
+					<img
+						src="/brand/logo-universe.png"
+						alt=""
+						class="dddu-brand__img"
+						width="38"
+						height="36"
+					/>
+					<span class="dddu-brand__name" translate="no">{siteTitle}</span>
+				</a>
+			</div>
 			<div class="dddu-header__right sl-flex print:hidden">
 				{shouldRenderSearch && (
 					<div class="dddu-header__search sl-flex"><Search /></div>
@@ -150,6 +160,31 @@ const tabs = [
 	.title-wrapper {
 		overflow: clip;
 		min-width: 0;
+	}
+	.dddu-brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+		text-decoration: none;
+		white-space: nowrap;
+		color: var(--dddu-text);
+		transition: opacity 0.14s ease;
+	}
+	.dddu-brand:hover {
+		opacity: 0.85;
+	}
+	.dddu-brand__img {
+		height: 2.35rem;
+		width: auto;
+		display: block;
+		flex-shrink: 0;
+	}
+	.dddu-brand__name {
+		font-family: var(--dddu-font-sans);
+		font-size: 1rem;
+		font-weight: 600;
+		letter-spacing: -0.015em;
+		color: var(--dddu-text);
 	}
 	.dddu-header__right {
 		align-items: center;

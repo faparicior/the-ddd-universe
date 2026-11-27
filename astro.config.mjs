@@ -7,7 +7,7 @@ export default defineConfig({
 	site: 'https://theddduniverse.com',
 	integrations: [
 		starlight({
-			title: 'The DDD universe',
+			title: 'The DDD Universe',
 			description:
 				'Domain-driven design, one universe — a guided learning path from strategy to tactical patterns, architecture, and hands-on workshops.',
 			customCss: ['./src/styles/theme.css'],
