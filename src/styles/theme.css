@@ -77,27 +77,24 @@
 }
 
 :root {
-	/* chrome + code voice: mono; reading voice: sans (role separation) */
+	/* Inter for UI, navigation, and reading; mono for code, badges, and technical labels */
 	--dddu-font-mono: 'IBM Plex Mono', 'JetBrains Mono Variable', ui-monospace,
 		SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-	--dddu-font-sans: 'IBM Plex Sans Variable', 'Inter Variable', -apple-system,
+	--dddu-font-sans: 'Inter Variable', 'IBM Plex Sans Variable', -apple-system,
 		BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-	--sl-font: var(--dddu-font-mono);
-	--sl-font-system: var(--dddu-font-mono);
-	/* Starlight also reads --sl-font-mono / --sl-font-system-mono for
-	   chrome elements; pin them to the same family to avoid a second
-	   system-mono sneaking into the sidebar */
+	--sl-font: var(--dddu-font-sans);
+	--sl-font-system: var(--dddu-font-sans);
 	--sl-font-mono: var(--dddu-font-mono);
 	--sl-font-system-mono: var(--dddu-font-mono);
 
-	/* Layout proportions (Langfuse-inspired: slimmer sidebars, wider main column,
-	   all 3 columns centered together as one cohesive 1440px block on wide screens) */
-	--sl-sidebar-width: 15.5rem;
-	--dddu-layout-max: 90rem;
+	/* Layout proportions (Langfuse-inspired 97rem / 1552px centered 3-column block:
+	   264px left sidebar | generous breathing room + 800px content | 264px right TOC) */
+	--sl-sidebar-width: 16.5rem;
+	--dddu-layout-max: 97rem;
 }
 
 html[data-has-sidebar] {
-	--sl-content-width: 54rem;
+	--sl-content-width: 50rem;
 }
 html:not([data-has-sidebar]) {
 	--sl-content-width: 76rem;
@@ -116,8 +113,8 @@ html:not([data-has-sidebar]) site-search {
 }
 
 /* Centered 3-column docs block (Langfuse-style):
-   on viewports wider than 1440px, keep left sidebar + content + right TOC
-   grouped together in the center instead of pinning the sidebar to the screen edge. */
+   on viewports wider than 97rem (1552px), keep left sidebar + content + right TOC
+   grouped together in the center with clean hairlines and generous inner breathing room. */
 @media (min-width: 50rem) {
 	:root {
 		--dddu-gutter: max(0px, calc((100vw - var(--dddu-layout-max)) / 2));
@@ -141,8 +138,25 @@ html:not([data-has-sidebar]) site-search {
 }
 
 @media (min-width: 72rem) {
+	html[data-has-sidebar][data-has-toc] .main-pane {
+		width: calc(100% - var(--sl-sidebar-width));
+		--sl-content-margin-inline: auto;
+	}
+	html[data-has-sidebar][data-has-toc] .right-sidebar-container {
+		width: var(--sl-sidebar-width);
+	}
 	.right-sidebar {
 		width: var(--sl-sidebar-width);
+		border-inline-start: 1px solid var(--dddu-border);
+	}
+}
+
+@media (min-width: 97.5rem) {
+	html[data-has-sidebar] .sidebar-pane {
+		border-inline-start: 1px solid var(--dddu-border);
+	}
+	.right-sidebar {
+		border-inline-end: 1px solid var(--dddu-border);
 	}
 }
 
@@ -252,50 +266,88 @@ summary,
 	border-radius: 4px;
 }
 
-/* Sidebar calibration: one mono family, quieter size, stable rhythm.
-   Group labels share the mono frame; numerals stay optically aligned. */
-nav#starlight__sidebar {
-	font-variant-numeric: tabular-nums;
-	font-feature-settings: 'ss01' 1;
+/* Sidebar calibration (Langfuse-inspired):
+   Inter 13px, hidden scrollbar with smooth wheel scroll, separated top-level sections,
+   collapsible submenus with subtle vertical guide lines. */
+#starlight__sidebar,
+.right-sidebar {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
 }
-nav#starlight__sidebar a {
-	font-size: 0.8125rem;
-	line-height: 1.5;
-}
-nav#starlight__sidebar .group-label .large {
-	font-family: var(--dddu-font-mono);
-	font-size: 0.8125rem;
-	font-weight: 600;
-	letter-spacing: -0.01em;
+#starlight__sidebar::-webkit-scrollbar,
+.right-sidebar::-webkit-scrollbar {
+	display: none;
 }
 
-/* Hairline feel on nav and sidebar; floating TOC without a heavy divider */
+#starlight__sidebar {
+	font-family: var(--dddu-font-sans);
+	font-variant-numeric: tabular-nums;
+	scrollbar-gutter: auto;
+}
+#starlight__sidebar .sidebar-content {
+	padding: 1rem 0.9rem 2rem;
+	mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 14px), transparent);
+}
+#starlight__sidebar ul.top-level > li + li {
+	margin-top: 0.45rem;
+	padding-top: 0.45rem;
+	border-top: 1px solid color-mix(in srgb, var(--dddu-border) 65%, transparent);
+}
+#starlight__sidebar .group-label .large {
+	font-family: var(--dddu-font-sans);
+	font-size: 0.8125rem;
+	font-weight: 580;
+	letter-spacing: -0.01em;
+	color: var(--dddu-text);
+}
+#starlight__sidebar a {
+	font-family: var(--dddu-font-sans);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	color: var(--dddu-muted);
+	padding-block: 0.32rem;
+	transition: color 0.12s ease, background-color 0.12s ease;
+}
+#starlight__sidebar a:hover {
+	color: var(--dddu-text);
+}
+#starlight__sidebar a[aria-current='page'] {
+	font-weight: 550;
+}
+#starlight__sidebar ul ul {
+	border-inline-start: 1px solid var(--dddu-border);
+	margin-inline-start: 0.55rem;
+	padding-inline-start: 0.5rem;
+}
+
+/* Hairline feel on nav */
 site-header header {
 	border-bottom: 1px solid var(--dddu-border);
 	box-shadow: none !important;
 }
-.right-sidebar {
-	border-inline-start: none;
-}
 
-/* Right sidebar (On this page): same calibration as the left sidebar —
-   one mono family, 0.8125rem links, 600-weight labels */
+/* Right sidebar (On this page): matches left sidebar — Inter 13px, generous padding */
+.right-sidebar-panel {
+	padding: 1.5rem 1.25rem;
+}
 .right-sidebar starlight-toc,
-.right-sidebar starlight-toc :is(a, summary) {
-	font-family: var(--dddu-font-mono);
+.right-sidebar starlight-toc :is(a, summary, h2) {
+	font-family: var(--dddu-font-sans);
 }
 .right-sidebar starlight-toc a {
 	font-size: 0.8125rem;
-	line-height: 1.5;
-	letter-spacing: -0.01em;
+	line-height: 1.55;
+	letter-spacing: -0.005em;
+	color: var(--dddu-muted);
+}
+.right-sidebar starlight-toc a:hover {
+	color: var(--dddu-text);
 }
 .right-sidebar starlight-toc :is(summary, h2, .head) {
 	font-size: 0.8125rem;
-	font-weight: 600;
+	font-weight: 580;
 	letter-spacing: -0.01em;
-}
-nav#starlight__sidebar {
-	border-right: 1px solid var(--dddu-border);
+	color: var(--dddu-text);
 }
 
 /* ---------- Prose typography: role separation ----------
@@ -621,13 +673,13 @@ h1#_top,
 	color: #d97757 !important;
 }
 /* Keep sidebar rows on one line; badge floats to the right edge */
-nav#starlight__sidebar a {
+#starlight__sidebar a {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
 	gap: 4px 8px;
 }
-nav#starlight__sidebar a .sl-badge {
+#starlight__sidebar a .sl-badge {
 	margin-left: auto;
 }
 
