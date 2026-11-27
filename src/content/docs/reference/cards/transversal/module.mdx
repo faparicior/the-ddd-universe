@@ -79,7 +79,7 @@ ordering/                             # Bounded context
 │   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
 │   │   ├── PlaceOrderCommand
-│   │   ├── PlaceOrderCommandUseCase
+│   │   ├── PlaceOrderUseCase
 │   │   └── PlaceOrderResponse        # Response (Presenter)
 │   ├── domain/                       # Domain layer + Domain model
 │   │   ├── Order                     # Aggregate root
@@ -144,7 +144,7 @@ rest stays package-private or internal:
 sales/                        # component: checkout
 ├── SalesComponent            # public boundary (interface + DTOs)
 ├── PlaceOrderCommand         # internal
-├── PlaceOrderCommandUseCase  # internal: Application layer
+├── PlaceOrderUseCase  # internal: Application layer
 ├── Order                     # internal: Aggregate root
 ├── OrderLine                 # internal: Entity
 ├── OrderPlaced               # public: Domain event

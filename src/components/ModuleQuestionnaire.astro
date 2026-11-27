@@ -214,7 +214,7 @@ const defaultTree = isEs
 │   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
 │   │   ├── PlaceOrderCommand
-│   │   ├── PlaceOrderCommandUseCase
+│   │   ├── PlaceOrderUseCase
 │   │   └── PlaceOrderResponse        # Response (Presenter)
 │   ├── domain/                       # Domain layer
 │   │   ├── Order                     # Aggregate root
@@ -239,7 +239,7 @@ const defaultTree = isEs
 │   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
 │   │   ├── PlaceOrderCommand
-│   │   ├── PlaceOrderCommandUseCase
+│   │   ├── PlaceOrderUseCase
 │   │   └── PlaceOrderResponse        # Response (Presenter)
 │   ├── domain/                       # Domain layer
 │   │   ├── Order                     # Aggregate root
@@ -579,39 +579,39 @@ const defaultLiveSummary = isEs
 │   │   ├── commands/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
 │   │   │   ├── place-order/
 │   │   │   │   ├── PlaceOrderCommand
-│   │   │   │   └── PlaceOrderCommandUseCase
+│   │   │   │   └── PlaceOrderUseCase
 │   │   │   └── cancel-order/
 │   │   └── queries/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
 │   │       └── get-order/
 │   │           ├── GetOrderQuery
-│   │           ├── GetOrderQueryUseCase
-│   │           └── OrderResponse`
+│   │           ├── GetOrderUseCase
+│   │           └── GetOrderResponse`
 					: cqrs
 						? `│   ├── application/                  # Application layer (CQRS)
 │   │   ├── commands/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
 │   │   │   ├── PlaceOrderCommand
-│   │   │   └── PlaceOrderCommandUseCase
+│   │   │   └── PlaceOrderUseCase
 │   │   └── queries/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
 │   │       ├── GetOrderQuery
-│   │       ├── GetOrderQueryUseCase
-│   │       └── OrderResponse`
+│   │       ├── GetOrderUseCase
+│   │       └── GetOrderResponse`
 						: useCaseFolders
 							? `│   ├── application/                  # Application layer (Screaming)
 │   │   ├── place-order/
 │   │   │   ├── PlaceOrderCommand
-│   │   │   └── PlaceOrderCommandUseCase
+│   │   │   └── PlaceOrderUseCase
 │   │   └── get-order/
 │   │       ├── GetOrderQuery
-│   │       ├── GetOrderQueryUseCase
-│   │       └── OrderResponse`
+│   │       ├── GetOrderUseCase
+│   │       └── GetOrderResponse`
 							: isAgg
 								? `│   ├── application/                  # Application layer
 │   │   ├── PlaceOrderCommand
-│   │   ├── PlaceOrderCommandUseCase
+│   │   ├── PlaceOrderUseCase
 │   │   └── PlaceOrderResponse        # Response (Presenter)`
 								: `│   ├── application/                  # Application layer
-│   │   ├── PlaceOrderCommandUseCase
-│   │   ├── AddToCartCommandUseCase
+│   │   ├── PlaceOrderUseCase
+│   │   ├── AddToCartUseCase
 │   │   └── CheckoutResponse          # Response (Presenter)`;
 
 			const domainBlock = domainTypes
@@ -691,16 +691,16 @@ ${enforceLine}`;
 			const internalApp =
 				cqrs && useCaseFolders
 					? `│       ├── commands/
-│       │   └── place-order/          # PlaceOrderCommand, PlaceOrderCommandUseCase
+│       │   └── place-order/          # PlaceOrderCommand, PlaceOrderUseCase
 │       ├── queries/
-│       │   └── get-order/            # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
+│       │   └── get-order/            # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
 					: cqrs
-						? `│       ├── commands/                 # PlaceOrderCommandUseCase
-│       ├── queries/                  # GetOrderQueryUseCase, OrderResponse`
+						? `│       ├── commands/                 # PlaceOrderUseCase
+│       ├── queries/                  # GetOrderUseCase, GetOrderResponse`
 						: useCaseFolders
-							? `│       ├── place-order/              # PlaceOrderCommand, PlaceOrderCommandUseCase
-│       ├── get-order/                # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
-							: `│       ├── PlaceOrderCommandUseCase`;
+							? `│       ├── place-order/              # PlaceOrderCommand, PlaceOrderUseCase
+│       ├── get-order/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
+							: `│       ├── PlaceOrderUseCase`;
 			const internalDomain = domainTypes
 				? `│       ├── entities/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
 │       ├── value-objects/            # OrderId, OrderStatus
@@ -759,16 +759,16 @@ ${enforceLine}`;
 			const appM1Details =
 				cqrs && useCaseFolders
 					? `│   │   ├── commands/
-│   │   │   └── place-order/          # PlaceOrderCommand, PlaceOrderCommandUseCase
+│   │   │   └── place-order/          # PlaceOrderCommand, PlaceOrderUseCase
 │   │   └── queries/
-│   │       └── get-order/            # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
+│   │       └── get-order/            # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
 					: cqrs
-						? `│   │   ├── commands/                 # PlaceOrderCommandUseCase
-│   │   └── queries/                  # GetOrderQueryUseCase, OrderResponse`
+						? `│   │   ├── commands/                 # PlaceOrderUseCase
+│   │   └── queries/                  # GetOrderUseCase, GetOrderResponse`
 						: useCaseFolders
-							? `│   │   ├── place-order/              # PlaceOrderCommand, PlaceOrderCommandUseCase
-│   │   └── get-order/                # GetOrderQuery, GetOrderQueryUseCase, OrderResponse`
-							: `│   │   └── PlaceOrderCommandUseCase`;
+							? `│   │   ├── place-order/              # PlaceOrderCommand, PlaceOrderUseCase
+│   │   └── get-order/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
+							: `│   │   └── PlaceOrderUseCase`;
 			const dbReadLine = cqrs ? `\n│   ├── OrderReadModelPostgres` : '';
 			const lastMod =
 				traffic === 'events'
