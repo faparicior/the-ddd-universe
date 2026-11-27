@@ -372,13 +372,13 @@ site-header header {
 	max-width: none;
 }
 
-.sl-markdown-content :is(p, ul, ol) {
+.sl-markdown-content:not(:has(.dddu-landing)) :is(p, ul, ol) {
 	margin-block: 1rem;
 }
-.sl-markdown-content li::marker {
+.sl-markdown-content:not(:has(.dddu-landing)) li::marker {
 	font-size: 0.9em;
 }
-.sl-markdown-content :is(ul, ol) li {
+.sl-markdown-content:not(:has(.dddu-landing)) :is(ul, ol) li {
 	margin-block: 0.3rem;
 }
 .sl-markdown-content strong {
@@ -386,30 +386,30 @@ site-header header {
 	color: var(--dddu-text);
 }
 
-/* Headings: medium-weight sans, editorial tracking; h2 keeps the accent bar */
-.sl-markdown-content :is(h1, h2, h3, h4) {
+/* Headings: medium-weight sans, editorial tracking; h2 keeps the accent bar (docs pages only) */
+.sl-markdown-content:not(:has(.dddu-landing)) :is(h1, h2, h3, h4) {
 	font-family: var(--dddu-font-sans);
 	letter-spacing: -0.02em;
 	line-height: 1.24;
 	font-weight: 650;
 	color: var(--dddu-text);
 }
-.sl-markdown-content h1 {
+.sl-markdown-content:not(:has(.dddu-landing)) h1 {
 	font-size: 1.95rem;
 	letter-spacing: -0.025em;
 	margin-block: 0 1.25rem;
 }
-.sl-markdown-content h2 {
+.sl-markdown-content:not(:has(.dddu-landing)) h2 {
 	font-size: 1.45rem;
 	border-left: 0.22rem solid var(--sl-color-accent);
 	padding-left: 0.7rem;
 	margin-block: 2.5rem 1rem;
 }
-.sl-markdown-content h3 {
+.sl-markdown-content:not(:has(.dddu-landing)) h3 {
 	font-size: 1.2rem;
 	margin-block: 2rem 0.75rem;
 }
-.sl-markdown-content h4 {
+.sl-markdown-content:not(:has(.dddu-landing)) h4 {
 	font-size: 1.02rem;
 	margin-block: 1.5rem 0.5rem;
 }
