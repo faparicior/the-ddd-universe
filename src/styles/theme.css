@@ -89,6 +89,7 @@
 
 	/* Layout proportions (Langfuse-inspired 97rem / 1552px centered 3-column block:
 	   264px left sidebar | generous breathing room + 800px content | 264px right TOC) */
+	--sl-nav-height: 5.75rem;
 	--sl-sidebar-width: 16.5rem;
 	--dddu-layout-max: 97rem;
 }
@@ -114,13 +115,20 @@ html:not([data-has-sidebar]) .content-panel:has(.dddu-landing) {
 	padding: 0;
 	border-top: none;
 }
-html:not([data-has-sidebar]) site-search {
-	display: none;
-}
 
 /* Give Starlight's theme selector enough room so "Oscuro" doesn't truncate to "Osc..." */
 starlight-theme-select select {
 	width: calc(7.5em + var(--sl-inline-padding, 0.5rem) * 2);
+}
+
+/* Two-row header: remove Starlight outer padding and keep mobile menu toggle in Row 1 */
+header.header {
+	padding: 0 !important;
+	border-bottom: 1px solid var(--dddu-border);
+	box-shadow: none !important;
+}
+starlight-menu-button button {
+	top: calc((3.25rem - var(--sl-menu-button-size)) / 2);
 }
 
 /* Centered 3-column docs block (Langfuse-style):
@@ -129,10 +137,6 @@ starlight-theme-select select {
 @media (min-width: 50rem) {
 	:root {
 		--dddu-gutter: max(0px, calc((100vw - var(--dddu-layout-max)) / 2));
-	}
-
-	header.header {
-		padding-inline: calc(var(--dddu-gutter) + var(--sl-nav-pad-x));
 	}
 
 	html[data-has-sidebar] .sidebar-pane {
@@ -146,6 +150,26 @@ starlight-theme-select select {
 		width: 100%;
 		margin-inline: auto;
 	}
+}
+
+/* Subtle architectural grid in the docs reading column (fades softly left → right) */
+html[data-has-sidebar] .main-pane {
+	position: relative;
+}
+html[data-has-sidebar] .main-pane::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background-image:
+		linear-gradient(to right, var(--dddu-grid-major) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--dddu-grid-major) 1px, transparent 1px),
+		linear-gradient(to right, var(--dddu-grid-minor) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--dddu-grid-minor) 1px, transparent 1px);
+	background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+	mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.4) 45%, transparent 82%);
+	-webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.4) 45%, transparent 82%);
 }
 
 @media (min-width: 72rem) {
@@ -189,8 +213,9 @@ starlight-theme-select select {
 	--dddu-accent-text: #0c1713;
 	--dddu-mark-bg: #fbff81;
 	--dddu-mark-text: #171714;
-	--dddu-grid-minor: rgba(232, 232, 228, 0.01);
-	--dddu-grid-major: rgba(232, 232, 228, 0.024);
+	--dddu-grid-minor: rgba(232, 232, 228, 0.007);
+	--dddu-grid-major: rgba(232, 232, 228, 0.017);
+	--dddu-corner: #7d7d76;
 
 	/* Starlight mapping */
 	--sl-color-white: #e8e8e4;
@@ -236,8 +261,9 @@ starlight-theme-select select {
 	--dddu-accent-text: #ffffff;
 	--dddu-mark-bg: #fbff81;
 	--dddu-mark-text: #222220;
-	--dddu-grid-minor: rgba(34, 34, 32, 0.012);
-	--dddu-grid-major: rgba(34, 34, 32, 0.028);
+	--dddu-grid-minor: rgba(34, 34, 32, 0.009);
+	--dddu-grid-major: rgba(34, 34, 32, 0.02);
+	--dddu-corner: #222220;
 
 	--sl-color-white: #222220;
 	--sl-color-gray-1: #3d3d38;
@@ -338,22 +364,64 @@ summary,
 	padding-inline-start: 0.4rem;
 }
 
-/* Hairline feel on nav + clean search input in both light and dark modes */
-site-header header {
-	border-bottom: 1px solid var(--dddu-border);
-	box-shadow: none !important;
-}
+/* Subtle Langfuse-style search trigger on the right */
 @media (min-width: 50rem) {
 	site-search button[data-open-modal] {
-		background-color: var(--dddu-bg);
-		border: 1px solid var(--dddu-border);
-		border-radius: 4px;
+		background-color: transparent;
+		border: 0;
+		border-bottom: 1px solid var(--dddu-border);
+		border-radius: 0;
+		height: 2rem;
+		width: 12.5rem;
+		padding-inline: 0.25rem;
+		font-size: 0.8125rem;
 		color: var(--dddu-muted);
 	}
 	site-search button[data-open-modal]:hover {
-		border-color: var(--dddu-soft);
+		border-bottom-color: var(--dddu-text);
 		color: var(--dddu-text);
 	}
+	site-search button[data-open-modal] kbd {
+		background-color: transparent;
+		color: var(--dddu-soft);
+		font-size: 0.72rem;
+	}
+}
+
+/* Soft surface Expressive Code blocks (matching Langfuse's calm gray/surface style) */
+.expressive-code {
+	--ec-codeBg: var(--dddu-surface);
+	--ec-brdCol: var(--dddu-border);
+	--ec-brdRad: 4px;
+	--ec-frm-edBg: var(--dddu-surface);
+	--ec-frm-edTabBarBg: var(--dddu-surface-strong);
+	--ec-frm-edTabBarBrdBtmCol: var(--dddu-border);
+	--ec-frm-frameBoxShdCssVal: none;
+}
+
+/* Architectural corner brackets (⌜ ⌝ ⌞ ⌟) on featured containers */
+.starlight-aside,
+.dddu-card-hero .dddu-card-hero__banner,
+.dddu-prompt {
+	position: relative;
+	overflow: visible;
+}
+.starlight-aside::after,
+.dddu-card-hero .dddu-card-hero__banner::after,
+.dddu-prompt::after {
+	content: '';
+	position: absolute;
+	inset: -1px;
+	pointer-events: none;
+	background:
+		linear-gradient(to right, var(--dddu-corner) 7px, transparent 7px) 0 0 / 100% 1px no-repeat,
+		linear-gradient(to left, var(--dddu-corner) 7px, transparent 7px) 100% 0 / 100% 1px no-repeat,
+		linear-gradient(to right, var(--dddu-corner) 7px, transparent 7px) 0 100% / 100% 1px no-repeat,
+		linear-gradient(to left, var(--dddu-corner) 7px, transparent 7px) 100% 100% / 100% 1px no-repeat,
+		linear-gradient(to bottom, var(--dddu-corner) 7px, transparent 7px) 0 0 / 1px 100% no-repeat,
+		linear-gradient(to bottom, var(--dddu-corner) 7px, transparent 7px) 100% 0 / 1px 100% no-repeat,
+		linear-gradient(to top, var(--dddu-corner) 7px, transparent 7px) 0 100% / 1px 100% no-repeat,
+		linear-gradient(to top, var(--dddu-corner) 7px, transparent 7px) 100% 100% / 1px 100% no-repeat;
 }
 
 /* Soft Langfuse-style callouts / asides: neutral surface + 1px hairline border,

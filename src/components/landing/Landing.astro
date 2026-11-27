@@ -278,16 +278,27 @@ const t = {
 <style is:global>
 .dddu-landing {
 	--dddu-radius: 4px;
+	position: relative;
+	isolation: isolate;
 	width: 100%;
 	margin: 0 auto;
 	color: var(--dddu-text);
 	font-family: var(--dddu-font-sans);
+}
+.dddu-landing::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
 	background-image:
 		linear-gradient(to right, var(--dddu-grid-major) 1px, transparent 1px),
 		linear-gradient(to bottom, var(--dddu-grid-major) 1px, transparent 1px),
 		linear-gradient(to right, var(--dddu-grid-minor) 1px, transparent 1px),
 		linear-gradient(to bottom, var(--dddu-grid-minor) 1px, transparent 1px);
 	background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+	mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.4) 48%, transparent 85%);
+	-webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.4) 48%, transparent 85%);
 }
 @media (min-width: 97.5rem) {
 	.dddu-landing {

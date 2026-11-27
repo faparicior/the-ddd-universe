@@ -19,6 +19,7 @@ export default defineConfig({
 			lastUpdated: true,
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/' }],
 			components: {
+				Header: './src/overrides/Header.astro',
 				PageTitle: './src/overrides/PageTitle.astro',
 				// Learning-path prev/next footer (falls back to default footer).
 				Footer: './src/components/PathProgress.astro',
