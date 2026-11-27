@@ -1,0 +1,37 @@
+---
+title: "Phase 3 · Layered TDD + DDD Delivery"
+description: "Scaffold bounded context modules and deliver features layer by layer with TDD and human approval gates."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 4
+estMinutes: 5
+sidebar:
+  label: "03 · Layered Delivery"
+  order: 4
+---
+
+Once flows, feature specs, and entity lifecycles exist, AI stops guessing and starts executing against explicit invariants. Phase 3 enforces **inside-out layered delivery** with TDD and human review gates at every boundary.
+
+## Skills in This Phase
+
+| Command | Purpose | Output Artifact |
+| :--- | :--- | :--- |
+| **`/create-module`** | Scaffolds a clean bounded context package with strict layer isolation (`domain`, `application`, `infrastructure`, `interfaces`). | `packages/<context>/` or `src/<context>/` |
+| **`/implement-flow`** | Implements a specified flow step-by-step using TDD with **approval gates per layer**: `Domain → Application → Infrastructure → Interfaces → Integration Tests`. | Production code + unit/integration tests |
+
+## Why Approval Gates per Layer Matter
+
+When an AI agent generates all layers in one shot, domain logic leaks into controllers, ORM models bleed into aggregates, and tests become coupled to mocks. `/implement-flow` pauses after each layer:
+
+1. **Domain layer first:** Value Objects, Entities, Aggregate Roots, Domain Events, and pure unit tests for every `INV-*`.
+2. **Application layer:** Command/Query Use Cases, ports, and orchestration tests.
+3. **Infrastructure layer:** Persistence adapters, mappers, and event bus implementations.
+4. **Interfaces / Primary adapters:** HTTP controllers, CLI commands, and contract validation.
+
+:::caution[Portability note for `/create-module`]
+`/create-module` is currently tailored to **TypeScript / Turborepo** workspaces (npm workspaces, `tsconfig.json` project references, Drizzle examples). `/implement-flow`, on the other hand, discovers your repository's structure and works across stacks.
+:::
+
+Related reading: [Architecture Layers](/04-architecture/layers/) and [Hexagonal Architecture](/04-architecture/hexagonal-architecture/).
+
+Source skills & templates: [`skills/implementation/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/implementation).

@@ -1,0 +1,34 @@
+---
+title: "Phase 4 · Evolution & Legacy Archaeology"
+description: "Evolve existing flows with right-sized triage tiers and extract hidden domain rules from legacy codebases."
+level: advanced
+module: "07-ai-ddd/sdlc-skills"
+order: 5
+estMinutes: 5
+sidebar:
+  label: "04 · Evolution & Legacy"
+  order: 5
+---
+
+Most real-world engineering does not happen on greenfield repos — it happens on living systems that change every week, or on legacy codebases where the original authors left years ago. Phase 4 gives your agent disciplined workflows for both.
+
+## Skills in This Phase
+
+| Command | Purpose | Output Artifact |
+| :--- | :--- | :--- |
+| **`/modify-flow`** | Manages changes to existing flows using a 3-tier triage (`Light`, `Standard`, `Full`) and delivery slices. | `docs/product/working-on/active/<change>/` + updated living docs & code |
+| **`/reverse-engineer-domain`** | Performs brownfield code archaeology to extract undocumented business rules, invariants, state transitions, and events from existing code. | Draft domain & flow documentation |
+
+## Triage Tiers in `/modify-flow`
+
+Not every change deserves a full specification ceremony:
+
+- **Light:** small, localized tweak → write test-first code and update the living doc in the same PR.
+- **Standard:** changes touching domain rules or contracts → generate a focused delivery slice, confirm invariants, then implement layer by layer.
+- **Full:** cross-context or structural change → full impact analysis, ADR check, and multi-slice rollout.
+
+## Turning Legacy Into a Modeled Domain
+
+When facing a tangled module, run `/reverse-engineer-domain` **before** refactoring. It maps what the code actually enforces today — edge cases, implicit state transitions, and hidden invariants — so you can build an [Anti-Corruption Layer](/04-architecture/adapters/) or strangler slice without breaking production behavior.
+
+Source skills & templates: [`skills/evolution/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/evolution).

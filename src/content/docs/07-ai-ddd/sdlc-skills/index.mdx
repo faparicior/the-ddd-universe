@@ -1,0 +1,97 @@
+---
+title: "SDLC Skills: AI-Powered DDD Lifecycle"
+description: "19 modular agent skills covering product discovery, flow specs, domain modeling, layered TDD delivery, ADRs, and drift auditing — plug-and-play across AI coding agents."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 1
+estMinutes: 6
+sidebar:
+  label: "Overview & Setup"
+  order: 1
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) is the open-source, spec-driven skill pack built to operationalize *The DDD Universe* inside real repositories. Instead of ad-hoc prompting, it gives your AI coding agent **19 modular skills** that govern the entire lifecycle — from Problem Space discovery to layered DDD implementation, ADRs, and living-docs drift auditing.
+
+:::note[Why does a DDD kit start with Lean Inception and end with ADRs?]
+Real DDD does not begin at `class Order extends AggregateRoot`. Without **Problem Space discovery** (Inception, Story Mapping, PRDs), you model the wrong domain. Without **Architecture Decisions (ADRs) and drift auditing**, the model erodes three sprints later. This kit closes the full loop.
+:::
+
+## The Complete Lifecycle
+
+| Phase | Goal in DDD | Skills | Guide |
+| :--- | :--- | :--- | :--- |
+| **Core** | Bootstrap repo conventions & pick the right workflow | `/setup-sdlc`, `/sdlc-guide` | This page |
+| **1 · Discovery** | Explore the Problem Space, ubiquitous language & scope | `/inception-workshop`, `/user-story-mapping`, `/prd-workshop` | [Phase 1 · Discovery](/07-ai-ddd/sdlc-skills/01-discovery/) |
+| **2 · Specification** | Turn user journeys & cards into specs, rules & invariants | `/create-flow-documentation`, `/create-features`, `/create-entity-lifecycle` | [Phase 2 · Specification](/07-ai-ddd/sdlc-skills/02-specification-modeling/) |
+| **3 · Delivery** | Build `Domain → App → Infra → Interfaces` with TDD & gates | `/create-module`, `/implement-flow` | [Phase 3 · Delivery](/07-ai-ddd/sdlc-skills/03-delivery/) |
+| **4 · Evolution** | Change existing flows safely & reverse-engineer legacy code | `/modify-flow`, `/reverse-engineer-domain` | [Phase 4 · Evolution](/07-ai-ddd/sdlc-skills/04-evolution-legacy/) |
+| **Governance** | Record ADRs, validate stack choices & detect doc/code drift | `/adr-*`, `/audit-docs`, `/explore-domain`, `/agents-maintainer` | [Architecture & Auditing](/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
+
+## Quick Setup (30 seconds)
+
+Install the pack once for your agent of choice:
+
+<Tabs>
+  <TabItem label="Claude Code">
+```bash
+claude plugin install sdlc-skills@faparicior
+```
+  </TabItem>
+  <TabItem label="GitHub Copilot">
+```bash
+copilot plugin marketplace add faparicior/sdlc-skills
+copilot plugin install sdlc-skills@faparicior
+```
+  </TabItem>
+  <TabItem label="Codex / OpenCode">
+```bash
+codex plugin marketplace add faparicior/sdlc-skills
+codex plugin add sdlc-skills@faparicior
+```
+  </TabItem>
+  <TabItem label="Gemini CLI">
+```bash
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/core
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/discovery
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/specification
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/implementation
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/architecture
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/auditing
+```
+  </TabItem>
+  <TabItem label="Cursor / Windsurf / Antigravity">
+```bash
+npx skills@latest add faparicior/sdlc-skills -a antigravity # or cursor, windsurf, opencode, pi
+```
+  </TabItem>
+</Tabs>
+
+## First Step Inside Your Repository
+
+Open your agent inside any repository and run:
+
+```bash
+/setup-sdlc
+```
+
+The wizard detects whether your repo is a monorepo or single app, writes `.sdlc/config.json` (customizing `docsRoot`, `productDocsDir`, `adrDir`, `modulesDir`), and installs canonical guidelines such as `business-rules-vs-invariants.md` and `traceability.md`.
+
+Unsure which skill fits your current task? Run:
+
+```bash
+/sdlc-guide
+```
+
+## Portability Notes
+
+The methodology, traceability rules, and templates are **language- and framework-agnostic**, with a few explicit exceptions to be aware of:
+
+| Skill | Scope | Notes |
+| :--- | :--- | :--- |
+| `/create-module` | **TypeScript / Turborepo** | Scaffolds npm-workspace packages with `tsconfig.json` project references and Drizzle examples. |
+| `/adr-*` | Generic process | Sample technology rows reference the TypeScript ecosystem — replace them with your own stack. |
+| `/agents-maintainer` | Generic purpose | Example `AGENTS.md` snippets are npm/TypeScript-flavoured — adapt to your tooling. |
+
+Browse the source, templates, and changelog directly in [github.com/faparicior/sdlc-skills](https://github.com/faparicior/sdlc-skills).

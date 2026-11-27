@@ -1,0 +1,36 @@
+---
+title: "Phase 2 · Specification & Domain Modeling"
+description: "Translate product discovery into flow documentation, vertical feature specs, entity lifecycles, business rules, and invariants."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 3
+estMinutes: 6
+sidebar:
+  label: "02 · Specification & Modeling"
+  order: 3
+---
+
+Phase 2 is where the **Problem Space becomes an executable Solution Space**. Instead of handing an AI agent a vague ticket and hoping for clean architecture, you capture flows, vertical features, state machines, business rules, and invariants in living markdown specs.
+
+## Skills in This Phase
+
+| Command | Purpose | Output Artifact |
+| :--- | :--- | :--- |
+| **`/create-flow-documentation`** | Documents end-to-end user journeys with Mermaid sequence/flow diagrams and tagged business rules (`BR-*`). | `docs/product/bounded-contexts/<ctx>/flows/` |
+| **`/create-features`** | Breaks a flow into vertical feature specs with explicit inputs, outputs, error contracts, and acceptance criteria. | `docs/product/bounded-contexts/<ctx>/flows/features/` |
+| **`/create-entity-lifecycle`** | Defines state machines, entities, value objects, domain services, business rules, and invariants (`INV-*`). | `docs/product/bounded-contexts/<ctx>/` |
+
+## Canonical Guidelines Used Here
+
+`sdlc-skills` ships guidelines that enforce strict DDD discipline during specification:
+
+- **Business Rules vs. Invariants** (`guidelines/business-rules-vs-invariants.md`): distinguishes *invariants* that an [Aggregate](/03-tactical-patterns/aggregates/) must enforce unconditionally from *policies/rules* evaluated in use cases or domain services.
+- **Traceability** (`guidelines/traceability.md`): tags every rule (`BR-*`) and invariant (`INV-*`) so specs, tests, and code stay linked.
+
+## Mapping to The DDD Universe Cards
+
+This is the exact moment where the deck becomes machine-readable specifications:
+- Flows & features map to [Commands](/reference/cards/primary/command/), [Queries](/reference/cards/primary/query/), [Use Cases](/03-tactical-patterns/commands-and-use-cases/), and [Responses](/03-tactical-patterns/responses/).
+- Entity lifecycles map to [Entities](/reference/cards/primary/entity/), [Value Objects](/reference/cards/primary/value-object/), [Aggregates](/reference/cards/primary/aggregate/), and [Domain Events](/reference/cards/flow/domain-event/).
+
+Source skills & templates: [`skills/specification/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/specification).

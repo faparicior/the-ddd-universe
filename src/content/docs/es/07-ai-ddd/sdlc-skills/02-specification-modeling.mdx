@@ -1,0 +1,36 @@
+---
+title: "Fase 2 · Especificación y modelado de dominio"
+description: "Traduce el discovery en documentación de flujos, especificaciones verticales, ciclos de vida de entidades, reglas de negocio e invariantes."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 3
+estMinutes: 6
+sidebar:
+  label: "02 · Especificación y modelado"
+  order: 3
+---
+
+La Fase 2 es donde el **Problem Space se convierte en un Solution Space ejecutable**. En vez de entregarle a la IA un ticket ambiguo esperando buena arquitectura, capturas flujos, features verticales, máquinas de estado, reglas de negocio e invariantes en documentación viva.
+
+## Skills de esta fase
+
+| Comando | Propósito | Artefacto de salida |
+| :--- | :--- | :--- |
+| **`/create-flow-documentation`** | Documenta recorridos end-to-end con diagramas Mermaid y reglas de negocio etiquetadas (`BR-*`). | `docs/product/bounded-contexts/<ctx>/flows/` |
+| **`/create-features`** | Descompone un flujo en especificaciones verticales con entradas, salidas, contratos de error y criterios de aceptación. | `docs/product/bounded-contexts/<ctx>/flows/features/` |
+| **`/create-entity-lifecycle`** | Define máquinas de estado, entidades, objetos de valor, servicios de dominio, reglas e invariantes (`INV-*`). | `docs/product/bounded-contexts/<ctx>/` |
+
+## Guías canónicas que gobiernan esta fase
+
+`sdlc-skills` incluye guías que fuerzan disciplina DDD real durante la especificación:
+
+- **Reglas de negocio vs. Invariantes** (`guidelines/business-rules-vs-invariants.md`): separa las *invariantes* que un [Agregado](/es/03-tactical-patterns/aggregates/) debe garantizar siempre de las *políticas o reglas* evaluadas en casos de uso o servicios de dominio.
+- **Trazabilidad** (`guidelines/traceability.md`): etiqueta cada regla (`BR-*`) e invariante (`INV-*`) para mantener enlazados especificación, tests y código.
+
+## Conexión directa con las Cartas de *El universo del DDD*
+
+Este es el punto exacto donde el mazo se vuelve especificación legible por máquinas:
+- Flujos y features mapean a [Commands](/es/reference/cards/primary/command/), [Queries](/es/reference/cards/primary/query/), [Casos de uso](/es/03-tactical-patterns/commands-and-use-cases/) y [Respuestas](/es/03-tactical-patterns/responses/).
+- Los ciclos de vida mapean a [Entities](/es/reference/cards/primary/entity/), [Value Objects](/es/reference/cards/primary/value-object/), [Aggregates](/es/reference/cards/primary/aggregate/) y [Domain Events](/es/reference/cards/flow/domain-event/).
+
+Skills y plantillas originales: [`skills/specification/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/specification).

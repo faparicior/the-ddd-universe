@@ -1,0 +1,35 @@
+---
+title: "Phase 1 · Discovery (Problem Space)"
+description: "Lean Inception, User Story Mapping, and PRD workshops to discover the domain and ubiquitous language before writing tactical code."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 2
+estMinutes: 5
+sidebar:
+  label: "01 · Discovery"
+  order: 2
+---
+
+Before modeling aggregates or drawing hexagonal layers, you need to know **what problem is worth solving** and **what language the business uses to describe it**. Phase 1 operates squarely in the **Problem Space**.
+
+## Skills in This Phase
+
+| Command | Purpose | Output Artifact |
+| :--- | :--- | :--- |
+| **`/inception-workshop`** | Facilitates an 8-step Lean Inception (Vision, Personas, Journeys, Features, Technical/UX/Business review, Sequencer, MVP Canvas). | `docs/inception/` |
+| **`/user-story-mapping`** | Maps backbone activities, user tasks, INVEST story cards, and incremental release waves. | `docs/user-story-mapping/` |
+| **`/prd-workshop`** | Produces and validates a structured Product Requirements Document grounded in measurable outcomes. | `docs/product/prd/` |
+
+## How This Connects to DDD
+
+- **Ubiquitous Language starts here:** every persona, activity, and domain term coined in Inception or Story Mapping feeds directly into your [Ubiquitous Language](/01-foundations/ubiquitous-language/) and [Domain Card](/02-strategic-design/domain-card/).
+- **Early Bounded Context signals:** clusters of backbone activities in a Story Map often reveal your first candidate [Bounded Contexts](/02-strategic-design/bounded-context/) — and separate Core Domains from Supporting or Generic ones.
+- **No premature tactics:** resist jumping to entities or databases during discovery. Keep the output focused on actors, intent, and business value.
+
+## When to Run Each Skill
+
+1. **Greenfield product or major initiative:** start with `/inception-workshop`, then slice releases with `/user-story-mapping`.
+2. **Well-understood product adding a significant capability:** go straight to `/prd-workshop` or `/user-story-mapping`.
+3. **Small well-scoped change in an existing flow:** skip Phase 1 and jump to [Phase 4 · Evolution](/07-ai-ddd/sdlc-skills/04-evolution-legacy/).
+
+Source skills & templates: [`skills/discovery/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/discovery).

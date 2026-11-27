@@ -71,7 +71,22 @@ export default defineConfig({
 					label: '07 · AI + DDD',
 					translations: { es: '07 · IA + DDD' },
 					collapsed: true,
-					items: [{ autogenerate: { directory: '07-ai-ddd' } }],
+					items: [
+						{ label: 'AI + DDD', translations: { es: 'IA + DDD' }, link: '/07-ai-ddd/' },
+						{ label: 'Why DDD × AI', translations: { es: 'Por qué DDD × IA' }, link: '/07-ai-ddd/why-ddd-ai/' },
+						{ label: 'Glossary as prompt', translations: { es: 'Glosario como prompt' }, link: '/07-ai-ddd/glossary-as-prompt/' },
+						{ label: 'Event storming with AI', translations: { es: 'Event storming con IA' }, link: '/07-ai-ddd/event-storming-with-ai/' },
+						{ label: 'Cards as specs', translations: { es: 'Cartas como especificaciones' }, link: '/07-ai-ddd/cards-as-specs/' },
+						{ label: 'Guardrails & review', translations: { es: 'Barreras y revisión' }, link: '/07-ai-ddd/guardrails-review/' },
+						{ label: 'The AI playbook', translations: { es: 'El playbook de IA' }, link: '/07-ai-ddd/ai-playbook/' },
+						{
+							label: 'SDLC Skills',
+							translations: { es: 'SDLC Skills' },
+							badge: 'Kit',
+							collapsed: true,
+							items: [{ autogenerate: { directory: '07-ai-ddd/sdlc-skills' } }],
+						},
+					],
 				},
 				{
 					label: 'Reference',

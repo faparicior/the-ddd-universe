@@ -1,0 +1,34 @@
+---
+title: "Fase 4 · Evolución y arqueología de legado"
+description: "Evoluciona flujos existentes con triage proporcionado y extrae reglas de negocio ocultas en bases de código legado."
+level: advanced
+module: "07-ai-ddd/sdlc-skills"
+order: 5
+estMinutes: 5
+sidebar:
+  label: "04 · Evolución y legado"
+  order: 5
+---
+
+La mayor parte de la ingeniería real no ocurre en proyectos *greenfield*, sino en sistemas vivos que cambian cada semana o en bases de código legado cuyos autores originales se fueron hace años. La Fase 4 cubre ambos escenarios con disciplina.
+
+## Skills de esta fase
+
+| Comando | Propósito | Artefacto de salida |
+| :--- | :--- | :--- |
+| **`/modify-flow`** | Gestiona cambios sobre flujos existentes mediante triage de 3 niveles (`Light`, `Standard`, `Full`) y slices de entrega. | `docs/product/working-on/active/<change>/` + docs vivas y código actualizados |
+| **`/reverse-engineer-domain`** | Realiza arqueología de código *brownfield* para extraer reglas de negocio, invariantes, transiciones de estado y eventos no documentados. | Borrador de documentación de dominio y flujos |
+
+## Niveles de triage en `/modify-flow`
+
+No todo cambio merece la misma ceremonia de especificación:
+
+- **Light:** ajuste pequeño y localizado → test-first + actualización de la documentación viva en el mismo PR.
+- **Standard:** cambios que tocan reglas de dominio o contratos → slice de entrega enfocado, confirmación de invariantes e implementación por capas.
+- **Full:** cambio estructural o entre contextos → análisis de impacto completo, revisión de ADR y despliegue en múltiples slices.
+
+## Convertir legado en un dominio modelado
+
+Antes de refactorizar un módulo enredado, ejecuta `/reverse-engineer-domain`. Mapea lo que el código exige realmente hoy —casos borde, transiciones implícitas e invariantes ocultas— para que puedas levantar una [Capa Anticorrupción](/es/04-architecture/adapters/) o un *strangler* sin romper producción.
+
+Skills y plantillas originales: [`skills/evolution/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/evolution).

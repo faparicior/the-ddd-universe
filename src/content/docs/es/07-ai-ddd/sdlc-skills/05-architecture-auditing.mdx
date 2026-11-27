@@ -1,0 +1,36 @@
+---
+title: "Transversal · Arquitectura (ADRs) y auditoría"
+description: "Registra y valida Architecture Decision Records, detecta drift entre documentación viva y código, y mantén las instrucciones de tus agentes."
+level: advanced
+module: "07-ai-ddd/sdlc-skills"
+order: 6
+estMinutes: 6
+sidebar:
+  label: "05 · Arquitectura y auditoría"
+  order: 6
+---
+
+Un buen modelo de dominio falla en silencio cuando las decisiones de arquitectura no quedan registradas y la documentación viva se aleja del código en producción. Estos skills transversales mantienen la arquitectura explícita y a los agentes alineados.
+
+## Architecture Decision Records (ADRs)
+
+| Comando | Propósito |
+| :--- | :--- |
+| **`/adr-create`** | Redacta un nuevo ADR (*Problem-Driven* o *Structural*), incluyendo trade-offs y análisis de fricción con IA. |
+| **`/adr-amend`** | Modifica un ADR existente de forma no destructiva con enlaces recíprocos entre el original y la enmienda. |
+| **`/adr-review-alternatives`** | Evalúa tus elecciones tecnológicas frente a alternativas actuales y genera un resumen ejecutivo. |
+| **`/adr-validate`** | Puntúa el rigor de un ADR, sus consecuencias explícitas y la claridad de la decisión antes de hacer merge. |
+
+:::tip[Adapta las filas de stack de ejemplo]
+Las plantillas de ADR incluyen ejemplos del ecosistema TypeScript (Next.js, Zod, Drizzle, Supabase). Sustituye esas filas de muestra por tu propio stack antes de commitear tus primeros ADRs.
+:::
+
+## Auditoría y documentación viva
+
+| Comando | Propósito |
+| :--- | :--- |
+| **`/audit-docs`** | Revisa afirmaciones, enlaces, diagramas Mermaid y documentación viva frente al código real para detectar *drift*. |
+| **`/explore-domain`** | Exploración de solo lectura sobre reglas de dominio, eventos y ciclos de vida — ideal para onboarding o responder *"¿qué pasa cuando ocurre X?"*. |
+| **`/agents-maintainer`** | Audita y actualiza `AGENTS.md` y las convenciones del repositorio para que cada sesión de IA arranque con guardrails exactos. |
+
+Skills y plantillas originales: [`skills/architecture/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/architecture) y [`skills/auditing/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/auditing).

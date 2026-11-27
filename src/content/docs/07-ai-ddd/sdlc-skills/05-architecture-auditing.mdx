@@ -1,0 +1,36 @@
+---
+title: "Cross-Cutting · Architecture (ADRs) & Auditing"
+description: "Record and validate Architecture Decision Records, detect drift between living docs and code, and maintain agent instructions."
+level: advanced
+module: "07-ai-ddd/sdlc-skills"
+order: 6
+estMinutes: 6
+sidebar:
+  label: "05 · Architecture & Auditing"
+  order: 6
+---
+
+Good domain models fail quietly when architectural decisions go unrecorded and living documentation drifts away from production code. These cross-cutting skills keep your architecture explicit and your AI agents aligned.
+
+## Architecture Decision Records (ADRs)
+
+| Command | Purpose |
+| :--- | :--- |
+| **`/adr-create`** | Writes a new Problem-Driven or Structural ADR, including trade-offs and AI-friction analysis. |
+| **`/adr-amend`** | Amends an existing ADR non-destructively with reciprocal superseding/amendment links. |
+| **`/adr-review-alternatives`** | Evaluates your technology choices against current engineering alternatives and produces an executive summary. |
+| **`/adr-validate`** | Scores an ADR for rigor, explicit consequences, and decision clarity before merging. |
+
+:::tip[Adapt the sample stack rows]
+The ADR templates ship with TypeScript ecosystem examples (Next.js, Zod, Drizzle, Supabase). Replace those sample rows with your own stack before committing your first ADRs.
+:::
+
+## Auditing & Living Documentation
+
+| Command | Purpose |
+| :--- | :--- |
+| **`/audit-docs`** | Sweeps claims, links, Mermaid diagrams, and living docs against actual code to surface drift. |
+| **`/explore-domain`** | Read-only exploration of documented domain rules, events, and entity lifecycles — great for onboarding or answering *"what happens when X?"*. |
+| **`/agents-maintainer`** | Audits and updates `AGENTS.md` and repository conventions so every AI session starts with accurate guardrails. |
+
+Source skills & templates: [`skills/architecture/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/architecture) and [`skills/auditing/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/auditing).

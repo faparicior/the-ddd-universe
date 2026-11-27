@@ -1,0 +1,37 @@
+---
+title: "Fase 3 · Entrega TDD + DDD por capas"
+description: "Genera módulos de contextos delimitados e implementa flujos capa a capa con TDD y puertas de aprobación humanas."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 4
+estMinutes: 5
+sidebar:
+  label: "03 · Entrega por capas"
+  order: 4
+---
+
+Cuando los flujos, features y ciclos de vida están escritos, la IA deja de adivinar y empieza a ejecutar contra invariantes explícitas. La Fase 3 impone una **entrega de dentro hacia afuera** con TDD y puertas de revisión en cada frontera.
+
+## Skills de esta fase
+
+| Comando | Propósito | Artefacto de salida |
+| :--- | :--- | :--- |
+| **`/create-module`** | Crea la estructura de un paquete de contexto delimitado con aislamiento estricto de capas (`domain`, `application`, `infrastructure`, `interfaces`). | `packages/<context>/` o `src/<context>/` |
+| **`/implement-flow`** | Implementa un flujo especificado paso a paso con TDD y **puertas de aprobación por capa**: `Domain → Application → Infrastructure → Interfaces → Tests de integración`. | Código de producción + tests unitarios/integración |
+
+## Por qué importan las puertas de aprobación por capa
+
+Cuando un agente genera todas las capas de golpe, la lógica de dominio se filtra a los controladores, el ORM contamina los agregados y los tests acaban acoplados a mocks. `/implement-flow` se detiene tras cada capa:
+
+1. **Capa de Dominio primero:** Value Objects, Entities, Aggregate Roots, Domain Events y tests unitarios puros para cada `INV-*`.
+2. **Capa de Aplicación:** Command/Query Use Cases, puertos y tests de orquestación.
+3. **Capa de Infraestructura:** adaptadores de persistencia, mappers e implementaciones del bus de eventos.
+4. **Interfaces / Adaptadores primarios:** controladores HTTP, comandos CLI y validación de contratos.
+
+:::caution[Nota de portabilidad para `/create-module`]
+`/create-module` está orientado actualmente a workspaces **TypeScript / Turborepo** (npm workspaces, `tsconfig.json` project references, ejemplos Drizzle). En cambio, `/implement-flow` descubre la estructura de tu repo y funciona en cualquier stack.
+:::
+
+Lectura relacionada: [Capas de dominio, aplicación e infraestructura](/es/04-architecture/layers/) y [Arquitectura hexagonal](/es/04-architecture/hexagonal-architecture/).
+
+Skills y plantillas originales: [`skills/implementation/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/implementation).

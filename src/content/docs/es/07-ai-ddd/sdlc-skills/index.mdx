@@ -1,0 +1,97 @@
+---
+title: "SDLC Skills: Ciclo completo de DDD con IA"
+description: "19 skills modulares para agentes de IA que cubren discovery de producto, especificaciones de flujo, modelado de dominio, entrega TDD por capas, ADRs y auditoría de drift."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 1
+estMinutes: 6
+sidebar:
+  label: "Vista general e instalación"
+  order: 1
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) es el paquete open-source de skills guiado por especificaciones pensado para bajar *El universo del DDD* a repositorios reales. En lugar de promptear a ciegas, dota a tu agente de **19 skills modulares** que gobiernan todo el ciclo de desarrollo: desde el *Problem Space* hasta la entrega por capas con TDD, ADRs y auditoría de documentación viva.
+
+:::note[¿Por qué un kit de DDD empieza en Lean Inception y termina en ADRs?]
+El DDD real no empieza en `class Order extends AggregateRoot`. Sin **discovery en el Problem Space** (Inception, Story Mapping, PRDs), modelas el dominio equivocado. Sin **decisiones de arquitectura (ADRs) y auditoría de drift**, el modelo se degrada tres sprints después. Este kit cierra el círculo completo.
+:::
+
+## El ciclo completo
+
+| Fase | Objetivo en DDD | Skills | Guía |
+| :--- | :--- | :--- | :--- |
+| **Core** | Configurar convenciones del repo y elegir el skill adecuado | `/setup-sdlc`, `/sdlc-guide` | Esta página |
+| **1 · Discovery** | Explorar el Problem Space, lenguaje ubicuo y alcance | `/inception-workshop`, `/user-story-mapping`, `/prd-workshop` | [Fase 1 · Discovery](/es/07-ai-ddd/sdlc-skills/01-discovery/) |
+| **2 · Especificación** | Convertir flujos y cartas en specs, reglas e invariantes | `/create-flow-documentation`, `/create-features`, `/create-entity-lifecycle` | [Fase 2 · Especificación](/es/07-ai-ddd/sdlc-skills/02-specification-modeling/) |
+| **3 · Entrega** | Implementar `Domain → App → Infra → Interfaces` con TDD y puertas | `/create-module`, `/implement-flow` | [Fase 3 · Entrega](/es/07-ai-ddd/sdlc-skills/03-delivery/) |
+| **4 · Evolución** | Cambiar flujos existentes y extraer reglas de código legado | `/modify-flow`, `/reverse-engineer-domain` | [Fase 4 · Evolución](/es/07-ai-ddd/sdlc-skills/04-evolution-legacy/) |
+| **Gobierno** | Registrar ADRs, validar stack y detectar drift código vs docs | `/adr-*`, `/audit-docs`, `/explore-domain`, `/agents-maintainer` | [Arquitectura y auditoría](/es/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
+
+## Instalación rápida (30 segundos)
+
+Instala el paquete una vez en tu agente habitual:
+
+<Tabs>
+  <TabItem label="Claude Code">
+```bash
+claude plugin install sdlc-skills@faparicior
+```
+  </TabItem>
+  <TabItem label="GitHub Copilot">
+```bash
+copilot plugin marketplace add faparicior/sdlc-skills
+copilot plugin install sdlc-skills@faparicior
+```
+  </TabItem>
+  <TabItem label="Codex / OpenCode">
+```bash
+codex plugin marketplace add faparicior/sdlc-skills
+codex plugin add sdlc-skills@faparicior
+```
+  </TabItem>
+  <TabItem label="Gemini CLI">
+```bash
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/core
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/discovery
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/specification
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/implementation
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/architecture
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/auditing
+```
+  </TabItem>
+  <TabItem label="Cursor / Windsurf / Antigravity">
+```bash
+npx skills@latest add faparicior/sdlc-skills -a antigravity # o cursor, windsurf, opencode, pi
+```
+  </TabItem>
+</Tabs>
+
+## Primer paso dentro de tu repositorio
+
+Abre tu agente en el workspace del proyecto y ejecuta:
+
+```bash
+/setup-sdlc
+```
+
+El asistente detecta si es un monorepo o una app simple, genera `.sdlc/config.json` (adaptando `docsRoot`, `productDocsDir`, `adrDir`, `modulesDir`) y copia las guías canónicas como `business-rules-vs-invariants.md` y `traceability.md`.
+
+Si no sabes por qué skill empezar en tu tarea actual, ejecuta:
+
+```bash
+/sdlc-guide
+```
+
+## Notas de portabilidad
+
+Las convenciones, la trazabilidad y las plantillas son **agnósticas de lenguaje y framework**, con algunos matices explícitos:
+
+| Skill | Alcance | Notas |
+| :--- | :--- | :--- |
+| `/create-module` | **TypeScript / Turborepo** | Genera paquetes npm-workspace con `tsconfig.json` project references y ejemplos Drizzle. |
+| `/adr-*` | Proceso genérico | Los ejemplos de stack en las plantillas usan ecosistema TypeScript — sustitúyelos por el tuyo. |
+| `/agents-maintainer` | Propósito genérico | Los fragmentos de ejemplo de `AGENTS.md` usan npm/TypeScript — adáptalos a tus herramientas. |
+
+Consulta el código fuente, plantillas y changelog directamente en [github.com/faparicior/sdlc-skills](https://github.com/faparicior/sdlc-skills).

@@ -1,0 +1,35 @@
+---
+title: "Fase 1 · Discovery (Problem Space)"
+description: "Lean Inception, User Story Mapping y talleres de PRD para descubrir el dominio y el lenguaje ubicuo antes de escribir código táctico."
+level: middle
+module: "07-ai-ddd/sdlc-skills"
+order: 2
+estMinutes: 5
+sidebar:
+  label: "01 · Discovery"
+  order: 2
+---
+
+Antes de modelar agregados o dibujar capas hexagonales, necesitas saber **qué problema merece resolverse** y **qué vocabulario usa el negocio para describirlo**. La Fase 1 trabaja íntegramente en el **Problem Space**.
+
+## Skills de esta fase
+
+| Comando | Propósito | Artefacto de salida |
+| :--- | :--- | :--- |
+| **`/inception-workshop`** | Facilita un taller completo de Lean Inception en 8 pasos (Visión, Personas, Journeys, Features, revisión Técnica/UX/Negocio, Secuenciador, MVP Canvas). | `docs/inception/` |
+| **`/user-story-mapping`** | Construye el mapa de historias: actividades troncales, tareas de usuario, tarjetas INVEST y oleadas de entrega. | `docs/user-story-mapping/` |
+| **`/prd-workshop`** | Crea y valida un Product Requirements Document estructurado y orientado a resultados medibles. | `docs/product/prd/` |
+
+## Cómo conecta con DDD
+
+- **Aquí nace el Lenguaje Ubicuo:** cada persona, actividad y término de negocio definido en el Inception o Story Mapping alimenta directamente tu [Lenguaje ubicuo](/es/01-foundations/ubiquitous-language/) y tu [Carta de Dominio](/es/02-strategic-design/domain-card/).
+- **Primeras señales de Contextos Delimitados:** los bloques de actividades en el Story Map suelen revelar tus primeros candidatos a [Contextos delimitados](/es/02-strategic-design/bounded-context/), separando Core Domain de subdominios de soporte o genéricos.
+- **Sin táctica prematura:** evita saltar a entidades o tablas durante el discovery. Mantén el foco en actores, intención y valor de negocio.
+
+## Cuándo lanzar cada skill
+
+1. **Producto nuevo o iniciativa grande:** empieza por `/inception-workshop` y trocea las entregas con `/user-story-mapping`.
+2. **Producto ya conocido añadiendo una capacidad importante:** ve directo a `/prd-workshop` o `/user-story-mapping`.
+3. **Cambio pequeño y acotado en un flujo existente:** salta la Fase 1 y pasa a [Fase 4 · Evolución](/es/07-ai-ddd/sdlc-skills/04-evolution-legacy/).
+
+Skills y plantillas originales: [`skills/discovery/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/discovery).
