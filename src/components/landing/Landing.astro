@@ -278,7 +278,7 @@ const t = {
 <style is:global>
 .dddu-landing {
 	--dddu-radius: 4px;
-	width: min(1180px, 100% - 32px);
+	width: 100%;
 	margin: 0 auto;
 	color: var(--dddu-text);
 	font-family: var(--dddu-font-sans);
@@ -288,6 +288,11 @@ const t = {
 		linear-gradient(to right, var(--dddu-grid-minor) 1px, transparent 1px),
 		linear-gradient(to bottom, var(--dddu-grid-minor) 1px, transparent 1px);
 	background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+}
+@media (min-width: 97.5rem) {
+	.dddu-landing {
+		border-inline: 1px solid var(--dddu-border);
+	}
 }
 
 /* Chrome & code voice: mono for eyebrows, indexes, labels, meta, buttons, code */

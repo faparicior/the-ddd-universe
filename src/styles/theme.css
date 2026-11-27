@@ -96,16 +96,19 @@
 html[data-has-sidebar] {
 	--sl-content-width: 50rem;
 }
-html:not([data-has-sidebar]) {
-	--sl-content-width: 76rem;
+html:root:not([data-has-sidebar]) {
+	--sl-content-width: var(--dddu-layout-max);
+}
+html:not([data-has-sidebar]) .sl-container {
+	max-width: var(--dddu-layout-max);
 }
 
-/* Landing / splash: no duplicate empty PageTitle panel, no top search bar, full landing width */
+/* Landing / splash: no duplicate empty PageTitle panel, no top search bar, full 97rem frame */
 html:not([data-has-sidebar]) .content-panel:has(.sl-container:empty) {
 	display: none;
 }
 html:not([data-has-sidebar]) .content-panel:has(.dddu-landing) {
-	padding-top: 0;
+	padding: 0;
 	border-top: none;
 }
 html:not([data-has-sidebar]) site-search {
@@ -303,21 +306,28 @@ summary,
 #starlight__sidebar a {
 	font-family: var(--dddu-font-sans);
 	font-size: 0.8125rem;
-	line-height: 1.5;
+	line-height: 1.45;
 	color: var(--dddu-muted);
-	padding-block: 0.32rem;
+	padding: 0.3rem 0.5rem;
 	transition: color 0.12s ease, background-color 0.12s ease;
 }
 #starlight__sidebar a:hover {
 	color: var(--dddu-text);
 }
-#starlight__sidebar a[aria-current='page'] {
-	font-weight: 550;
+#starlight__sidebar a[aria-current='page'],
+#starlight__sidebar a[aria-current='page']:hover {
+	background-color: var(--dddu-accent-low);
+	color: var(--dddu-accent-high);
+	font-weight: 580;
 }
 #starlight__sidebar ul ul {
 	border-inline-start: 1px solid var(--dddu-border);
-	margin-inline-start: 0.55rem;
-	padding-inline-start: 0.5rem;
+	margin-inline-start: 0.35rem;
+	padding-inline-start: 0.45rem;
+}
+#starlight__sidebar ul ul ul {
+	margin-inline-start: 0.25rem;
+	padding-inline-start: 0.4rem;
 }
 
 /* Hairline feel on nav */
