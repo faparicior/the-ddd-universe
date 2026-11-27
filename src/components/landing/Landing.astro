@@ -732,7 +732,7 @@ const t = {
 }
 @media screen and (width <= 760px) {
 	.dddu-hero {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.dddu-hero__copy {
 		padding: 58px 22px;
@@ -740,6 +740,19 @@ const t = {
 	.dddu-hero__media {
 		border-top: 1px solid var(--dddu-border);
 		border-left: 0;
+	}
+	.dddu-hero__media-body {
+		padding: 24px 16px;
+		min-width: 0;
+	}
+	.dddu-hero__media-body pre {
+		padding: 18px 16px;
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+	.dddu-hero__media-body code {
+		font-size: 0.8rem;
 	}
 	.dddu-trust {
 		grid-template-columns: repeat(2, 1fr);

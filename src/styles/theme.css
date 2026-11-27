@@ -103,9 +103,12 @@ html:not([data-has-sidebar]) .sl-container {
 	max-width: var(--dddu-layout-max);
 }
 
-/* Landing / splash: no duplicate empty PageTitle panel, no top search bar, full 97rem frame */
-html:not([data-has-sidebar]) .content-panel:has(.sl-container:empty) {
+/* Hide empty PageTitle panels on both landing and card pages */
+.content-panel:has(.sl-container:empty) {
 	display: none;
+}
+.content-panel:has(.sl-container:empty) + .content-panel {
+	border-top: none;
 }
 html:not([data-has-sidebar]) .content-panel:has(.dddu-landing) {
 	padding: 0;
@@ -113,6 +116,11 @@ html:not([data-has-sidebar]) .content-panel:has(.dddu-landing) {
 }
 html:not([data-has-sidebar]) site-search {
 	display: none;
+}
+
+/* Give Starlight's theme selector enough room so "Oscuro" doesn't truncate to "Osc..." */
+starlight-theme-select select {
+	width: calc(7.5em + var(--sl-inline-padding, 0.5rem) * 2);
 }
 
 /* Centered 3-column docs block (Langfuse-style):
@@ -827,7 +835,7 @@ header.dddu-cat-caption + p {
 .chip--beginner { background: #bfe3bf; }
 .chip--middle   { background: #f6d743; }
 .chip--advanced { background: #f6a443; }
-.chip--tag {
+.dddu-card-hero__chips .chip--tag {
 	background: var(--sl-color-gray-6, #333);
 	color: var(--sl-color-white);
 }
