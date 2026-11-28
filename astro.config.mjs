@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-const BASE_PATH = '/the-ddd-universe';
+const BASE_PATH =
+	process.env.ASTRO_BASE_PATH ?? (process.env.GITHUB_ACTIONS === 'true' ? '/the-ddd-universe' : '');
 
 /**
  * Post-build integration: prefix any remaining root-relative href="/..." or
@@ -41,8 +42,8 @@ function prefixBaseInDist() {
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://faparicior.github.io',
-	base: BASE_PATH,
+	site: BASE_PATH ? 'https://faparicior.github.io' : 'https://theddduniverse.com',
+	...(BASE_PATH ? { base: BASE_PATH } : {}),
 	integrations: [
 		prefixBaseInDist(),
 		starlight({
