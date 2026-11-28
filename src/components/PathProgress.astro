@@ -9,7 +9,11 @@ import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
 import ImageLightbox from './ImageLightbox.astro';
 import { getCollection } from 'astro:content';
 
-const isEs = Astro.url.pathname.startsWith('/es/');
+const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
+const relPath = siteBase && Astro.url.pathname.startsWith(siteBase)
+	? Astro.url.pathname.slice(siteBase.length) || '/'
+	: Astro.url.pathname;
+const isEs = relPath.startsWith('/es/');
 const localePrefix = isEs ? 'es/' : '';
 const t = isEs
 	? { lesson: 'Lección', of: 'de', min: 'min', prev: '← Anterior', next: 'Siguiente →' }
@@ -24,11 +28,11 @@ const pathPages = (await getCollection('docs', ({ data, id }) =>
 
 const current = pathPages.findIndex((e) => {
 	const slug = e.id.replace(/\/index$/, '').replace(/\.mdx?$/, '');
-	const path = decodeURIComponent(Astro.url.pathname).replace(/^\/|\/$/g, '');
+	const path = decodeURIComponent(relPath).replace(/^\/|\/$/g, '');
 	return slug === path;
 });
 
-const href = (id) => `/${id.replace(/\/index$/, '').replace(/\.mdx?$/, '')}/`;
+const href = (id) => `${siteBase}/${id.replace(/\/index$/, '').replace(/\.mdx?$/, '')}/`;
 
 const LEVEL_LABEL = {
 	beginner: 'Beginner',

@@ -11,8 +11,12 @@ const shouldRenderSearch =
 
 const { siteTitle, siteTitleHref, lang } = Astro.locals.starlightRoute;
 const isEs = lang.startsWith('es');
-const base = isEs ? '/es' : '';
-const pathname = Astro.url.pathname.replace(/^\/es(?=\/|$)/, '') || '/';
+const siteBase = import.meta.env.BASE_URL.replace(/\/$/, '');
+const base = `${siteBase}${isEs ? '/es' : ''}`;
+const rawPath = siteBase && Astro.url.pathname.startsWith(siteBase)
+	? Astro.url.pathname.slice(siteBase.length) || '/'
+	: Astro.url.pathname;
+const pathname = rawPath.replace(/^\/es(?=\/|$)/, '') || '/';
 
 const tabs = [
 	{
@@ -59,7 +63,7 @@ const tabs = [
 			<div class="title-wrapper sl-flex">
 				<a href={siteTitleHref} class="dddu-brand">
 					<img
-						src="/brand/logo-universe.png"
+						src={`${siteBase}/brand/logo-universe.png`}
 						alt=""
 						class="dddu-brand__img"
 						width="38"

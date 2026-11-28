@@ -7,10 +7,11 @@ interface Props {
 	reverse: string;
 	alt: string;
 }
+import { withBase } from '../utils/url';
 const { front, reverse, alt } = Astro.props;
 ---
 
 <div class="dddu-card-spread">
-	<img src={front} alt={`${alt} — front`} width="300" loading="lazy" decoding="async" />
-	<img src={reverse} alt={`${alt} — reverse`} width="300" loading="lazy" decoding="async" />
+	<img src={withBase(front)} alt={`${alt} — front`} width="300" loading="lazy" decoding="async" />
+	<img src={withBase(reverse)} alt={`${alt} — reverse`} width="300" loading="lazy" decoding="async" />
 </div>

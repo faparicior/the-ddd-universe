@@ -1,12 +1,50 @@
 // @ts-check
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+
+const BASE_PATH = '/the-ddd-universe';
+
+/**
+ * Post-build integration: prefix any remaining root-relative href="/..." or
+ * src="/..." attributes in generated HTML (e.g. from Markdown/MDX prose) with BASE_PATH.
+ */
+function prefixBaseInDist() {
+	return {
+		name: 'prefix-base-in-dist',
+		hooks: {
+			/** @param {{ dir: URL }} ctx */
+			'astro:build:done': ({ dir }) => {
+				if (!BASE_PATH) return;
+				const root = fileURLToPath(dir);
+				const escapedBase = BASE_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+				const attrRe = new RegExp(`(href|src)=["']\\/(?!\\/|${escapedBase.slice(1)}(?:\\/|"|'))`, 'g');
+				const walk = (/** @type {string} */ current) => {
+					for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+						const full = path.join(current, entry.name);
+						if (entry.isDirectory()) {
+							walk(full);
+						} else if (entry.name.endsWith('.html')) {
+							const html = fs.readFileSync(full, 'utf8');
+							const updated = html.replace(attrRe, (m, attr) => `${attr}=${m.slice(attr.length + 1, attr.length + 2)}${BASE_PATH}/`);
+							if (updated !== html) fs.writeFileSync(full, updated);
+						}
+					}
+				};
+				walk(root);
+			},
+		},
+	};
+}
 
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://faparicior.github.io',
-	base: '/the-ddd-universe',
+	base: BASE_PATH,
 	integrations: [
+		prefixBaseInDist(),
 		starlight({
 			title: 'The DDD Universe',
 			description:

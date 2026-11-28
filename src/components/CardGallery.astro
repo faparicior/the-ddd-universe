@@ -23,13 +23,14 @@ interface Props {
 	/** Dense shelf: more cards per row, shorter scroll (catalog wall). */
 	compact?: boolean;
 }
+import { withBase } from '../utils/url';
 const { items = [], hero, heroAlt = 'Category banner', compact = false } = Astro.props;
 ---
 
 {
 	hero && (
 		<figure class="dddu-cat-hero">
-			<img src={hero} alt={heroAlt} width="1000" loading="lazy" />
+			<img src={withBase(hero)} alt={heroAlt} width="1000" loading="lazy" />
 		</figure>
 	)
 }
@@ -40,11 +41,11 @@ const { items = [], hero, heroAlt = 'Category banner', compact = false } = Astro
 		{items.map((c) =>
 			c.comingSoon || !c.href ? (
 				<div class="dddu-coming-soon" class:list={{ 'no-stamp': c.stamp === false }} title={c.alt}>
-					<img src={c.src} alt={c.alt} width="300" loading="lazy" />
+					<img src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
 				</div>
 			) : (
-				<a href={c.href} title={c.alt}>
-					<img src={c.src} alt={c.alt} width="300" loading="lazy" />
+				<a href={withBase(c.href)} title={c.alt}>
+					<img src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
 				</a>
 			),
 		)}

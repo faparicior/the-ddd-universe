@@ -12,6 +12,8 @@
  *   /img/cards/card-anatomy/card-anatomy.png        (es, original)
  *   /img/cards/card-anatomy/card-anatomy.en.png     (en, redraw TODO)
  */
+import { withBase } from '../utils/url';
+
 interface Props {
 	/** Spanish source (the original artwork). Required. */
 	srcEs: string;
@@ -36,6 +38,6 @@ const {
 ---
 
 <span class={`dddu-i18n-img ${className}`}>
-	<img class="lang-es" src={srcEs} alt={alt} width={width} height={height} />
-	<img class="lang-en" src={srcEn} alt={altEn} width={width} height={height} />
+	<img class="lang-es" src={withBase(srcEs)} alt={alt} width={width} height={height} />
+	<img class="lang-en" src={withBase(srcEn)} alt={altEn} width={width} height={height} />
 </span>

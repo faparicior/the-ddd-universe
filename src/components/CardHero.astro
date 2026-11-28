@@ -11,13 +11,14 @@ interface Props {
 	level?: string;
 	tag?: string;
 }
+import { withBase } from '../utils/url';
 const { src, alt, title, description, level, tag } = Astro.props;
 const levelLabel = level ? `level/${level}` : '';
 ---
 
 <header class="dddu-card-hero">
 	<figure class="dddu-card-hero__banner">
-		<img src={src} alt={alt} width="997" height="670" loading="eager" decoding="async" />
+		<img src={withBase(src)} alt={alt} width="997" height="670" loading="eager" decoding="async" />
 	</figure>
 	<h1 id="_top">{title}</h1>
 	{description && <p class="dddu-card-hero__lede">{description}</p>}

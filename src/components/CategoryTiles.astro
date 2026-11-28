@@ -15,13 +15,14 @@ interface Tile {
 interface Props {
 	tiles: Tile[];
 }
+import { withBase } from '../utils/url';
 const { tiles } = Astro.props;
 ---
 
 <nav class="dddu-cat-tiles" aria-label="Card categories">
 	{tiles.map((t) => (
-		<a href={t.href} title={t.alt}>
-			<img src={t.src} alt="" loading="lazy" />
+		<a href={withBase(t.href)} title={t.alt}>
+			<img src={withBase(t.src)} alt="" loading="lazy" />
 			<span>{t.label}</span>
 		</a>
 	))}
