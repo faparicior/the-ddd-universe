@@ -4,7 +4,8 @@ import starlight from '@astrojs/starlight';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://theddduniverse.com',
+	site: 'https://faparicior.github.io',
+	base: '/the-ddd-universe',
 	integrations: [
 		starlight({
 			title: 'The DDD Universe',
