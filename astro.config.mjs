@@ -94,7 +94,6 @@ export default defineConfig({
 					collapsed: true,
 					items: [
 						{ label: 'Overview', translations: { es: 'Vista general' }, link: '/reference/' },
-						{ label: 'Card anatomy', translations: { es: 'Anatomía de una carta' }, link: '/reference/card-anatomy/' },
 						{ label: 'The Playbook', translations: { es: 'El Playbook' }, link: '/reference/playbook/' },
 						{ label: 'Glossary', translations: { es: 'Glosario' }, link: '/reference/glossary/' },
 					],
@@ -106,18 +105,7 @@ export default defineConfig({
 					collapsed: true,
 					items: [
 						{ label: 'Catalog', translations: { es: 'Catálogo' }, link: '/reference/cards/' },
-						{
-							label: 'Primary',
-							translations: { es: 'Primarias' },
-							collapsed: true,
-							items: [{ autogenerate: { directory: 'reference/cards/primary' } }],
-						},
-						{
-							label: 'Flow',
-							translations: { es: 'Flujo' },
-							collapsed: true,
-							items: [{ autogenerate: { directory: 'reference/cards/flow' } }],
-						},
+						{ label: 'Card anatomy', translations: { es: 'Anatomía de una carta' }, link: '/reference/card-anatomy/' },
 						{
 							label: 'Transversal',
 							translations: { es: 'Transversales' },
@@ -129,6 +117,18 @@ export default defineConfig({
 							translations: { es: 'Territorio' },
 							collapsed: true,
 							items: [{ autogenerate: { directory: 'reference/cards/territory' } }],
+						},
+						{
+							label: 'Primary',
+							translations: { es: 'Primarias' },
+							collapsed: true,
+							items: [{ autogenerate: { directory: 'reference/cards/primary' } }],
+						},
+						{
+							label: 'Flow',
+							translations: { es: 'Flujo' },
+							collapsed: true,
+							items: [{ autogenerate: { directory: 'reference/cards/flow' } }],
 						},
 						{
 							label: 'Support',
