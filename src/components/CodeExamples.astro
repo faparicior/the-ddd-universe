@@ -1,0 +1,181 @@
+---
+/**
+ * CodeExamples — clean, --dddu-* styled multi-language code switcher
+ * using Starlight's <Code> (Expressive Code). Optionally syncs language
+ * selection across components on the same page via `syncGroup`.
+ */
+import { Code } from '@astrojs/starlight/components';
+
+export interface CodeExampleItem {
+	key: string;
+	label: string;
+	lang: string;
+	code: string;
+}
+
+interface Props {
+	badge?: string;
+	items: CodeExampleItem[];
+	syncGroup?: string;
+}
+
+const { badge = 'Example', items, syncGroup } = Astro.props;
+const defaultKey = items[0]?.key ?? '';
+---
+
+<div
+	class="dddu-ce"
+	data-ce-root
+	data-ce-active={defaultKey}
+	data-sync-group={syncGroup}
+>
+	<div class="dddu-ce__head">
+		<span class="dddu-ce__badge">❖ {badge}</span>
+		<div class="dddu-ce__langs" role="tablist" aria-label={badge}>
+			{items.map((item, idx) => (
+				<button
+					type="button"
+					role="tab"
+					class:list={['dddu-ce__lang-btn', { 'is-active': idx === 0 }]}
+					data-ce-lang-btn={item.key}
+					aria-selected={idx === 0 ? 'true' : 'false'}
+				>
+					{item.label}
+				</button>
+			))}
+		</div>
+	</div>
+
+	<div class="dddu-ce__body">
+		{items.map((item, idx) => (
+			<div class="dddu-ce__slot" data-ce-slot={item.key} hidden={idx !== 0}>
+				<Code code={item.code} lang={item.lang} />
+			</div>
+		))}
+	</div>
+</div>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-ce-root]').forEach((root) => {
+		const btns = root.querySelectorAll<HTMLButtonElement>('[data-ce-lang-btn]');
+		const slots = root.querySelectorAll<HTMLElement>('[data-ce-slot]');
+		const syncGroup = root.dataset.syncGroup;
+
+		function setLang(key: string, broadcast = true) {
+			const hasKey = Array.from(btns).some((b) => b.dataset.ceLangBtn === key);
+			if (!hasKey) return;
+			root.dataset.ceActive = key;
+			btns.forEach((b) => {
+				const match = b.dataset.ceLangBtn === key;
+				b.classList.toggle('is-active', match);
+				b.setAttribute('aria-selected', String(match));
+			});
+			slots.forEach((s) => {
+				s.hidden = s.dataset.ceSlot !== key;
+			});
+			if (broadcast && syncGroup) {
+				document.dispatchEvent(
+					new CustomEvent('dddu:lang-change', {
+						detail: { group: syncGroup, lang: key, source: root },
+					}),
+				);
+			}
+		}
+
+		btns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				if (btn.dataset.ceLangBtn) setLang(btn.dataset.ceLangBtn, true);
+			});
+		});
+
+		if (syncGroup) {
+			document.addEventListener('dddu:lang-change', (e: Event) => {
+				const detail = (e as CustomEvent<{ group: string; lang: string; source: HTMLElement }>).detail;
+				if (!detail || detail.group !== syncGroup || detail.source === root) return;
+				setLang(detail.lang, false);
+			});
+		}
+	});
+</script>
+
+<style>
+	.dddu-ce {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.5rem;
+		overflow: clip;
+	}
+
+	.dddu-ce__head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dddu-ce__badge {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-ce__langs {
+		display: inline-flex;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--dddu-bg);
+	}
+
+	.dddu-ce__lang-btn {
+		margin: 0;
+		background: transparent;
+		border: 0;
+		border-inline-end: 1px solid var(--dddu-border);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		padding: 0.35rem 0.65rem;
+		cursor: pointer;
+		transition: color 0.14s ease, background-color 0.14s ease;
+	}
+
+	.dddu-ce__lang-btn:last-child {
+		border-inline-end: 0;
+	}
+
+	.dddu-ce__lang-btn:hover {
+		color: var(--dddu-text);
+	}
+
+	.dddu-ce__lang-btn.is-active {
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 600;
+	}
+
+	.dddu-ce__lang-btn:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	.dddu-ce__body {
+		padding: 0.85rem 1rem;
+	}
+
+	.dddu-ce__slot :global(.expressive-code) {
+		margin: 0 !important;
+	}
+
+	@media (max-width: 40rem) {
+		.dddu-ce__body {
+			padding: 0.65rem;
+		}
+	}
+</style>

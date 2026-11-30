@@ -1,0 +1,1718 @@
+---
+/**
+ * ValueObjectActivity — interactive "Value object or not?" code exercise
+ * for the primary/value-object card (EN & ES).
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens and Starlight <Code>.
+ */
+import { Code } from '@astrojs/starlight/components';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'voa', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+type LangKey = 'php' | 'kotlin' | 'ts';
+
+interface CaseSolution {
+	verdict?: string;
+	points: string[];
+	interestingTitle?: string;
+	interesting?: string[];
+}
+
+interface ActivityCase {
+	id: string;
+	tabLabel: string;
+	title: string;
+	prompt: string;
+	isValueObject: boolean | null; // null = bonus twist (explanation only)
+	code: Record<LangKey, string>;
+	solution: Record<LangKey, CaseSolution>;
+}
+
+const languages: { key: LangKey; label: string; shikiLang: 'php' | 'kotlin' | 'ts' }[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Value object o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada implementación de Money y decide si cumple las reglas de un Value object.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un Value object',
+			noBtn: 'No, NO es un Value object',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+			casePrompt: '¿Esta clase Money es un Value object?',
+			twistPrompt: 'Un giro más: ¿qué garantías extra añade esta versión?',
+			interestingTitle: 'Aspectos interesantes',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Value object or not?',
+			intro:
+				'Pick your language, inspect each Money implementation, and decide whether it qualifies as a Value object.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a Value object",
+			noBtn: "No, it's NOT a Value object",
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+			casePrompt: 'Is this Money class a Value object?',
+			twistPrompt: 'One more twist: what extra safeguards does this version add?',
+			interestingTitle: 'Interesting aspects',
+		};
+
+const cases: ActivityCase[] = [
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'Caso 1' : 'Case 1',
+		prompt: copy.casePrompt,
+		isValueObject: false,
+		code: {
+			php: `final class Money
+{
+    public function __construct(
+        private string $amount,
+        private string $currency,
+    ) {
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): string
+    {
+        return $this->currency;
+    }
+
+    public function equals(Money $other): bool
+    {
+        return $this->amount() === $other->amount() &&
+            $this->currency() === $other->currency();
+    }
+}`,
+			kotlin: `class Money(private val amount: Float, private val currency: String) {
+
+    fun amount(): Float = amount
+
+    fun currency(): String = currency
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass)
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (currency != otherMoney.currency) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}`,
+			ts: `class Money {
+    private _amount: number;
+    private _currency: string;
+
+    constructor(amount: number, currency: string) {
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): string {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this.currency() === other.currency();
+    }
+}`,
+		},
+		solution: {
+			php: isEs
+				? {
+						verdict: 'NO es un Value object.',
+						points: ['No valida el currency.'],
+						interestingTitle: copy.interestingTitle,
+						interesting: [
+							'En PHP no es heredable (final), con lo que evita los problemas intrínsecos de la herencia.',
+							'La validación lanza una excepción personalizada con constructor semántico.',
+						],
+					}
+				: {
+						verdict: 'NOT a Value object.',
+						points: ['It does not validate currency.'],
+						interestingTitle: copy.interestingTitle,
+						interesting: [
+							'In PHP it is marked final, avoiding the inherent pitfalls of inheritance.',
+							'Validation throws a custom exception with a semantic constructor.',
+						],
+					},
+			kotlin: isEs
+				? {
+						verdict: 'NO es un Value object.',
+						points: ['No valida el currency.'],
+						interestingTitle: copy.interestingTitle,
+						interesting: [
+							'Kotlin gestiona la posibilidad de herencia en el equals de otra manera, ya que obliga a implementarlo con Any? como tipo de argumento.',
+						],
+					}
+				: {
+						verdict: 'NOT a Value object.',
+						points: ['It does not validate currency.'],
+						interestingTitle: copy.interestingTitle,
+						interesting: [
+							'Kotlin handles potential inheritance in equals differently, forcing you to implement equals(other: Any?).',
+						],
+					},
+			ts: isEs
+				? {
+						verdict: 'NO es un Value object.',
+						points: ['No valida el currency.'],
+						interestingTitle: copy.interestingTitle,
+						interesting: [
+							'La validación lanza una excepción personalizada con constructor semántico.',
+						],
+					}
+				: {
+						verdict: 'NOT a Value object.',
+						points: ['It does not validate currency.'],
+						interestingTitle: copy.interestingTitle,
+						interesting: [
+							'Validation throws a custom exception with a semantic constructor.',
+						],
+					},
+		},
+	},
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'Caso 2' : 'Case 2',
+		prompt: copy.casePrompt,
+		isValueObject: false,
+		code: {
+			php: `final class Money
+{
+    public function __construct(
+        private string $amount,
+        private string $currency,
+    ) {
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+
+        if (!in_array(strtoupper($currency), ['EUR', 'USD'])) {
+            throw new InvalidCurrencyException::notInTheAcceptedCurrencies($currency);
+        }
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): string
+    {
+        return $this->currency;
+    }
+
+    public function equals(Money $other): bool
+    {
+        return $this->amount() === $other->amount() &&
+            $this->currency() === $other->currency();
+    }
+
+    public function add(string $amount): void
+    {
+        $this->amount = bcadd($this->amount, $amount, 2);
+    }
+}`,
+			kotlin: `class Money(private var amount: Float, private var currency: String) {
+
+    init {
+        require(currency.uppercase() in listOf("EUR", "USD")) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency)
+        }
+    }
+
+    fun amount(): Float = amount
+
+    fun currency(): String = currency
+
+    fun add(amount: Float) {
+        this.amount += amount
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass)
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (currency != otherMoney.currency) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}`,
+			ts: `@final
+class Money {
+    private _amount: number;
+    private _currency: string;
+
+    constructor(amount: number, currency: string) {
+        const acceptedCurrencies: string[] = ['EUR', 'USD'];
+
+        if (!acceptedCurrencies.includes(currency.toUpperCase())) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency);
+        }
+
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    add(amount: number): void {
+        this._amount += amount;
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): string {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this.currency() === other.currency();
+    }
+}`,
+		},
+		solution: {
+			php: isEs
+				? {
+						verdict: 'NO es un Value object.',
+						points: [
+							'Es mutable, con lo que puede provocar "side effects" inesperados.',
+							'El parámetro que acepta la función add debería ser del mismo tipo (Money), no un primitivo.',
+							'No valida el currency en la función add.',
+						],
+					}
+				: {
+						verdict: 'NOT a Value object.',
+						points: [
+							'It is mutable, which can cause unexpected side effects.',
+							'The add method parameter should be of the same type (Money), not a primitive.',
+							'It does not validate currency inside add.',
+						],
+					},
+			kotlin: isEs
+				? {
+						verdict: 'NO es un Value object.',
+						points: [
+							'Es mutable, con lo que puede provocar "side effects" inesperados.',
+							'El parámetro que acepta la función add debería ser del mismo tipo (Money), no un primitivo.',
+							'No valida el currency en la función add.',
+						],
+					}
+				: {
+						verdict: 'NOT a Value object.',
+						points: [
+							'It is mutable, which can cause unexpected side effects.',
+							'The add method parameter should be of the same type (Money), not a primitive.',
+							'It does not validate currency inside add.',
+						],
+					},
+			ts: isEs
+				? {
+						verdict: 'NO es un Value object.',
+						points: [
+							'Es mutable, con lo que puede provocar "side effects" inesperados.',
+							'El parámetro que acepta la función add debería ser del mismo tipo (Money), no un primitivo.',
+							'No valida el currency en la función add.',
+						],
+					}
+				: {
+						verdict: 'NOT a Value object.',
+						points: [
+							'It is mutable, which can cause unexpected side effects.',
+							'The add method parameter should be of the same type (Money), not a primitive.',
+							'It does not validate currency inside add.',
+						],
+					},
+		},
+	},
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'Caso 3' : 'Case 3',
+		prompt: copy.casePrompt,
+		isValueObject: true,
+		code: {
+			php: `final class Money
+{
+    public function __construct(
+        private string $amount,
+        private string $currency,
+    ) {
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+
+        if (!in_array(strtoupper($currency), ['EUR', 'USD'])) {
+            throw new InvalidCurrencyException::notInTheAcceptedCurrencies($currency);
+        }
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): string
+    {
+        return $this->currency;
+    }
+
+    public function equals(Money $other): bool
+    {
+        return $this->amount() === $other->amount() &&
+            $this->currency() === $other->currency();
+    }
+
+    public function add(Money $other): Money
+    {
+        if ($this->currency !== $other->currency()) {
+            throw new InvalidCurrencyException::notEquals(
+                $this->currency(),
+                $other->currency(),
+            );
+        }
+
+        $sum = bcadd($this->amount(), $other->amount(), 2);
+
+        return new self($sum, $this->currency);
+    }
+}`,
+			kotlin: `class Money(private val amount: Float, private val currency: String) {
+
+    init {
+        require(currency.uppercase() in listOf("EUR", "USD")) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency)
+        }
+    }
+
+    fun amount(): Float = amount
+
+    fun currency(): String = currency
+
+    fun add(other: Money): Money {
+        if (this.currency !== other.currency())
+            throw InvalidCurrencyException.notEquals(this.currency, other.currency())
+
+        val amount = this.amount + other.amount()
+        return Money(amount, this.currency)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass)
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (currency != otherMoney.currency) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}`,
+			ts: `@final
+class Money {
+    private _amount: number;
+    private _currency: string;
+
+    constructor(amount: number, currency: string) {
+        const acceptedCurrencies: string[] = ['EUR', 'USD'];
+
+        if (!acceptedCurrencies.includes(currency.toUpperCase())) {
+            throw InvalidCurrencyException.notInTheAcceptedCurrencies(currency);
+        }
+
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    add(other: Money): Money {
+        if (this.currency() !== other.currency()) {
+            throw InvalidCurrencyException.notEquals(this.currency(), other.currency());
+        }
+
+        const sum = this.amount() + other.amount();
+
+        return new Money(sum, this._currency);
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): string {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this.currency() === other.currency();
+    }
+}`,
+		},
+		solution: {
+			php: isEs
+				? {
+						verdict: 'SÍ es un Value object.',
+						points: [
+							'Valida los valores en el constructor.',
+							'Valida que ambas monedas tengan el mismo currency antes de sumar.',
+							'Es inmutable: devuelve un objeto nuevo al sumar.',
+						],
+					}
+				: {
+						verdict: 'It IS a Value object.',
+						points: [
+							'Validates its values in the constructor.',
+							'Checks that both Money instances share the same currency before adding.',
+							'Immutable: add returns a new Money instance instead of mutating this.',
+						],
+					},
+			kotlin: isEs
+				? {
+						verdict: 'SÍ es un Value object.',
+						points: [
+							'Valida los valores en el constructor.',
+							'Valida que ambas monedas tengan el mismo currency antes de sumar.',
+							'Es inmutable: devuelve un objeto nuevo al sumar.',
+						],
+					}
+				: {
+						verdict: 'It IS a Value object.',
+						points: [
+							'Validates its values in the constructor.',
+							'Checks that both Money instances share the same currency before adding.',
+							'Immutable: add returns a new Money instance instead of mutating this.',
+						],
+					},
+			ts: isEs
+				? {
+						verdict: 'SÍ es un Value object.',
+						points: [
+							'Valida los valores en el constructor.',
+							'Valida que ambas monedas tengan el mismo currency antes de sumar.',
+							'Es inmutable: devuelve un objeto nuevo al sumar.',
+						],
+					}
+				: {
+						verdict: 'It IS a Value object.',
+						points: [
+							'Validates its values in the constructor.',
+							'Checks that both Money instances share the same currency before adding.',
+							'Immutable: add returns a new Money instance instead of mutating this.',
+						],
+					},
+		},
+	},
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'Caso 4' : 'Case 4',
+		prompt: copy.casePrompt,
+		isValueObject: true,
+		code: {
+			php: `final class Money
+{
+    public function __construct(
+        private string $amount,
+        private Currency $currency,
+    ) {
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): Currency
+    {
+        return $this->currency;
+    }
+
+    public function add(Money $other): Money
+    {
+        if (!$this->currency->equals($other->currency())) {
+            throw new InvalidCurrencyException::notEquals(
+                $this->currency(),
+                $other->currency(),
+            );
+        }
+
+        $sum = bcadd($this->amount(), $other->amount(), 2);
+
+        return new self($sum, $this->currency);
+    }
+
+    public function equals(Money $other): bool
+    {
+        return bccomp($this->amount(), $other->amount(), 2) === 0 &&
+               $this->currency->equals($other->currency());
+    }
+}`,
+			kotlin: `class Money(private val amount: Float, private val currency: Currency) {
+
+    fun amount(): Float = amount
+
+    fun currency(): Currency = currency
+
+    fun add(other: Money): Money {
+        if (!this.currency.equals(other.currency()))
+            throw InvalidCurrencyException.currencyNotEquals(this.currency, other.currency())
+
+        val amount = this.amount + other.amount()
+        return Money(amount, this.currency)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass)
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (!currency.equals(otherMoney.currency)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}`,
+			ts: `@final
+class Money {
+    private _amount: number;
+    private _currency: Currency;
+
+    constructor(amount: number, currency: Currency) {
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    add(other: Money): Money {
+        if (!this.currency().equals(other.currency())) {
+            throw InvalidCurrencyException.notEquals(this._currency, other.currency());
+        }
+
+        const sum = this.amount() + other.amount();
+
+        return new Money(sum, this._currency);
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): Currency {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        return this.amount() === other.amount() &&
+            this._currency.equals(other.currency());
+    }
+}`,
+		},
+		solution: {
+			php: isEs
+				? {
+						verdict: 'SÍ es un Value object.',
+						points: [
+							'Contiene otro Value object (Currency) y ahora es más robusto.',
+							'La lógica que regula el Currency se ha movido a su propio Value object.',
+							'En PHP evitamos el riesgo de cruzar valores primitivos sin querer en el constructor.',
+						],
+					}
+				: {
+						verdict: 'It IS a Value object.',
+						points: [
+							'Composes another Value object (Currency), making the model more robust.',
+							'Currency validation and equality rules are moved into their own Value object.',
+							'In PHP it avoids accidentally swapping primitive arguments in the constructor.',
+						],
+					},
+			kotlin: isEs
+				? {
+						verdict: 'SÍ es un Value object.',
+						points: [
+							'Contiene otro Value object (Currency) y ahora es más robusto.',
+							'La lógica que regula el Currency se ha movido a su propio Value object.',
+						],
+					}
+				: {
+						verdict: 'It IS a Value object.',
+						points: [
+							'Composes another Value object (Currency), making the model more robust.',
+							'Currency validation and equality rules are moved into their own Value object.',
+						],
+					},
+			ts: isEs
+				? {
+						verdict: 'SÍ es un Value object.',
+						points: [
+							'Contiene otro Value object (Currency) y ahora es más robusto.',
+							'La lógica que regula el Currency se ha movido a su propio Value object.',
+						],
+					}
+				: {
+						verdict: 'It IS a Value object.',
+						points: [
+							'Composes another Value object (Currency), making the model more robust.',
+							'Currency validation and equality rules are moved into their own Value object.',
+						],
+					},
+		},
+	},
+	{
+		id: 'case-5',
+		tabLabel: isEs ? '5 · Giro' : '5 · Twist',
+		title: isEs ? 'Un giro más...' : 'One more twist...',
+		prompt: copy.twistPrompt,
+		isValueObject: null,
+		code: {
+			php: `readonly class Money
+{
+    private function __construct(
+        private string $amount,
+        private Currency $currency,
+    ) {
+        if (!is_numeric($amount)) {
+            throw new InvalidAmountException::notNumeric($amount);
+        }
+    }
+
+    public static function eur(string $amount): self
+    {
+        return new static($amount, Currency::eur());
+    }
+
+    public function amount(): string
+    {
+        return $this->amount;
+    }
+
+    public function currency(): Currency
+    {
+        return $this->currency;
+    }
+
+    public function add(Money $other): Money
+    {
+        if (get_class($this) != get_class($other)) {
+            throw new InvalidArgumentException(
+                "Expected " . get_class($this) . " value object, not " . get_class($other)
+            );
+        }
+
+        if (!$this->currency->equals($other->currency())) {
+            throw new InvalidCurrencyException::notEquals(
+                $this->currency(),
+                $other->currency(),
+            );
+        }
+
+        $sum = bcadd($this->amount(), $other->amount(), 2);
+
+        return new self($sum, $this->currency);
+    }
+
+    public function equals(Money $other): bool
+    {
+        if (get_class($this) != get_class($other)) {
+            throw new InvalidArgumentException(
+                "Expected " . get_class($this) . " value object, not " . get_class($other)
+            );
+        }
+
+        return bccomp($this->amount(), $other->amount(), 2) === 0 &&
+               $this->currency->equals($other->currency());
+    }
+}`,
+			kotlin: `open class Money private constructor(private val amount: Float, private val currency: Currency) {
+
+    companion object {
+        fun eur(amount: Float): Money {
+            return Money(amount, Currency.eur())
+        }
+    }
+
+    fun amount(): Float = amount
+
+    fun currency(): Currency = currency
+
+    fun add(other: Money): Money {
+        if (other == null || javaClass != other.javaClass)
+            throw GenericException.incompatibleValueObject(javaClass, other.javaClass)
+
+        if (!this.currency.equals(other.currency()))
+            throw InvalidCurrencyException.currencyNotEquals(this.currency, other.currency())
+
+        val amount = this.amount + other.amount()
+        return Money(amount, this.currency)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass)
+            throw InvalidClassException("Expected $javaClass value object.")
+
+        val otherMoney = other as Money
+
+        if (amount != otherMoney.amount) return false
+        if (!currency.equals(otherMoney.currency)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return amount.hashCode() + currency.hashCode()
+    }
+}`,
+			ts: `class Money {
+    private readonly _amount: number;
+    private readonly _currency: Currency;
+
+    public constructor(amount: number, currency: Currency) {
+        if (!Number.isFinite(Number(amount))) {
+            throw InvalidAmountException.invalidAmount(amount);
+        }
+
+        this._amount = amount;
+        this._currency = currency;
+    }
+
+    public static eur(amount: number): Money {
+        return new Money(amount, Currency.eur());
+    }
+
+    add(other: Money): Money {
+        if (this instanceof other.constructor === false) {
+            throw new TypeError("Incompatible value object");
+        }
+
+        if (!this._currency.equals(other.currency())) {
+            throw InvalidCurrencyException.notEquals(this._currency, other.currency());
+        }
+
+        const sum = this.amount() + other.amount();
+
+        return new Money(sum, this._currency);
+    }
+
+    amount(): number {
+        return this._amount;
+    }
+
+    currency(): Currency {
+        return this._currency;
+    }
+
+    equals(other: Money): boolean {
+        if (this instanceof other.constructor === false) {
+            throw new TypeError("Incompatible value object");
+        }
+
+        return this.amount() === other.amount() &&
+            this._currency.equals(other.currency());
+    }
+}`,
+		},
+		solution: {
+			php: isEs
+				? {
+						points: [
+							'Nos aseguramos de que la clase sea readonly tras su creación.',
+							'Si permitimos herencia, garantizamos que las subclases que extiendan de Money solo puedan compararse o sumarse entre sus mismas clases finales.',
+							'Agregamos un constructor semántico (eur) para aportar contexto al crear el Value object en Euros.',
+						],
+					}
+				: {
+						points: [
+							'Ensures the class is readonly after instantiation.',
+							'If inheritance is allowed, ensures subclasses extending Money can only be compared or added against instances of the same final class.',
+							'Adds a semantic factory method (eur) to express intent when creating a Money in Euros.',
+						],
+					},
+			kotlin: isEs
+				? {
+						points: [
+							'Agregamos un constructor semántico (eur) para aportar contexto al crear el Value object en Euros.',
+						],
+					}
+				: {
+						points: [
+							'Adds a semantic factory method (eur) to express intent when creating a Money in Euros.',
+						],
+					},
+			ts: isEs
+				? {
+						points: [
+							'Nos aseguramos de que las propiedades sean readonly tras su creación.',
+							'Si usamos herencia, garantizamos que las subclases que extiendan de Money solo puedan compararse o sumarse entre sus mismas clases finales.',
+							'Agregamos un constructor semántico (eur) para aportar contexto al crear el Value object en Euros.',
+						],
+					}
+				: {
+						points: [
+							'Ensures properties are readonly after instantiation.',
+							'If inheritance is used, ensures subclasses extending Money can only be compared or added against instances of the same final class.',
+							'Adds a semantic factory method (eur) to express intent when creating a Money in Euros.',
+						],
+					},
+		},
+	},
+];
+
+const headingId = `${idPrefix}-heading`;
+const totalQuizCases = cases.filter((c) => c.isValueObject !== null).length;
+---
+
+<section
+	class="dddu-voa"
+	aria-labelledby={headingId}
+	data-voa-root
+	data-voa-lang="php"
+	data-sync-group={syncGroup}
+	data-voa-total={totalQuizCases}
+	data-voa-correct-prefix={copy.correctPrefix}
+	data-voa-incorrect-prefix={copy.incorrectPrefix}
+	data-voa-answered-label={copy.answeredLabel}
+	data-voa-score-label={copy.scoreLabel}
+	data-voa-all-done={copy.allDone}
+	data-voa-reveal-btn={copy.revealBtn}
+	data-voa-hide-btn={copy.hideBtn}
+	data-voa-twist-btn={copy.twistBtn}
+	data-voa-hide-twist-btn={copy.hideTwistBtn}
+>
+	<div class="dddu-voa__head">
+		<span class="dddu-voa__badge">❖ {copy.badge}</span>
+		<div class="dddu-voa__head-actions">
+			<div class="dddu-voa__langs" role="group" aria-label="Language">
+				{languages.map((l, idx) => (
+					<button
+						type="button"
+						class:list={['dddu-voa__lang-btn', { 'is-active': idx === 0 }]}
+						data-voa-lang-btn={l.key}
+						aria-pressed={idx === 0 ? 'true' : 'false'}
+					>
+						{l.label}
+					</button>
+				))}
+			</div>
+			<button type="button" class="dddu-voa__reset" data-voa-reset>
+				{copy.reset}
+			</button>
+		</div>
+	</div>
+
+	<div class="dddu-voa__body">
+		<div class="dddu-voa__top">
+			<div>
+				<h3 id={headingId} class="dddu-voa__title">{copy.title}</h3>
+				<p class="dddu-voa__intro">{copy.intro}</p>
+			</div>
+			<div class="dddu-voa__score" data-voa-score aria-live="polite">
+				0 / {totalQuizCases} {copy.answeredLabel}
+			</div>
+		</div>
+
+		<div class="dddu-voa__stepper" role="tablist" aria-label="Cases">
+			{cases.map((c, idx) => (
+				<button
+					type="button"
+					role="tab"
+					class:list={['dddu-voa__step', { 'is-active': idx === 0 }]}
+					data-voa-step={idx}
+					data-voa-case-id={c.id}
+					aria-selected={idx === 0 ? 'true' : 'false'}
+				>
+					<span class="dddu-voa__step-dot" aria-hidden="true"></span>
+					<span>{c.tabLabel}</span>
+				</button>
+			))}
+		</div>
+
+		<div class="dddu-voa__panels">
+			{cases.map((c, idx) => (
+				<div
+					class="dddu-voa__panel"
+					data-voa-panel={idx}
+					data-voa-expected={c.isValueObject === null ? 'twist' : String(c.isValueObject)}
+					hidden={idx !== 0}
+				>
+					<div class="dddu-voa__panel-header">
+						<span class="dddu-voa__case-num">{c.title}</span>
+						<span class="dddu-voa__case-prompt">{c.prompt}</span>
+					</div>
+
+					<div class="dddu-voa__code-wrap">
+						{languages.map((l, lIdx) => (
+							<div class="dddu-voa__code-slot" data-voa-code-lang={l.key} hidden={lIdx !== 0}>
+								<Code code={c.code[l.key]} lang={l.shikiLang} />
+							</div>
+						))}
+					</div>
+
+					{c.isValueObject !== null ? (
+						<div class="dddu-voa__actions">
+							<button type="button" class="dddu-voa__choice" data-voa-choice="true">
+								<span aria-hidden="true">✓</span> {copy.yesBtn}
+							</button>
+							<button type="button" class="dddu-voa__choice" data-voa-choice="false">
+								<span aria-hidden="true">✕</span> {copy.noBtn}
+							</button>
+							<button type="button" class="dddu-voa__reveal" data-voa-reveal>
+								{copy.revealBtn}
+							</button>
+						</div>
+					) : (
+						<div class="dddu-voa__actions">
+							<button type="button" class="dddu-voa__choice dddu-voa__choice--twist" data-voa-twist-toggle>
+								{copy.twistBtn}
+							</button>
+						</div>
+					)}
+
+					<div class="dddu-voa__solution" data-voa-solution hidden>
+						{c.isValueObject !== null && (
+							<div class="dddu-voa__verdict-bar" data-voa-verdict-bar></div>
+						)}
+						{languages.map((l, lIdx) => {
+							const sol = c.solution[l.key];
+							return (
+								<div class="dddu-voa__sol-lang" data-voa-sol-lang={l.key} hidden={lIdx !== 0}>
+									{sol.verdict && (
+										<p class="dddu-voa__sol-verdict">
+											<strong>{sol.verdict}</strong>
+										</p>
+									)}
+									<ul class="dddu-voa__sol-list">
+										{sol.points.map((pt) => (
+											<li>{pt}</li>
+										))}
+									</ul>
+									{sol.interesting && sol.interesting.length > 0 && (
+										<div class="dddu-voa__interesting">
+											<div class="dddu-voa__interesting-title">{sol.interestingTitle}</div>
+											<ul class="dddu-voa__sol-list">
+												{sol.interesting.map((item) => (
+													<li>{item}</li>
+												))}
+											</ul>
+										</div>
+									)}
+								</div>
+							);
+						})}
+					</div>
+
+					<div class="dddu-voa__nav">
+						<button
+							type="button"
+							class="dddu-voa__nav-btn"
+							data-voa-prev
+							disabled={idx === 0}
+						>
+							{copy.prevBtn}
+						</button>
+						<span class="dddu-voa__nav-pos">
+							{idx + 1} / {cases.length}
+						</span>
+						<button
+							type="button"
+							class="dddu-voa__nav-btn"
+							data-voa-next
+							disabled={idx === cases.length - 1}
+						>
+							{copy.nextBtn}
+						</button>
+					</div>
+				</div>
+			))}
+		</div>
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-voa-root]').forEach((root) => {
+		const total = Number(root.dataset.voaTotal || '4');
+		const correctPrefix = root.dataset.voaCorrectPrefix || 'Correct';
+		const incorrectPrefix = root.dataset.voaIncorrectPrefix || 'Not quite';
+		const answeredLabel = root.dataset.voaAnsweredLabel || 'answered';
+		const scoreLabel = root.dataset.voaScoreLabel || 'Score';
+		const allDoneLabel = root.dataset.voaAllDone || 'Activity complete!';
+		const revealLabel = root.dataset.voaRevealBtn || 'Reveal solution';
+		const hideLabel = root.dataset.voaHideBtn || 'Hide solution';
+		const twistShowLabel = root.dataset.voaTwistBtn || 'Show explanation';
+		const twistHideLabel = root.dataset.voaHideTwistBtn || 'Hide explanation';
+
+		const langBtns = root.querySelectorAll<HTMLButtonElement>('[data-voa-lang-btn]');
+		const stepBtns = root.querySelectorAll<HTMLButtonElement>('[data-voa-step]');
+		const panels = root.querySelectorAll<HTMLElement>('[data-voa-panel]');
+		const scoreEl = root.querySelector<HTMLElement>('[data-voa-score]');
+		const resetBtn = root.querySelector<HTMLButtonElement>('[data-voa-reset]');
+
+		let activeLang = root.dataset.voaLang || 'php';
+		let activeStep = 0;
+		const syncGroup = root.dataset.syncGroup;
+
+		const state: Record<number, { answered: boolean; correct: boolean | null; choice: string | null }> = {};
+
+		function setLang(lang: string, broadcast = true) {
+			activeLang = lang;
+			root.dataset.voaLang = lang;
+			langBtns.forEach((btn) => {
+				const isMatch = btn.dataset.voaLangBtn === lang;
+				btn.classList.toggle('is-active', isMatch);
+				btn.setAttribute('aria-pressed', String(isMatch));
+			});
+			root.querySelectorAll<HTMLElement>('[data-voa-code-lang]').forEach((el) => {
+				el.hidden = el.dataset.voaCodeLang !== lang;
+			});
+			root.querySelectorAll<HTMLElement>('[data-voa-sol-lang]').forEach((el) => {
+				el.hidden = el.dataset.voaSolLang !== lang;
+			});
+			if (broadcast && syncGroup) {
+				document.dispatchEvent(
+					new CustomEvent('dddu:lang-change', {
+						detail: { group: syncGroup, lang, source: root },
+					}),
+				);
+			}
+		}
+
+		function setStep(idx: number) {
+			if (idx < 0 || idx >= panels.length) return;
+			activeStep = idx;
+			stepBtns.forEach((btn, i) => {
+				const isMatch = i === idx;
+				btn.classList.toggle('is-active', isMatch);
+				btn.setAttribute('aria-selected', String(isMatch));
+			});
+			panels.forEach((panel, i) => {
+				panel.hidden = i !== idx;
+			});
+		}
+
+		function updateScore() {
+			let answered = 0;
+			let correct = 0;
+			panels.forEach((panel, i) => {
+				if (panel.dataset.voaExpected === 'twist') return;
+				const st = state[i];
+				if (st && st.answered) {
+					answered++;
+					if (st.correct) correct++;
+				}
+			});
+			if (!scoreEl) return;
+			if (answered === total) {
+				scoreEl.textContent = `${scoreLabel}: ${correct} / ${total} · ${allDoneLabel}`;
+				scoreEl.dataset.complete = 'true';
+			} else if (answered > 0) {
+				scoreEl.textContent = `${answered} / ${total} ${answeredLabel} · ${correct} ${correctPrefix.toLowerCase()}`;
+				delete scoreEl.dataset.complete;
+			} else {
+				scoreEl.textContent = `0 / ${total} ${answeredLabel}`;
+				delete scoreEl.dataset.complete;
+			}
+		}
+
+		langBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				if (btn.dataset.voaLangBtn) setLang(btn.dataset.voaLangBtn, true);
+			});
+		});
+
+		if (syncGroup) {
+			document.addEventListener('dddu:lang-change', (e: Event) => {
+				const detail = (e as CustomEvent<{ group: string; lang: string; source: HTMLElement }>).detail;
+				if (!detail || detail.group !== syncGroup || detail.source === root) return;
+				setLang(detail.lang, false);
+			});
+		}
+
+		stepBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const idx = Number(btn.dataset.voaStep);
+				if (!Number.isNaN(idx)) setStep(idx);
+			});
+		});
+
+		panels.forEach((panel, idx) => {
+			const expected = panel.dataset.voaExpected;
+			const solBox = panel.querySelector<HTMLElement>('[data-voa-solution]');
+			const verdictBar = panel.querySelector<HTMLElement>('[data-voa-verdict-bar]');
+			const choiceBtns = panel.querySelectorAll<HTMLButtonElement>('[data-voa-choice]');
+			const revealBtn = panel.querySelector<HTMLButtonElement>('[data-voa-reveal]');
+			const twistToggle = panel.querySelector<HTMLButtonElement>('[data-voa-twist-toggle]');
+			const prevBtn = panel.querySelector<HTMLButtonElement>('[data-voa-prev]');
+			const nextBtn = panel.querySelector<HTMLButtonElement>('[data-voa-next]');
+			const stepBtn = stepBtns[idx];
+
+			choiceBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const val = btn.dataset.voaChoice;
+					if (!val || expected === 'twist') return;
+					const isCorrect = val === expected;
+					state[idx] = { answered: true, correct: isCorrect, choice: val };
+
+					choiceBtns.forEach((b) => {
+						b.classList.toggle('is-selected', b === btn);
+						b.classList.toggle('is-correct', b === btn && isCorrect);
+						b.classList.toggle('is-incorrect', b === btn && !isCorrect);
+					});
+
+					if (verdictBar) {
+						verdictBar.textContent = isCorrect ? `✓ ${correctPrefix}` : `✕ ${incorrectPrefix}`;
+						verdictBar.dataset.tone = isCorrect ? 'correct' : 'incorrect';
+						verdictBar.hidden = false;
+					}
+					if (solBox) solBox.hidden = false;
+					if (revealBtn) revealBtn.textContent = hideLabel;
+					if (stepBtn) {
+						stepBtn.dataset.status = isCorrect ? 'correct' : 'incorrect';
+					}
+					updateScore();
+				});
+			});
+
+			if (revealBtn) {
+				revealBtn.addEventListener('click', () => {
+					if (!solBox) return;
+					const opening = solBox.hidden;
+					solBox.hidden = !opening;
+					revealBtn.textContent = opening ? hideLabel : revealLabel;
+					if (opening && verdictBar && !state[idx]?.answered) {
+						verdictBar.hidden = true;
+					}
+					if (opening && stepBtn && !stepBtn.dataset.status) {
+						stepBtn.dataset.status = 'revealed';
+					}
+				});
+			}
+
+			if (twistToggle) {
+				twistToggle.addEventListener('click', () => {
+					if (!solBox) return;
+					const opening = solBox.hidden;
+					solBox.hidden = !opening;
+					twistToggle.textContent = opening ? twistHideLabel : twistShowLabel;
+					if (stepBtn && opening) stepBtn.dataset.status = 'revealed';
+				});
+			}
+
+			if (prevBtn) prevBtn.addEventListener('click', () => setStep(idx - 1));
+			if (nextBtn) nextBtn.addEventListener('click', () => setStep(idx + 1));
+		});
+
+		if (resetBtn) {
+			resetBtn.addEventListener('click', () => {
+				Object.keys(state).forEach((k) => delete state[Number(k)]);
+				panels.forEach((panel, i) => {
+					const solBox = panel.querySelector<HTMLElement>('[data-voa-solution]');
+					const verdictBar = panel.querySelector<HTMLElement>('[data-voa-verdict-bar]');
+					const revealBtn = panel.querySelector<HTMLButtonElement>('[data-voa-reveal]');
+					const twistToggle = panel.querySelector<HTMLButtonElement>('[data-voa-twist-toggle]');
+					panel.querySelectorAll<HTMLButtonElement>('[data-voa-choice]').forEach((b) => {
+						b.classList.remove('is-selected', 'is-correct', 'is-incorrect');
+					});
+					if (verdictBar) {
+						verdictBar.textContent = '';
+						delete verdictBar.dataset.tone;
+					}
+					if (solBox) solBox.hidden = true;
+					if (revealBtn) revealBtn.textContent = revealLabel;
+					if (twistToggle) twistToggle.textContent = twistShowLabel;
+					if (stepBtns[i]) delete stepBtns[i].dataset.status;
+				});
+				setStep(0);
+				updateScore();
+			});
+		}
+
+		updateScore();
+	});
+</script>
+
+<style>
+	.dddu-voa {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.75rem;
+		overflow: clip;
+	}
+
+	.dddu-voa__head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dddu-voa__badge {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-voa__head-actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.dddu-voa__langs {
+		display: inline-flex;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--dddu-bg);
+	}
+
+	.dddu-voa__lang-btn {
+		margin: 0;
+		background: transparent;
+		border: 0;
+		border-inline-end: 1px solid var(--dddu-border);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		padding: 0.35rem 0.65rem;
+		cursor: pointer;
+		transition: color 0.14s ease, background-color 0.14s ease;
+	}
+
+	.dddu-voa__lang-btn:last-child {
+		border-inline-end: 0;
+	}
+
+	.dddu-voa__lang-btn:hover {
+		color: var(--dddu-text);
+	}
+
+	.dddu-voa__lang-btn.is-active {
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 600;
+	}
+
+	.dddu-voa__reset {
+		margin: 0;
+		background: transparent;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		padding: 0.35rem 0.6rem;
+		cursor: pointer;
+	}
+
+	.dddu-voa__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-voa__body {
+		padding: 1.15rem 1.25rem;
+	}
+
+	.dddu-voa__top {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+
+	.dddu-voa__title {
+		margin: 0 0 0.25rem !important;
+		font-size: 1.1rem !important;
+		color: var(--dddu-text);
+	}
+
+	.dddu-voa__intro {
+		margin: 0 !important;
+		font-size: 0.875rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-voa__score {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		padding: 0.3rem 0.65rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-bg);
+		color: var(--dddu-muted);
+		white-space: nowrap;
+	}
+
+	.dddu-voa__score[data-complete='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 600;
+	}
+
+	.dddu-voa__stepper {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-bottom: 1rem;
+	}
+
+	.dddu-voa__step {
+		margin: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.4rem 0.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		cursor: pointer;
+		transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+	}
+
+	.dddu-voa__step:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-soft);
+	}
+
+	.dddu-voa__step.is-active {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-text);
+		background: var(--dddu-surface-strong);
+		font-weight: 600;
+	}
+
+	.dddu-voa__step-dot {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 50%;
+		background: var(--dddu-border);
+	}
+
+	.dddu-voa__step[data-status='correct'] .dddu-voa__step-dot {
+		background: #22c55e;
+	}
+
+	.dddu-voa__step[data-status='incorrect'] .dddu-voa__step-dot {
+		background: #ef4444;
+	}
+
+	.dddu-voa__step[data-status='revealed'] .dddu-voa__step-dot {
+		background: var(--dddu-accent);
+	}
+
+	.dddu-voa__panel-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.6rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.dddu-voa__case-num {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-voa__case-prompt {
+		font-size: 0.95rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+	}
+
+	.dddu-voa__code-wrap {
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-voa__code-slot :global(.expressive-code) {
+		margin: 0 !important;
+	}
+
+	.dddu-voa__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-voa__choice {
+		margin: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.55rem 0.95rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-sans);
+		font-size: 0.85rem;
+		font-weight: 500;
+		cursor: pointer;
+		transition: border-color 0.14s ease, background-color 0.14s ease;
+	}
+
+	.dddu-voa__choice:hover {
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-voa__choice.is-correct {
+		border-color: #22c55e;
+		background: color-mix(in srgb, #22c55e 14%, var(--dddu-bg));
+	}
+
+	.dddu-voa__choice.is-incorrect {
+		border-color: #ef4444;
+		background: color-mix(in srgb, #ef4444 14%, var(--dddu-bg));
+	}
+
+	.dddu-voa__reveal {
+		margin: 0;
+		margin-inline-start: auto;
+		background: transparent;
+		border: 0;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+		padding: 0.35rem 0.25rem;
+	}
+
+	.dddu-voa__reveal:hover {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-voa__solution {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		padding: 0.9rem 1rem;
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-voa__verdict-bar {
+		display: inline-block;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding: 0.2rem 0.55rem;
+		border-radius: 4px;
+		margin-bottom: 0.55rem;
+	}
+
+	.dddu-voa__verdict-bar[data-tone='correct'] {
+		color: #22c55e;
+		background: color-mix(in srgb, #22c55e 14%, transparent);
+	}
+
+	.dddu-voa__verdict-bar[data-tone='incorrect'] {
+		color: #ef4444;
+		background: color-mix(in srgb, #ef4444 14%, transparent);
+	}
+
+	.dddu-voa__sol-verdict {
+		margin: 0 0 0.45rem !important;
+		font-size: 0.92rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-voa__sol-list {
+		margin: 0 !important;
+		padding-inline-start: 1.2rem;
+		font-size: 0.875rem;
+		color: var(--dddu-prose);
+		line-height: 1.55;
+	}
+
+	.dddu-voa__sol-list li + li {
+		margin-top: 0.25rem;
+	}
+
+	.dddu-voa__interesting {
+		margin-top: 0.75rem;
+		padding-top: 0.65rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+
+	.dddu-voa__interesting-title {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--dddu-muted);
+		margin-bottom: 0.35rem;
+	}
+
+	.dddu-voa__nav {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+
+	.dddu-voa__nav-btn {
+		margin: 0;
+		padding: 0.4rem 0.8rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		cursor: pointer;
+	}
+
+	.dddu-voa__nav-btn:hover:not(:disabled) {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-voa__nav-btn:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.dddu-voa__nav-pos {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-voa__lang-btn:focus-visible,
+	.dddu-voa__reset:focus-visible,
+	.dddu-voa__step:focus-visible,
+	.dddu-voa__choice:focus-visible,
+	.dddu-voa__reveal:focus-visible,
+	.dddu-voa__nav-btn:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	@media (max-width: 40rem) {
+		.dddu-voa__body {
+			padding: 0.9rem;
+		}
+		.dddu-voa__choice {
+			width: 100%;
+			justify-content: center;
+		}
+		.dddu-voa__reveal {
+			margin-inline-start: 0;
+		}
+	}
+</style>
