@@ -205,4 +205,9 @@ export default defineConfig({
 			],
 		}),
 	],
+	vite: {
+		server: {
+			allowedHosts: ['citadel'],
+		},
+	},
 });
