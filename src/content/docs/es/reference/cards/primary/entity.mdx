@@ -4,11 +4,15 @@ description: "La 'Entity' es el centro del negocio: una pieza con identidad prop
 cards:
   - primary/entity
 level: beginner
+reviewStatus: reviewed
+reviewedAt: 2026-12-01
+reviewNotes: "Relación con Aggregate root corregida, CodeExamples (Subscription) y EntityActivity con pistas añadidos EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
-import { Tabs, TabItem } from '@astrojs/starlight/components';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import EntityActivity from '../../../../../../components/EntityActivity.astro';
 
 <CardHero src="/img/cards/primary/entity/primary-entity-header.png" alt="El mapa del tablero con la posición de Entity" title="Entity" description="La 'Entity' es el centro del negocio: una pieza con identidad propia, ciclo de vida y eventos." level="beginner" tag="primary-cards" />
 
@@ -28,16 +32,17 @@ Sus **características**, tal y como se leen en el reverso de la carta:
 - Soy responsable de mí misma.
 - Tengo un identificador que me hace única.
 - Hago honor al concepto de "usar composición antes que herencia".
-- Contengo otros *Value objects*.
+- Contengo *Value objects*.
 - Cuando cambia algo en mí, se produce un evento.
 
-Se **relaciona** con *Command use case* y *Query use case* que la solicitan, los
-*Domain services* que la usan, y su *Aggregate root*, los *Value objects* y los
-*Domain events* que contiene.
+Se **relaciona** con su *Aggregate root* (del que forma parte; o actúa ella misma
+como raíz en agregados simples, donde la solicitan los *Command use case* y
+*Query use case*), los *Domain services* que la usan, y los *Value objects* y
+*Domain events* que contiene y produce.
 
 ## ¿Qué valor me aporta implementar una *Entity*?
 
-- El identificador te da un lenguaje estable para hablar del negocio: "el pedido 42", no "ese objeto con importe 19,99".
+- El identificador te da un lenguaje estable para hablar del negocio: "la suscripción 42", no "ese objeto con plan Pro de 19,99 €".
 - Al ser responsable de sí misma, las reglas que cruzan sus *Value objects* viven dentro de la *Entity*, no dispersas en servicios.
 - El registro de cambios como *Domain events* es la materia prima de la integración: auditoría, notificaciones, proyecciones… todo nace ahí.
 - La composición sobre herencia mantiene el modelo plano y evita jerarquías que se rompen al crecer.
@@ -47,131 +52,154 @@ Se **relaciona** con *Command use case* y *Query use case* que la solicitan, los
 Como indica el icono de arriba a la izquierda, corresponde a una clase.
 
 A diferencia del *Value object*, aquí **la igualdad se decide por el
-identificador**, no por los campos: dos *Orders* con el mismo `id` son el mismo
-pedido aunque difieran en todo lo demás. Y cada operación que altera el estado
-registra un *Domain event* dentro de la propia *Entity*.
+identificador**, no por los campos: dos instancias de *Subscription* con el
+mismo `id` son la misma suscripción aunque haya cambiado su plan o estado. Y
+cada operación que altera el estado protege sus invariantes y registra un
+*Domain event* dentro de la propia *Entity*.
 
-<Tabs>
-
-<TabItem label="php 8.3">
-
-```php
-final class Order
+<CodeExamples
+  badge="Ejemplo · Subscription"
+  syncGroup="entity-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class Subscription
 {
     /** @var DomainEvent[] */
-    private array $events = [];
+    private array $domainEvents = [];
 
     public function __construct(
-        private readonly OrderId $id,
-        private OrderStatus $status,
-        private Money $total,
+        private readonly SubscriptionId $id,
+        private Plan $plan,
+        private SubscriptionStatus $status,
     ) {
     }
 
-    public function id(): OrderId
+    public function id(): SubscriptionId
     {
         return $this->id;
     }
 
-    public function confirm(): void
+    public function changePlan(Plan $newPlan): void
     {
-        if (!$this->status->isPending()) {
-            throw OrderException::notPending($this->id);
+        if ($this->status->isCancelled()) {
+            throw SubscriptionCancelledException::for($this->id);
         }
 
-        $this->status = OrderStatus::confirmed();
-        $this->events[] = OrderConfirmed::withId($this->id);
+        if ($this->plan->equals($newPlan)) {
+            return;
+        }
+
+        $previousPlan = $this->plan;
+        $this->plan = $newPlan;
+        $this->domainEvents[] = new SubscriptionPlanChanged($this->id, $previousPlan, $newPlan);
     }
 
-    public function equals(Order $other): bool
+    public function equals(self $other): bool
     {
         return $this->id->equals($other->id());
     }
 
     /** @return DomainEvent[] */
-    public function pullEvents(): array
+    public function pullDomainEvents(): array
     {
-        $events = $this->events;
-        $this->events = [];
+        $events = $this->domainEvents;
+        $this->domainEvents = [];
 
         return $events;
     }
-}
-```
-
-</TabItem>
-
-<TabItem label="kotlin">
-
-```kotlin
-class Order(
-    val id: OrderId,
-    private var status: OrderStatus,
-    private var total: Money,
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class Subscription(
+    private val id: SubscriptionId,
+    private var plan: Plan,
+    private var status: SubscriptionStatus,
 ) {
-    private val events = mutableListOf<DomainEvent>()
+    private val domainEvents = mutableListOf<DomainEvent>()
 
-    fun confirm() {
-        require(status.isPending()) { "Order $id is not pending" }
+    fun id(): SubscriptionId = id
 
-        status = OrderStatus.CONFIRMED
-        events += OrderConfirmed(id)
+    fun changePlan(newPlan: Plan) {
+        if (status.isCancelled()) {
+            throw SubscriptionCancelledException.forSubscription(id)
+        }
+        if (plan == newPlan) return
+
+        val previousPlan = plan
+        plan = newPlan
+        domainEvents += SubscriptionPlanChanged(id, previousPlan, newPlan)
     }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Order) return false
-        return id == other.id
+        if (other == null || javaClass != other.javaClass) return false
+        return id == (other as Subscription).id
     }
 
     override fun hashCode(): Int = id.hashCode()
 
-    fun pullEvents(): List<DomainEvent> {
-        val pulled = events.toList()
-        events.clear()
+    fun pullDomainEvents(): List<DomainEvent> {
+        val pulled = domainEvents.toList()
+        domainEvents.clear()
         return pulled
     }
-}
-```
-
-</TabItem>
-
-<TabItem label="typescript">
-
-```typescript
-class Order {
-  private events: DomainEvent[] = [];
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class Subscription {
+  private _domainEvents: DomainEvent[] = [];
 
   constructor(
-    private readonly id: OrderId,
-    private status: OrderStatus,
-    private total: Money,
+    private readonly _id: SubscriptionId,
+    private _plan: Plan,
+    private _status: SubscriptionStatus,
   ) {}
 
-  confirm(): void {
-    if (!this.status.isPending()) {
-      throw new OrderException(`Order ${this.id.value} is not pending`);
+  id(): SubscriptionId {
+    return this._id;
+  }
+
+  changePlan(newPlan: Plan): void {
+    if (this._status.isCancelled()) {
+      throw SubscriptionCancelledException.forSubscription(this._id);
+    }
+    if (this._plan.equals(newPlan)) {
+      return;
     }
 
-    this.status = OrderStatus.confirmed();
-    this.events.push(OrderConfirmed.withId(this.id));
+    const previousPlan = this._plan;
+    this._plan = newPlan;
+    this._domainEvents.push(new SubscriptionPlanChanged(this._id, previousPlan, newPlan));
   }
 
-  equals(other: Order): boolean {
-    return this.id.equals(other.idValue());
+  equals(other: Subscription): boolean {
+    return this._id.equals(other.id());
   }
 
-  pullEvents(): DomainEvent[] {
-    const events = this.events;
-    this.events = [];
+  pullDomainEvents(): DomainEvent[] {
+    const events = [...this._domainEvents];
+    this._domainEvents = [];
     return events;
   }
-}
-```
+}`,
+    },
+  ]}
+/>
 
-</TabItem>
+## Actividad: ¿Entity o no?
 
-</Tabs>
+A continuación veremos ejemplos con código y decidiremos si es una Entity o no.
+
+<EntityActivity lang="es" syncGroup="entity-lang" />
 
 ## Practica con IA
 

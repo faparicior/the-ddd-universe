@@ -1,0 +1,730 @@
+---
+/**
+ * EntityActivity — interactive "Entity or not?" code exercise
+ * for the primary/entity card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'ea', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Entity o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada implementación de Subscription y decide si cumple las reglas de una Entity.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es una Entity',
+			noBtn: 'No, NO es una Entity',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Entity or not?',
+			intro:
+				'Pick your language, inspect each Subscription implementation, and decide whether it qualifies as an Entity.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's an Entity",
+			noBtn: "No, it's NOT an Entity",
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase Subscription es una Entity?'
+	: 'Is this Subscription class an Entity?';
+
+const twistPrompt = isEs
+	? 'Un giro más: ¿qué garantías extra añade esta versión?'
+	: 'One more twist: what extra safeguards does this version add?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		...data,
+		...(data.interesting ? { interestingTitle } : {}),
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'Caso 1' : 'Case 1',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'¿Cómo distingue esta clase dos suscripciones distintas con el mismo plan y precio?',
+					'Si no tiene identificador propio y es inmutable, ¿qué otro patrón de DDD es en realidad?',
+				]
+			: [
+					'How does this class tell apart two different subscriptions that share the same plan and price?',
+					'With no own identifier and immutability, which other DDD pattern is this really?',
+				],
+		code: {
+			php: `final readonly class Subscription
+{
+    public function __construct(
+        private Plan $plan,
+        private Money $monthlyPrice,
+    ) {
+    }
+
+    public function plan(): Plan
+    {
+        return $this->plan;
+    }
+
+    public function monthlyPrice(): Money
+    {
+        return $this->monthlyPrice;
+    }
+
+    public function equals(self $other): bool
+    {
+        return $this->plan->equals($other->plan)
+            && $this->monthlyPrice->equals($other->monthlyPrice);
+    }
+}`,
+			kotlin: `class Subscription(
+    private val plan: Plan,
+    private val monthlyPrice: Money,
+) {
+    fun plan(): Plan = plan
+
+    fun monthlyPrice(): Money = monthlyPrice
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
+        val that = other as Subscription
+        return plan == that.plan && monthlyPrice == that.monthlyPrice
+    }
+
+    override fun hashCode(): Int = 31 * plan.hashCode() + monthlyPrice.hashCode()
+}`,
+			ts: `class Subscription {
+    constructor(
+        private readonly _plan: Plan,
+        private readonly _monthlyPrice: Money,
+    ) {}
+
+    plan(): Plan {
+        return this._plan;
+    }
+
+    monthlyPrice(): Money {
+        return this._monthlyPrice;
+    }
+
+    equals(other: Subscription): boolean {
+        return this._plan.equals(other._plan) &&
+            this._monthlyPrice.equals(other._monthlyPrice);
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es una Entity.',
+				points: [
+					'No tiene un identificador único (SubscriptionId): dos suscripciones con el mismo plan y precio son indistinguibles.',
+					'Es inmutable y se compara por el valor de todos sus atributos: esto describe un Value object, no una Entity.',
+					'No tiene ciclo de vida propio ni emite Domain events.',
+				],
+			},
+			{
+				verdict: 'NOT an Entity.',
+				points: [
+					'It has no unique identifier (SubscriptionId): two subscriptions with the same plan and price are indistinguishable.',
+					'It is immutable and compares equality across all attributes: that describes a Value object, not an Entity.',
+					'It has no lifecycle of its own and emits no Domain events.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'Caso 2' : 'Case 2',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Revisa el método equals(...): ¿qué atributos está comparando?',
+					'Si la suscripción #42 cambia de plan Basic a Pro, ¿sigue siendo la misma suscripción?',
+				]
+			: [
+					'Inspect the equals(...) method: which fields is it comparing?',
+					'If subscription #42 upgrades from Basic to Pro, is it still the same subscription?',
+				],
+		code: {
+			php: `final class Subscription
+{
+    public function __construct(
+        private readonly SubscriptionId $id,
+        private Plan $plan,
+        private SubscriptionStatus $status,
+    ) {
+    }
+
+    public function changePlan(Plan $newPlan): void
+    {
+        if ($this->status->isCancelled()) {
+            throw SubscriptionCancelledException::for($this->id);
+        }
+
+        $this->plan = $newPlan;
+    }
+
+    public function equals(self $other): bool
+    {
+        return $this->id->equals($other->id)
+            && $this->plan->equals($other->plan)
+            && $this->status->equals($other->status);
+    }
+}`,
+			kotlin: `class Subscription(
+    private val id: SubscriptionId,
+    private var plan: Plan,
+    private var status: SubscriptionStatus,
+) {
+    fun changePlan(newPlan: Plan) {
+        if (status.isCancelled()) {
+            throw SubscriptionCancelledException.forSubscription(id)
+        }
+        plan = newPlan
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
+        val that = other as Subscription
+        return id == that.id && plan == that.plan && status == that.status
+    }
+
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + plan.hashCode()
+        result = 31 * result + status.hashCode()
+        return result
+    }
+}`,
+			ts: `class Subscription {
+    constructor(
+        private readonly _id: SubscriptionId,
+        private _plan: Plan,
+        private _status: SubscriptionStatus,
+    ) {}
+
+    changePlan(newPlan: Plan): void {
+        if (this._status.isCancelled()) {
+            throw SubscriptionCancelledException.forSubscription(this._id);
+        }
+        this._plan = newPlan;
+    }
+
+    equals(other: Subscription): boolean {
+        return this._id.equals(other._id) &&
+            this._plan.equals(other._plan) &&
+            this._status.equals(other._status);
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO cumple correctamente las reglas de una Entity.',
+				points: [
+					'equals() compara también plan y status en lugar de comparar únicamente por identidad (SubscriptionId).',
+					'En una Entity, la identidad persiste aunque cambien sus atributos: la suscripción #42 antes y después de cambiar de plan sigue siendo la misma Entity.',
+					'Tampoco registra Domain events cuando cambia de estado.',
+				],
+				interesting: [
+					'Comparar campos mutables en equals()/hashCode() además rompe estructuras como Set o Map si el objeto muta tras insertarse.',
+				],
+			},
+			{
+				verdict: 'Does NOT properly follow Entity rules.',
+				points: [
+					'equals() compares plan and status too instead of comparing by identity (SubscriptionId) alone.',
+					'An Entity keeps its identity even when its attributes change: subscription #42 before and after a plan upgrade is still the same Entity.',
+					'It also fails to record Domain events on state changes.',
+				],
+				interesting: [
+					'Including mutable fields in equals()/hashCode() also breaks Set and Map lookups once the entity mutates.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'Caso 3' : 'Case 3',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Fíjate en cómo cambia el estado de Subscription: ¿dónde viven las reglas de negocio?',
+					'¿Qué pasa si alguien llama a setPlan(...) sobre una suscripción ya cancelada? ¿Y dónde están los eventos?',
+				]
+			: [
+					'Look at how Subscription changes state: where do the business rules live?',
+					'What happens if someone calls setPlan(...) on an already-cancelled subscription? And where are the events?',
+				],
+		code: {
+			php: `final class Subscription
+{
+    public function __construct(
+        private readonly SubscriptionId $id,
+        private Plan $plan,
+        private SubscriptionStatus $status,
+    ) {
+    }
+
+    public function id(): SubscriptionId
+    {
+        return $this->id;
+    }
+
+    public function setPlan(Plan $plan): void
+    {
+        $this->plan = $plan;
+    }
+
+    public function setStatus(SubscriptionStatus $status): void
+    {
+        $this->status = $status;
+    }
+
+    public function equals(self $other): bool
+    {
+        return $this->id->equals($other->id);
+    }
+}`,
+			kotlin: `class Subscription(
+    val id: SubscriptionId,
+    var plan: Plan,
+    var status: SubscriptionStatus,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
+        return id == (other as Subscription).id
+    }
+
+    override fun hashCode(): Int = id.hashCode()
+}`,
+			ts: `class Subscription {
+    constructor(
+        private readonly _id: SubscriptionId,
+        private _plan: Plan,
+        private _status: SubscriptionStatus,
+    ) {}
+
+    id(): SubscriptionId {
+        return this._id;
+    }
+
+    setPlan(plan: Plan): void {
+        this._plan = plan;
+    }
+
+    setStatus(status: SubscriptionStatus): void {
+        this._status = status;
+    }
+
+    equals(other: Subscription): boolean {
+        return this._id.equals(other._id);
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es una Entity de dominio (es un modelo anémico).',
+				points: [
+					'Aunque tiene identidad (SubscriptionId) e igualdad por ID, expone setters genéricos (setPlan, setStatus) sin reglas de negocio.',
+					'Viola "soy responsable de mí misma": cualquiera puede dejar la suscripción en un estado incoherente (p. ej. cambiar de plan estando cancelada).',
+					'No expresa intención del lenguaje ubicuo ni registra Domain events al cambiar.',
+				],
+			},
+			{
+				verdict: 'NOT a domain Entity (it is an anemic model).',
+				points: [
+					'Even though it has identity (SubscriptionId) and ID-based equality, it exposes raw setters (setPlan, setStatus) with no business rules.',
+					'It violates "I am responsible for myself": callers can easily leave the subscription in an invalid state (e.g., changing plan after cancellation).',
+					'It lacks ubiquitous-language methods and records no Domain events on change.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'Caso 4' : 'Case 4',
+		prompt: casePrompt,
+		expected: true,
+		hints: isEs
+			? [
+					'Comprueba los 5 puntos de la carta: identidad única, composición con Value objects, reglas propias, igualdad por ID y eventos.',
+					'¿Puede quedar en estado inconsistente desde fuera de la clase?',
+				]
+			: [
+					'Check the 5 points on the card: unique identity, Value object composition, self-enforced rules, ID equality, and events.',
+					'Can external code put it into an inconsistent state?',
+				],
+		code: {
+			php: `final class Subscription
+{
+    /** @var DomainEvent[] */
+    private array $domainEvents = [];
+
+    public function __construct(
+        private readonly SubscriptionId $id,
+        private Plan $plan,
+        private SubscriptionStatus $status,
+    ) {
+    }
+
+    public function id(): SubscriptionId
+    {
+        return $this->id;
+    }
+
+    public function changePlan(Plan $newPlan): void
+    {
+        if ($this->status->isCancelled()) {
+            throw SubscriptionCancelledException::for($this->id);
+        }
+
+        if ($this->plan->equals($newPlan)) {
+            return;
+        }
+
+        $previousPlan = $this->plan;
+        $this->plan = $newPlan;
+        $this->domainEvents[] = new SubscriptionPlanChanged($this->id, $previousPlan, $newPlan);
+    }
+
+    public function cancel(): void
+    {
+        if ($this->status->isCancelled()) {
+            return;
+        }
+
+        $this->status = SubscriptionStatus::cancelled();
+        $this->domainEvents[] = new SubscriptionCancelled($this->id);
+    }
+
+    public function equals(self $other): bool
+    {
+        return $this->id->equals($other->id);
+    }
+
+    /** @return DomainEvent[] */
+    public function pullDomainEvents(): array
+    {
+        $events = $this->domainEvents;
+        $this->domainEvents = [];
+
+        return $events;
+    }
+}`,
+			kotlin: `class Subscription(
+    private val id: SubscriptionId,
+    private var plan: Plan,
+    private var status: SubscriptionStatus,
+) {
+    private val domainEvents: MutableList<DomainEvent> = mutableListOf()
+
+    fun id(): SubscriptionId = id
+
+    fun changePlan(newPlan: Plan) {
+        if (status.isCancelled()) {
+            throw SubscriptionCancelledException.forSubscription(id)
+        }
+        if (plan == newPlan) return
+
+        val previousPlan = plan
+        plan = newPlan
+        domainEvents.add(SubscriptionPlanChanged(id, previousPlan, newPlan))
+    }
+
+    fun cancel() {
+        if (status.isCancelled()) return
+
+        status = SubscriptionStatus.CANCELLED
+        domainEvents.add(SubscriptionCancelled(id))
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
+        return id == (other as Subscription).id
+    }
+
+    override fun hashCode(): Int = id.hashCode()
+
+    fun pullDomainEvents(): List<DomainEvent> {
+        val events = domainEvents.toList()
+        domainEvents.clear()
+        return events
+    }
+}`,
+			ts: `class Subscription {
+    private _domainEvents: DomainEvent[] = [];
+
+    constructor(
+        private readonly _id: SubscriptionId,
+        private _plan: Plan,
+        private _status: SubscriptionStatus,
+    ) {}
+
+    id(): SubscriptionId {
+        return this._id;
+    }
+
+    changePlan(newPlan: Plan): void {
+        if (this._status.isCancelled()) {
+            throw SubscriptionCancelledException.forSubscription(this._id);
+        }
+        if (this._plan.equals(newPlan)) {
+            return;
+        }
+
+        const previousPlan = this._plan;
+        this._plan = newPlan;
+        this._domainEvents.push(new SubscriptionPlanChanged(this._id, previousPlan, newPlan));
+    }
+
+    cancel(): void {
+        if (this._status.isCancelled()) {
+            return;
+        }
+
+        this._status = SubscriptionStatus.cancelled();
+        this._domainEvents.push(new SubscriptionCancelled(this._id));
+    }
+
+    equals(other: Subscription): boolean {
+        return this._id.equals(other._id);
+    }
+
+    pullDomainEvents(): DomainEvent[] {
+        const events = [...this._domainEvents];
+        this._domainEvents = [];
+        return events;
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'SÍ es una Entity.',
+				points: [
+					'Tiene un identificador inmutable (SubscriptionId) e igualdad basada únicamente en identidad.',
+					'Usa composición con Value objects (Plan, SubscriptionStatus) y protege sus propios invariantes.',
+					'Expresa el lenguaje ubicuo (changePlan, cancel) y registra Domain events (SubscriptionPlanChanged, SubscriptionCancelled) solo cuando hay un cambio real.',
+				],
+			},
+			{
+				verdict: 'It IS an Entity.',
+				points: [
+					'It has an immutable identifier (SubscriptionId) and equality based solely on identity.',
+					'It composes Value objects (Plan, SubscriptionStatus) and enforces its own invariants.',
+					'It speaks the ubiquitous language (changePlan, cancel) and records Domain events (SubscriptionPlanChanged, SubscriptionCancelled) only when a real change occurs.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-5',
+		tabLabel: isEs ? '5 · Giro' : '5 · Twist',
+		title: isEs ? 'Un giro más...' : 'One more twist...',
+		prompt: twistPrompt,
+		expected: null,
+		code: {
+			php: `final class Subscription
+{
+    /** @var DomainEvent[] */
+    private array $domainEvents = [];
+
+    private function __construct(
+        private readonly SubscriptionId $id,
+        private Plan $plan,
+        private SubscriptionStatus $status,
+    ) {
+    }
+
+    public static function start(SubscriptionId $id, Plan $plan): self
+    {
+        $subscription = new self($id, $plan, SubscriptionStatus::active());
+        $subscription->domainEvents[] = new SubscriptionStarted($id, $plan);
+
+        return $subscription;
+    }
+
+    public static function rehydrate(
+        SubscriptionId $id,
+        Plan $plan,
+        SubscriptionStatus $status,
+    ): self {
+        return new self($id, $plan, $status);
+    }
+
+    public function equals(self $other): bool
+    {
+        return $this->id->equals($other->id);
+    }
+
+    /** @return DomainEvent[] */
+    public function pullDomainEvents(): array
+    {
+        $events = $this->domainEvents;
+        $this->domainEvents = [];
+
+        return $events;
+    }
+}`,
+			kotlin: `class Subscription private constructor(
+    private val id: SubscriptionId,
+    private var plan: Plan,
+    private var status: SubscriptionStatus,
+) {
+    private val domainEvents: MutableList<DomainEvent> = mutableListOf()
+
+    companion object {
+        fun start(id: SubscriptionId, plan: Plan): Subscription {
+            val subscription = Subscription(id, plan, SubscriptionStatus.ACTIVE)
+            subscription.domainEvents.add(SubscriptionStarted(id, plan))
+            return subscription
+        }
+
+        fun rehydrate(
+            id: SubscriptionId,
+            plan: Plan,
+            status: SubscriptionStatus,
+        ): Subscription = Subscription(id, plan, status)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
+        return id == (other as Subscription).id
+    }
+
+    override fun hashCode(): Int = id.hashCode()
+
+    fun pullDomainEvents(): List<DomainEvent> {
+        val events = domainEvents.toList()
+        domainEvents.clear()
+        return events
+    }
+}`,
+			ts: `class Subscription {
+    private _domainEvents: DomainEvent[] = [];
+
+    private constructor(
+        private readonly _id: SubscriptionId,
+        private _plan: Plan,
+        private _status: SubscriptionStatus,
+    ) {}
+
+    static start(id: SubscriptionId, plan: Plan): Subscription {
+        const subscription = new Subscription(id, plan, SubscriptionStatus.active());
+        subscription._domainEvents.push(new SubscriptionStarted(id, plan));
+        return subscription;
+    }
+
+    static rehydrate(
+        id: SubscriptionId,
+        plan: Plan,
+        status: SubscriptionStatus,
+    ): Subscription {
+        return new Subscription(id, plan, status);
+    }
+
+    equals(other: Subscription): boolean {
+        return this._id.equals(other._id);
+    }
+
+    pullDomainEvents(): DomainEvent[] {
+        const events = [...this._domainEvents];
+        this._domainEvents = [];
+        return events;
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				points: [
+					'Constructor privado + constructores semánticos: start() expresa el nacimiento de negocio (emitiendo SubscriptionStarted) y rehydrate() reconstruye la Entity desde persistencia sin emitir eventos.',
+					'El identificador (SubscriptionId) es inmutable durante toda la vida de la Entity.',
+					'Recuerda: si esta Entity forma parte de un agregado mayor, los cambios entrarán por el Aggregate root; si es independiente, actuará ella misma como raíz de su propio agregado.',
+				],
+			},
+			{
+				points: [
+					'Private constructor + semantic factories: start() expresses domain creation (recording SubscriptionStarted) while rehydrate() restores the Entity from persistence without emitting events.',
+					'The identifier (SubscriptionId) stays immutable throughout the Entity lifecycle.',
+					'Remember: if this Entity lives inside a larger aggregate, changes enter through the Aggregate root; if standalone, it acts as the root of its own aggregate.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	copy={copy}
+	languages={languages}
+	cases={cases}
+/>
