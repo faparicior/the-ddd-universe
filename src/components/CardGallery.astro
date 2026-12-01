@@ -3,13 +3,17 @@
  * CardGallery — visual card shelf for category index pages.
  *
  * Echoes the original catalog: the physical card front IS the link.
- * Cards are the Spanish printed artifact, so the same image serves
- * both locales (no LocalizedImg swap needed for card photography).
+ * Cards ship in ES (src) and EN (srcEn, from the deck's English SVGs);
+ * when srcEn is omitted or the page language has no variant, the ES
+ * image serves both locales (same swap rules as LocalizedImg).
  */
 interface Card {
 	src: string;
+	/** English render (<name>.en.png); falls back to src. */
+	srcEn?: string;
 	href?: string;
 	alt: string;
+	altEn?: string;
 	/** Unpublished card: shown stamped, not linked. */
 	comingSoon?: boolean;
 	/** Set false when the printed prototype already carries a baked-in COMING SOON stamp. */
@@ -38,17 +42,25 @@ const { items = [], hero, heroAlt = 'Category banner', compact = false } = Astro
 {items.length > 0 && (
 	<div class="dddu-card-shelf" class:list={{ 'is-compact': compact }}>
 		<div class="dddu-card-gallery">
-		{items.map((c) =>
-			c.comingSoon || !c.href ? (
+		{items.map((c) => {
+			const img = c.srcEn ? (
+				<span class="dddu-i18n-img">
+					<img class="lang-es" src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
+					<img class="lang-en" src={withBase(c.srcEn)} alt={c.altEn ?? c.alt} width="300" loading="lazy" />
+				</span>
+			) : (
+				<img src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
+			);
+			return c.comingSoon || !c.href ? (
 				<div class="dddu-coming-soon" class:list={{ 'no-stamp': c.stamp === false }} title={c.alt}>
-					<img src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
+					{img}
 				</div>
 			) : (
 				<a href={withBase(c.href)} title={c.alt}>
-					<img src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
+					{img}
 				</a>
-			),
-		)}
+			);
+		})}
 			</div>
 	</div>
 )}
