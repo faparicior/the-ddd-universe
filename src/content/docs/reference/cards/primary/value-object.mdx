@@ -15,14 +15,15 @@ import ValueObjectActivity from '../../../../../components/ValueObjectActivity.a
 ## Specifications
 
 It usually has a low complexity, with very few exceptions, since it only validates
-that its information is consistent and offers some operation that modifies it. But
-because they act as magnets for business logic, we bump its complexity up one
-point, giving it a **complexity of 2**.
+that its information is consistent and offers some business operation that returns
+a new value. But because they act as magnets for business logic, we bump its
+complexity up one point, giving it a **complexity of 2**.
 
 Its **main ability** is to hold small units of information that obey their rules.
 
-*Value objects* are easy to tell apart from *Aggregates* because they have no
-identifier making them unique. Besides, they contain one or more primitives.
+*Value objects* are easy to tell apart from *Entities* (and *Aggregate roots*)
+because they have no identifier making them unique. Besides, they contain one or
+more primitives or other *Value objects*.
 
 A noteworthy **characteristic**: they are immutable. That means that if you try to
 alter the content of the *Value object*, it will return a *new* *Value object*. This
@@ -34,7 +35,7 @@ If we need to compare whether two *Value objects* are equal, we override the
 *"equals"* method or implement one that compares whether their values match.
 
 It is **related to** whatever contains it, which can be an *Aggregate root*, an
-*Aggregate*, or other *Value objects*.
+*Entity*, or other *Value objects*.
 
 ## What value does implementing a *Value object* bring?
 
@@ -76,13 +77,13 @@ ways to ensure we can inherit without the most harmful consequences derived from
     /**
      * @throws InvalidEmailException
      */
-    public static function fromString(string $email): EmailValue
+    public static function fromString(string $email): self
     {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw InvalidEmailException::badFormat($email);
         }
 
-        return new static($email);
+        return new self($email);
     }
 
     public function value(): string
@@ -100,7 +101,10 @@ ways to ensure we can inherit without the most harmful consequences derived from
       key: 'kotlin',
       label: 'Kotlin',
       lang: 'kotlin',
-      code: `data class Email private constructor(private val email: String) {
+      code: `// Kotlin 2.0.20+: @ConsistentCopyVisibility keeps copy() private
+// and data class generates value-based equals() and hashCode() automatically
+@ConsistentCopyVisibility
+data class Email private constructor(private val email: String) {
 
     companion object {
         @Throws(InvalidEmailException::class)
@@ -115,20 +119,13 @@ ways to ensure we can inherit without the most harmful consequences derived from
     fun value(): String {
         return email
     }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is Email) return false
-        return email == other.email
-    }
 }`,
     },
     {
       key: 'ts',
       label: 'TypeScript',
       lang: 'ts',
-      code: `@final
-class Email {
+      code: `class Email {
   private readonly _email: string;
 
   private constructor(email: string) {
@@ -170,7 +167,7 @@ Next we will see code examples and decide whether each one is a Value object or 
 
 ### Go deeper
 
-[Implementing Domain-Driven Desing: Chapter 6 - Value objects](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+[Implementing Domain-Driven Design: Chapter 6 - Value objects](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
 
 [Patterns Principles and Practices of Domain Driven Design: Chapter 15 - Value objects](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)
 

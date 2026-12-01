@@ -14,17 +14,17 @@ import ValueObjectActivity from '../../../../../../components/ValueObjectActivit
 
 ## Especificaciones
 
-Suele tener una complejidad baja salvo excepciones muy puntuales, ya que sólo valida que su información es consistente y alguna operación que lo modifique. Pero como actúan como imanes de lógica de negocio, le subimos un punto la complejidad, con lo que le damos una **complejidad de 2**.
+Suele tener una complejidad baja salvo excepciones muy puntuales, ya que sólo valida que su información es consistente y alguna operación de negocio que devuelva un nuevo valor. Pero como actúan como imanes de lógica de negocio, le subimos un punto la complejidad, con lo que le damos una **complejidad de 2**.
 
 Su **principal habilidad** es contener pequeñas unidades de información y que cumplan sus reglas.
 
-Los *Value objects* son fáciles de diferenciar de los *Aggregates* porque no tienen un identificador que los haga únicos. Aparte contienen uno o más primitivos.
+Los *Value objects* son fáciles de diferenciar de las *Entities* (y de los *Aggregate roots*) porque no tienen un identificador que los haga únicos. Aparte contienen uno o más primitivos u otros *Value objects*.
 
 Como **característica** remarcable, cabe decir que son inmutables. Eso quiere decir que si se intenta alterar el contenido del *Value object*, nos devolverá un *Value object* nuevo. Esto se hace para evitar los llamados "side effects", porque podemos enviar un valor a través de las funciones u otros objetos y podría ser alterado sin nuestro conocimiento al ser pasado por referencia.
 
 Si tenemos que comparar si dos *Value objects* son iguales, lo haremos sobreescribiendo el método *"equals"* o implementando uno para que compare si sus valores coinciden entre los dos.
 
-Se **relaciona** con los que lo contienen, que pueden ser *Aggregate root*, *Aggregate* y otros *Value objects*.
+Se **relaciona** con los que lo contienen, que pueden ser *Aggregate root*, *Entity* y otros *Value objects*.
 
 ## ¿Qué valor me aporta implementar un *Value object*?
 
@@ -36,7 +36,7 @@ Al ser la pieza más pequeña del *Domain*, también es el responsable de defini
 
 ## ¿Un *Value object* puede contener otros *Value objects*?
 
-Pues la verdad es que si. La idea es que siempre vayamos pasando valores con un tipado fuerte para evitar bailes de parámetros en funciones y tener las pequeñas validaciones ubicadas en su lugar correcto, que son los *Value objects*.
+Pues la verdad es que sí. La idea es que siempre vayamos pasando valores con un tipado fuerte para evitar bailes de parámetros en funciones y tener las pequeñas validaciones ubicadas en su lugar correcto, que son los *Value objects*.
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
@@ -61,13 +61,13 @@ Lo ideal es que sea una clase sin herencia, ya que cada *Value object*, aunque c
     /**
      * @throws InvalidEmailException
      */
-    public static function fromString(string $email): EmailValue
+    public static function fromString(string $email): self
     {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw InvalidEmailException::badFormat($email);
         }
 
-        return new static($email);
+        return new self($email);
     }
 
     public function value(): string
@@ -85,7 +85,10 @@ Lo ideal es que sea una clase sin herencia, ya que cada *Value object*, aunque c
       key: 'kotlin',
       label: 'Kotlin',
       lang: 'kotlin',
-      code: `data class Email private constructor(private val email: String) {
+      code: `// Kotlin 2.0.20+: @ConsistentCopyVisibility mantiene copy() privado
+// y data class genera equals() y hashCode() por valor automáticamente
+@ConsistentCopyVisibility
+data class Email private constructor(private val email: String) {
 
     companion object {
         @Throws(InvalidEmailException::class)
@@ -100,20 +103,13 @@ Lo ideal es que sea una clase sin herencia, ya que cada *Value object*, aunque c
     fun value(): String {
         return email
     }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is Email) return false
-        return email == other.email
-    }
 }`,
     },
     {
       key: 'ts',
       label: 'TypeScript',
       lang: 'ts',
-      code: `@final
-class Email {
+      code: `class Email {
   private readonly _email: string;
 
   private constructor(email: string) {
@@ -150,12 +146,12 @@ A continuación veremos ejemplos con código y decidiremos si es un Value object
 <PromptBox
   label="Prueba con IA"
   title="Mina Value objects"
-  prompt={`Toma estos campos crudos de [MODEL]: [fields]. Propón Value Objects con invariantes forzados en el constructor, igualdad por valor e inmutabilidad (carta: primary/value-object). Señala cada primitivo que siga haciendo trabajo desnudo.`}
+  prompt={`Toma estos campos crudos de [MODELO]: [campos]. Propón Value Objects con invariantes forzados en el constructor, igualdad por valor e inmutabilidad (carta: primary/value-object). Señala cada primitivo que siga haciendo trabajo desnudo.`}
 />
 
 ### Para profundizar más...
 
-[Implementing Domain-Driven Desing: Chapter 6 - Value objects](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+[Implementing Domain-Driven Design: Chapter 6 - Value objects](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
 
 [Patterns Principles and Practices of Domain Driven Design: Chapter 15 - Value objects](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)
 
