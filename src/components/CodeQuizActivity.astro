@@ -1,0 +1,822 @@
+---
+/**
+ * CodeQuizActivity — reusable interactive "Pattern or not?" code exercise shell
+ * for DDD Universe card pages (EN & ES).
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens and Starlight <Code>.
+ */
+import { Code } from '@astrojs/starlight/components';
+
+export type QuizLangKey = 'php' | 'kotlin' | 'ts';
+
+export interface QuizLanguage {
+	key: QuizLangKey;
+	label: string;
+	shikiLang: 'php' | 'kotlin' | 'ts';
+}
+
+export interface QuizCaseSolution {
+	verdict?: string;
+	points: string[];
+	interestingTitle?: string;
+	interesting?: string[];
+}
+
+export interface QuizCase {
+	id: string;
+	tabLabel: string;
+	title: string;
+	prompt: string;
+	expected: boolean | null; // null = bonus twist (explanation only)
+	code: Record<QuizLangKey, string>;
+	solution: Record<QuizLangKey, QuizCaseSolution>;
+}
+
+export interface QuizCopy {
+	badge: string;
+	title: string;
+	intro: string;
+	reset: string;
+	yesBtn: string;
+	noBtn: string;
+	revealBtn: string;
+	hideBtn: string;
+	twistBtn: string;
+	hideTwistBtn: string;
+	prevBtn: string;
+	nextBtn: string;
+	correctPrefix: string;
+	incorrectPrefix: string;
+	scoreLabel: string;
+	answeredLabel: string;
+	allDone: string;
+}
+
+interface Props {
+	idPrefix: string;
+	syncGroup?: string;
+	copy: QuizCopy;
+	languages: QuizLanguage[];
+	cases: QuizCase[];
+}
+
+const { idPrefix, syncGroup, copy, languages, cases } = Astro.props;
+const headingId = `${idPrefix}-heading`;
+const totalQuizCases = cases.filter((c) => c.expected !== null).length;
+---
+
+<section
+	class="dddu-cqa"
+	aria-labelledby={headingId}
+	data-cqa-root
+	data-cqa-lang={languages[0]?.key ?? 'php'}
+	data-sync-group={syncGroup}
+	data-cqa-total={totalQuizCases}
+	data-cqa-correct-prefix={copy.correctPrefix}
+	data-cqa-incorrect-prefix={copy.incorrectPrefix}
+	data-cqa-answered-label={copy.answeredLabel}
+	data-cqa-score-label={copy.scoreLabel}
+	data-cqa-all-done={copy.allDone}
+	data-cqa-reveal-btn={copy.revealBtn}
+	data-cqa-hide-btn={copy.hideBtn}
+	data-cqa-twist-btn={copy.twistBtn}
+	data-cqa-hide-twist-btn={copy.hideTwistBtn}
+>
+	<div class="dddu-cqa__head">
+		<span class="dddu-cqa__badge">❖ {copy.badge}</span>
+		<div class="dddu-cqa__head-actions">
+			<div class="dddu-cqa__langs" role="group" aria-label="Language">
+				{languages.map((l, idx) => (
+					<button
+						type="button"
+						class:list={['dddu-cqa__lang-btn', { 'is-active': idx === 0 }]}
+						data-cqa-lang-btn={l.key}
+						aria-pressed={idx === 0 ? 'true' : 'false'}
+					>
+						{l.label}
+					</button>
+				))}
+			</div>
+			<button type="button" class="dddu-cqa__reset" data-cqa-reset>
+				{copy.reset}
+			</button>
+		</div>
+	</div>
+
+	<div class="dddu-cqa__body">
+		<div class="dddu-cqa__top">
+			<div>
+				<h3 id={headingId} class="dddu-cqa__title">{copy.title}</h3>
+				<p class="dddu-cqa__intro">{copy.intro}</p>
+			</div>
+			<div class="dddu-cqa__score" data-cqa-score aria-live="polite">
+				0 / {totalQuizCases} {copy.answeredLabel}
+			</div>
+		</div>
+
+		<div class="dddu-cqa__stepper" role="tablist" aria-label="Cases">
+			{cases.map((c, idx) => (
+				<button
+					type="button"
+					role="tab"
+					class:list={['dddu-cqa__step', { 'is-active': idx === 0 }]}
+					data-cqa-step={idx}
+					data-cqa-case-id={c.id}
+					aria-selected={idx === 0 ? 'true' : 'false'}
+				>
+					<span class="dddu-cqa__step-dot" aria-hidden="true"></span>
+					<span>{c.tabLabel}</span>
+				</button>
+			))}
+		</div>
+
+		<div class="dddu-cqa__panels">
+			{cases.map((c, idx) => (
+				<div
+					class="dddu-cqa__panel"
+					data-cqa-panel={idx}
+					data-cqa-expected={c.expected === null ? 'twist' : String(c.expected)}
+					hidden={idx !== 0}
+				>
+					<div class="dddu-cqa__panel-header">
+						<span class="dddu-cqa__case-num">{c.title}</span>
+						<span class="dddu-cqa__case-prompt">{c.prompt}</span>
+					</div>
+
+					<div class="dddu-cqa__code-wrap">
+						{languages.map((l, lIdx) => (
+							<div class="dddu-cqa__code-slot" data-cqa-code-lang={l.key} hidden={lIdx !== 0}>
+								<Code code={c.code[l.key]} lang={l.shikiLang} />
+							</div>
+						))}
+					</div>
+
+					{c.expected !== null ? (
+						<div class="dddu-cqa__actions">
+							<button type="button" class="dddu-cqa__choice" data-cqa-choice="true">
+								<span aria-hidden="true">✓</span> {copy.yesBtn}
+							</button>
+							<button type="button" class="dddu-cqa__choice" data-cqa-choice="false">
+								<span aria-hidden="true">✕</span> {copy.noBtn}
+							</button>
+							<button type="button" class="dddu-cqa__reveal" data-cqa-reveal>
+								{copy.revealBtn}
+							</button>
+						</div>
+					) : (
+						<div class="dddu-cqa__actions">
+							<button type="button" class="dddu-cqa__choice dddu-cqa__choice--twist" data-cqa-twist-toggle>
+								{copy.twistBtn}
+							</button>
+						</div>
+					)}
+
+					<div class="dddu-cqa__solution" data-cqa-solution hidden>
+						{c.expected !== null && (
+							<div class="dddu-cqa__verdict-bar" data-cqa-verdict-bar></div>
+						)}
+						{languages.map((l, lIdx) => {
+							const sol = c.solution[l.key];
+							return (
+								<div class="dddu-cqa__sol-lang" data-cqa-sol-lang={l.key} hidden={lIdx !== 0}>
+									{sol.verdict && (
+										<p class="dddu-cqa__sol-verdict">
+											<strong>{sol.verdict}</strong>
+										</p>
+									)}
+									<ul class="dddu-cqa__sol-list">
+										{sol.points.map((pt) => (
+											<li>{pt}</li>
+										))}
+									</ul>
+									{sol.interesting && sol.interesting.length > 0 && (
+										<div class="dddu-cqa__interesting">
+											<div class="dddu-cqa__interesting-title">{sol.interestingTitle}</div>
+											<ul class="dddu-cqa__sol-list">
+												{sol.interesting.map((item) => (
+													<li>{item}</li>
+												))}
+											</ul>
+										</div>
+									)}
+								</div>
+							);
+						})}
+					</div>
+
+					<div class="dddu-cqa__nav">
+						<button
+							type="button"
+							class="dddu-cqa__nav-btn"
+							data-cqa-prev
+							disabled={idx === 0}
+						>
+							{copy.prevBtn}
+						</button>
+						<span class="dddu-cqa__nav-pos">
+							{idx + 1} / {cases.length}
+						</span>
+						<button
+							type="button"
+							class="dddu-cqa__nav-btn"
+							data-cqa-next
+							disabled={idx === cases.length - 1}
+						>
+							{copy.nextBtn}
+						</button>
+					</div>
+				</div>
+			))}
+		</div>
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-cqa-root]').forEach((root) => {
+		const total = Number(root.dataset.cqaTotal || '4');
+		const correctPrefix = root.dataset.cqaCorrectPrefix || 'Correct';
+		const incorrectPrefix = root.dataset.cqaIncorrectPrefix || 'Not quite';
+		const answeredLabel = root.dataset.cqaAnsweredLabel || 'answered';
+		const scoreLabel = root.dataset.cqaScoreLabel || 'Score';
+		const allDoneLabel = root.dataset.cqaAllDone || 'Activity complete!';
+		const revealLabel = root.dataset.cqaRevealBtn || 'Reveal solution';
+		const hideLabel = root.dataset.cqaHideBtn || 'Hide solution';
+		const twistShowLabel = root.dataset.cqaTwistBtn || 'Show explanation';
+		const twistHideLabel = root.dataset.cqaHideTwistBtn || 'Hide explanation';
+
+		const langBtns = root.querySelectorAll<HTMLButtonElement>('[data-cqa-lang-btn]');
+		const stepBtns = root.querySelectorAll<HTMLButtonElement>('[data-cqa-step]');
+		const panels = root.querySelectorAll<HTMLElement>('[data-cqa-panel]');
+		const scoreEl = root.querySelector<HTMLElement>('[data-cqa-score]');
+		const resetBtn = root.querySelector<HTMLButtonElement>('[data-cqa-reset]');
+
+		const syncGroup = root.dataset.syncGroup;
+		const state: Record<number, { answered: boolean; correct: boolean | null; choice: string | null }> = {};
+
+		function setLang(lang: string, broadcast = true) {
+			root.dataset.cqaLang = lang;
+			langBtns.forEach((btn) => {
+				const isMatch = btn.dataset.cqaLangBtn === lang;
+				btn.classList.toggle('is-active', isMatch);
+				btn.setAttribute('aria-pressed', String(isMatch));
+			});
+			root.querySelectorAll<HTMLElement>('[data-cqa-code-lang]').forEach((el) => {
+				el.hidden = el.dataset.cqaCodeLang !== lang;
+			});
+			root.querySelectorAll<HTMLElement>('[data-cqa-sol-lang]').forEach((el) => {
+				el.hidden = el.dataset.cqaSolLang !== lang;
+			});
+			if (broadcast && syncGroup) {
+				document.dispatchEvent(
+					new CustomEvent('dddu:lang-change', {
+						detail: { group: syncGroup, lang, source: root },
+					}),
+				);
+			}
+		}
+
+		function setStep(idx: number) {
+			if (idx < 0 || idx >= panels.length) return;
+			stepBtns.forEach((btn, i) => {
+				const isMatch = i === idx;
+				btn.classList.toggle('is-active', isMatch);
+				btn.setAttribute('aria-selected', String(isMatch));
+			});
+			panels.forEach((panel, i) => {
+				panel.hidden = i !== idx;
+			});
+		}
+
+		function updateScore() {
+			let answered = 0;
+			let correct = 0;
+			panels.forEach((panel, i) => {
+				if (panel.dataset.cqaExpected === 'twist') return;
+				const st = state[i];
+				if (st && st.answered) {
+					answered++;
+					if (st.correct) correct++;
+				}
+			});
+			if (!scoreEl) return;
+			if (answered === total) {
+				scoreEl.textContent = `${scoreLabel}: ${correct} / ${total} · ${allDoneLabel}`;
+				scoreEl.dataset.complete = 'true';
+			} else if (answered > 0) {
+				scoreEl.textContent = `${answered} / ${total} ${answeredLabel} · ${correct} ${correctPrefix.toLowerCase()}`;
+				delete scoreEl.dataset.complete;
+			} else {
+				scoreEl.textContent = `0 / ${total} ${answeredLabel}`;
+				delete scoreEl.dataset.complete;
+			}
+		}
+
+		langBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				if (btn.dataset.cqaLangBtn) setLang(btn.dataset.cqaLangBtn, true);
+			});
+		});
+
+		if (syncGroup) {
+			document.addEventListener('dddu:lang-change', (e: Event) => {
+				const detail = (e as CustomEvent<{ group: string; lang: string; source: HTMLElement }>).detail;
+				if (!detail || detail.group !== syncGroup || detail.source === root) return;
+				setLang(detail.lang, false);
+			});
+		}
+
+		stepBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const idx = Number(btn.dataset.cqaStep);
+				if (!Number.isNaN(idx)) setStep(idx);
+			});
+		});
+
+		panels.forEach((panel, idx) => {
+			const expected = panel.dataset.cqaExpected;
+			const solBox = panel.querySelector<HTMLElement>('[data-cqa-solution]');
+			const verdictBar = panel.querySelector<HTMLElement>('[data-cqa-verdict-bar]');
+			const choiceBtns = panel.querySelectorAll<HTMLButtonElement>('[data-cqa-choice]');
+			const revealBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-reveal]');
+			const twistToggle = panel.querySelector<HTMLButtonElement>('[data-cqa-twist-toggle]');
+			const prevBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-prev]');
+			const nextBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-next]');
+			const stepBtn = stepBtns[idx];
+
+			choiceBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const val = btn.dataset.cqaChoice;
+					if (!val || expected === 'twist') return;
+					const isCorrect = val === expected;
+					state[idx] = { answered: true, correct: isCorrect, choice: val };
+
+					choiceBtns.forEach((b) => {
+						b.classList.toggle('is-selected', b === btn);
+						b.classList.toggle('is-correct', b === btn && isCorrect);
+						b.classList.toggle('is-incorrect', b === btn && !isCorrect);
+					});
+
+					if (verdictBar) {
+						verdictBar.textContent = isCorrect ? `✓ ${correctPrefix}` : `✕ ${incorrectPrefix}`;
+						verdictBar.dataset.tone = isCorrect ? 'correct' : 'incorrect';
+						verdictBar.hidden = false;
+					}
+					if (solBox) solBox.hidden = false;
+					if (revealBtn) revealBtn.textContent = hideLabel;
+					if (stepBtn) {
+						stepBtn.dataset.status = isCorrect ? 'correct' : 'incorrect';
+					}
+					updateScore();
+				});
+			});
+
+			if (revealBtn) {
+				revealBtn.addEventListener('click', () => {
+					if (!solBox) return;
+					const opening = solBox.hidden;
+					solBox.hidden = !opening;
+					revealBtn.textContent = opening ? hideLabel : revealLabel;
+					if (opening && verdictBar && !state[idx]?.answered) {
+						verdictBar.hidden = true;
+					}
+					if (opening && stepBtn && !stepBtn.dataset.status) {
+						stepBtn.dataset.status = 'revealed';
+					}
+				});
+			}
+
+			if (twistToggle) {
+				twistToggle.addEventListener('click', () => {
+					if (!solBox) return;
+					const opening = solBox.hidden;
+					solBox.hidden = !opening;
+					twistToggle.textContent = opening ? twistHideLabel : twistShowLabel;
+					if (stepBtn && opening) stepBtn.dataset.status = 'revealed';
+				});
+			}
+
+			if (prevBtn) prevBtn.addEventListener('click', () => setStep(idx - 1));
+			if (nextBtn) nextBtn.addEventListener('click', () => setStep(idx + 1));
+		});
+
+		if (resetBtn) {
+			resetBtn.addEventListener('click', () => {
+				Object.keys(state).forEach((k) => delete state[Number(k)]);
+				panels.forEach((panel, i) => {
+					const solBox = panel.querySelector<HTMLElement>('[data-cqa-solution]');
+					const verdictBar = panel.querySelector<HTMLElement>('[data-cqa-verdict-bar]');
+					const revealBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-reveal]');
+					const twistToggle = panel.querySelector<HTMLButtonElement>('[data-cqa-twist-toggle]');
+					panel.querySelectorAll<HTMLButtonElement>('[data-cqa-choice]').forEach((b) => {
+						b.classList.remove('is-selected', 'is-correct', 'is-incorrect');
+					});
+					if (verdictBar) {
+						verdictBar.textContent = '';
+						delete verdictBar.dataset.tone;
+					}
+					if (solBox) solBox.hidden = true;
+					if (revealBtn) revealBtn.textContent = revealLabel;
+					if (twistToggle) twistToggle.textContent = twistShowLabel;
+					if (stepBtns[i]) delete stepBtns[i].dataset.status;
+				});
+				setStep(0);
+				updateScore();
+			});
+		}
+
+		updateScore();
+	});
+</script>
+
+<style>
+	.dddu-cqa {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.75rem;
+		overflow: clip;
+	}
+
+	.dddu-cqa__head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dddu-cqa__badge {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cqa__head-actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.dddu-cqa__langs {
+		display: inline-flex;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--dddu-bg);
+	}
+
+	.dddu-cqa__lang-btn {
+		margin: 0;
+		background: transparent;
+		border: 0;
+		border-inline-end: 1px solid var(--dddu-border);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		padding: 0.35rem 0.65rem;
+		cursor: pointer;
+		transition: color 0.14s ease, background-color 0.14s ease;
+	}
+
+	.dddu-cqa__lang-btn:last-child {
+		border-inline-end: 0;
+	}
+
+	.dddu-cqa__lang-btn:hover {
+		color: var(--dddu-text);
+	}
+
+	.dddu-cqa__lang-btn.is-active {
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 600;
+	}
+
+	.dddu-cqa__reset {
+		margin: 0;
+		background: transparent;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		padding: 0.35rem 0.6rem;
+		cursor: pointer;
+	}
+
+	.dddu-cqa__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-cqa__body {
+		padding: 1.15rem 1.25rem;
+	}
+
+	.dddu-cqa__top {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+
+	.dddu-cqa__title {
+		margin: 0 0 0.25rem !important;
+		font-size: 1.1rem !important;
+		color: var(--dddu-text);
+	}
+
+	.dddu-cqa__intro {
+		margin: 0 !important;
+		font-size: 0.875rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-cqa__score {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		padding: 0.3rem 0.65rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-bg);
+		color: var(--dddu-muted);
+		white-space: nowrap;
+	}
+
+	.dddu-cqa__score[data-complete='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 600;
+	}
+
+	.dddu-cqa__stepper {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-bottom: 1rem;
+	}
+
+	.dddu-cqa__step {
+		margin: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.4rem 0.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		cursor: pointer;
+		transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+	}
+
+	.dddu-cqa__step:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-soft);
+	}
+
+	.dddu-cqa__step.is-active {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-text);
+		background: var(--dddu-surface-strong);
+		font-weight: 600;
+	}
+
+	.dddu-cqa__step-dot {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 50%;
+		background: var(--dddu-border);
+	}
+
+	.dddu-cqa__step[data-status='correct'] .dddu-cqa__step-dot {
+		background: #22c55e;
+	}
+
+	.dddu-cqa__step[data-status='incorrect'] .dddu-cqa__step-dot {
+		background: #ef4444;
+	}
+
+	.dddu-cqa__step[data-status='revealed'] .dddu-cqa__step-dot {
+		background: var(--dddu-accent);
+	}
+
+	.dddu-cqa__panel-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.6rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.dddu-cqa__case-num {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cqa__case-prompt {
+		font-size: 0.95rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+	}
+
+	.dddu-cqa__code-wrap {
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-cqa__code-slot :global(.expressive-code) {
+		margin: 0 !important;
+	}
+
+	.dddu-cqa__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-cqa__choice {
+		margin: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.55rem 0.95rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-sans);
+		font-size: 0.85rem;
+		font-weight: 500;
+		cursor: pointer;
+		transition: border-color 0.14s ease, background-color 0.14s ease;
+	}
+
+	.dddu-cqa__choice:hover {
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-cqa__choice.is-correct {
+		border-color: #22c55e;
+		background: color-mix(in srgb, #22c55e 14%, var(--dddu-bg));
+	}
+
+	.dddu-cqa__choice.is-incorrect {
+		border-color: #ef4444;
+		background: color-mix(in srgb, #ef4444 14%, var(--dddu-bg));
+	}
+
+	.dddu-cqa__reveal {
+		margin: 0;
+		margin-inline-start: auto;
+		background: transparent;
+		border: 0;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+		padding: 0.35rem 0.25rem;
+	}
+
+	.dddu-cqa__reveal:hover {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cqa__solution {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		padding: 0.9rem 1rem;
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-cqa__verdict-bar {
+		display: inline-block;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding: 0.2rem 0.55rem;
+		border-radius: 4px;
+		margin-bottom: 0.55rem;
+	}
+
+	.dddu-cqa__verdict-bar[data-tone='correct'] {
+		color: #22c55e;
+		background: color-mix(in srgb, #22c55e 14%, transparent);
+	}
+
+	.dddu-cqa__verdict-bar[data-tone='incorrect'] {
+		color: #ef4444;
+		background: color-mix(in srgb, #ef4444 14%, transparent);
+	}
+
+	.dddu-cqa__sol-verdict {
+		margin: 0 0 0.45rem !important;
+		font-size: 0.92rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-cqa__sol-list {
+		margin: 0 !important;
+		padding-inline-start: 1.2rem;
+		font-size: 0.875rem;
+		color: var(--dddu-prose);
+		line-height: 1.55;
+	}
+
+	.dddu-cqa__sol-list li + li {
+		margin-top: 0.25rem;
+	}
+
+	.dddu-cqa__interesting {
+		margin-top: 0.75rem;
+		padding-top: 0.65rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+
+	.dddu-cqa__interesting-title {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--dddu-muted);
+		margin-bottom: 0.35rem;
+	}
+
+	.dddu-cqa__nav {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+
+	.dddu-cqa__nav-btn {
+		margin: 0;
+		padding: 0.4rem 0.8rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		cursor: pointer;
+	}
+
+	.dddu-cqa__nav-btn:hover:not(:disabled) {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-cqa__nav-btn:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.dddu-cqa__nav-pos {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-cqa__lang-btn:focus-visible,
+	.dddu-cqa__reset:focus-visible,
+	.dddu-cqa__step:focus-visible,
+	.dddu-cqa__choice:focus-visible,
+	.dddu-cqa__reveal:focus-visible,
+	.dddu-cqa__nav-btn:focus-visible {
+		outline: 2px solid var(--dddu-accent);
+		outline-offset: 2px;
+	}
+
+	@media (max-width: 40rem) {
+		.dddu-cqa__body {
+			padding: 0.9rem;
+		}
+		.dddu-cqa__choice {
+			width: 100%;
+			justify-content: center;
+		}
+		.dddu-cqa__reveal {
+			margin-inline-start: 0;
+		}
+	}
+</style>

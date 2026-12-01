@@ -1,0 +1,714 @@
+---
+/**
+ * AggregateRootActivity — interactive "Aggregate root or not?" code exercise
+ * for the primary/aggregate-root card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'ara', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Aggregate root o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada implementación de Order y decide si cumple las reglas de un Aggregate root.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un Aggregate root',
+			noBtn: 'No, NO es un Aggregate root',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Aggregate root or not?',
+			intro:
+				'Pick your language, inspect each Order implementation, and decide whether it qualifies as an Aggregate root.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's an Aggregate root",
+			noBtn: "No, it's NOT an Aggregate root",
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase Order es un Aggregate root?'
+	: 'Is this Order class an Aggregate root?';
+
+const twistPrompt = isEs
+	? 'Un giro más: ¿qué garantías extra añade esta versión?'
+	: 'One more twist: what extra safeguards does this version add?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (es: { verdict?: string; points: string[]; interesting?: string[] }, en: { verdict?: string; points: string[]; interesting?: string[] }) => {
+	const data = isEs ? es : en;
+	const sol = {
+		...data,
+		...(data.interesting ? { interestingTitle } : {}),
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'Caso 1' : 'Case 1',
+		prompt: casePrompt,
+		expected: false,
+		code: {
+			php: `class Order
+{
+    public array $lines = [];
+    public string $status = 'draft';
+
+    public function setStatus(string $status): void
+    {
+        $this->status = $status;
+    }
+
+    public function addLine(OrderLine $line): void
+    {
+        $this->lines[] = $line;
+    }
+}`,
+			kotlin: `class Order {
+    var lines: MutableList<OrderLine> = mutableListOf()
+    var status: String = "draft"
+
+    fun setStatus(status: String) {
+        this.status = status
+    }
+
+    fun addLine(line: OrderLine) {
+        lines.add(line)
+    }
+}`,
+			ts: `class Order {
+    public lines: OrderLine[] = [];
+    public status: string = 'draft';
+
+    setStatus(status: string): void {
+        this.status = status;
+    }
+
+    addLine(line: OrderLine): void {
+        this.lines.push(line);
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Aggregate root.',
+				points: [
+					'No tiene un identificador único (OrderId) que le dé identidad en el dominio.',
+					'Expone su estado interno y setters genéricos (setStatus): cualquiera puede cambiar el pedido a "confirmed" aunque esté vacío.',
+					'No protege ningún invariante ni registra Domain events.',
+				],
+				interesting: [
+					'Es el clásico modelo anémico: una bolsa de datos pública sin reglas de negocio.',
+				],
+			},
+			{
+				verdict: 'NOT an Aggregate root.',
+				points: [
+					'It has no unique identifier (OrderId) giving it identity in the domain.',
+					'It exposes mutable public state and generic setters (setStatus): anyone can mark an empty order as "confirmed".',
+					'It guards no invariants and records no Domain events.',
+				],
+				interesting: [
+					'This is a classic anemic model: a public data bag with no business rules.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'Caso 2' : 'Case 2',
+		prompt: casePrompt,
+		expected: false,
+		code: {
+			php: `final class Order
+{
+    private OrderStatus $status;
+
+    public function __construct(
+        private OrderId $id,
+        private ArrayObject $lines = new ArrayObject(),
+    ) {
+        $this->status = OrderStatus::draft();
+    }
+
+    public function id(): OrderId
+    {
+        return $this->id;
+    }
+
+    public function lines(): ArrayObject
+    {
+        return $this->lines; // ⚠️ Colección mutable expuesta
+    }
+
+    public function addLine(OrderLine $line): void
+    {
+        if ($this->status->isConfirmed()) {
+            throw OrderAlreadyConfirmedException::for($this->id);
+        }
+
+        $this->lines->append($line);
+    }
+
+    public function confirm(): void
+    {
+        if ($this->lines->count() === 0) {
+            throw EmptyOrderException::cannotConfirm($this->id);
+        }
+
+        $this->status = OrderStatus::confirmed();
+    }
+}`,
+			kotlin: `class Order(
+    private val id: OrderId,
+) {
+    private val lines: MutableList<OrderLine> = mutableListOf()
+    private var status: OrderStatus = OrderStatus.DRAFT
+
+    fun id(): OrderId = id
+
+    fun lines(): MutableList<OrderLine> = lines // ⚠️ Mutable collection leaked
+
+    fun addLine(line: OrderLine) {
+        if (status == OrderStatus.CONFIRMED) {
+            throw OrderAlreadyConfirmedException.forOrder(id)
+        }
+        lines.add(line)
+    }
+
+    fun confirm() {
+        if (lines.isEmpty()) {
+            throw EmptyOrderException.cannotConfirm(id)
+        }
+        status = OrderStatus.CONFIRMED
+    }
+}`,
+			ts: `class Order {
+    private readonly _lines: OrderLine[] = [];
+    private _status: OrderStatus = OrderStatus.draft();
+
+    constructor(private readonly _id: OrderId) {}
+
+    id(): OrderId {
+        return this._id;
+    }
+
+    lines(): OrderLine[] {
+        return this._lines; // ⚠️ Mutable array reference leaked
+    }
+
+    addLine(line: OrderLine): void {
+        if (this._status.isConfirmed()) {
+            throw OrderAlreadyConfirmedException.forOrder(this._id);
+        }
+        this._lines.push(line);
+    }
+
+    confirm(): void {
+        if (this._lines.length === 0) {
+            throw EmptyOrderException.cannotConfirm(this._id);
+        }
+        this._status = OrderStatus.confirmed();
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Aggregate root.',
+				points: [
+					'Rompe la regla de encapsulación ("cualquier cambio pasa por mí"): lines() devuelve la colección mutable interna.',
+					'Un código externo puede hacer order.lines().push(...) / append(...) después de confirmar el pedido, saltándose el invariante.',
+					'Tampoco registra Domain events cuando cambia de estado.',
+				],
+				interesting: [
+					'Ya tiene identidad (OrderId) y métodos con intención de negocio (addLine, confirm), pero filtrar referencias mutables rompe la frontera del agregado.',
+				],
+			},
+			{
+				verdict: 'NOT an Aggregate root.',
+				points: [
+					'It breaks encapsulation ("every change goes through me"): lines() leaks the internal mutable collection.',
+					'External code can call order.lines().push(...) / append(...) after the order is confirmed, bypassing the invariant.',
+					'It also fails to record Domain events on state transitions.',
+				],
+				interesting: [
+					'It already has identity (OrderId) and intent-revealing methods (addLine, confirm), but leaking mutable references breaks the aggregate boundary.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'Caso 3' : 'Case 3',
+		prompt: casePrompt,
+		expected: false,
+		code: {
+			php: `final class Order
+{
+    /** @var OrderLine[] */
+    private array $lines = [];
+    private OrderStatus $status;
+
+    public function __construct(
+        private OrderId $id,
+        private Customer $customer, // ⚠️ Referencia directa a otro Aggregate root
+    ) {
+        $this->status = OrderStatus::draft();
+    }
+
+    public function addLine(OrderLine $line): void
+    {
+        if ($this->status->isConfirmed()) {
+            throw OrderAlreadyConfirmedException::for($this->id);
+        }
+
+        $this->lines[] = $line;
+    }
+
+    public function confirm(): void
+    {
+        if ($this->lines === []) {
+            throw EmptyOrderException::cannotConfirm($this->id);
+        }
+
+        $this->status = OrderStatus::confirmed();
+        $this->customer->addLoyaltyPoints(10); // ⚠️ Muta otro Aggregate root
+    }
+}`,
+			kotlin: `class Order(
+    private val id: OrderId,
+    private val customer: Customer, // ⚠️ Direct reference to another Aggregate root
+) {
+    private val lines: MutableList<OrderLine> = mutableListOf()
+    private var status: OrderStatus = OrderStatus.DRAFT
+
+    fun lines(): List<OrderLine> = lines.toList()
+
+    fun addLine(line: OrderLine) {
+        if (status == OrderStatus.CONFIRMED) {
+            throw OrderAlreadyConfirmedException.forOrder(id)
+        }
+        lines.add(line)
+    }
+
+    fun confirm() {
+        if (lines.isEmpty()) {
+            throw EmptyOrderException.cannotConfirm(id)
+        }
+        status = OrderStatus.CONFIRMED
+        customer.addLoyaltyPoints(10) // ⚠️ Mutates another Aggregate root
+    }
+}`,
+			ts: `class Order {
+    private readonly _lines: OrderLine[] = [];
+    private _status: OrderStatus = OrderStatus.draft();
+
+    constructor(
+        private readonly _id: OrderId,
+        private readonly _customer: Customer, // ⚠️ Direct reference to another Aggregate root
+    ) {}
+
+    lines(): readonly OrderLine[] {
+        return [...this._lines];
+    }
+
+    addLine(line: OrderLine): void {
+        if (this._status.isConfirmed()) {
+            throw OrderAlreadyConfirmedException.forOrder(this._id);
+        }
+        this._lines.push(line);
+    }
+
+    confirm(): void {
+        if (this._lines.length === 0) {
+            throw EmptyOrderException.cannotConfirm(this._id);
+        }
+        this._status = OrderStatus.confirmed();
+        this._customer.addLoyaltyPoints(10); // ⚠️ Mutates another Aggregate root
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Aggregate root bien diseñado.',
+				points: [
+					'Mantiene una referencia directa a otro Aggregate root (Customer) en lugar de referenciarlo solo por su identificador (CustomerId).',
+					'Modifica el estado de otro Aggregate root (customer.addLoyaltyPoints) dentro de confirm(), acoplando dos límites transaccionales distintos.',
+					'La coordinación entre agregados debe hacerse emitiendo un Domain event (OrderConfirmed) para que otro flujo actualice Customer.',
+				],
+			},
+			{
+				verdict: 'NOT a properly designed Aggregate root.',
+				points: [
+					'It holds a direct object reference to another Aggregate root (Customer) instead of referencing it by identity (CustomerId).',
+					'It mutates another Aggregate root (customer.addLoyaltyPoints) inside confirm(), coupling two separate transactional boundaries.',
+					'Cross-aggregate coordination should happen via a Domain event (OrderConfirmed) handled asynchronously or in a separate flow.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'Caso 4' : 'Case 4',
+		prompt: casePrompt,
+		expected: true,
+		code: {
+			php: `final class Order
+{
+    /** @var OrderLine[] */
+    private array $lines = [];
+    private OrderStatus $status;
+    /** @var DomainEvent[] */
+    private array $domainEvents = [];
+
+    public function __construct(
+        private OrderId $id,
+        private CustomerId $customerId,
+    ) {
+        $this->status = OrderStatus::draft();
+    }
+
+    public function id(): OrderId
+    {
+        return $this->id;
+    }
+
+    /** @return OrderLine[] */
+    public function lines(): array
+    {
+        return $this->lines; // En PHP los arrays se copian por valor
+    }
+
+    public function addLine(ProductId $productId, Quantity $qty, Money $price): void
+    {
+        if ($this->status->isConfirmed()) {
+            throw OrderAlreadyConfirmedException::for($this->id);
+        }
+
+        $this->lines[] = new OrderLine($productId, $qty, $price);
+    }
+
+    public function confirm(): void
+    {
+        if ($this->lines === []) {
+            throw EmptyOrderException::cannotConfirm($this->id);
+        }
+
+        $this->status = OrderStatus::confirmed();
+        $this->domainEvents[] = new OrderConfirmed($this->id, $this->customerId);
+    }
+
+    /** @return DomainEvent[] */
+    public function pullDomainEvents(): array
+    {
+        $events = $this->domainEvents;
+        $this->domainEvents = [];
+
+        return $events;
+    }
+}`,
+			kotlin: `class Order(
+    private val id: OrderId,
+    private val customerId: CustomerId,
+) {
+    private val lines: MutableList<OrderLine> = mutableListOf()
+    private var status: OrderStatus = OrderStatus.DRAFT
+    private val domainEvents: MutableList<DomainEvent> = mutableListOf()
+
+    fun id(): OrderId = id
+
+    fun lines(): List<OrderLine> = lines.toList()
+
+    fun addLine(productId: ProductId, qty: Quantity, price: Money) {
+        if (status == OrderStatus.CONFIRMED) {
+            throw OrderAlreadyConfirmedException.forOrder(id)
+        }
+        lines.add(OrderLine(productId, qty, price))
+    }
+
+    fun confirm() {
+        if (lines.isEmpty()) {
+            throw EmptyOrderException.cannotConfirm(id)
+        }
+        status = OrderStatus.CONFIRMED
+        domainEvents.add(OrderConfirmed(id, customerId))
+    }
+
+    fun pullDomainEvents(): List<DomainEvent> {
+        val events = domainEvents.toList()
+        domainEvents.clear()
+        return events
+    }
+}`,
+			ts: `class Order {
+    private readonly _lines: OrderLine[] = [];
+    private _status: OrderStatus = OrderStatus.draft();
+    private _domainEvents: DomainEvent[] = [];
+
+    constructor(
+        private readonly _id: OrderId,
+        private readonly _customerId: CustomerId,
+    ) {}
+
+    id(): OrderId {
+        return this._id;
+    }
+
+    lines(): readonly OrderLine[] {
+        return [...this._lines];
+    }
+
+    addLine(productId: ProductId, qty: Quantity, price: Money): void {
+        if (this._status.isConfirmed()) {
+            throw OrderAlreadyConfirmedException.forOrder(this._id);
+        }
+        this._lines.push(new OrderLine(productId, qty, price));
+    }
+
+    confirm(): void {
+        if (this._lines.length === 0) {
+            throw EmptyOrderException.cannotConfirm(this._id);
+        }
+        this._status = OrderStatus.confirmed();
+        this._domainEvents.push(new OrderConfirmed(this._id, this._customerId));
+    }
+
+    pullDomainEvents(): DomainEvent[] {
+        const events = [...this._domainEvents];
+        this._domainEvents = [];
+        return events;
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'SÍ es un Aggregate root.',
+				points: [
+					'Tiene identidad única (OrderId) y referencia a otros agregados solo por ID (CustomerId).',
+					'Encapsula sus Entities (OrderLine) y Value objects (OrderStatus, Money): cualquier cambio pasa por la raíz y respeta sus invariantes.',
+					'Registra Domain events (OrderConfirmed) al cambiar de estado y expone pullDomainEvents() para publicarlos tras persistir.',
+				],
+			},
+			{
+				verdict: 'It IS an Aggregate root.',
+				points: [
+					'It has unique identity (OrderId) and references other aggregates by ID only (CustomerId).',
+					'It encapsulates its inner Entities (OrderLine) and Value objects (OrderStatus, Money): every mutation goes through the root and enforces invariants.',
+					'It records Domain events (OrderConfirmed) on state changes and exposes pullDomainEvents() for publication after persistence.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-5',
+		tabLabel: isEs ? '5 · Giro' : '5 · Twist',
+		title: isEs ? 'Un giro más...' : 'One more twist...',
+		prompt: twistPrompt,
+		expected: null,
+		code: {
+			php: `final class Order
+{
+    /** @var DomainEvent[] */
+    private array $domainEvents = [];
+
+    /** @param OrderLine[] $lines */
+    private function __construct(
+        private OrderId $id,
+        private CustomerId $customerId,
+        private OrderStatus $status,
+        private array $lines,
+    ) {
+    }
+
+    public static function create(OrderId $id, CustomerId $customerId): self
+    {
+        $order = new self($id, $customerId, OrderStatus::draft(), []);
+        $order->record(new OrderCreated($id, $customerId));
+
+        return $order;
+    }
+
+    /** @param OrderLine[] $lines */
+    public static function rehydrate(
+        OrderId $id,
+        CustomerId $customerId,
+        OrderStatus $status,
+        array $lines,
+    ): self {
+        return new self($id, $customerId, $status, $lines); // Sin emitir eventos
+    }
+
+    public function equals(self $other): bool
+    {
+        return $this->id->equals($other->id); // Igualdad por identidad
+    }
+
+    private function record(DomainEvent $event): void
+    {
+        $this->domainEvents[] = $event;
+    }
+
+    /** @return DomainEvent[] */
+    public function pullDomainEvents(): array
+    {
+        $events = $this->domainEvents;
+        $this->domainEvents = [];
+
+        return $events;
+    }
+}`,
+			kotlin: `class Order private constructor(
+    private val id: OrderId,
+    private val customerId: CustomerId,
+    private var status: OrderStatus,
+    private val lines: MutableList<OrderLine>,
+) {
+    private val domainEvents: MutableList<DomainEvent> = mutableListOf()
+
+    companion object {
+        fun create(id: OrderId, customerId: CustomerId): Order {
+            val order = Order(id, customerId, OrderStatus.DRAFT, mutableListOf())
+            order.record(OrderCreated(id, customerId))
+            return order
+        }
+
+        fun rehydrate(
+            id: OrderId,
+            customerId: CustomerId,
+            status: OrderStatus,
+            lines: List<OrderLine>,
+        ): Order = Order(id, customerId, status, lines.toMutableList()) // No events emitted
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
+        return id == (other as Order).id // Identity-based equality
+    }
+
+    override fun hashCode(): Int = id.hashCode()
+
+    private fun record(event: DomainEvent) {
+        domainEvents.add(event)
+    }
+
+    fun pullDomainEvents(): List<DomainEvent> {
+        val events = domainEvents.toList()
+        domainEvents.clear()
+        return events
+    }
+}`,
+			ts: `class Order {
+    private _domainEvents: DomainEvent[] = [];
+
+    private constructor(
+        private readonly _id: OrderId,
+        private readonly _customerId: CustomerId,
+        private _status: OrderStatus,
+        private readonly _lines: OrderLine[],
+    ) {}
+
+    static create(id: OrderId, customerId: CustomerId): Order {
+        const order = new Order(id, customerId, OrderStatus.draft(), []);
+        order.record(new OrderCreated(id, customerId));
+        return order;
+    }
+
+    static rehydrate(
+        id: OrderId,
+        customerId: CustomerId,
+        status: OrderStatus,
+        lines: OrderLine[],
+    ): Order {
+        return new Order(id, customerId, status, [...lines]); // No events emitted
+    }
+
+    equals(other: Order): boolean {
+        return this._id.equals(other._id); // Identity-based equality
+    }
+
+    private record(event: DomainEvent): void {
+        this._domainEvents.push(event);
+    }
+
+    pullDomainEvents(): DomainEvent[] {
+        const events = [...this._domainEvents];
+        this._domainEvents = [];
+        return events;
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				points: [
+					'Separa creación de negocio (Order::create, que registra OrderCreated) de la rehidratación desde persistencia (Order::rehydrate, que NO vuelve a emitir eventos).',
+					'Constructor privado: obliga a expresar la intención al instanciar el Aggregate root.',
+					'Igualdad por identidad (equals compara solo OrderId): a diferencia de un Value object, dos instancias con el mismo ID son el mismo agregado aunque sus líneas o estado hayan cambiado.',
+				],
+			},
+			{
+				points: [
+					'Separates domain creation (Order.create, which records OrderCreated) from persistence rehydration (Order.rehydrate, which emits NO events).',
+					'Private constructor forces callers to express intent when instantiating the Aggregate root.',
+					'Identity-based equality (equals compares only OrderId): unlike a Value object, two instances with the same ID represent the same aggregate even if their state changed.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	copy={copy}
+	languages={languages}
+	cases={cases}
+/>

@@ -1,50 +1,208 @@
 ---
 title: "Aggregate root"
-description: "El 'Aggregate root' es la unidad más grande que representa una entidad. En si misma representa una unidad de información completa."
+description: "El 'Aggregate root' es la unidad más grande que representa una entidad. En sí misma representa una unidad de información completa."
 cards:
   - primary/aggregate-root
+reviewStatus: reviewed
+reviewedAt: 2026-12-01
+reviewNotes: "Referencias a Aggregate reemplazadas por Entity, CodeExamples (Order) y AggregateRootActivity añadidos EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import AggregateRootActivity from '../../../../../../components/AggregateRootActivity.astro';
 
-<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.png" alt="El mapa del tablero con la posición de Aggregate root" title="Aggregate root" description="El 'Aggregate root' es la unidad más grande que representa una entidad. En si misma representa una unidad de información completa." tag="primary-cards" />
+<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.png" alt="El mapa del tablero con la posición de Aggregate root" title="Aggregate root" description="El 'Aggregate root' es la unidad más grande que representa una entidad. En sí misma representa una unidad de información completa." tag="primary-cards" />
 
 ## Especificaciones
 
-Ya que engloba otros *Aggregates* y *Value objects*, no debería ser más complejo que lo que contiene, con lo que le daremos una **complejidad de 3**, equivalente a un *Aggregate* normal. Aunque pude subir de complejidad si la gestión de los eventos también lo es.
+Ya que engloba otras *Entities* y *Value objects*, no debería ser más complejo que la suma de sus invariantes, con lo que le damos una **complejidad de 3**. Aunque puede subir de complejidad si la gestión de los eventos también lo es.
 
-Tiene como **misión principal** englobar los elementos fundamentales del negocio.
+Tiene como **misión principal** englobar los elementos fundamentales del negocio y actuar como única puerta de entrada al agregado.
 
-Como **características** más concretas, podemos decir que es el responsable de otros *Aggregate*.
-Tiene un identificador que lo hace único en el *Domain*. Preferiblemente se debe crear usando composición. Si hay que cambiar algo de los *Aggregate* o *Value objects* que contiene, han de pasar por sus manos.
+Como **características** más concretas, podemos decir que es el responsable de otras *Entities*.
+Tiene un identificador que lo hace único en el *Domain*. Preferiblemente se debe crear usando composición antes que herencia. Si hay que cambiar algo de las *Entities* o *Value objects* que contiene, ha de pasar siempre por sus manos.
 
-Un tema importante es poder guardar dentro de si todos los cambios que le han sucedido en forma de *Domain events* desde que se creó, o en su defecto, se recuperó de *Persistence*. Esto nos será muy útil en el futuro si vamos a usar una estrategia de publicar *Domain events*.
+Un tema importante es poder guardar dentro de sí todos los cambios que le han sucedido en forma de *Domain events* desde que se creó o se recuperó de *Persistence*. Esto nos será muy útil cuando usemos una estrategia de publicación de *Domain events*.
 
-Se suele **relacionar** con los otros *Aggregate*, *Value objects* y *Domain events* que contiene, *Domain services* que lo usan y los *Command use case* y *Query use case* que lo solicitan.
+Se suele **relacionar** con las *Entities*, *Value objects* y *Domain events* que contiene, los *Domain services* que lo usan y los *Command use case* y *Query use case* que lo solicitan.
 
-### ¿Qué valor me aporta implementar un *Aggregate root*?
+## ¿Qué valor me aporta implementar un *Aggregate root*?
 
-Un *Aggregate root* es fundamental para organizar y gestionar la consistencia de un grupo de entidades relacionadas.
+Un *Aggregate root* es fundamental para organizar y gestionar la consistencia de un grupo de entidades y valores relacionados.
 
-- De igual forma que un *Aggregate*, un *Aggregate root* encapsula una unidad de información coherente.
-- Los *Aggregates* cambian a través del *Aggregate root*, que es quien tiene toda la foto general de las reglas del dominio a las que representa.
-- Los cambios en el estado de un Aggregate, incluidas sus entidades internas, suelen realizarse dentro de una sola transacción. Esto asegura que todos los cambios se apliquen o ninguno, manteniendo la consistencia.
+- Encapsula una unidad de información coherente y protege los invariantes de negocio que involucran a varias piezas.
+- Las *Entities* internas cambian siempre a través del *Aggregate root*, que es quien tiene la foto general de las reglas del dominio que representa.
+- Los cambios en el estado de un agregado, incluidas sus entidades internas, se realizan dentro de una sola transacción. Esto asegura que todos los cambios se apliquen o ninguno, manteniendo la consistencia.
+- Desacopla agregados entre sí: cada *Aggregate root* referencia a otros *Aggregate roots* solo por su identificador y se coordina con ellos mediante *Domain events*.
 
-### ¿Cómo se expresa esta carta en el mundo real?
+## ¿Cómo se expresa esta carta en el mundo real?
 
 Como indica el icono de arriba a la izquierda, corresponde a una clase.
+
+<CodeExamples
+  badge="Ejemplo · Order"
+  syncGroup="ar-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class Order
+{
+    /** @var OrderLine[] */
+    private array $lines = [];
+    /** @var DomainEvent[] */
+    private array $domainEvents = [];
+
+    private function __construct(
+        private OrderId $id,
+        private CustomerId $customerId,
+        private OrderStatus $status,
+    ) {
+    }
+
+    public static function create(OrderId $id, CustomerId $customerId): self
+    {
+        $order = new self($id, $customerId, OrderStatus::draft());
+        $order->domainEvents[] = new OrderCreated($id, $customerId);
+
+        return $order;
+    }
+
+    public function addLine(ProductId $productId, Quantity $qty, Money $price): void
+    {
+        if ($this->status->isConfirmed()) {
+            throw OrderAlreadyConfirmedException::for($this->id);
+        }
+
+        $this->lines[] = new OrderLine($productId, $qty, $price);
+    }
+
+    public function confirm(): void
+    {
+        if ($this->lines === []) {
+            throw EmptyOrderException::cannotConfirm($this->id);
+        }
+
+        $this->status = OrderStatus::confirmed();
+        $this->domainEvents[] = new OrderConfirmed($this->id, $this->customerId);
+    }
+
+    /** @return DomainEvent[] */
+    public function pullDomainEvents(): array
+    {
+        $events = $this->domainEvents;
+        $this->domainEvents = [];
+
+        return $events;
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class Order private constructor(
+    private val id: OrderId,
+    private val customerId: CustomerId,
+    private var status: OrderStatus,
+) {
+    private val lines: MutableList<OrderLine> = mutableListOf()
+    private val domainEvents: MutableList<DomainEvent> = mutableListOf()
+
+    companion object {
+        fun create(id: OrderId, customerId: CustomerId): Order {
+            val order = Order(id, customerId, OrderStatus.DRAFT)
+            order.domainEvents.add(OrderCreated(id, customerId))
+            return order
+        }
+    }
+
+    fun addLine(productId: ProductId, qty: Quantity, price: Money) {
+        if (status == OrderStatus.CONFIRMED) {
+            throw OrderAlreadyConfirmedException.forOrder(id)
+        }
+        lines.add(OrderLine(productId, qty, price))
+    }
+
+    fun confirm() {
+        if (lines.isEmpty()) {
+            throw EmptyOrderException.cannotConfirm(id)
+        }
+        status = OrderStatus.CONFIRMED
+        domainEvents.add(OrderConfirmed(id, customerId))
+    }
+
+    fun pullDomainEvents(): List<DomainEvent> {
+        val events = domainEvents.toList()
+        domainEvents.clear()
+        return events
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class Order {
+  private readonly _lines: OrderLine[] = [];
+  private _domainEvents: DomainEvent[] = [];
+
+  private constructor(
+    private readonly _id: OrderId,
+    private readonly _customerId: CustomerId,
+    private _status: OrderStatus,
+  ) {}
+
+  static create(id: OrderId, customerId: CustomerId): Order {
+    const order = new Order(id, customerId, OrderStatus.draft());
+    order._domainEvents.push(new OrderCreated(id, customerId));
+    return order;
+  }
+
+  addLine(productId: ProductId, qty: Quantity, price: Money): void {
+    if (this._status.isConfirmed()) {
+      throw OrderAlreadyConfirmedException.forOrder(this._id);
+    }
+    this._lines.push(new OrderLine(productId, qty, price));
+  }
+
+  confirm(): void {
+    if (this._lines.length === 0) {
+      throw EmptyOrderException.cannotConfirm(this._id);
+    }
+    this._status = OrderStatus.confirmed();
+    this._domainEvents.push(new OrderConfirmed(this._id, this._customerId));
+  }
+
+  pullDomainEvents(): DomainEvent[] {
+    const events = [...this._domainEvents];
+    this._domainEvents = [];
+    return events;
+  }
+}`,
+    },
+  ]}
+/>
+
+## Actividad: ¿Aggregate root o no?
+
+A continuación veremos ejemplos con código y decidiremos si es un Aggregate root o no.
+
+<AggregateRootActivity lang="es" syncGroup="ar-lang" />
 
 ## Practica con IA
 
 <PromptBox
   label="Prueba con IA"
   title="Diseña la raíz de agregado"
-  prompt={`Dado este flujo de negocio: [FLUJO]. Diseña el Aggregate root: su identificador, los Aggregates y Value objects que posee, los invariantes que protege y los Domain events que registra al cambiar. Rechaza cualquier vía de acceso que llegue a los objetos internos sin pasar por la raíz (carta: primary/aggregate-root).`}
+  prompt={`Dado este flujo de negocio: [FLUJO]. Diseña el Aggregate root: su identificador, las Entities y Value objects que posee, los invariantes que protege y los Domain events que registra al cambiar. Rechaza cualquier vía de acceso que llegue a los objetos internos sin pasar por la raíz (carta: primary/aggregate-root).`}
 />
 
 ## Para profundizar más
 
-[Implementing Domain-Driven Design: Chapter 6 - Aggregates](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+[Implementing Domain-Driven Design: Chapter 10 - Aggregates](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
 
-[Patterns, Principles, and Practices of DDD: Chapter 16 - Aggregates](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)
+[Patterns, Principles, and Practices of DDD: Chapter 19 - Aggregates](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)
