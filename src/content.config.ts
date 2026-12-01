@@ -26,6 +26,12 @@ export const collections = {
 				aiPractice: z.boolean().default(false),
 				/** Optional companion video. */
 				videoUrl: z.string().url().optional(),
+				/** Internal editorial review status (not rendered on the site). */
+				reviewStatus: z.enum(['draft', 'in-progress', 'reviewed', 'needs-en-sync', 'deprecated']).optional(),
+				/** Date of the last editorial review (YYYY-MM-DD). */
+				reviewedAt: z.coerce.date().optional(),
+				/** Short internal note about what was reviewed or still pending. */
+				reviewNotes: z.string().optional(),
 			}),
 		}),
 	}),

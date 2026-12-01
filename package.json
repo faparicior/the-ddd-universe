@@ -10,7 +10,8 @@
     "dev:host": "astro dev --host",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "review:status": "node scripts/review-status.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.1",
