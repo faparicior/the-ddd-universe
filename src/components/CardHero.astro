@@ -5,20 +5,30 @@
  */
 interface Props {
 	src: string;
+	/** English banner (<name>-header-en.png); falls back to src. */
+	srcEn?: string;
 	alt: string;
+	altEn?: string;
 	title: string;
 	description?: string;
 	level?: string;
 	tag?: string;
 }
 import { withBase } from '../utils/url';
-const { src, alt, title, description, level, tag } = Astro.props;
+const { src, srcEn, alt, altEn = alt, title, description, level, tag } = Astro.props;
 const levelLabel = level ? `level/${level}` : '';
 ---
 
 <header class="dddu-card-hero">
 	<figure class="dddu-card-hero__banner">
-		<img src={withBase(src)} alt={alt} width="997" height="670" loading="eager" decoding="async" />
+		{srcEn ? (
+			<span class="dddu-i18n-img">
+				<img class="lang-es" src={withBase(src)} alt={alt} loading="eager" decoding="async" />
+				<img class="lang-en" src={withBase(srcEn)} alt={altEn} loading="eager" decoding="async" />
+			</span>
+		) : (
+			<img src={withBase(src)} alt={alt} loading="eager" decoding="async" />
+		)}
 	</figure>
 	<h1 id="_top">{title}</h1>
 	{description && <p class="dddu-card-hero__lede">{description}</p>}
