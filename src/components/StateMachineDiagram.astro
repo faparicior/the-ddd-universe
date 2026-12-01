@@ -1,0 +1,561 @@
+---
+/**
+ * StateMachineDiagram — interactive Order lifecycle state-machine playground
+ * for 06-advanced/state-machines (EN & ES).
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'smd' } = Astro.props;
+const isEs = lang === 'es';
+const headingId = `${idPrefix}-heading`;
+
+const copy = isEs
+	? {
+			badge: 'Simulador interactivo',
+			title: 'Ciclo de vida de Order (Máquina de estados)',
+			intro:
+				'Pulsa las acciones de dominio para probar transiciones válidas e inválidas. Observa cómo la raíz bloquea atajos ilegales y emite Domain events en cada cambio válido.',
+			reset: 'Reiniciar',
+			currentLabel: 'Estado actual',
+			linesLabel: 'Líneas',
+			actionsLabel: 'Acciones de dominio',
+			eventsLabel: 'Domain events registrados',
+			noEvents: 'Sin eventos todavía — prueba addLine() y luego confirm().',
+			feedbackInitial: 'El pedido nace en Draft con 0 líneas. Prueba a confirmar sin líneas o añade una primero.',
+			terminalTag: 'Terminal',
+			initialTag: 'Inicial',
+			states: {
+				draft: 'Draft',
+				confirmed: 'Confirmed',
+				shipped: 'Shipped',
+				cancelled: 'Cancelled',
+			},
+			messages: {
+				lineAdded: '✓ Línea añadida al pedido (invariante OK: el pedido sigue en Draft).',
+				lineBlocked: '✕ OrderAlreadyLockedException: no puedes añadir líneas cuando el pedido está en "{state}".',
+				confirmEmpty: '✕ EmptyOrderException: no puedes confirmar un pedido sin líneas.',
+				confirmOk: '✓ Transición Draft → Confirmed completada. Evento emitido: OrderConfirmed.',
+				confirmBlocked: '✕ InvalidOrderTransitionException: no se puede confirmar desde "{state}".',
+				shipOk: '✓ Transición Confirmed → Shipped completada. Evento emitido: OrderShipped.',
+				shipBlocked: '✕ InvalidOrderTransitionException: solo se puede enviar un pedido en estado Confirmed (actual: "{state}").',
+				cancelOk: '✓ Transición {from} → Cancelled completada. Evento emitido: OrderCancelled.',
+				cancelBlocked: '✕ InvalidOrderTransitionException: un pedido en "{state}" ya no se puede cancelar.',
+			},
+		}
+	: {
+			badge: 'Interactive simulator',
+			title: 'Order lifecycle (State machine)',
+			intro:
+				'Trigger domain actions to test valid and invalid transitions. Watch how the root blocks illegal shortcuts and emits Domain events on every valid transition.',
+			reset: 'Reset',
+			currentLabel: 'Current state',
+			linesLabel: 'Lines',
+			actionsLabel: 'Domain actions',
+			eventsLabel: 'Recorded Domain events',
+			noEvents: 'No events yet — try addLine() and then confirm().',
+			feedbackInitial: 'The order starts in Draft with 0 lines. Try confirming while empty, or add a line first.',
+			terminalTag: 'Terminal',
+			initialTag: 'Initial',
+			states: {
+				draft: 'Draft',
+				confirmed: 'Confirmed',
+				shipped: 'Shipped',
+				cancelled: 'Cancelled',
+			},
+			messages: {
+				lineAdded: '✓ Line added to the order (invariant OK: order is still in Draft).',
+				lineBlocked: '✕ OrderAlreadyLockedException: cannot add lines while the order is in "{state}".',
+				confirmEmpty: '✕ EmptyOrderException: cannot confirm an order with 0 lines.',
+				confirmOk: '✓ Transition Draft → Confirmed succeeded. Event emitted: OrderConfirmed.',
+				confirmBlocked: '✕ InvalidOrderTransitionException: cannot confirm from "{state}".',
+				shipOk: '✓ Transition Confirmed → Shipped succeeded. Event emitted: OrderShipped.',
+				shipBlocked: '✕ InvalidOrderTransitionException: only a Confirmed order can be shipped (current: "{state}").',
+				cancelOk: '✓ Transition {from} → Cancelled succeeded. Event emitted: OrderCancelled.',
+				cancelBlocked: '✕ InvalidOrderTransitionException: an order in "{state}" can no longer be cancelled.',
+			},
+		};
+---
+
+<section
+	class="dddu-smd"
+	aria-labelledby={headingId}
+	data-smd-root
+	data-smd-messages={JSON.stringify(copy.messages)}
+	data-smd-initial-feedback={copy.feedbackInitial}
+	data-smd-no-events={copy.noEvents}
+>
+	<div class="dddu-smd__head">
+		<span class="dddu-smd__badge">❖ {copy.badge}</span>
+		<button type="button" class="dddu-smd__reset" data-smd-reset>
+			{copy.reset}
+		</button>
+	</div>
+
+	<div class="dddu-smd__body">
+		<div class="dddu-smd__top">
+			<div>
+				<h3 id={headingId} class="dddu-smd__title">{copy.title}</h3>
+				<p class="dddu-smd__intro">{copy.intro}</p>
+			</div>
+			<div class="dddu-smd__status-pill">
+				<span>{copy.currentLabel}: <strong data-smd-current>Draft</strong></span>
+				<span class="dddu-smd__sep">·</span>
+				<span>{copy.linesLabel}: <strong data-smd-lines>0</strong></span>
+			</div>
+		</div>
+
+		<div class="dddu-smd__graph" aria-label="Order state machine">
+			<div class="dddu-smd__row">
+				<div class="dddu-smd__node is-active" data-smd-node="draft">
+					<span class="dddu-smd__node-tag">{copy.initialTag}</span>
+					<span class="dddu-smd__node-name">{copy.states.draft}</span>
+				</div>
+				<div class="dddu-smd__arrow" aria-hidden="true">
+					<span class="dddu-smd__arrow-label">confirm()</span>
+					<span class="dddu-smd__arrow-line">→</span>
+				</div>
+				<div class="dddu-smd__node" data-smd-node="confirmed">
+					<span class="dddu-smd__node-tag">Active</span>
+					<span class="dddu-smd__node-name">{copy.states.confirmed}</span>
+				</div>
+				<div class="dddu-smd__arrow" aria-hidden="true">
+					<span class="dddu-smd__arrow-label">ship()</span>
+					<span class="dddu-smd__arrow-line">→</span>
+				</div>
+				<div class="dddu-smd__node dddu-smd__node--terminal" data-smd-node="shipped">
+					<span class="dddu-smd__node-tag">{copy.terminalTag}</span>
+					<span class="dddu-smd__node-name">{copy.states.shipped}</span>
+				</div>
+			</div>
+
+			<div class="dddu-smd__cancel-branch">
+				<span class="dddu-smd__branch-hint" aria-hidden="true">Draft / Confirmed ── cancel() ──▶</span>
+				<div class="dddu-smd__node dddu-smd__node--terminal dddu-smd__node--cancelled" data-smd-node="cancelled">
+					<span class="dddu-smd__node-tag">{copy.terminalTag}</span>
+					<span class="dddu-smd__node-name">{copy.states.cancelled}</span>
+				</div>
+			</div>
+		</div>
+
+		<div class="dddu-smd__controls">
+			<div class="dddu-smd__label">{copy.actionsLabel}</div>
+			<div class="dddu-smd__buttons">
+				<button type="button" class="dddu-smd__btn" data-smd-action="addLine">
+					+ addLine()
+				</button>
+				<button type="button" class="dddu-smd__btn" data-smd-action="confirm">
+					confirm()
+				</button>
+				<button type="button" class="dddu-smd__btn" data-smd-action="ship">
+					ship()
+				</button>
+				<button type="button" class="dddu-smd__btn dddu-smd__btn--danger" data-smd-action="cancel">
+					cancel()
+				</button>
+			</div>
+		</div>
+
+		<div class="dddu-smd__feedback" data-smd-feedback data-tone="neutral" aria-live="polite">
+			{copy.feedbackInitial}
+		</div>
+
+		<div class="dddu-smd__events">
+			<div class="dddu-smd__label">{copy.eventsLabel}</div>
+			<ul class="dddu-smd__event-list" data-smd-events>
+				<li class="dddu-smd__empty">{copy.noEvents}</li>
+			</ul>
+		</div>
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-smd-root]').forEach((root) => {
+		const messages = JSON.parse(root.dataset.smdMessages || '{}');
+		const initialFeedback = root.dataset.smdInitialFeedback || '';
+		const noEventsText = root.dataset.smdNoEvents || '';
+
+		const currentEl = root.querySelector<HTMLElement>('[data-smd-current]');
+		const linesEl = root.querySelector<HTMLElement>('[data-smd-lines]');
+		const feedbackEl = root.querySelector<HTMLElement>('[data-smd-feedback]');
+		const eventsEl = root.querySelector<HTMLElement>('[data-smd-events]');
+		const resetBtn = root.querySelector<HTMLButtonElement>('[data-smd-reset]');
+		const nodes = root.querySelectorAll<HTMLElement>('[data-smd-node]');
+		const actionBtns = root.querySelectorAll<HTMLButtonElement>('[data-smd-action]');
+
+		type State = 'draft' | 'confirmed' | 'shipped' | 'cancelled';
+		const stateLabels: Record<State, string> = {
+			draft: 'Draft',
+			confirmed: 'Confirmed',
+			shipped: 'Shipped',
+			cancelled: 'Cancelled',
+		};
+
+		let state: State = 'draft';
+		let lines = 0;
+		let events: string[] = [];
+
+		function setFeedback(text: string, tone: 'neutral' | 'ok' | 'error') {
+			if (!feedbackEl) return;
+			feedbackEl.textContent = text;
+			feedbackEl.dataset.tone = tone;
+		}
+
+		function render() {
+			if (currentEl) currentEl.textContent = stateLabels[state];
+			if (linesEl) linesEl.textContent = String(lines);
+
+			nodes.forEach((node) => {
+				node.classList.toggle('is-active', node.dataset.smdNode === state);
+			});
+
+			if (eventsEl) {
+				if (events.length === 0) {
+					eventsEl.innerHTML = `<li class="dddu-smd__empty">${noEventsText}</li>`;
+				} else {
+					eventsEl.innerHTML = events
+						.map((ev, i) => `<li><span class="dddu-smd__ev-idx">#${i + 1}</span> <code>${ev}</code></li>`)
+						.join('');
+				}
+			}
+		}
+
+		actionBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const action = btn.dataset.smdAction;
+				const label = stateLabels[state];
+
+				if (action === 'addLine') {
+					if (state !== 'draft') {
+						setFeedback(messages.lineBlocked.replace('{state}', label), 'error');
+						return;
+					}
+					lines++;
+					setFeedback(messages.lineAdded, 'ok');
+				} else if (action === 'confirm') {
+					if (state !== 'draft') {
+						setFeedback(messages.confirmBlocked.replace('{state}', label), 'error');
+						return;
+					}
+					if (lines === 0) {
+						setFeedback(messages.confirmEmpty, 'error');
+						return;
+					}
+					state = 'confirmed';
+					events.push('OrderConfirmed');
+					setFeedback(messages.confirmOk, 'ok');
+				} else if (action === 'ship') {
+					if (state !== 'confirmed') {
+						setFeedback(messages.shipBlocked.replace('{state}', label), 'error');
+						return;
+					}
+					state = 'shipped';
+					events.push('OrderShipped');
+					setFeedback(messages.shipOk, 'ok');
+				} else if (action === 'cancel') {
+					if (state !== 'draft' && state !== 'confirmed') {
+						setFeedback(messages.cancelBlocked.replace('{state}', label), 'error');
+						return;
+					}
+					const from = label;
+					state = 'cancelled';
+					events.push('OrderCancelled');
+					setFeedback(messages.cancelOk.replace('{from}', from), 'ok');
+				}
+
+				render();
+			});
+		});
+
+		if (resetBtn) {
+			resetBtn.addEventListener('click', () => {
+				state = 'draft';
+				lines = 0;
+				events = [];
+				setFeedback(initialFeedback, 'neutral');
+				render();
+			});
+		}
+
+		render();
+	});
+</script>
+
+<style>
+	.dddu-smd {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.75rem;
+		overflow: clip;
+	}
+
+	.dddu-smd__head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.dddu-smd__badge {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-smd__reset {
+		margin: 0;
+		background: transparent;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		padding: 0.3rem 0.6rem;
+		cursor: pointer;
+	}
+
+	.dddu-smd__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-smd__body {
+		padding: 1.15rem 1.25rem;
+	}
+
+	.dddu-smd__top {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 0.75rem;
+		margin-bottom: 1.1rem;
+	}
+
+	.dddu-smd__title {
+		margin: 0 0 0.25rem !important;
+		font-size: 1.05rem !important;
+		color: var(--dddu-text);
+	}
+
+	.dddu-smd__intro {
+		margin: 0 !important;
+		font-size: 0.875rem;
+		color: var(--dddu-muted);
+		max-width: 56ch;
+	}
+
+	.dddu-smd__status-pill {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		padding: 0.35rem 0.7rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-bg);
+		color: var(--dddu-muted);
+		white-space: nowrap;
+	}
+
+	.dddu-smd__status-pill strong {
+		color: var(--dddu-accent);
+	}
+
+	.dddu-smd__sep {
+		margin-inline: 0.4rem;
+		opacity: 0.5;
+	}
+
+	.dddu-smd__graph {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		padding: 1rem;
+		margin-bottom: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+
+	.dddu-smd__row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 0.6rem;
+	}
+
+	.dddu-smd__node {
+		min-width: 7.2rem;
+		padding: 0.55rem 0.85rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 6px;
+		background: var(--dddu-surface);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.15rem;
+		transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+	}
+
+	.dddu-smd__node--terminal {
+		border-style: double;
+		border-width: 3px;
+	}
+
+	.dddu-smd__node.is-active {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		transform: translateY(-1px);
+	}
+
+	.dddu-smd__node--cancelled.is-active {
+		border-color: #ef4444;
+		background: color-mix(in srgb, #ef4444 14%, var(--dddu-bg));
+	}
+
+	.dddu-smd__node-tag {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.62rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-smd__node-name {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.88rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+	}
+
+	.dddu-smd__arrow {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		font-family: var(--dddu-font-mono);
+		color: var(--dddu-muted);
+		line-height: 1.1;
+	}
+
+	.dddu-smd__arrow-label {
+		font-size: 0.68rem;
+	}
+
+	.dddu-smd__arrow-line {
+		font-size: 1rem;
+	}
+
+	.dddu-smd__cancel-branch {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 0.65rem;
+		padding-top: 0.65rem;
+		border-top: 1px dashed var(--dddu-border);
+	}
+
+	.dddu-smd__branch-hint {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-smd__controls {
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-smd__label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--dddu-muted);
+		margin-bottom: 0.45rem;
+	}
+
+	.dddu-smd__buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.dddu-smd__btn {
+		margin: 0;
+		padding: 0.45rem 0.85rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		cursor: pointer;
+		transition: border-color 0.14s ease, color 0.14s ease;
+	}
+
+	.dddu-smd__btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-smd__btn--danger:hover {
+		border-color: #ef4444;
+		color: #ef4444;
+	}
+
+	.dddu-smd__feedback {
+		padding: 0.65rem 0.85rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-bg);
+		font-size: 0.85rem;
+		color: var(--dddu-prose);
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-smd__feedback[data-tone='ok'] {
+		border-color: #22c55e;
+		background: color-mix(in srgb, #22c55e 11%, var(--dddu-bg));
+	}
+
+	.dddu-smd__feedback[data-tone='error'] {
+		border-color: #ef4444;
+		background: color-mix(in srgb, #ef4444 11%, var(--dddu-bg));
+	}
+
+	.dddu-smd__event-list {
+		margin: 0 !important;
+		padding: 0.6rem 0.85rem;
+		list-style: none;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		font-size: 0.82rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
+	}
+
+	.dddu-smd__event-list li {
+		margin: 0;
+	}
+
+	.dddu-smd__ev-idx {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-smd__empty {
+		color: var(--dddu-muted);
+		font-style: italic;
+	}
+</style>

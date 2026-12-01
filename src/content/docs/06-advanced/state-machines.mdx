@@ -1,0 +1,293 @@
+---
+title: "State Machines in Entities & Aggregate Roots"
+description: "How to model explicit lifecycles to protect invariants and prevent AI agents from inventing illegal state transitions."
+level: advanced
+module: "06-advanced"
+order: 2
+estMinutes: 12
+cards:
+  - "primary/entity"
+  - "primary/aggregate-root"
+  - "flow/domain-event"
+sidebar:
+  label: "State machines"
+  order: 2
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-01
+reviewNotes: "New 06-advanced article with interactive simulator, PHP/Kotlin/TS examples, and AI guardrail pattern"
+---
+
+import PromptBox from '../../../components/PromptBox.astro';
+import CodeExamples from '../../../components/CodeExamples.astro';
+import StateMachineDiagram from '../../../components/StateMachineDiagram.astro';
+
+A **Finite State Machine** is not a separate card in *The DDD Universe* deck: it is a **modeling technique that lives inside an `Entity` or `Aggregate root`** whenever its lifecycle has strict rules governing how it can evolve.
+
+It is not mandatory for trivial entities, but as soon as a domain concept has 3 or more states with guarded transitions (an order, a subscription, an invoice, a support ticket), making that state machine explicit turns fuzzy rules into **unbreakable invariants** — for both human developers and AI coding agents.
+
+## When to use it (and when not to)
+
+- **Use it when:**
+  - There are terminal states you can never leave (`Shipped`, `Cancelled`, `Refunded`).
+  - Whether an action is allowed depends on the current state (`cancel()` works in `Draft` and `Confirmed`, never in `Shipped`).
+  - Every valid transition must enforce preconditions and record a specific *Domain event*.
+- **Skip it when:**
+  - The entity only holds descriptive fields or a simple boolean with no real lifecycle. Adding a state machine where no transition rules exist only adds ceremony.
+
+## Try it live
+
+Before looking at code, explore this `Order` lifecycle: try confirming an empty order, shipping a draft, or cancelling an already-shipped order.
+
+<StateMachineDiagram lang="en" />
+
+## The transition table as a domain contract
+
+Every DDD state machine should fit in a small, closed transition table. If a transition **is not in the table, it is forbidden**:
+
+| From state | Domain action | Precondition / Invariant | To state | Domain event |
+|---|---|---|---|---|
+| `Draft` | `addLine(...)` | Order is still in `Draft` | `Draft` | — |
+| `Draft` | `confirm()` | Has at least 1 line | `Confirmed` | `OrderConfirmed` |
+| `Confirmed` | `ship()` | Order is confirmed | `Shipped` *(terminal)* | `OrderShipped` |
+| `Draft` or `Confirmed` | `cancel()` | Not shipped or cancelled | `Cancelled` *(terminal)* | `OrderCancelled` |
+
+Notice two key details:
+1. **No generic `setStatus(newStatus)`**: transitions are expressed with ubiquitous-language verbs (`confirm`, `ship`, `cancel`).
+2. **Every meaningful state transition emits a *Domain event***: the rest of the system reacts without coupling to the aggregate's internals.
+
+## How to express it in code
+
+The cleanest approach is to encapsulate valid transitions inside the status *Value object* / `enum` (`OrderStatus`), while the `Aggregate root` or `Entity` guards business preconditions and records the event.
+
+<CodeExamples
+  badge="Example · OrderStatus + Order"
+  syncGroup="sm-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `enum OrderStatus: string
+{
+    case DRAFT = 'draft';
+    case CONFIRMED = 'confirmed';
+    case SHIPPED = 'shipped';
+    case CANCELLED = 'cancelled';
+
+    public function canTransitionTo(self $next): bool
+    {
+        return match ($this) {
+            self::DRAFT => in_array($next, [self::CONFIRMED, self::CANCELLED], true),
+            self::CONFIRMED => in_array($next, [self::SHIPPED, self::CANCELLED], true),
+            self::SHIPPED, self::CANCELLED => false,
+        };
+    }
+
+    public function transitionTo(self $next): self
+    {
+        if (!$this->canTransitionTo($next)) {
+            throw InvalidOrderTransitionException::fromTo($this, $next);
+        }
+
+        return $next;
+    }
+}
+
+// Inside the Order Aggregate root:
+public function ship(): void
+{
+    $this->status = $this->status->transitionTo(OrderStatus::SHIPPED);
+    $this->record(new OrderShipped($this->id));
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `enum class OrderStatus {
+    DRAFT,
+    CONFIRMED,
+    SHIPPED,
+    CANCELLED;
+
+    fun canTransitionTo(next: OrderStatus): Boolean = when (this) {
+        DRAFT -> next == CONFIRMED || next == CANCELLED
+        CONFIRMED -> next == SHIPPED || next == CANCELLED
+        SHIPPED, CANCELLED -> false
+    }
+
+    fun transitionTo(next: OrderStatus): OrderStatus {
+        if (!canTransitionTo(next)) {
+            throw InvalidOrderTransitionException.fromTo(this, next)
+        }
+        return next
+    }
+}
+
+// Inside the Order Aggregate root:
+fun ship() {
+    status = status.transitionTo(OrderStatus.SHIPPED)
+    record(OrderShipped(id))
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `type OrderStatusValue = 'draft' | 'confirmed' | 'shipped' | 'cancelled';
+
+const ALLOWED_TRANSITIONS: Record<OrderStatusValue, readonly OrderStatusValue[]> = {
+  draft: ['confirmed', 'cancelled'],
+  confirmed: ['shipped', 'cancelled'],
+  shipped: [],
+  cancelled: [],
+};
+
+class OrderStatus {
+  private constructor(private readonly _value: OrderStatusValue) {}
+
+  static draft(): OrderStatus { return new OrderStatus('draft'); }
+  static confirmed(): OrderStatus { return new OrderStatus('confirmed'); }
+  static shipped(): OrderStatus { return new OrderStatus('shipped'); }
+  static cancelled(): OrderStatus { return new OrderStatus('cancelled'); }
+
+  value(): OrderStatusValue {
+    return this._value;
+  }
+
+  transitionTo(next: OrderStatus): OrderStatus {
+    if (!ALLOWED_TRANSITIONS[this._value].includes(next._value)) {
+      throw InvalidOrderTransitionException.fromTo(this._value, next._value);
+    }
+    return next;
+  }
+}
+
+// Inside the Order Aggregate root:
+ship(): void {
+  this._status = this._status.transitionTo(OrderStatus.shipped());
+  this.record(new OrderShipped(this._id));
+}`,
+    },
+  ]}
+/>
+
+## Complex transition rules: Policies, Specifications, and the `async` / I/O trap
+
+Not every transition can be guarded with a simple `if (lines.isEmpty())`. Sometimes deciding whether an `Order` may transition from `Draft` to `Confirmed` involves richer business rules (credit limits, active promotions, product combinations, tax rules).
+
+In DDD there are two clean ways to handle this — and one very common trap to avoid:
+
+1. **Method-inject a pure *Policy* or *Specification* (no I/O)**:
+   - **Never** inject services into an `Entity` or `Aggregate root` constructor (it complicates rehydration from persistence and couples the domain to a DI container).
+   - Instead, pass the *Policy* / *Specification* as a **parameter to the transition method**: `order.confirm(confirmationPolicy)`.
+   - Because it is pure in-memory logic (100% synchronous), the domain stays deterministic and trivial to unit-test without mocks.
+
+2. **Watch out for `async` and I/O inside the domain**:
+   - If the rule needs a database query or an external API call (e.g., checking live inventory or credit scoring), **do not inject an `async` / I/O service into `order.confirm(...)`**.
+   - Doing so leaks `Promise` / `suspend` / network concerns into the domain model, forces you to mock infrastructure to test business rules, and holds transactions open while waiting on external calls.
+   - **The golden rule**: the *Command use case* (Application layer) runs all `async` / I/O calls **first**, turns the result into a domain fact or *Value object* (e.g., `CreditApproval` or `StockAvailability`), and then calls the *Aggregate root* method **synchronously**.
+
+<CodeExamples
+  badge="Example · Synchronous Policy vs. I/O in Use case"
+  syncGroup="sm-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// ✅ Application layer (Command use case): resolves I/O first
+$creditApproval = $this->creditGateway->check($order->customerId(), $order->total());
+
+// ✅ Domain stays 100% synchronous: receives a fact or pure Policy via method
+$order->confirm($creditApproval, $this->confirmationPolicy);
+
+// Inside Order (no I/O, no DI in constructor):
+public function confirm(CreditApproval $approval, OrderConfirmationPolicy $policy): void
+{
+    if (!$policy->isSatisfiedBy($this, $approval)) {
+        throw OrderConfirmationRejectedException::for($this->id);
+    }
+
+    $this->status = $this->status->transitionTo(OrderStatus::CONFIRMED);
+    $this->record(new OrderConfirmed($this->id, $this->customerId));
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// ✅ Application layer (Command use case): suspend / I/O happens here
+val creditApproval = creditGateway.check(order.customerId(), order.total())
+
+// ✅ Domain stays 100% synchronous (no suspend inside the Aggregate root)
+order.confirm(creditApproval, confirmationPolicy)
+
+// Inside Order (pure method injection, no DI in constructor):
+fun confirm(approval: CreditApproval, policy: OrderConfirmationPolicy) {
+    if (!policy.isSatisfiedBy(this, approval)) {
+        throw OrderConfirmationRejectedException.forOrder(id)
+    }
+
+    status = status.transitionTo(OrderStatus.CONFIRMED)
+    record(OrderConfirmed(id, customerId))
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// ✅ Application layer (Command use case): async / I/O happens here
+const creditApproval = await this.creditGateway.check(order.customerId(), order.total());
+
+// ✅ Domain stays 100% synchronous (no Promise inside the Aggregate root)
+order.confirm(creditApproval, this.confirmationPolicy);
+
+// Inside Order (pure method injection, no DI in constructor):
+confirm(approval: CreditApproval, policy: OrderConfirmationPolicy): void {
+  if (!policy.isSatisfiedBy(this, approval)) {
+    throw OrderConfirmationRejectedException.forOrder(this._id);
+  }
+
+  this._status = this._status.transitionTo(OrderStatus.confirmed());
+  this.record(new OrderConfirmed(this._id, this._customerId));
+}`,
+    },
+  ]}
+/>
+
+## The hidden superpower: a guardrail against AI drift
+
+When pairing with AI agents, one of the most common failure modes is **inventing business shortcuts**: reopening a cancelled order, inventing an unrequested intermediate state (`pending_review`), or mutating status directly from a use case or repository.
+
+Providing the state machine inside your specification before generating code **closes that ambiguity completely**:
+
+```markdown
+### Order lifecycle (strict contract)
+- Allowed states (closed list): Draft, Confirmed, Shipped (terminal), Cancelled (terminal).
+- Allowed transitions:
+  - Draft -> Confirmed via confirm() [invariant: >= 1 line] -> event: OrderConfirmed
+  - Confirmed -> Shipped via ship() -> event: OrderShipped
+  - Draft | Confirmed -> Cancelled via cancel() -> event: OrderCancelled
+- Any other transition must throw InvalidOrderTransitionException.
+- Never expose setStatus() or add states outside this list.
+```
+
+With this block in context:
+- The AI knows **exactly** which methods to expose, which domain exceptions to throw, and which events to record.
+- It can also generate an **exhaustive unit test matrix** covering every valid transition and every forbidden transition.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Design and guard a state machine"
+  prompt={`For the Entity/Aggregate root [ENTITY] with these states: [STATES]. Produce: 1) a closed transition table (from state, ubiquitous-language action, invariant, to state, Domain event), 2) the status Value object/enum with transitionTo() blocking every unlisted transition, and 3) the unit test matrix covering both valid and forbidden transitions (cards: primary/entity, primary/aggregate-root, flow/domain-event).`}
+/>
+
+## Related
+
+- [Entity card](/reference/cards/primary/entity/)
+- [Aggregate root card](/reference/cards/primary/aggregate-root/)
+- [Guardrails & review with AI](/07-ai-ddd/guardrails-review/)

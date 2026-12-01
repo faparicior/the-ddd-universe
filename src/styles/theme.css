@@ -632,6 +632,9 @@ summary,
 .dddu-i18n-img {
 	display: block;
 }
+.dddu-i18n-img > img {
+	margin-top: 0 !important;
+}
 html[lang^='es'] .dddu-i18n-img img.lang-en,
 html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 	display: none;
