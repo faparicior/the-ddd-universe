@@ -33,6 +33,9 @@ const copy: QuizCopy = isEs
 			reset: 'Reiniciar',
 			yesBtn: 'Sí, es un Aggregate root',
 			noBtn: 'No, NO es un Aggregate root',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
 			revealBtn: 'Ver solución',
 			hideBtn: 'Ocultar solución',
 			twistBtn: 'Ver explicación',
@@ -53,6 +56,9 @@ const copy: QuizCopy = isEs
 			reset: 'Reset',
 			yesBtn: "Yes, it's an Aggregate root",
 			noBtn: "No, it's NOT an Aggregate root",
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
 			revealBtn: 'Reveal solution',
 			hideBtn: 'Hide solution',
 			twistBtn: 'Show explanation',
@@ -92,6 +98,15 @@ const cases: QuizCase[] = [
 		title: isEs ? 'Caso 1' : 'Case 1',
 		prompt: casePrompt,
 		expected: false,
+		hints: isEs
+			? [
+					'¿Qué hace única a una entidad o a un Aggregate root dentro del dominio?',
+					'¿Alguien podría cambiar el estado a "confirmed" aunque el pedido no tenga líneas?',
+				]
+			: [
+					'What makes an Entity or Aggregate root uniquely identifiable in the domain?',
+					'Could external code set status to "confirmed" even when the order has no lines?',
+				],
 		code: {
 			php: `class Order
 {
@@ -164,6 +179,15 @@ const cases: QuizCase[] = [
 		title: isEs ? 'Caso 2' : 'Case 2',
 		prompt: casePrompt,
 		expected: false,
+		hints: isEs
+			? [
+					'Fíjate en qué devuelve el método lines() y qué puede hacer quien lo llame.',
+					'¿Podría añadirse una nueva línea a un pedido ya confirmado sin pasar por addLine()?',
+				]
+			: [
+					'Look closely at what lines() returns and what a caller can do with it.',
+					'Could a new line be added to an already-confirmed order without going through addLine()?',
+				],
 		code: {
 			php: `final class Order
 {
@@ -183,7 +207,7 @@ const cases: QuizCase[] = [
 
     public function lines(): ArrayObject
     {
-        return $this->lines; // ⚠️ Colección mutable expuesta
+        return $this->lines;
     }
 
     public function addLine(OrderLine $line): void
@@ -212,7 +236,7 @@ const cases: QuizCase[] = [
 
     fun id(): OrderId = id
 
-    fun lines(): MutableList<OrderLine> = lines // ⚠️ Mutable collection leaked
+    fun lines(): MutableList<OrderLine> = lines
 
     fun addLine(line: OrderLine) {
         if (status == OrderStatus.CONFIRMED) {
@@ -239,7 +263,7 @@ const cases: QuizCase[] = [
     }
 
     lines(): OrderLine[] {
-        return this._lines; // ⚠️ Mutable array reference leaked
+        return this._lines;
     }
 
     addLine(line: OrderLine): void {
@@ -288,6 +312,15 @@ const cases: QuizCase[] = [
 		title: isEs ? 'Caso 3' : 'Case 3',
 		prompt: casePrompt,
 		expected: false,
+		hints: isEs
+			? [
+					'Mira el segundo parámetro del constructor: ¿cómo debería referenciar Order a Customer?',
+					'Revisa la última línea de confirm(): ¿cuántos agregados se están modificando a la vez?',
+				]
+			: [
+					'Look at the second constructor parameter: how should Order reference Customer?',
+					'Check the last line of confirm(): how many aggregates are being modified at once?',
+				],
 		code: {
 			php: `final class Order
 {
@@ -297,7 +330,7 @@ const cases: QuizCase[] = [
 
     public function __construct(
         private OrderId $id,
-        private Customer $customer, // ⚠️ Referencia directa a otro Aggregate root
+        private Customer $customer,
     ) {
         $this->status = OrderStatus::draft();
     }
@@ -318,12 +351,12 @@ const cases: QuizCase[] = [
         }
 
         $this->status = OrderStatus::confirmed();
-        $this->customer->addLoyaltyPoints(10); // ⚠️ Muta otro Aggregate root
+        $this->customer->addLoyaltyPoints(10);
     }
 }`,
 			kotlin: `class Order(
     private val id: OrderId,
-    private val customer: Customer, // ⚠️ Direct reference to another Aggregate root
+    private val customer: Customer,
 ) {
     private val lines: MutableList<OrderLine> = mutableListOf()
     private var status: OrderStatus = OrderStatus.DRAFT
@@ -342,7 +375,7 @@ const cases: QuizCase[] = [
             throw EmptyOrderException.cannotConfirm(id)
         }
         status = OrderStatus.CONFIRMED
-        customer.addLoyaltyPoints(10) // ⚠️ Mutates another Aggregate root
+        customer.addLoyaltyPoints(10)
     }
 }`,
 			ts: `class Order {
@@ -351,7 +384,7 @@ const cases: QuizCase[] = [
 
     constructor(
         private readonly _id: OrderId,
-        private readonly _customer: Customer, // ⚠️ Direct reference to another Aggregate root
+        private readonly _customer: Customer,
     ) {}
 
     lines(): readonly OrderLine[] {
@@ -370,7 +403,7 @@ const cases: QuizCase[] = [
             throw EmptyOrderException.cannotConfirm(this._id);
         }
         this._status = OrderStatus.confirmed();
-        this._customer.addLoyaltyPoints(10); // ⚠️ Mutates another Aggregate root
+        this._customer.addLoyaltyPoints(10);
     }
 }`,
 		},
@@ -399,6 +432,15 @@ const cases: QuizCase[] = [
 		title: isEs ? 'Caso 4' : 'Case 4',
 		prompt: casePrompt,
 		expected: true,
+		hints: isEs
+			? [
+					'Comprueba si tiene identidad propia, referencia por ID a Customer y encapsula OrderLine.',
+					'Fíjate en qué ocurre al confirmar el pedido: ¿cómo avisa al resto del dominio?',
+				]
+			: [
+					'Check whether it owns its identity, references Customer by ID, and encapsulates OrderLine.',
+					'Look at what happens on confirm(): how does it notify the rest of the domain?',
+				],
 		code: {
 			php: `final class Order
 {

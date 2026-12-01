@@ -27,6 +27,7 @@ export interface QuizCase {
 	title: string;
 	prompt: string;
 	expected: boolean | null; // null = bonus twist (explanation only)
+	hints?: string[];
 	code: Record<QuizLangKey, string>;
 	solution: Record<QuizLangKey, QuizCaseSolution>;
 }
@@ -38,6 +39,9 @@ export interface QuizCopy {
 	reset: string;
 	yesBtn: string;
 	noBtn: string;
+	hintBtn?: string;
+	nextHintBtn?: string;
+	hintLabel?: string;
 	revealBtn: string;
 	hideBtn: string;
 	twistBtn: string;
@@ -78,6 +82,8 @@ const totalQuizCases = cases.filter((c) => c.expected !== null).length;
 	data-cqa-all-done={copy.allDone}
 	data-cqa-reveal-btn={copy.revealBtn}
 	data-cqa-hide-btn={copy.hideBtn}
+	data-cqa-hint-btn={copy.hintBtn || 'Show hint'}
+	data-cqa-next-hint-btn={copy.nextHintBtn || 'Next hint'}
 	data-cqa-twist-btn={copy.twistBtn}
 	data-cqa-hide-twist-btn={copy.hideTwistBtn}
 >
@@ -158,15 +164,38 @@ const totalQuizCases = cases.filter((c) => c.expected !== null).length;
 							<button type="button" class="dddu-cqa__choice" data-cqa-choice="false">
 								<span aria-hidden="true">✕</span> {copy.noBtn}
 							</button>
-							<button type="button" class="dddu-cqa__reveal" data-cqa-reveal>
-								{copy.revealBtn}
-							</button>
+							<div class="dddu-cqa__meta-actions">
+								{c.hints && c.hints.length > 0 && (
+									<button
+										type="button"
+										class="dddu-cqa__hint-btn"
+										data-cqa-hint-btn
+										data-cqa-hint-total={c.hints.length}
+									>
+										💡 {copy.hintBtn || 'Show hint'} (0/{c.hints.length})
+									</button>
+								)}
+								<button type="button" class="dddu-cqa__reveal" data-cqa-reveal>
+									{copy.revealBtn}
+								</button>
+							</div>
 						</div>
 					) : (
 						<div class="dddu-cqa__actions">
 							<button type="button" class="dddu-cqa__choice dddu-cqa__choice--twist" data-cqa-twist-toggle>
 								{copy.twistBtn}
 							</button>
+						</div>
+					)}
+
+					{c.hints && c.hints.length > 0 && (
+						<div class="dddu-cqa__hints" data-cqa-hints hidden>
+							<div class="dddu-cqa__hints-title">💡 {copy.hintLabel || 'Hints'}</div>
+							<ol class="dddu-cqa__hints-list">
+								{c.hints.map((h, hIdx) => (
+									<li data-cqa-hint-item={hIdx} hidden>{h}</li>
+								))}
+							</ol>
 						</div>
 					)}
 
@@ -240,6 +269,8 @@ const totalQuizCases = cases.filter((c) => c.expected !== null).length;
 		const allDoneLabel = root.dataset.cqaAllDone || 'Activity complete!';
 		const revealLabel = root.dataset.cqaRevealBtn || 'Reveal solution';
 		const hideLabel = root.dataset.cqaHideBtn || 'Hide solution';
+		const hintLabel = root.dataset.cqaHintBtn || 'Show hint';
+		const nextHintLabel = root.dataset.cqaNextHintBtn || 'Next hint';
 		const twistShowLabel = root.dataset.cqaTwistBtn || 'Show explanation';
 		const twistHideLabel = root.dataset.cqaHideTwistBtn || 'Hide explanation';
 
@@ -336,11 +367,32 @@ const totalQuizCases = cases.filter((c) => c.expected !== null).length;
 			const solBox = panel.querySelector<HTMLElement>('[data-cqa-solution]');
 			const verdictBar = panel.querySelector<HTMLElement>('[data-cqa-verdict-bar]');
 			const choiceBtns = panel.querySelectorAll<HTMLButtonElement>('[data-cqa-choice]');
+			const hintBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-hint-btn]');
+			const hintsBox = panel.querySelector<HTMLElement>('[data-cqa-hints]');
+			const hintItems = panel.querySelectorAll<HTMLElement>('[data-cqa-hint-item]');
 			const revealBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-reveal]');
 			const twistToggle = panel.querySelector<HTMLButtonElement>('[data-cqa-twist-toggle]');
 			const prevBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-prev]');
 			const nextBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-next]');
 			const stepBtn = stepBtns[idx];
+
+			if (hintBtn && hintsBox && hintItems.length > 0) {
+				const hintTotal = hintItems.length;
+				hintBtn.addEventListener('click', () => {
+					const hintsShown = Number(panel.dataset.cqaHintsShown || '0');
+					if (hintsShown >= hintTotal) return;
+					hintItems[hintsShown].hidden = false;
+					const nextCount = hintsShown + 1;
+					panel.dataset.cqaHintsShown = String(nextCount);
+					hintsBox.hidden = false;
+					if (nextCount >= hintTotal) {
+						hintBtn.textContent = `💡 ${hintLabel} (${nextCount}/${hintTotal})`;
+						hintBtn.disabled = true;
+					} else {
+						hintBtn.textContent = `💡 ${nextHintLabel} (${nextCount}/${hintTotal})`;
+					}
+				});
+			}
 
 			choiceBtns.forEach((btn) => {
 				btn.addEventListener('click', () => {
@@ -405,6 +457,9 @@ const totalQuizCases = cases.filter((c) => c.expected !== null).length;
 					const solBox = panel.querySelector<HTMLElement>('[data-cqa-solution]');
 					const verdictBar = panel.querySelector<HTMLElement>('[data-cqa-verdict-bar]');
 					const revealBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-reveal]');
+					const hintBtn = panel.querySelector<HTMLButtonElement>('[data-cqa-hint-btn]');
+					const hintsBox = panel.querySelector<HTMLElement>('[data-cqa-hints]');
+					const hintItems = panel.querySelectorAll<HTMLElement>('[data-cqa-hint-item]');
 					const twistToggle = panel.querySelector<HTMLButtonElement>('[data-cqa-twist-toggle]');
 					panel.querySelectorAll<HTMLButtonElement>('[data-cqa-choice]').forEach((b) => {
 						b.classList.remove('is-selected', 'is-correct', 'is-incorrect');
@@ -414,6 +469,16 @@ const totalQuizCases = cases.filter((c) => c.expected !== null).length;
 						delete verdictBar.dataset.tone;
 					}
 					if (solBox) solBox.hidden = true;
+					if (hintsBox) hintsBox.hidden = true;
+					delete panel.dataset.cqaHintsShown;
+					hintItems.forEach((item) => {
+						item.hidden = true;
+					});
+					if (hintBtn) {
+						const hintTotal = hintBtn.dataset.cqaHintTotal || String(hintItems.length);
+						hintBtn.textContent = `💡 ${hintLabel} (0/${hintTotal})`;
+						hintBtn.disabled = false;
+					}
 					if (revealBtn) revealBtn.textContent = revealLabel;
 					if (twistToggle) twistToggle.textContent = twistShowLabel;
 					if (stepBtns[i]) delete stepBtns[i].dataset.status;
@@ -680,9 +745,69 @@ const totalQuizCases = cases.filter((c) => c.expected !== null).length;
 		background: color-mix(in srgb, #ef4444 14%, var(--dddu-bg));
 	}
 
+	.dddu-cqa__meta-actions {
+		margin-inline-start: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
+
+	.dddu-cqa__hint-btn {
+		margin: 0;
+		background: transparent;
+		border: 1px dashed var(--dddu-border);
+		border-radius: 4px;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.73rem;
+		padding: 0.3rem 0.6rem;
+		cursor: pointer;
+		transition: color 0.14s ease, border-color 0.14s ease;
+	}
+
+	.dddu-cqa__hint-btn:hover:not(:disabled) {
+		color: var(--dddu-accent);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-cqa__hint-btn:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+
+	.dddu-cqa__hints {
+		border: 1px dashed var(--dddu-accent);
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--dddu-accent) 7%, var(--dddu-bg));
+		padding: 0.7rem 0.95rem;
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-cqa__hints-title {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--dddu-accent);
+		margin-bottom: 0.35rem;
+	}
+
+	.dddu-cqa__hints-list {
+		margin: 0 !important;
+		padding-inline-start: 1.2rem;
+		font-size: 0.85rem;
+		color: var(--dddu-prose);
+		line-height: 1.5;
+	}
+
+	.dddu-cqa__hints-list li + li {
+		margin-top: 0.25rem;
+	}
+
 	.dddu-cqa__reveal {
 		margin: 0;
-		margin-inline-start: auto;
 		background: transparent;
 		border: 0;
 		color: var(--dddu-muted);
