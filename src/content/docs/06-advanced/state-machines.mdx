@@ -286,8 +286,11 @@ With this block in context:
   prompt={`For the Entity/Aggregate root [ENTITY] with these states: [STATES]. Produce: 1) a closed transition table (from state, ubiquitous-language action, invariant, to state, Domain event), 2) the status Value object/enum with transitionTo() blocking every unlisted transition, and 3) the unit test matrix covering both valid and forbidden transitions (cards: primary/entity, primary/aggregate-root, flow/domain-event).`}
 />
 
-## Related
+## Go deeper
 
+- [Domain Modeling Made Functional (Scott Wlaschin): Modeling Workflows as Pipelines — State Machines](https://www.goodreads.com/book/show/34921689-domain-modeling-made-functional) *(the modern classic on "making illegal states unrepresentable" and modeling lifecycles as state machines)*
+- [Domain-Driven Design (Eric Evans): Chapter 9 — Making Implicit Concepts Explicit (Specification)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+- [Unit Testing Principles, Practices, and Patterns (Vladimir Khorikov): Chapters 6 & 7 — Domain Model Purity & Refactoring Toward Valuable Unit Tests](https://www.goodreads.com/book/show/48927138-unit-testing-principles-practices-and-patterns) *(why I/O and `async` belong outside the domain)*
 - [Entity card](/reference/cards/primary/entity/)
 - [Aggregate root card](/reference/cards/primary/aggregate-root/)
 - [Guardrails & review with AI](/07-ai-ddd/guardrails-review/)
