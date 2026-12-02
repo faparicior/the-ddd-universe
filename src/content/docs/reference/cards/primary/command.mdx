@@ -1,55 +1,107 @@
 ---
 title: "Command"
-description: "The message the domain understands for changing state. An immutable DTO, no logic, one clear intent."
+description: "The message entering the Application layer to request a change in the domain. An immutable DTO, no logic, one clear intent."
 cards:
   - primary/command
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "Refined layer/CQRS precision, wired EN card spread, added CodeExamples (PHP/Kotlin/TS), CommandActivity with hints, and Go deeper section"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import CommandActivity from '../../../../../components/CommandActivity.astro';
 
-<CardHero src="/img/cards/primary/command/primary-command-header.png" alt="The board map highlighting where Command lives" title="Command" description="The message the domain understands for changing state. An immutable DTO, no logic, one clear intent." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/command/primary-command-header.png" alt="The board map highlighting where Command lives" title="Command" description="The message entering the Application layer to request a change in the domain. An immutable DTO, no logic, one clear intent." level="middle" tag="primary-cards" />
 
 ## Specifications
 
-It differs from the *Query* only in the intent of the *Use case* that will handle it. In this case, *Commands* seek to **modify** domain information.
+It differs from a *Query* in the intent of the *Use case* that handles it: *Commands* seek to **modify** domain state and, following **CQS**, are not meant to return data.
 
-<CardSpread front="/img/cards/primary/command/primary-command.png" reverse="/img/cards/primary/command/primary-command-reverse.png" alt="Command" />
-Its **complexity** is next to nil, but we give it a 1, since that is the minimum value when there is code.
+<CardSpread front="/img/cards/primary/command/primary-command.en.png" reverse="/img/cards/primary/command/primary-command-reverse.en.png" alt="Command" />
 
-Its **main purpose** is to represent the information the user asked to modify in the domain.
+Its **complexity** is next to nil, so we give it a **1**, the minimum value when there is code.
 
-Its most concrete **characteristics**: it is a DTO. That means it lacks logic, contains primitive data (*Integer*, *Float*, *String*, *Boolean*, ...), and is immutable.
+Its **main purpose** is to represent the input message entering the Application layer with the data the user (or an external system) wants to change in the domain.
 
-It is **related to** the *Command controller*, which creates it, and the *Command use case*, which receives it.
+Its most concrete **characteristics** — it is a pure DTO:
+- **No logic**: zero business rules or domain validations.
+- **Plain primitives only** (*Integer*, *Float*, *String*, *Boolean*, arrays of primitives...) so it is trivial to serialize.
+- **Immutable**.
+- **Named in the imperative**, expressing a single ubiquitous-language intent (`ConfirmOrderCommand`, `CancelSubscriptionCommand`) — never in past tense (that is a *Domain event*) and never as a generic CRUD bag (`UpdateOrderCommand`).
 
-**Observation**: it always needs a *Use case* able to handle it exclusively. If more than one existed, our application should fail.
+It is **related to** the *Command controller* (or a *Console command* or another primary adapter), which creates it, and the *Command use case*, which receives it.
+
+**Observation**: it always has an exclusive **1:1** relationship with a single *Command use case*. If more than one handler existed for the same Command, the application should fail.
 
 ## What value does implementing a *Command* bring?
 
-- As a DTO, it sets the main rules at primitive-value level and the amount of information the message needs to be useful to the *Domain*. It plays a key role in letting the *Command use case* do its job.
-- It enables using a *Bus* to add functionality or relieve the *Command use case* of responsibility through *middlewares*, such as logging or transactionality.
+- As a DTO, it makes the input contract explicit (which primitive values the *Command use case* needs to build *Value objects* and trigger the domain action).
+- It decouples the use case from the delivery protocol: the exact same *Command* can be dispatched from HTTP (*Command controller*), CLI (*Console command*), a queue, or a test.
+- It enables using a *Command bus* to add cross-cutting concerns via *middlewares* (logging, transactions, metrics, retries, or async execution) without polluting the *Command use case*.
 
 ## How is this card expressed in the real world?
 
 As the top-left icon indicates, it corresponds to a class.
 
-```php
-final readonly class AddFlatCommand
+<CodeExamples
+  badge="Example · ConfirmOrderCommand"
+  syncGroup="cmd-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class ConfirmOrderCommand
 {
     public function __construct(
-        public string $id,
-        public string $description,
+        public string $orderId,
+        public string $customerId,
     ) {}
-}
-```
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class ConfirmOrderCommand(
+    val orderId: String,
+    val customerId: String,
+)`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class ConfirmOrderCommand {
+  constructor(
+    public readonly orderId: string,
+    public readonly customerId: string,
+  ) {}
+}`,
+    },
+  ]}
+/>
+
+## Activity: Command or not?
+
+Next we will see code examples and decide whether each one is a properly designed Command or not.
+
+<CommandActivity lang="en" syncGroup="cmd-lang" />
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Audit your Commands"
-  prompt="These Commands: [CODE]. Verify they are pure DTOs: primitives, immutable, no logic. Flag complex value objects that should be domain Value objects, leftover fields, and Commands without a single use case handling them (card: primary/command)."
+  prompt="These Commands: [CODE]. Verify they are pure DTOs: primitives only, immutable, no logic, and named in the imperative with a single intent. Flag validations that belong in domain Value objects, leaked infrastructure objects, leftover fields, and Commands without a 1:1 Command use case (card: primary/command)."
 />
+
+## Go deeper
+
+- [Command use case card](/reference/cards/primary/command-use-case/)
+- [Query card](/reference/cards/primary/query/)
+- [Command / Query bus card](/reference/cards/ability/command-query-bus/)

@@ -1,0 +1,433 @@
+---
+/**
+ * CommandActivity — interactive "Command or not?" code exercise
+ * for the primary/command card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'ca', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Command o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada implementación y decide si cumple las reglas de un Command.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un Command',
+			noBtn: 'No, NO es un Command',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Command or not?',
+			intro:
+				'Pick your language, inspect each implementation, and decide whether it qualifies as a Command.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a Command",
+			noBtn: "No, it's NOT a Command",
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase es un Command bien diseñado?'
+	: 'Is this class a properly designed Command?';
+
+const twistPrompt = isEs
+	? 'Un giro más: ¿qué ventaja extra añade esta versión para un Command Bus?'
+	: 'One more twist: what extra capability does this version unlock for a Command Bus?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		...data,
+		...(data.interesting ? { interestingTitle } : {}),
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'Caso 1' : 'Case 1',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Revisa qué ocurre dentro del constructor y qué responsabilidades está asumiendo la clase.',
+					'¿Un Command debería validar reglas de dominio o calcular totales?',
+				]
+			: [
+					'Look at what happens inside the constructor and what responsibilities the class takes on.',
+					'Should a Command validate domain rules or compute business totals?',
+				],
+		code: {
+			php: `final readonly class PlaceOrderCommand
+{
+    public function __construct(
+        public string $orderId,
+        public string $customerId,
+        public float $amount,
+        public string $currency,
+    ) {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('Amount must be positive');
+        }
+        if (!in_array($currency, ['EUR', 'USD'], true)) {
+            throw new InvalidArgumentException('Unsupported currency');
+        }
+    }
+
+    public function totalWithTax(): float
+    {
+        return $this->amount * 1.21;
+    }
+}`,
+			kotlin: `data class PlaceOrderCommand(
+    val orderId: String,
+    val customerId: String,
+    val amount: Double,
+    val currency: String,
+) {
+    init {
+        require(amount > 0) { "Amount must be positive" }
+        require(currency in listOf("EUR", "USD")) { "Unsupported currency" }
+    }
+
+    fun totalWithTax(): Double = amount * 1.21
+}`,
+			ts: `class PlaceOrderCommand {
+    constructor(
+        public readonly orderId: string,
+        public readonly customerId: string,
+        public readonly amount: number,
+        public readonly currency: string,
+    ) {
+        if (amount <= 0) {
+            throw new Error('Amount must be positive');
+        }
+        if (!['EUR', 'USD'].includes(currency)) {
+            throw new Error('Unsupported currency');
+        }
+    }
+
+    totalWithTax(): number {
+        return this.amount * 1.21;
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command puro.',
+				points: [
+					'Contiene lógica de negocio (validación de importe/moneda y cálculo de impuestos en totalWithTax()).',
+					'Un Command es un DTO sin lógica: esas validaciones pertenecen a los Value objects (Money, Currency) y al Domain cuando el Command use case los construye.',
+					'Duplicar reglas de dominio en el Command hace que acaben divergiendo del modelo real.',
+				],
+			},
+			{
+				verdict: 'NOT a pure Command.',
+				points: [
+					'It embeds business logic (amount/currency validation and tax calculation in totalWithTax()).',
+					'A Command is a logic-free DTO: those rules belong in domain Value objects (Money, Currency) constructed by the Command use case.',
+					'Duplicating domain rules inside a Command causes them to drift from the domain model.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'Caso 2' : 'Case 2',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Fíjate en dos cosas: el nombre de la clase y si sus propiedades pueden cambiar tras crearlo.',
+					'¿Qué intención de negocio expresa "UpdateOrderCommand"? ¿Y qué pasa si un middleware lo muta?',
+				]
+			: [
+					'Look at two things: the class name and whether its properties can be mutated after creation.',
+					'What business intent does "UpdateOrderCommand" express? And what if a middleware mutates it?',
+				],
+		code: {
+			php: `class UpdateOrderCommand
+{
+    public string $orderId;
+    public ?string $status = null;
+    public ?string $shippingAddress = null;
+    public ?bool $cancel = null;
+
+    public function setStatus(string $status): void
+    {
+        $this->status = $status;
+    }
+}`,
+			kotlin: `class UpdateOrderCommand(
+    var orderId: String,
+    var status: String? = null,
+    var shippingAddress: String? = null,
+    var cancel: Boolean? = null,
+)`,
+			ts: `class UpdateOrderCommand {
+    public orderId: string;
+    public status?: string;
+    public shippingAddress?: string;
+    public cancel?: boolean;
+
+    constructor(orderId: string) {
+        this.orderId = orderId;
+    }
+
+    setStatus(status: string): void {
+        this.status = status;
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command bien diseñado.',
+				points: [
+					'Es mutable (propiedades editables y setters): un Command debe ser inmutable para poder pasar con seguridad por middlewares y un Command Bus.',
+					'Tiene un nombre CRUD genérico (UpdateOrderCommand) que mezcla múltiples intenciones de negocio (cambiar dirección, cambiar estado, cancelar).',
+					'Rompe el principio de intención única 1:1: debería dividirse en Commands específicos como CancelOrderCommand o ChangeShippingAddressCommand.',
+				],
+			},
+			{
+				verdict: 'NOT a properly designed Command.',
+				points: [
+					'It is mutable (writable fields and setters): a Command must be immutable so it can safely traverse middlewares and a Command Bus.',
+					'It uses a generic CRUD name (UpdateOrderCommand) mixing unrelated intents (change address, change status, cancel).',
+					'It breaks the 1:1 single-intent rule: split it into explicit Commands like CancelOrderCommand or ChangeShippingAddressCommand.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'Caso 3' : 'Case 3',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Mira los tipos de los parámetros del constructor.',
+					'¿Podrías serializar este Command a JSON para enviarlo por una cola o un Command Bus asíncrono?',
+				]
+			: [
+					'Check the types of the constructor parameters.',
+					'Could you serialize this Command to JSON to dispatch it through an async Command Bus or queue?',
+				],
+		code: {
+			php: `final readonly class ConfirmOrderCommand
+{
+    public function __construct(
+        public Order $order,
+        public HttpRequest $request,
+    ) {}
+}`,
+			kotlin: `data class ConfirmOrderCommand(
+    val order: Order,
+    val request: HttpRequest,
+)`,
+			ts: `class ConfirmOrderCommand {
+    constructor(
+        public readonly order: Order,
+        public readonly request: HttpRequest,
+    ) {}
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command válido.',
+				points: [
+					'Transporta un Aggregate root completo (Order) y un objeto de infraestructura (HttpRequest) en lugar de datos primitivos planos.',
+					'Acopla el Command use case a HTTP y hace imposible reutilizarlo desde CLI, colas o tests sin construir una HttpRequest.',
+					'Además impide serializar el mensaje si decides encolarlo en un Command Bus asíncrono: debería llevar solo primitivos (ej. string $orderId).',
+				],
+			},
+			{
+				verdict: 'NOT a valid Command.',
+				points: [
+					'It carries a full Aggregate root (Order) and an infrastructure object (HttpRequest) instead of plain primitives.',
+					'It couples the Command use case to HTTP, making it impossible to trigger from CLI, queues, or clean unit tests.',
+					'It cannot be serialized for an async Command Bus: it should carry plain primitives only (e.g. orderId: string).',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'Caso 4' : 'Case 4',
+		prompt: casePrompt,
+		expected: true,
+		hints: isEs
+			? [
+					'Comprueba los 4 pilares: nombre en imperativo, inmutable, solo primitivos y cero lógica.',
+					'¿Corresponde a una única intención clara que puede gestionar un solo Command use case?',
+				]
+			: [
+					'Check the 4 pillars: imperative name, immutable, primitives only, and zero logic.',
+					'Does it express a single clear intent handled by one dedicated Command use case?',
+				],
+		code: {
+			php: `final readonly class ConfirmOrderCommand
+{
+    public function __construct(
+        public string $orderId,
+        public string $customerId,
+    ) {}
+}`,
+			kotlin: `data class ConfirmOrderCommand(
+    val orderId: String,
+    val customerId: String,
+)`,
+			ts: `class ConfirmOrderCommand {
+    constructor(
+        public readonly orderId: string,
+        public readonly customerId: string,
+    ) {}
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'SÍ es un Command.',
+				points: [
+					'Nombre en imperativo con una única intención de negocio clara (ConfirmOrderCommand) en relación 1:1 con su Command use case.',
+					'Es un DTO inmutable con solo datos primitivos planos y cero lógica.',
+					'Fácil de crear desde cualquier adaptador primario (HTTP, CLI, cola) y trivial de serializar en un Command Bus.',
+				],
+			},
+			{
+				verdict: 'It IS a Command.',
+				points: [
+					'Imperative name expressing one clear business intent (ConfirmOrderCommand) with a 1:1 relationship to its Command use case.',
+					'Immutable DTO holding plain primitives only and zero logic.',
+					'Easy to build from any primary adapter (HTTP, CLI, queue) and trivial to serialize through a Command Bus.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-5',
+		tabLabel: isEs ? '5 · Giro' : '5 · Twist',
+		title: isEs ? 'Un giro más...' : 'One more twist...',
+		prompt: twistPrompt,
+		expected: null,
+		code: {
+			php: `final readonly class ConfirmOrderCommand implements AsyncCommand
+{
+    public function __construct(
+        public string $commandId,
+        public string $orderId,
+        public string $customerId,
+        public string $occurredAt,
+    ) {}
+
+    public function toPrimitives(): array
+    {
+        return [
+            'command_id' => $this->commandId,
+            'order_id' => $this->orderId,
+            'customer_id' => $this->customerId,
+            'occurred_at' => $this->occurredAt,
+        ];
+    }
+}`,
+			kotlin: `data class ConfirmOrderCommand(
+    val commandId: String,
+    val orderId: String,
+    val customerId: String,
+    val occurredAt: String,
+) : AsyncCommand`,
+			ts: `interface AsyncCommand {
+    readonly commandId: string;
+    readonly occurredAt: string;
+}
+
+class ConfirmOrderCommand implements AsyncCommand {
+    constructor(
+        public readonly commandId: string,
+        public readonly orderId: string,
+        public readonly customerId: string,
+        public readonly occurredAt: string,
+    ) {}
+}`,
+		},
+		solution: sameSolution(
+			{
+				points: [
+					'Añadir commandId y occurredAt permite trazabilidad en logs y deduplicación (idempotencia) si un Command se reintenta en una cola.',
+					'Implementar una interfaz marcadora (AsyncCommand) permite que los middlewares del Command Bus enruten automáticamente el mensaje a una cola asíncrona sin tocar el Command use case.',
+					'Sigue siendo 100% inmutable, plano y sin lógica de negocio.',
+				],
+			},
+			{
+				points: [
+					'Adding commandId and occurredAt enables log tracing and deduplication (idempotency) when a Command is retried in a queue.',
+					'Implementing a marker interface (AsyncCommand) lets Command Bus middlewares route the message to an async queue without touching the Command use case.',
+					'It remains 100% immutable, flat, and free of business logic.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	copy={copy}
+	languages={languages}
+	cases={cases}
+/>

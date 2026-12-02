@@ -1,44 +1,147 @@
 ---
 title: "Command controller"
-description: "Entry point that turns the request from a User or External system into a Command the Domain understands."
+description: "Entry point that turns the request from a User or External system into a Command for the Application layer."
 cards:
   - primary/command-controller
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "Fixed relations (Command bus), layer precision, EN card spread, PromptBox translation, CodeExamples (PHP/Kotlin/TS), CommandControllerActivity with hints, and Go deeper"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import CommandControllerActivity from '../../../../../components/CommandControllerActivity.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-command-controller-header.png" alt="The board map highlighting where Command controller lives" title="Command controller" description="Entry point that turns the request from a User or External system into a Command the Domain understands." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/controller/primary-command-controller-header.png" alt="The board map highlighting where Command controller lives" title="Command controller" description="Entry point that turns the request from a User or External system into a Command for the Application layer." level="middle" tag="primary-cards" />
 
 It is just like the *Query controller*, but with one big difference: its **intent**. Here we are not coming to consult — we are coming to change something.
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/controller/primary-command-controller.png" reverse="/img/cards/primary/controller/primary-command-controller-reverse.png" alt="Command controller" />
+<CardSpread front="/img/cards/primary/controller/primary-command-controller.en.png" reverse="/img/cards/primary/controller/primary-command-controller-reverse.en.png" alt="Command controller" />
+
 It has a **complexity of 2** in normal cases.
 
-Its **main intent** is to receive the request from a *User* or *External system* and transform it into a *Command* our *Domain* understands.
+Its **main intent** is to receive the request from a *User* or *External system* and transform it into a *Command* our Application layer understands.
 
-It does not matter which protocol or message the user sends: at this point the framework has done its job and hands us an object with the relevant information.
+It does not matter which protocol or message the user sends: at this point the framework has done its job and hands us a request object with the relevant information.
 
-It is **related to** the *User*, *System process / User*, *External system*, and the *Command* it builds.
+It is **related to** the *User* and *External system* sending the request, the *Command* it builds, and the *Command bus* (or directly the *Command use case*) it dispatches to.
 
-When possible, it **does not wait for a response from the Domain**. It simply assumes the action was received and returns a 2XX HTTP status. This matters a lot: it buys us room to change strategies and optimize resources under heavy traffic — today the *Command use case* is synchronous; tomorrow it can go through a *Bus* and nobody will notice.
+When possible, it **does not wait for a response from the Domain**. It simply assumes the action was received and returns a `2XX` HTTP status (`201 Created`, `202 Accepted`, or `204 No Content`). This matters a lot: it buys us room to change strategies and optimize resources under heavy traffic — today the *Command use case* is synchronous; tomorrow it can go through an async *Command bus* and no client will notice.
 
 ## What value does implementing a *Command controller* bring?
 
 The same value any *Controller* card brings:
 
-- It separates outside requests and their possible variability.
-- As an entry point, it interprets the request and transforms it into a message the domain understands (a DTO).
-- Here you establish request-validity rules, access security, and controlled error handling — responsibilities that fall outside the domain.
+- It isolates outside requests and their variability from the core of the application.
+- As a primary adapter, it interprets the HTTP request and transforms it into a flat message (a *Command*) without leaking framework details inward.
+- Here you handle **structural request validation** (format, required fields), access security (authentication/authorization), and mapping errors to HTTP status codes — responsibilities that live outside the domain (business invariants remain inside the *Domain*).
+
+## How is this card expressed in the real world?
+
+As the top-left icon indicates, it corresponds to a class.
+
+<CodeExamples
+  badge="Example · ConfirmOrderController"
+  syncGroup="cmd-ctrl-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class ConfirmOrderController
+{
+    public function __construct(
+        private CommandBus $commandBus,
+    ) {}
+
+    public function __invoke(Request $request, string $id): Response
+    {
+        $customerId = $request->attributes->get('user_id');
+        if (!is_string($customerId) || $customerId === '') {
+            return new JsonResponse(['error' => 'Unauthorized'], 401);
+        }
+
+        $this->commandBus->dispatch(
+            new ConfirmOrderCommand(
+                orderId: $id,
+                customerId: $customerId,
+            ),
+        );
+
+        return new Response('', 202);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class ConfirmOrderController(
+    private val commandBus: CommandBus,
+) {
+    fun confirm(id: String, customerId: String?): HttpResponse {
+        if (customerId.isNullOrBlank()) {
+            return HttpResponse.unauthorized()
+        }
+
+        commandBus.dispatch(
+            ConfirmOrderCommand(
+                orderId = id,
+                customerId = customerId,
+            ),
+        )
+
+        return HttpResponse.accepted()
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class ConfirmOrderController {
+  constructor(private readonly commandBus: CommandBus) {}
+
+  async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+    const customerId = req.user?.id;
+    if (!customerId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    await this.commandBus.dispatch(
+      new ConfirmOrderCommand(req.params.id, customerId),
+    );
+
+    res.status(202).send();
+  }
+}`,
+    },
+  ]}
+/>
+
+## Activity: Command controller or not?
+
+Next we will see code examples and decide whether each one is a properly designed Command controller or not.
+
+<CommandControllerActivity lang="en" syncGroup="cmd-ctrl-lang" />
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Thin controller, honest Command"
-  prompt="This write controller: [CODE]. Review it as a Command controller: does it only translate request to Command and return 2XX? Flag business logic, domain validation, or responses that filter the model, and propose which layer each belongs to (card: primary/command-controller)."
+  prompt="This write controller: [CODE]. Review it as a Command controller: does it only check format/access, translate the request into a Command, and return 2XX? Flag business logic, domain validation, or responses that leak the domain model, and propose which layer each belongs to (card: primary/command-controller)."
 />
+
+## Go deeper
+
+- [Command card](/reference/cards/primary/command/)
+- [Command use case card](/reference/cards/primary/command-use-case/)
+- [Command / Query bus card](/reference/cards/ability/command-query-bus/)
+- [Query controller card](/reference/cards/primary/query-controller/)

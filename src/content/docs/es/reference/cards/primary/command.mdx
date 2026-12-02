@@ -1,55 +1,107 @@
 ---
 title: "Command"
-description: "El mensaje que entiende el dominio para modificar información. Un DTO inmutable, sin lógica, con una intención clara."
+description: "El mensaje que entra en la capa de Aplicación para solicitar un cambio en el dominio. Un DTO inmutable, sin lógica, con una intención clara."
 cards:
   - primary/command
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "Precisión de capa/CQRS, CodeExamples (PHP/Kotlin/TS), CommandActivity con pistas y sección Para profundizar más añadidos EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import CommandActivity from '../../../../../../components/CommandActivity.astro';
 
-<CardHero src="/img/cards/primary/command/primary-command-header.png" alt="El mapa del tablero con la posición de Command" title="Command" description="El mensaje que entiende el dominio para modificar información. Un DTO inmutable, sin lógica, con una intención clara." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/command/primary-command-header.png" alt="El mapa del tablero con la posición de Command" title="Command" description="El mensaje que entra en la capa de Aplicación para solicitar un cambio en el dominio. Un DTO inmutable, sin lógica, con una intención clara." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
-Se diferencia de la *Query* solo en la intención del *Use case* que lo va a gestionar. En este caso, los *Commands* buscan **modificar** información del dominio.
+Se diferencia de la *Query* en la intención del *Use case* que lo va a gestionar: los *Commands* buscan **modificar** estado en el dominio y, siguiendo el principio **CQS**, no están pensados para devolver datos.
 
 <CardSpread front="/img/cards/primary/command/primary-command.png" reverse="/img/cards/primary/command/primary-command-reverse.png" alt="Command" />
-Tiene una **complejidad** tirando a nula, pero le ponemos un 1, ya que es el valor mínimo si tiene código.
 
-Como **principal cometido**, representa la información que el usuario ha solicitado modificar en el dominio.
+Tiene una **complejidad** tirando a nula, pero le ponemos un **1**, ya que es el valor mínimo si tiene código.
 
-Si tuviéramos que comentar sus **características** más concretas, diríamos que es un DTO. Eso implica que carece de lógica, contiene datos primitivos (*Integer*, *Float*, *String*, *Boolean*, ...) y es inmutable.
+Como **principal cometido**, representa el mensaje de entrada a la capa de Aplicación con la información que el usuario (o un sistema externo) solicita modificar en el dominio.
 
-Se **relaciona** con el *Command controller*, que es el que lo crea, y el *Command use case*, que es el que lo recibe.
+Si tuviéramos que comentar sus **características** más concretas, diríamos que es un DTO:
+- **Carece de lógica** de negocio o validaciones de dominio.
+- **Contiene solo datos primitivos** (*Integer*, *Float*, *String*, *Boolean*, listas de primitivos...) para poder serializarse fácilmente.
+- **Es inmutable**.
+- **Se nombra en imperativo**, expresando una única intención del lenguaje ubicuo (`ConfirmOrderCommand`, `CancelSubscriptionCommand`), nunca en pasado (eso es un *Domain event*) ni como un CRUD genérico (`UpdateOrderCommand`).
 
-Como **observación**: siempre necesita tener un *Use case* que lo pueda gestionar en exclusiva. Si hubiera más de uno, nuestra aplicación debería fallar.
+Se **relaciona** con el *Command controller* (o un *Console command* u otro adaptador primario), que es quien lo crea, y el *Command use case*, que es quien lo recibe.
+
+Como **observación**: siempre tiene una relación exclusiva **1:1** con un único *Command use case*. Si hubiera más de uno capaz de gestionarlo, nuestra aplicación debería fallar.
 
 ## ¿Qué valor me aporta implementar un *Command*?
 
-- Como DTO, establecerá las reglas principales a nivel de valores primitivos y la cantidad de información que necesita el mensaje para ser útil al *Domain*. Jugará un papel clave a la hora de que el *Command use case* pueda hacer su trabajo.
-- Habilita la posibilidad de usar un *Bus* para agregarle funcionalidad o liberar de responsabilidad al *Command use case* a través de *middlewares*, como logging o transaccionalidad.
+- Como DTO, define con claridad el contrato de entrada (qué datos primitivos necesita el *Command use case* para construir los *Value objects* y ejecutar la acción en el *Domain*).
+- Desacopla el caso de uso del protocolo de entrada: el mismo *Command* puede enviarse desde HTTP (*Command controller*), CLI (*Console command*), una cola o un test.
+- Habilita el uso de un *Command bus* para añadir funcionalidades transversales mediante *middlewares* (logging, transaccionalidad, métricas, reintentos o ejecución asíncrona) sin ensuciar el *Command use case*.
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
 Como indica el icono de arriba a la izquierda, corresponde a una clase.
 
-```php
-final readonly class AddFlatCommand
+<CodeExamples
+  badge="Ejemplo · ConfirmOrderCommand"
+  syncGroup="cmd-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class ConfirmOrderCommand
 {
     public function __construct(
-        public string $id,
-        public string $description,
+        public string $orderId,
+        public string $customerId,
     ) {}
-}
-```
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class ConfirmOrderCommand(
+    val orderId: String,
+    val customerId: String,
+)`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class ConfirmOrderCommand {
+  constructor(
+    public readonly orderId: string,
+    public readonly customerId: string,
+  ) {}
+}`,
+    },
+  ]}
+/>
 
-## Practice with AI
+## Actividad: ¿Command o no?
+
+A continuación veremos ejemplos con código y decidiremos si es un Command bien diseñado o no.
+
+<CommandActivity lang="es" syncGroup="cmd-lang" />
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Audita tus Commands"
-  prompt={`Estos Commands: [CÓDIGO]. Verifica que son DTO puros: primitivos, inmutables, sin lógica. Señala objetos de valor complejos que deberían ser Value objects del dominio, campos sobrantes y Commands sin un único use case que los gestione (carta: primary/command).`}
+  prompt={`Estos Commands: [CÓDIGO]. Verifica que son DTO puros: primitivos, inmutables, sin lógica y con nombre en imperativo de una sola intención. Señala validaciones que deberían vivir en Value objects del dominio, dependencias de infraestructura acopladas, campos sobrantes y Commands sin una relación 1:1 con su Command use case (carta: primary/command).`}
 />
+
+## Para profundizar más
+
+- [Carta Command use case](/es/reference/cards/primary/command-use-case/)
+- [Carta Query](/es/reference/cards/primary/query/)
+- [Carta Command / Query bus](/es/reference/cards/ability/command-query-bus/)

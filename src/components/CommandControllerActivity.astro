@@ -1,0 +1,531 @@
+---
+/**
+ * CommandControllerActivity — interactive "Command controller or not?" code exercise
+ * for the primary/command-controller card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'cca', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Command controller o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada controller de escritura y decide si cumple las reglas de un Command controller.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un Command controller',
+			noBtn: 'No, NO es un Command controller',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Command controller or not?',
+			intro:
+				'Pick your language, inspect each write controller, and decide whether it qualifies as a Command controller.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a Command controller",
+			noBtn: "No, it's NOT a Command controller",
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase es un Command controller bien diseñado?'
+	: 'Is this class a properly designed Command controller?';
+
+const twistPrompt = isEs
+	? 'Un giro más: ¿qué ventaja aporta generar el ID antes de despachar el Command?'
+	: 'One more twist: what advantage does generating the ID before dispatching the Command give you?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		...data,
+		...(data.interesting ? { interestingTitle } : {}),
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'Caso 1' : 'Case 1',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Mira qué dependencias inyecta el constructor y qué trabajo está haciendo el método.',
+					'¿Qué capa debería cargar el agregado, ejecutar la lógica de negocio y persistirlo?',
+				]
+			: [
+					'Check what the constructor injects and what work the handler method is doing.',
+					'Which layer should load the aggregate, run domain logic, and persist it?',
+				],
+		code: {
+			php: `final class ConfirmOrderController
+{
+    public function __construct(
+        private OrderRepository $orders,
+        private EventBus $eventBus,
+    ) {}
+
+    public function __invoke(Request $request, string $id): Response
+    {
+        $order = $this->orders->findById(OrderId::fromString($id));
+        if ($order === null) {
+            return new JsonResponse(['error' => 'Not found'], 404);
+        }
+
+        $order->confirm();
+        $this->orders->save($order);
+        $this->eventBus->publish(...$order->pullDomainEvents());
+
+        return new Response('', 204);
+    }
+}`,
+			kotlin: `class ConfirmOrderController(
+    private val orders: OrderRepository,
+    private val eventBus: EventBus,
+) {
+    fun confirm(id: String): HttpResponse {
+        val order = orders.findById(OrderId.fromString(id))
+            ?: return HttpResponse.notFound()
+
+        order.confirm()
+        orders.save(order)
+        eventBus.publish(order.pullDomainEvents())
+
+        return HttpResponse.noContent()
+    }
+}`,
+			ts: `class ConfirmOrderController {
+    constructor(
+        private readonly orders: OrderRepository,
+        private readonly eventBus: EventBus,
+    ) {}
+
+    async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+        const order = await this.orders.findById(OrderId.fromString(req.params.id));
+        if (!order) {
+            res.status(404).json({ error: 'Not found' });
+            return;
+        }
+
+        order.confirm();
+        await this.orders.save(order);
+        await this.eventBus.publish(order.pullDomainEvents());
+
+        res.status(204).send();
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command controller bien diseñado.',
+				points: [
+					'Se salta la capa de Aplicación: accede directamente al OrderRepository, invoca lógica de dominio y publica Domain events.',
+					'Si mañana necesitas confirmar un pedido desde CLI o una cola, tendrías que duplicar toda esta orquestación.',
+					'Todo ese flujo pertenece al Command use case; el controller solo debe construir ConfirmOrderCommand y despacharlo.',
+				],
+			},
+			{
+				verdict: 'NOT a properly designed Command controller.',
+				points: [
+					'It bypasses the Application layer: it directly calls OrderRepository, executes domain logic, and publishes Domain events.',
+					'If you later need to confirm an order from CLI or a queue, you would have to duplicate this orchestration.',
+					'That entire workflow belongs in the Command use case; the controller should only build and dispatch ConfirmOrderCommand.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'Caso 2' : 'Case 2',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Fíjate en qué devuelve el Command use case y qué se envía en la respuesta HTTP.',
+					'¿Podrías mover mañana este Command a un Command bus asíncrono sin romper a los clientes de este endpoint?',
+				]
+			: [
+					'Look at what the Command use case returns and what gets sent back in the HTTP response.',
+					'Could you move this Command to an async Command bus tomorrow without breaking clients of this endpoint?',
+				],
+		code: {
+			php: `final class ConfirmOrderController
+{
+    public function __construct(
+        private ConfirmOrderUseCase $useCase,
+    ) {}
+
+    public function __invoke(Request $request, string $id): JsonResponse
+    {
+        $command = new ConfirmOrderCommand(
+            orderId: $id,
+            customerId: (string) $request->attributes->get('user_id'),
+        );
+
+        $order = ($this->useCase)($command);
+
+        return new JsonResponse([
+            'id' => $order->id()->value(),
+            'status' => $order->status()->value,
+            'lines' => $order->lines(),
+            'total' => $order->total()->amount(),
+        ], 200);
+    }
+}`,
+			kotlin: `class ConfirmOrderController(
+    private val useCase: ConfirmOrderUseCase,
+) {
+    fun confirm(id: String, userId: String): HttpResponse {
+        val command = ConfirmOrderCommand(orderId = id, customerId = userId)
+        val order = useCase.execute(command)
+
+        return HttpResponse.ok(
+            mapOf(
+                "id" to order.id().value(),
+                "status" to order.status().name,
+                "lines" to order.lines(),
+                "total" to order.total().amount(),
+            ),
+        )
+    }
+}`,
+			ts: `class ConfirmOrderController {
+    constructor(private readonly useCase: ConfirmOrderUseCase) {}
+
+    async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+        const command = new ConfirmOrderCommand(req.params.id, req.user.id);
+        const order = await this.useCase.execute(command);
+
+        res.status(200).json({
+            id: order.id().value(),
+            status: order.status().value(),
+            lines: order.lines(),
+            total: order.total().amount(),
+        });
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command controller bien diseñado.',
+				points: [
+					'Espera que el Command use case devuelva el agregado Order completo y lo serializa directamente en la respuesta (filtrando el modelo de dominio).',
+					'Rompe CQS y te ata a una ejecución síncrona: si mañana quieres pasar a un Command bus asíncrono, romperás el contrato HTTP.',
+					'Un Command controller debería devolver un 2XX sin payload del dominio (202 Accepted o 204 No Content); las lecturas van por Query controller.',
+				],
+			},
+			{
+				verdict: 'NOT a properly designed Command controller.',
+				points: [
+					'It expects the Command use case to return the full Order aggregate and serializes it straight into the HTTP response (leaking the domain model).',
+					'It violates CQS and locks you into synchronous execution: switching to an async Command bus later would break the HTTP contract.',
+					'A Command controller should return a 2XX status with no domain payload (202 Accepted or 204 No Content); reads belong to a Query controller.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'Caso 3' : 'Case 3',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Mira qué objeto le está pasando el controller al Command use case.',
+					'¿Está actuando como traductor entre HTTP y la capa de Aplicación?',
+				]
+			: [
+					'Look at what object the controller passes into the Command use case.',
+					'Is it actually translating HTTP into a Command for the Application layer?',
+				],
+		code: {
+			php: `final class ConfirmOrderController
+{
+    public function __construct(
+        private ConfirmOrderUseCase $useCase,
+    ) {}
+
+    public function __invoke(Request $request): Response
+    {
+        ($this->useCase)($request);
+
+        return new Response('', 202);
+    }
+}`,
+			kotlin: `class ConfirmOrderController(
+    private val useCase: ConfirmOrderUseCase,
+) {
+    fun confirm(request: HttpRequest): HttpResponse {
+        useCase.execute(request)
+        return HttpResponse.accepted()
+    }
+}`,
+			ts: `class ConfirmOrderController {
+    constructor(private readonly useCase: ConfirmOrderUseCase) {}
+
+    async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+        await this.useCase.execute(req);
+        res.status(202).send();
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command controller válido.',
+				points: [
+					'No traduce la petición externa a un Command: pasa directamente la HttpRequest del framework al Command use case.',
+					'Acopla la capa de Aplicación al framework web, impidiendo reutilizar el caso de uso desde CLI, colas o tests limpios.',
+					'La responsabilidad principal del Command controller es justamente extraer los datos de la petición y construir el Command.',
+				],
+			},
+			{
+				verdict: 'NOT a valid Command controller.',
+				points: [
+					'It fails to translate the external request into a Command: it hands the framework HttpRequest straight to the Command use case.',
+					'It couples the Application layer to the web framework, preventing reuse from CLI, queues, or clean unit tests.',
+					'The core job of a Command controller is precisely to extract request data and build the Command.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'Caso 4' : 'Case 4',
+		prompt: casePrompt,
+		expected: true,
+		hints: isEs
+			? [
+					'Comprueba qué hace con la petición HTTP, qué construye, a quién llama y qué devuelve.',
+					'¿Hay lógica de negocio aquí, o solo traducción de entrada, despacho y códigos HTTP?',
+				]
+			: [
+					'Check what it does with the HTTP request, what it builds, who it calls, and what it returns.',
+					'Is there any business logic here, or only input translation, dispatch, and HTTP status mapping?',
+				],
+		code: {
+			php: `final class ConfirmOrderController
+{
+    public function __construct(
+        private CommandBus $commandBus,
+    ) {}
+
+    public function __invoke(Request $request, string $id): Response
+    {
+        $customerId = $request->attributes->get('user_id');
+        if (!is_string($customerId) || $customerId === '') {
+            return new JsonResponse(['error' => 'Unauthorized'], 401);
+        }
+
+        $this->commandBus->dispatch(
+            new ConfirmOrderCommand(
+                orderId: $id,
+                customerId: $customerId,
+            ),
+        );
+
+        return new Response('', 202);
+    }
+}`,
+			kotlin: `class ConfirmOrderController(
+    private val commandBus: CommandBus,
+) {
+    fun confirm(id: String, customerId: String?): HttpResponse {
+        if (customerId.isNullOrBlank()) {
+            return HttpResponse.unauthorized()
+        }
+
+        commandBus.dispatch(
+            ConfirmOrderCommand(
+                orderId = id,
+                customerId = customerId,
+            ),
+        )
+
+        return HttpResponse.accepted()
+    }
+}`,
+			ts: `class ConfirmOrderController {
+    constructor(private readonly commandBus: CommandBus) {}
+
+    async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+        const customerId = req.user?.id;
+        if (!customerId) {
+            res.status(401).json({ error: 'Unauthorized' });
+            return;
+        }
+
+        await this.commandBus.dispatch(
+            new ConfirmOrderCommand(req.params.id, customerId),
+        );
+
+        res.status(202).send();
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'SÍ es un Command controller.',
+				points: [
+					'Controller delgado: valida el contexto de acceso/petición, traduce la entrada a ConfirmOrderCommand y lo despacha al CommandBus.',
+					'No contiene lógica de dominio ni accede a repositorios.',
+					'Devuelve 202 Accepted sin filtrar el modelo de dominio, permitiendo que el CommandBus ejecute el caso de uso de forma síncrona o asíncrona.',
+				],
+			},
+			{
+				verdict: 'It IS a Command controller.',
+				points: [
+					'Thin controller: checks request/access context, translates input into ConfirmOrderCommand, and dispatches it through the CommandBus.',
+					'Contains no domain logic and touches no repositories.',
+					'Returns 202 Accepted without leaking the domain model, allowing the CommandBus to run the use case synchronously or asynchronously.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-5',
+		tabLabel: isEs ? '5 · Giro' : '5 · Twist',
+		title: isEs ? 'Un giro más...' : 'One more twist...',
+		prompt: twistPrompt,
+		expected: null,
+		code: {
+			php: `final class PlaceOrderController
+{
+    public function __construct(
+        private CommandBus $commandBus,
+        private UuidGenerator $uuid,
+    ) {}
+
+    public function __invoke(Request $request): Response
+    {
+        $orderId = $this->uuid->generate();
+        $payload = $request->toArray();
+
+        $this->commandBus->dispatch(
+            new PlaceOrderCommand(
+                orderId: $orderId,
+                customerId: (string) $request->attributes->get('user_id'),
+                items: $payload['items'] ?? [],
+            ),
+        );
+
+        return new Response('', 202, ['Location' => "/orders/{$orderId}"]);
+    }
+}`,
+			kotlin: `class PlaceOrderController(
+    private val commandBus: CommandBus,
+    private val uuid: UuidGenerator,
+) {
+    fun place(userId: String, body: PlaceOrderPayload): HttpResponse {
+        val orderId = uuid.generate()
+
+        commandBus.dispatch(
+            PlaceOrderCommand(
+                orderId = orderId,
+                customerId = userId,
+                items = body.items,
+            ),
+        )
+
+        return HttpResponse.accepted(headers = mapOf("Location" to "/orders/$orderId"))
+    }
+}`,
+			ts: `class PlaceOrderController {
+    constructor(
+        private readonly commandBus: CommandBus,
+        private readonly uuid: UuidGenerator,
+    ) {}
+
+    async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+        const orderId = this.uuid.generate();
+
+        await this.commandBus.dispatch(
+            new PlaceOrderCommand(orderId, req.user.id, req.body.items ?? []),
+        );
+
+        res.status(202).setHeader('Location', \`/orders/\${orderId}\`).send();
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				points: [
+					'Al generar el UUID en el controller (o recibirlo del cliente), no necesitas esperar a que la base de datos cree un ID autoincremental para responder.',
+					'Puedes devolver 202 Accepted con la cabecera Location: /orders/{orderId} inmediatamente, incluso con un CommandBus 100% asíncrono.',
+					'El cliente ya sabe exactamente qué URL consultar después en el Query controller para seguir el estado del pedido.',
+				],
+			},
+			{
+				points: [
+					'By generating the UUID in the controller (or accepting a client-generated ID), you never have to wait for an auto-increment database ID before responding.',
+					'You can immediately return 202 Accepted with a Location: /orders/{orderId} header even when the CommandBus is 100% async.',
+					'The client already knows the exact URL to poll on the Query controller to check the order status.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	copy={copy}
+	languages={languages}
+	cases={cases}
+/>

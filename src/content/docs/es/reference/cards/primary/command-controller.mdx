@@ -1,44 +1,147 @@
 ---
 title: "Command controller"
-description: "Punto de entrada que transforma la petición de un User o External system en un Command que entiende el Domain."
+description: "Punto de entrada que transforma la petición de un User o External system en un Command para la capa de Aplicación."
 cards:
   - primary/command-controller
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "Relaciones corregidas (Command bus), precisión de capa, CodeExamples (PHP/Kotlin/TS), CommandControllerActivity con pistas y Para profundizar más añadidos EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import CommandControllerActivity from '../../../../../../components/CommandControllerActivity.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-command-controller-header.png" alt="El mapa del tablero con la posición de Command controller" title="Command controller" description="Punto de entrada que transforma la petición de un User o External system en un Command que entiende el Domain." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/controller/primary-command-controller-header.png" alt="El mapa del tablero con la posición de Command controller" title="Command controller" description="Punto de entrada que transforma la petición de un User o External system en un Command para la capa de Aplicación." level="middle" tag="primary-cards" />
 
 Es igual que el *Query controller*, pero con una gran diferencia: su **intención**. Aquí no se viene a consultar — se viene a cambiar algo.
 
 ## Especificaciones
 
 <CardSpread front="/img/cards/primary/controller/primary-command-controller.png" reverse="/img/cards/primary/controller/primary-command-controller-reverse.png" alt="Command controller" />
+
 Tiene una **complejidad de 2** en casos normales.
 
-Su **intención principal** es recibir y transformar la petición de un *User* o *External system* en un *Command* que entienda nuestro *Domain*.
+Su **intención principal** es recibir y transformar la petición de un *User* o *External system* en un *Command* que entienda nuestra capa de Aplicación.
 
-Da igual el protocolo utilizado o el mensaje que le envíe el usuario: llegados a este punto, el framework ha hecho su tarea y nos ofrece un objeto con la información relevante.
+Da igual el protocolo utilizado o el mensaje que le envíe el usuario: llegados a este punto, el framework ha hecho su tarea y nos ofrece un objeto de petición con la información relevante.
 
-Se **relaciona** con el *User*, *System process / User*, *External system* y el *Command* que construye.
+Se **relaciona** con el *User* y el *External system* que envían la petición, el *Command* que construye y el *Command bus* (o directamente el *Command use case*) al que lo despacha.
 
-Si es posible, **no espera una respuesta del Domain**. Simplemente asume que la acción ha sido recibida y devuelve un estado HTTP 2XX. Esto será muy importante para tener margen de cambiar estrategias y optimizar recursos en caso de tráfico elevado — hoy el *Command use case* puede ser síncrono; mañana puede pasar por un *Bus* y nadie se enterará.
+Si es posible, **no espera una respuesta del Domain**. Simplemente asume que la acción ha sido recibida y devuelve un estado HTTP `2XX` (`201 Created`, `202 Accepted` o `204 No Content`). Esto será muy importante para tener margen de cambiar estrategias y optimizar recursos en caso de tráfico elevado — hoy el *Command use case* puede ser síncrono; mañana puede pasar por un *Command bus* asíncrono y ningún cliente lo notará.
 
 ## ¿Qué valor me aporta implementar un *Command controller*?
 
 Aporta el mismo valor que cualquier carta de tipo *Controller*:
 
-- Separa las peticiones del exterior y su posible variabilidad.
-- Como punto de entrada, interpreta la petición y la transforma en un mensaje que entiende el dominio (un DTO).
-- Aquí se establecen las reglas de validez de la petición, la seguridad de acceso y la gestión de errores controlados — responsabilidades que recaen fuera del dominio.
+- Separa las peticiones del exterior y su posible variabilidad del corazón de la aplicación.
+- Como adaptador primario, interpreta la petición HTTP y la transforma en un mensaje plano (un *Command*) sin filtrar detalles del framework hacia dentro.
+- Aquí se establecen la **validación estructural** de la petición (formato, campos obligatorios), la seguridad de acceso (autenticación/autorización) y la traducción de excepciones a códigos HTTP — responsabilidades que recaen fuera del dominio (los invariantes de negocio siguen viviendo en el *Domain*).
 
-## Practice with AI
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de arriba a la izquierda, corresponde a una clase.
+
+<CodeExamples
+  badge="Ejemplo · ConfirmOrderController"
+  syncGroup="cmd-ctrl-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class ConfirmOrderController
+{
+    public function __construct(
+        private CommandBus $commandBus,
+    ) {}
+
+    public function __invoke(Request $request, string $id): Response
+    {
+        $customerId = $request->attributes->get('user_id');
+        if (!is_string($customerId) || $customerId === '') {
+            return new JsonResponse(['error' => 'Unauthorized'], 401);
+        }
+
+        $this->commandBus->dispatch(
+            new ConfirmOrderCommand(
+                orderId: $id,
+                customerId: $customerId,
+            ),
+        );
+
+        return new Response('', 202);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class ConfirmOrderController(
+    private val commandBus: CommandBus,
+) {
+    fun confirm(id: String, customerId: String?): HttpResponse {
+        if (customerId.isNullOrBlank()) {
+            return HttpResponse.unauthorized()
+        }
+
+        commandBus.dispatch(
+            ConfirmOrderCommand(
+                orderId = id,
+                customerId = customerId,
+            ),
+        )
+
+        return HttpResponse.accepted()
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class ConfirmOrderController {
+  constructor(private readonly commandBus: CommandBus) {}
+
+  async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+    const customerId = req.user?.id;
+    if (!customerId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    await this.commandBus.dispatch(
+      new ConfirmOrderCommand(req.params.id, customerId),
+    );
+
+    res.status(202).send();
+  }
+}`,
+    },
+  ]}
+/>
+
+## Actividad: ¿Command controller o no?
+
+A continuación veremos ejemplos con código y decidiremos si es un Command controller bien diseñado o no.
+
+<CommandControllerActivity lang="es" syncGroup="cmd-ctrl-lang" />
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Controller delgado, Command honesto"
-  prompt={`Este controller de escritura: [CÓDIGO]. Revísalo como Command controller: ¿solo traduce petición a Command y devuelve 2XX? Señala lógica de negocio, validaciones de dominio o respuestas que filtran el modelo, y propón a qué capa pertenece cada una (carta: primary/command-controller).`}
+  prompt={`Este controller de escritura: [CÓDIGO]. Revísalo como Command controller: ¿solo valida formato/acceso, traduce la petición a un Command y devuelve 2XX? Señala lógica de negocio, validaciones de dominio o respuestas que filtran el modelo, y propón a qué capa pertenece cada una (carta: primary/command-controller).`}
 />
+
+## Para profundizar más
+
+- [Carta Command](/es/reference/cards/primary/command/)
+- [Carta Command use case](/es/reference/cards/primary/command-use-case/)
+- [Carta Command / Query bus](/es/reference/cards/ability/command-query-bus/)
+- [Carta Query controller](/es/reference/cards/primary/query-controller/)
