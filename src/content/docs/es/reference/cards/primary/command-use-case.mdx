@@ -1,86 +1,151 @@
 ---
 title: "Command use case"
-description: "El orquestador del flujo de escritura: conoce las herramientas y el Domain, y mantiene la coherencia."
+description: "El orquestador del flujo de escritura: coordina herramientas, Aggregate roots, Domain services y Domain events manteniendo la coherencia."
 cards:
   - primary/command-use-case
 level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "Relaciones completas, flujo de 4 pasos con Domain events, CodeExamples (ConfirmOrderUseCase PHP/Kotlin/TS), CommandUseCaseActivity con pistas y referencias de libros EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import CommandUseCaseActivity from '../../../../../../components/CommandUseCaseActivity.astro';
 
-<CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.png" alt="El mapa del tablero con la posición de Command use case" title="Command use case" description="El orquestador del flujo de escritura: conoce las herramientas y el Domain, y mantiene la coherencia." level="advanced" tag="primary-cards" />
+<CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.png" alt="El mapa del tablero con la posición de Command use case" title="Command use case" description="El orquestador del flujo de escritura: coordina herramientas, Aggregate roots, Domain services y Domain events manteniendo la coherencia." level="advanced" tag="primary-cards" />
 
-Su objetivo es similar al del *Query use case*, pero en este caso **modifica** información en lugar de ofrecerla.
+Su objetivo es similar al del *Query use case*, pero en este caso **modifica** estado en el dominio en lugar de consultarlo.
 
 ## Especificaciones
 
 <CardSpread front="/img/cards/primary/command-use-case/primary-command-use-case.png" reverse="/img/cards/primary/command-use-case/primary-command-use-case-reverse.png" alt="Command use case" />
-Aquí se cuecen muchas cosas, con lo que la complejidad puede llegar a ser alta. Al ser el orquestador del flujo, a veces tiene que lidiar con situaciones complicadas. Le damos de **complejidad** un 6.
 
-Su misión **principal** es ser el orquestador del caso de uso de escritura.
+Aquí se cuecen muchas cosas, con lo que la complejidad puede llegar a ser alta. Al ser el orquestador del flujo, a veces tiene que lidiar con situaciones complicadas. Le damos de **complejidad** un **6**.
 
-Como **características** más concretas, el *Command use case* conoce lo necesario para conseguir el objetivo de cambiar la información del *Domain*. Para ello conoce bien las herramientas y el *Domain*. Para liberar responsabilidades, se sirve de *Domain services*. Y, al ser una modificación del *Domain*, necesita ser **transaccional** para que los elementos del *Domain* mantengan la coherencia.
+Su misión **principal** es ser el orquestador del caso de uso de escritura, siguiendo un flujo limpio en 4 pasos:
+1. Construir *Value objects* a partir de los primitivos del *Command* (y resolver cualquier llamada `async` / I/O externa previa).
+2. Recuperar o crear el *Aggregate root* (apoyándose en *Domain services* cuando haga falta).
+3. Invocar la operación de negocio en el dominio y persistir el cambio (*Persistence*).
+4. Publicar los *Domain events* registrados (`pullDomainEvents()`) en el *Event bus*.
 
-Se **relaciona** con los *Commands* y los *Domain services*.
+Como **características** más concretas, el *Command use case* conoce lo necesario para cambiar la información del *Domain*, coordina un único *Aggregate root* por transacción y es **transaccional** para mantener la coherencia.
 
-Como **observación**: el *Command use case* necesita ser transaccional, pero — como vimos con el *Bus* — podemos delegar esa tarea al *Command Bus* mediante middlewares.
+Se **relaciona** con el *Command* que recibe (vía *Command controller* o *Command bus*), el *Aggregate root* y los *Domain services* que coordina, la *Persistence* (repositorio) y el *Event bus* donde publica los *Domain events*. *(Por separación CQRS, evita leer de un *Read model* desde un *Command use case*: las proyecciones de lectura pueden tener consistencia eventual y acoplarían tus escrituras a las vistas).*
+
+Como **observación**: el *Command use case* necesita ser transaccional, pero — si incorporas la *Ability* de *Command Bus* — puedes delegar esa transaccionalidad a un middleware del bus.
 
 ## ¿Qué valor me aporta implementar un *Command use case*?
 
 ![Mr. Wolf se encarga del problema](/img/cards/primary/mr_wolf.webp)
 
-El *Command use case* es el orquestador de flujo por excelencia del caso de uso. Conoce todos los servicios que necesita y hace uso de ellos para cumplir el objetivo del *Command* que maneja.
+El *Command use case* es el orquestador de flujo por excelencia. Conoce todos los puertos y servicios que necesita y hace uso de ellos para cumplir el objetivo del *Command* que maneja.
 
-Esta capa tiene que ser muy sencilla: solo gestionar flujo.
+Esta capa tiene que ser muy sencilla: **solo gestionar flujo**.
 
-Debemos empujar las cosas que no pertenezcan al flujo — que suelen ser reglas de negocio — a los elementos de la capa de *Domain*: *Domain services*, *Aggregates* o *Value objects*.
-
-De esta forma no perderemos el objetivo del caso de uso.
+Debemos empujar todo lo que no pertenezca al flujo — las reglas e invariantes de negocio — a los elementos de la capa de *Domain*: *Aggregate roots*, *Entities*, *Value objects* o *Domain services*. De esta forma no perderemos nunca el objetivo del caso de uso.
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
 Como indica el icono de arriba a la izquierda, corresponde a una clase.
 
-```php
-final class SignUpUserCommandUseCase implements CommandUseCase
+<CodeExamples
+  badge="Ejemplo · ConfirmOrderUseCase"
+  syncGroup="cuc-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class ConfirmOrderUseCase
 {
     public function __construct(
-        private UniqueIdProvider $uniqueUuidProviderService,
-        private UserCreator $userCreator,
-        private UserRepository $userRepository
-    ) {
-    }
+        private OrderRepository $orders,
+        private EventBus $eventBus,
+    ) {}
 
-    /**
-     * @throws DomainException
-     * @throws PasswordInvalidByPolicyRulesException
-     * @throws UserInvalidException
-     * @throws UserNameInvalidByPolicyRulesException
-     */
-    public function __invoke(SignUpUserCommand $command): void
+    public function __invoke(ConfirmOrderCommand $command): void
     {
-        $userId = $this->uniqueUuidProviderService->generate();
+        $order = $this->orders->getById(OrderId::fromString($command->orderId));
 
-        $user = $this->userCreator->signUp(
-            UserId::fromString($userId),
-            UserName::build($command->username()),
-            Email::build($command->email()),
-            Password::build($command->password())
-        );
+        $order->confirm();
 
-        $this->userRepository->store($user);
+        $this->orders->save($order);
+        $this->eventBus->publish(...$order->pullDomainEvents());
     }
-}
-```
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+    private val eventBus: EventBus,
+) {
+    fun execute(command: ConfirmOrderCommand) {
+        val order = orders.getById(OrderId.fromString(command.orderId))
 
-Mira el ejemplo con lupa: cero `if` de negocio — las reglas viven en `UserCreator` (un *Domain service* que vimos en [Domain services](/es/reference/cards/support/domain-services/)) y en los *Value objects*. El use case solo ordena la orquesta.
+        order.confirm()
 
-## Practice with AI
+        orders.save(order)
+        eventBus.publish(order.pullDomainEvents())
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class ConfirmOrderUseCase {
+  constructor(
+    private readonly orders: OrderRepository,
+    private readonly eventBus: EventBus,
+  ) {}
+
+  async execute(command: ConfirmOrderCommand): Promise<void> {
+    const order = await this.orders.getById(OrderId.fromString(command.orderId));
+
+    order.confirm();
+
+    await this.orders.save(order);
+    await this.eventBus.publish(order.pullDomainEvents());
+  }
+}`,
+    },
+  ]}
+/>
+
+Mira el ejemplo con lupa: **cero `if` de negocio** — los invariantes viven en `Order::confirm()` y en los *Value objects*. El use case solo dirige la orquesta.
+
+:::note[¿I/O asíncrono, IDs o errores?]
+Si la transición necesita datos de una API externa (`async`), resuélvelos aquí antes de llamar de forma síncrona al dominio ([Máquinas de estados: Policies e I/O](/es/06-advanced/state-machines/)). Si tienes dudas sobre dónde generar el ID al crear recursos, consulta [Dónde generar los identificadores](/es/06-advanced/identity-generation/), y para cómo traducir fallos a HTTP revisa [Gestión de excepciones entre capas](/es/06-advanced/exception-handling/).
+:::
+
+## Actividad: ¿Command use case o no?
+
+A continuación veremos ejemplos con código y decidiremos si es un Command use case bien diseñado o no.
+
+<CommandUseCaseActivity lang="es" syncGroup="cuc-lang" />
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Devuelve las reglas a su casa"
-  prompt="Este use case de escritura: [CÓDIGO]. Analízalo como Command use case: debe solo orquestar flujo y ser transaccional. Señala if/else de negocio, cálculos o validaciones que no sean del flujo, y propón a qué Aggregate, Value object o Domain service debería mudarse cada una (carta: primary/command-use-case)."
+  prompt="Este use case de escritura: [CÓDIGO]. Analízalo como Command use case: debe solo orquestar flujo, tocar un único Aggregate root por transacción y publicar Domain events. Señala if/else de negocio, acoplamiento HTTP o mutaciones cruzadas de agregados, y propón a qué Aggregate root, Entity, Value object o Domain service debería mudarse cada una (carta: primary/command-use-case)."
 />
+
+## Para profundizar más
+
+- [Máquinas de estados: Policies e I/O en el Use case](/es/06-advanced/state-machines/)
+- [Dónde generar los identificadores](/es/06-advanced/identity-generation/)
+- [Gestión de excepciones entre capas](/es/06-advanced/exception-handling/)
+- [Carta Command](/es/reference/cards/primary/command/)
+- [Carta Domain services](/es/reference/cards/support/domain-services/)
+- [Carta Domain event](/es/reference/cards/flow/domain-event/)
+- [Implementing Domain-Driven Design: Chapter 14 — Application](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Patterns, Principles, and Practices of DDD: Commands — Application Service Patterns for Processing Business Use Cases](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)
+- [Unit Testing Principles, Practices, and Patterns (Vladimir Khorikov): Chapter 7 — Refactoring Toward Valuable Unit Tests](https://www.goodreads.com/book/show/48927138-unit-testing-principles-practices-and-patterns)

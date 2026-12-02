@@ -1,0 +1,541 @@
+---
+/**
+ * CommandUseCaseActivity — interactive "Command use case or not?" code exercise
+ * for the primary/command-use-case card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'cuca', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Command use case o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada implementación y decide si cumple las reglas de un Command use case.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un Command use case',
+			noBtn: 'No, NO es un Command use case',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Command use case or not?',
+			intro:
+				'Pick your language, inspect each implementation, and decide whether it qualifies as a Command use case.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a Command use case",
+			noBtn: "No, it's NOT a Command use case",
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase es un Command use case bien diseñado?'
+	: 'Is this class a properly designed Command use case?';
+
+const twistPrompt = isEs
+	? 'Un giro más: ¿qué hace bien esta versión al combinar I/O con el dominio?'
+	: 'One more twist: what does this version get right when combining I/O with the domain?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		...data,
+		...(data.interesting ? { interestingTitle } : {}),
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'Caso 1' : 'Case 1',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Mira los bloques if que hay dentro del método: ¿son reglas de flujo o invariantes de negocio?',
+					'¿Dónde deberían vivir la comprobación de líneas vacías y el cambio de estado de Order?',
+				]
+			: [
+					'Look at the if checks inside the method: are they flow orchestration or business invariants?',
+					'Where should the empty-lines check and Order state transition live?',
+				],
+		code: {
+			php: `final class ConfirmOrderUseCase
+{
+    public function __construct(
+        private OrderRepository $orders,
+    ) {}
+
+    public function __invoke(ConfirmOrderCommand $command): void
+    {
+        $order = $this->orders->getById(OrderId::fromString($command->orderId));
+
+        if ($order->status() !== 'draft') {
+            throw OrderAlreadyConfirmedException::for($order->id());
+        }
+        if (count($order->lines()) === 0) {
+            throw EmptyOrderException::cannotConfirm($order->id());
+        }
+
+        $order->setStatus('confirmed');
+        $this->orders->save($order);
+    }
+}`,
+			kotlin: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+) {
+    fun execute(command: ConfirmOrderCommand) {
+        val order = orders.getById(OrderId.fromString(command.orderId))
+
+        if (order.status != "draft") {
+            throw OrderAlreadyConfirmedException.forOrder(order.id)
+        }
+        if (order.lines.isEmpty()) {
+            throw EmptyOrderException.cannotConfirm(order.id)
+        }
+
+        order.status = "confirmed"
+        orders.save(order)
+    }
+}`,
+			ts: `class ConfirmOrderUseCase {
+    constructor(private readonly orders: OrderRepository) {}
+
+    async execute(command: ConfirmOrderCommand): Promise<void> {
+        const order = await this.orders.getById(OrderId.fromString(command.orderId));
+
+        if (order.status !== 'draft') {
+            throw OrderAlreadyConfirmedException.forOrder(order.id);
+        }
+        if (order.lines.length === 0) {
+            throw EmptyOrderException.cannotConfirm(order.id);
+        }
+
+        order.status = 'confirmed';
+        await this.orders.save(order);
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command use case bien diseñado.',
+				points: [
+					'Invade responsabilidades del dominio: valida invariantes de negocio (estado draft, líneas no vacías) y muta el estado con un setter.',
+					'Convierte a Order en un modelo anémico: si otro caso de uso confirma un pedido, tendrá que duplicar esos mismos if.',
+					'El Command use case solo debe llamar a order.confirm(); las reglas de negocio viven dentro del Aggregate root.',
+				],
+			},
+			{
+				verdict: 'NOT a properly designed Command use case.',
+				points: [
+					'It leaks domain responsibilities into Application: checking draft status, checking non-empty lines, and mutating status via a setter.',
+					'It turns Order into an anemic model: any other use case confirming an order would have to duplicate those if checks.',
+					'The Command use case should simply call order.confirm(); business invariants belong inside the Aggregate root.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'Caso 2' : 'Case 2',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Fíjate en la firma del método: ¿qué recibe como entrada y qué devuelve?',
+					'¿Podrías invocar este caso de uso desde un Console command o un Command bus asíncrono?',
+				]
+			: [
+					'Look at the method signature: what does it take as input and what does it return?',
+					'Could you invoke this use case from a Console command or an async Command bus?',
+				],
+		code: {
+			php: `final class ConfirmOrderUseCase
+{
+    public function __construct(
+        private OrderRepository $orders,
+        private EventBus $eventBus,
+    ) {}
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $order = $this->orders->getById(OrderId::fromString((string) $request->get('id')));
+        $order->confirm();
+
+        $this->orders->save($order);
+        $this->eventBus->publish(...$order->pullDomainEvents());
+
+        return new JsonResponse(['id' => $order->id()->value(), 'status' => 'confirmed'], 200);
+    }
+}`,
+			kotlin: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+    private val eventBus: EventBus,
+) {
+    fun execute(request: HttpRequest): HttpResponse {
+        val order = orders.getById(OrderId.fromString(request.param("id")))
+        order.confirm()
+
+        orders.save(order)
+        eventBus.publish(order.pullDomainEvents())
+
+        return HttpResponse.ok(mapOf("id" to order.id().value(), "status" to "confirmed"))
+    }
+}`,
+			ts: `class ConfirmOrderUseCase {
+    constructor(
+        private readonly orders: OrderRepository,
+        private readonly eventBus: EventBus,
+    ) {}
+
+    async execute(req: HttpRequest): Promise<HttpResponse> {
+        const order = await this.orders.getById(OrderId.fromString(req.params.id));
+        order.confirm();
+
+        await this.orders.save(order);
+        await this.eventBus.publish(order.pullDomainEvents());
+
+        return HttpResponse.ok({ id: order.id().value(), status: 'confirmed' });
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command use case válido.',
+				points: [
+					'Está acoplado a HTTP: recibe Request y devuelve JsonResponse/HttpResponse en lugar de recibir un Command y devolver void.',
+					'Rompe la arquitectura hexagonal: no puedes reutilizarlo desde CLI, colas ni un Command bus.',
+					'La traducción HTTP pertenece al Command controller; el Command use case solo habla de Commands y del dominio.',
+				],
+			},
+			{
+				verdict: 'NOT a valid Command use case.',
+				points: [
+					'It is coupled to HTTP: it accepts an HttpRequest and returns an HttpResponse instead of taking a Command and returning void.',
+					'It breaks Hexagonal Architecture: you cannot reuse it from CLI, queues, or a Command bus.',
+					'HTTP translation belongs in the Command controller; the Command use case only speaks Commands and the domain.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'Caso 3' : 'Case 3',
+		prompt: casePrompt,
+		expected: false,
+		hints: isEs
+			? [
+					'Cuenta cuántos Aggregate roots distintos se están modificando y guardando dentro de esta misma ejecución.',
+					'¿Cómo debería coordinarse la suma de puntos de fidelidad de Customer al confirmar un Order?',
+				]
+			: [
+					'Count how many separate Aggregate roots are being modified and saved in this single execution.',
+					'How should adding loyalty points to Customer be coordinated when an Order is confirmed?',
+				],
+		code: {
+			php: `final class ConfirmOrderUseCase
+{
+    public function __construct(
+        private OrderRepository $orders,
+        private CustomerRepository $customers,
+    ) {}
+
+    public function __invoke(ConfirmOrderCommand $command): void
+    {
+        $order = $this->orders->getById(OrderId::fromString($command->orderId));
+        $customer = $this->customers->getById(CustomerId::fromString($command->customerId));
+
+        $order->confirm();
+        $customer->addLoyaltyPoints(10);
+
+        $this->orders->save($order);
+        $this->customers->save($customer);
+    }
+}`,
+			kotlin: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+    private val customers: CustomerRepository,
+) {
+    fun execute(command: ConfirmOrderCommand) {
+        val order = orders.getById(OrderId.fromString(command.orderId))
+        val customer = customers.getById(CustomerId.fromString(command.customerId))
+
+        order.confirm()
+        customer.addLoyaltyPoints(10)
+
+        orders.save(order)
+        customers.save(customer)
+    }
+}`,
+			ts: `class ConfirmOrderUseCase {
+    constructor(
+        private readonly orders: OrderRepository,
+        private readonly customers: CustomerRepository,
+    ) {}
+
+    async execute(command: ConfirmOrderCommand): Promise<void> {
+        const order = await this.orders.getById(OrderId.fromString(command.orderId));
+        const customer = await this.customers.getById(CustomerId.fromString(command.customerId));
+
+        order.confirm();
+        customer.addLoyaltyPoints(10);
+
+        await this.orders.save(order);
+        await this.customers.save(customer);
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'NO es un Command use case bien diseñado.',
+				points: [
+					'Modifica y persiste dos Aggregate roots distintos (Order y Customer) en la misma transacción, rompiendo la regla de un agregado por transacción.',
+					'Acopla el ciclo de vida del pedido con la lógica de fidelización: si falla el servicio de puntos, impide confirmar el pedido.',
+					'Lo correcto es guardar solo Order y publicar el Domain event OrderConfirmed para que otro flujo actualice los puntos de Customer con consistencia eventual.',
+				],
+			},
+			{
+				verdict: 'NOT a properly designed Command use case.',
+				points: [
+					'It modifies and saves two separate Aggregate roots (Order and Customer) in the same transaction, violating the one-aggregate-per-transaction rule.',
+					'It couples order confirmation to loyalty points: a failure in loyalty would block confirming the order.',
+					'Save Order only and publish the OrderConfirmed Domain event so a separate handler updates Customer with eventual consistency.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'Caso 4' : 'Case 4',
+		prompt: casePrompt,
+		expected: true,
+		hints: isEs
+			? [
+					'Comprueba los 4 pasos: construir Value objects, recuperar un único Aggregate root, ejecutar la operación de dominio + guardar, y publicar Domain events.',
+					'¿Hay alguna regla de negocio o acoplamiento HTTP aquí dentro?',
+				]
+			: [
+					'Check the 4 steps: build Value objects, load a single Aggregate root, run domain behavior + save, and publish Domain events.',
+					'Is there any business rule or HTTP coupling in here?',
+				],
+		code: {
+			php: `final class ConfirmOrderUseCase
+{
+    public function __construct(
+        private OrderRepository $orders,
+        private EventBus $eventBus,
+    ) {}
+
+    public function __invoke(ConfirmOrderCommand $command): void
+    {
+        $order = $this->orders->getById(OrderId::fromString($command->orderId));
+
+        $order->confirm();
+
+        $this->orders->save($order);
+        $this->eventBus->publish(...$order->pullDomainEvents());
+    }
+}`,
+			kotlin: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+    private val eventBus: EventBus,
+) {
+    fun execute(command: ConfirmOrderCommand) {
+        val order = orders.getById(OrderId.fromString(command.orderId))
+
+        order.confirm()
+
+        orders.save(order)
+        eventBus.publish(order.pullDomainEvents())
+    }
+}`,
+			ts: `class ConfirmOrderUseCase {
+    constructor(
+        private readonly orders: OrderRepository,
+        private readonly eventBus: EventBus,
+    ) {}
+
+    async execute(command: ConfirmOrderCommand): Promise<void> {
+        const order = await this.orders.getById(OrderId.fromString(command.orderId));
+
+        order.confirm();
+
+        await this.orders.save(order);
+        await this.eventBus.publish(order.pullDomainEvents());
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'SÍ es un Command use case.',
+				points: [
+					'Orquestación pura y legible en 4 pasos: construye OrderId, recupera el Aggregate root, ejecuta order.confirm() y guarda.',
+					'Cero if de negocio y cero acoplamiento a HTTP; devuelve void (CQS).',
+					'Publica los Domain events acumulados (pullDomainEvents()) después de persistir el cambio.',
+				],
+			},
+			{
+				verdict: 'It IS a Command use case.',
+				points: [
+					'Pure, readable 4-step orchestration: builds OrderId, loads the Aggregate root, invokes order.confirm(), and persists.',
+					'Zero business if statements and zero HTTP coupling; returns void (CQS).',
+					'Publishes recorded Domain events (pullDomainEvents()) after persisting the change.',
+				],
+			},
+		),
+	},
+	{
+		id: 'case-5',
+		tabLabel: isEs ? '5 · Giro' : '5 · Twist',
+		title: isEs ? 'Un giro más...' : 'One more twist...',
+		prompt: twistPrompt,
+		expected: null,
+		code: {
+			php: `final class ConfirmOrderUseCase
+{
+    public function __construct(
+        private OrderRepository $orders,
+        private CreditGateway $creditGateway,
+        private OrderConfirmationPolicy $policy,
+        private EventBus $eventBus,
+    ) {}
+
+    public function __invoke(ConfirmOrderCommand $command): void
+    {
+        $order = $this->orders->getById(OrderId::fromString($command->orderId));
+
+        // 1. I/O externo resuelto en Application, fuera del Domain
+        $approval = $this->creditGateway->check($order->customerId(), $order->total());
+
+        // 2. Dominio 100% síncrono y puro (Policy inyectada por método)
+        $order->confirm($approval, $this->policy);
+
+        // 3. Persistencia + publicación de Domain events
+        $this->orders->save($order);
+        $this->eventBus->publish(...$order->pullDomainEvents());
+    }
+}`,
+			kotlin: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+    private val creditGateway: CreditGateway,
+    private val policy: OrderConfirmationPolicy,
+    private val eventBus: EventBus,
+) {
+    suspend fun execute(command: ConfirmOrderCommand) {
+        val order = orders.getById(OrderId.fromString(command.orderId))
+
+        // 1. External I/O / suspend resolved in Application, outside Domain
+        val approval = creditGateway.check(order.customerId(), order.total())
+
+        // 2. Domain stays 100% synchronous and pure (Policy via method injection)
+        order.confirm(approval, policy)
+
+        // 3. Persistence + Domain events publication
+        orders.save(order)
+        eventBus.publish(order.pullDomainEvents())
+    }
+}`,
+			ts: `class ConfirmOrderUseCase {
+    constructor(
+        private readonly orders: OrderRepository,
+        private readonly creditGateway: CreditGateway,
+        private readonly policy: OrderConfirmationPolicy,
+        private readonly eventBus: EventBus,
+    ) {}
+
+    async execute(command: ConfirmOrderCommand): Promise<void> {
+        const order = await this.orders.getById(OrderId.fromString(command.orderId));
+
+        // 1. Async I/O resolved in Application, outside Domain
+        const approval = await this.creditGateway.check(order.customerId(), order.total());
+
+        // 2. Domain stays 100% synchronous and pure (Policy via method injection)
+        order.confirm(approval, this.policy);
+
+        // 3. Persistence + Domain events publication
+        await this.orders.save(order);
+        await this.eventBus.publish(order.pullDomainEvents());
+    }
+}`,
+		},
+		solution: sameSolution(
+			{
+				points: [
+					'Resuelve el I/O asíncrono (CreditGateway) en la capa de Aplicación antes de llamar al dominio, manteniendo Order 100% síncrono y fácil de testear sin mocks.',
+					'Inyecta la Policy pura por método (order.confirm(approval, policy)), sin contaminar el constructor del Aggregate root.',
+					'La transacción puede abrirse alrededor del save (o mediante un middleware del CommandBus), y para máxima fiabilidad al publicar eventos se suele combinar con el patrón Outbox.',
+				],
+			},
+			{
+				points: [
+					'Resolves async I/O (CreditGateway) in the Application layer before entering the domain, keeping Order 100% synchronous and testable without mocks.',
+					'Passes the pure Policy via method injection (order.confirm(approval, policy)) instead of polluting the Aggregate root constructor.',
+					'The transaction wraps persistence (directly or via a CommandBus middleware), and for reliable event publishing it pairs naturally with the Outbox pattern.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	copy={copy}
+	languages={languages}
+	cases={cases}
+/>

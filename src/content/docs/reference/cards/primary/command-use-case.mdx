@@ -1,86 +1,151 @@
 ---
 title: "Command use case"
-description: "The orchestrator of the write flow: it knows the tools and the Domain, and keeps consistency."
+description: "The orchestrator of the write flow: coordinates tools, Aggregate roots, Domain services, and Domain events while keeping consistency."
 cards:
   - primary/command-use-case
 level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "Complete relations, 4-step flow with Domain events, EN card spread, CodeExamples (ConfirmOrderUseCase PHP/Kotlin/TS), CommandUseCaseActivity with hints, and book refs"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import CommandUseCaseActivity from '../../../../../components/CommandUseCaseActivity.astro';
 
-<CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.png" alt="The board map highlighting where Command use case lives" title="Command use case" description="The orchestrator of the write flow: it knows the tools and the Domain, and keeps consistency." level="advanced" tag="primary-cards" />
+<CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.png" alt="The board map highlighting where Command use case lives" title="Command use case" description="The orchestrator of the write flow: coordinates tools, Aggregate roots, Domain services, and Domain events while keeping consistency." level="advanced" tag="primary-cards" />
 
-Its goal is similar to the *Query use case*, but in this case it **changes** information instead of offering it.
+Its goal is similar to the *Query use case*, but in this case it **modifies** domain state instead of reading it.
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/command-use-case/primary-command-use-case.png" reverse="/img/cards/primary/command-use-case/primary-command-use-case-reverse.png" alt="Command use case" />
-A lot of cooking happens here, so complexity can get high. Being the flow orchestrator, it sometimes has to deal with complicated situations. We give it a **complexity** of 6.
+<CardSpread front="/img/cards/primary/command-use-case/primary-command-use-case.en.png" reverse="/img/cards/primary/command-use-case/primary-command-use-case-reverse.en.png" alt="Command use case" />
 
-Its **main** mission is to be the orchestrator of the write use case.
+A lot happens here, so complexity can get high. Being the flow orchestrator, it sometimes has to coordinate tricky scenarios. We give it a **complexity** of **6**.
 
-More concrete **characteristics**: the *Command use case* knows what is needed to achieve the goal of changing *Domain* information. To that end it knows the tools and the *Domain* well. To shed responsibilities it leans on *Domain services*. And since it is a *Domain* modification, it needs to be **transactional** so *Domain* elements stay consistent.
+Its **main** mission is to orchestrate the write use case in a clean 4-step flow:
+1. Build *Value objects* from the *Command* primitives (and resolve any external `async` / I/O calls upfront).
+2. Load or create the *Aggregate root* (leaning on *Domain services* when needed).
+3. Invoke domain behavior and persist the change (*Persistence*).
+4. Publish recorded *Domain events* (`pullDomainEvents()`) through the *Event bus*.
 
-It is **related to** *Commands* and *Domain services*.
+More concrete **characteristics**: the *Command use case* knows everything needed to change *Domain* state, coordinates a single *Aggregate root* per transaction, and is **transactional** to preserve consistency.
 
-**Observation**: the *Command use case* needs to be transactional, but — as we saw with the *Bus* — we can delegate that task to the *Command Bus* through middlewares.
+It is **related to** the *Command* it receives (via *Command controller* or *Command bus*), the *Aggregate root* and *Domain services* it coordinates, *Persistence* (repository), and the *Event bus* where it publishes *Domain events*. *(Following CQRS separation, avoid reading from a *Read model* inside a *Command use case*: read projections may be eventually consistent and would couple your writes to UI views).*
+
+**Observation**: the *Command use case* needs to be transactional, but — if you adopt the *Command Bus* ability — you can delegate transaction boundaries to a bus middleware.
 
 ## What value does implementing a *Command use case* bring?
 
 ![Mr. Wolf handles the problem](/img/cards/primary/mr_wolf.webp)
 
-The *Command use case* is the flow orchestrator par excellence of the use case. It knows every service it needs and uses them to fulfill the goal of the *Command* it handles.
+The *Command use case* is the flow orchestrator par excellence. It knows every port and service it needs and coordinates them to fulfill the goal of the *Command* it handles.
 
-This layer must be very simple: managing flow only.
+This layer must stay simple: **managing flow only**.
 
-We must push the things that do not belong to the flow — usually business rules — into the *Domain* layer elements: *Domain services*, *Aggregates*, or *Value objects*.
-
-This way we will not lose the purpose of the use case.
+We must push everything that does not belong to flow — business rules and invariants — into the *Domain* layer: *Aggregate roots*, *Entities*, *Value objects*, or *Domain services*. That way the use case never loses its focus.
 
 ## How is this card expressed in the real world?
 
 As the top-left icon indicates, it corresponds to a class.
 
-```php
-final class SignUpUserCommandUseCase implements CommandUseCase
+<CodeExamples
+  badge="Example · ConfirmOrderUseCase"
+  syncGroup="cuc-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class ConfirmOrderUseCase
 {
     public function __construct(
-        private UniqueIdProvider $uniqueUuidProviderService,
-        private UserCreator $userCreator,
-        private UserRepository $userRepository
-    ) {
-    }
+        private OrderRepository $orders,
+        private EventBus $eventBus,
+    ) {}
 
-    /**
-     * @throws DomainException
-     * @throws PasswordInvalidByPolicyRulesException
-     * @throws UserInvalidException
-     * @throws UserNameInvalidByPolicyRulesException
-     */
-    public function __invoke(SignUpUserCommand $command): void
+    public function __invoke(ConfirmOrderCommand $command): void
     {
-        $userId = $this->uniqueUuidProviderService->generate();
+        $order = $this->orders->getById(OrderId::fromString($command->orderId));
 
-        $user = $this->userCreator->signUp(
-            UserId::fromString($userId),
-            UserName::build($command->username()),
-            Email::build($command->email()),
-            Password::build($command->password())
-        );
+        $order->confirm();
 
-        $this->userRepository->store($user);
+        $this->orders->save($order);
+        $this->eventBus->publish(...$order->pullDomainEvents());
     }
-}
-```
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+    private val eventBus: EventBus,
+) {
+    fun execute(command: ConfirmOrderCommand) {
+        val order = orders.getById(OrderId.fromString(command.orderId))
 
-Inspect the example with a magnifier: zero business `if`s — the rules live in `UserCreator` (a *Domain service* we met in [Domain services](/reference/cards/support/domain-services/)) and in the *Value objects*. The use case only conducts the orchestra.
+        order.confirm()
+
+        orders.save(order)
+        eventBus.publish(order.pullDomainEvents())
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `class ConfirmOrderUseCase {
+  constructor(
+    private readonly orders: OrderRepository,
+    private readonly eventBus: EventBus,
+  ) {}
+
+  async execute(command: ConfirmOrderCommand): Promise<void> {
+    const order = await this.orders.getById(OrderId.fromString(command.orderId));
+
+    order.confirm();
+
+    await this.orders.save(order);
+    await this.eventBus.publish(order.pullDomainEvents());
+  }
+}`,
+    },
+  ]}
+/>
+
+Inspect the example closely: **zero business `if` statements** — invariants live in `Order.confirm()` and the *Value objects*. The use case only conducts the orchestra.
+
+:::note[Async I/O, IDs, or errors?]
+When a transition needs external API data (`async`), resolve it here before calling the domain synchronously ([State Machines: Policies & I/O](/06-advanced/state-machines/)). For where to generate new IDs see [Where to Generate Identifiers](/06-advanced/identity-generation/), and for how failures map to HTTP see [Exception Handling Across Layers](/06-advanced/exception-handling/).
+:::
+
+## Activity: Command use case or not?
+
+Next we will see code examples and decide whether each one is a properly designed Command use case or not.
+
+<CommandUseCaseActivity lang="en" syncGroup="cuc-lang" />
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Send the rules back home"
-  prompt="This write use case: [CODE]. Analyze it as a Command use case: it should only orchestrate flow and be transactional. Flag business if/else, computations, or validations that are not flow, and propose which Aggregate, Value object, or Domain service each should move to (card: primary/command-use-case)."
+  prompt="This write use case: [CODE]. Analyze it as a Command use case: it should only orchestrate flow, modify one Aggregate root per transaction, and publish Domain events. Flag business if/else, HTTP coupling, or cross-aggregate mutations, and propose which Aggregate root, Entity, Value object, or Domain service each belongs to (card: primary/command-use-case)."
 />
+
+## Go deeper
+
+- [State Machines: Policies & I/O in Use Cases](/06-advanced/state-machines/)
+- [Where to Generate Identifiers](/06-advanced/identity-generation/)
+- [Exception Handling Across Layers](/06-advanced/exception-handling/)
+- [Command card](/reference/cards/primary/command/)
+- [Domain services card](/reference/cards/support/domain-services/)
+- [Domain event card](/reference/cards/flow/domain-event/)
+- [Implementing Domain-Driven Design: Chapter 14 — Application](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Patterns, Principles, and Practices of DDD: Commands — Application Service Patterns for Processing Business Use Cases](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)
+- [Unit Testing Principles, Practices, and Patterns (Vladimir Khorikov): Chapter 7 — Refactoring Toward Valuable Unit Tests](https://www.goodreads.com/book/show/48927138-unit-testing-principles-practices-and-patterns)
