@@ -1,0 +1,129 @@
+---
+title: "Event strategy — Full event"
+description: "Carries the fact's data along (Event-Carried State Transfer): maximum consumer autonomy and an exact historical snapshot."
+cards:
+  - strategy/full-event
+level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+questionnaire: pending
+reviewNotes: "Nueva carta Strategy para Event-Carried State Transfer (Full event), cuándo jugarla, trade-offs y CodeExamples PHP/Kotlin/TS EN/ES"
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="The DDD Universe blueprint — strategy" title="Event strategy — Full event" description="Carries the fact's data along (Event-Carried State Transfer): maximum consumer autonomy and an exact historical snapshot." level="advanced" tag="strategy-cards" />
+
+## Specifications
+
+As a *Strategy* card, **Full event** (known in the literature as **Event-Carried State Transfer — ECST**) has a **complexity of 2**: it widens the public contract surface and demands disciplined schema versioning, in exchange for full availability decoupling between services. It pairs with either a [Domain event](/reference/cards/flow/domain-event/) or an [Integration event](/reference/cards/flow/integration-event/).
+
+Its **main idea**: *"I'm sending you all the relevant facts so you never have to call me back."*
+
+**Characteristics**:
+
+- **Full consumer autonomy**: consumers can process the event and maintain their own local *Read model* or cache even when the producer is down.
+- **Exact historical snapshot**: captures the exact values at the instant the fact occurred (e.g. prices, lines, and currency when an order was confirmed).
+- **No callback storms**: eliminates the *thundering herd* problem on producer APIs.
+- **Not a raw table dump**: *Full* means carrying all **business data relevant to the fact**, never serializing the internal entity or private database columns.
+
+### When to play this card
+
+- Across *Bounded contexts* that require **high autonomy and resilience** to producer downtime.
+- When consumers build **local projections (*Read models*)** directly from the event stream.
+- When the **exact state at event time** matters (billing, accounting, auditing, commission calculations).
+
+### When NOT to play it (trade-offs)
+
+- **Privacy (PII / GDPR)**: replicating personal data into brokers/logs complicates data erasure (consider [Slim event](/reference/cards/strategy/slim-event/) instead).
+- **Schema evolution cost**: the larger the payload, the more fields you must keep backward-compatible across versions (`v1` → `v2`).
+- **Message size limits**: watch out for broker payload limits (SQS, Kafka, RabbitMQ) if embedding unbounded collections.
+
+## Code examples
+
+<CodeExamples
+  badge="Example · Full event (Event-Carried State Transfer)"
+  syncGroup="full-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class OrderConfirmedFullV1 implements IntegrationEvent
+{
+    /** @param list<array{sku: string, quantity: int, unitPriceCents: int}> $lines */
+    public function __construct(
+        public string $eventId,
+        public string $orderId,
+        public string $customerId,
+        public array $lines,
+        public int $totalCents,
+        public string $currency,
+        public DateTimeImmutable $occurredOn,
+    ) {}
+
+    public static function eventName(): string
+    {
+        return 'ordering.order.confirmed.v1';
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class OrderLineDto(val sku: String, val quantity: Int, val unitPriceCents: Long)
+
+data class OrderConfirmedFullV1(
+    val eventId: String,
+    val orderId: String,
+    val customerId: String,
+    val lines: List<OrderLineDto>,
+    val totalCents: Long,
+    val currency: String,
+    val occurredOn: Instant,
+) : IntegrationEvent {
+    override fun eventName(): String = "ordering.order.confirmed.v1"
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface OrderConfirmedFullV1 {
+  readonly eventName: 'ordering.order.confirmed.v1';
+  readonly eventId: string;
+  readonly orderId: string;
+  readonly customerId: string;
+  readonly lines: ReadonlyArray<{ sku: string; quantity: number; unitPriceCents: number }>;
+  readonly totalCents: number;
+  readonly currency: string;
+  readonly occurredOn: string;
+}`,
+    },
+  ]}
+/>
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Design a Full event without over-coupling"
+  prompt={`For this event: [EVENT] with these consumers: [CONSUMERS]. Design the Full event (ECST) payload including only business-relevant facts (without dumping the internal Aggregate root or unnecessary PII), define its versioned schema (.v1), and explain how to evolve it to .v2 without breaking existing consumers (card: strategy/full-event).`}
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain events vs. Integration events (Slim vs. Full)](/06-advanced/domain-vs-integration-events/)
+- [Slim event card](/reference/cards/strategy/slim-event/)
+- [Domain event card](/reference/cards/flow/domain-event/)
+- [Integration event card](/reference/cards/flow/integration-event/)
+
+### Recommended reading
+
+- [What do you mean by "Event-Driven"? — Event-Carried State Transfer (Martin Fowler)](https://martinfowler.com/articles/201701-event-driven.html)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 13 — Integrating Bounded Contexts](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)

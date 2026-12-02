@@ -1,0 +1,178 @@
+---
+title: "Integration event"
+description: "Un contrato público y versionado que comunica hechos relevantes entre distintos Bounded contexts sin filtrar el modelo interno."
+cards:
+  - flow/integration-event
+level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+questionnaire: pending
+reviewNotes: "Nueva carta Flow para separar eventos públicos entre Bounded contexts de Domain events internos, con CodeExamples PHP/Kotlin/TS y lecturas recomendadas EN/ES"
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/flow/flow-reverse-header.png" alt="El mapa del tablero — Integration event" title="Integration event" description="Un contrato público y versionado que comunica hechos relevantes entre distintos Bounded contexts sin filtrar el modelo interno." level="advanced" tag="flow-cards" />
+
+Cuando un hecho de negocio necesita cruzar la frontera hacia otro *Bounded context*, deja de ser un asunto interno del dominio y se convierte en un **contrato público** (*Published Language*). Ahí entra la carta **Integration event**.
+
+## Especificaciones
+
+Al cruzar fronteras entre contextos, exige versionado, retrocompatibilidad, traducción en el borde y entrega fiable (*Transactional Outbox*). Por eso tiene una **complejidad de 2** (el doble que un *Domain event* interno).
+
+Su **objetivo principal** es notificar a otros *Bounded contexts* que un hecho relevante ocurrió, manteniendo a productor y consumidores **desacoplados en modelo y despliegue**.
+
+Sus **características** principales:
+
+- **Contrato público versionado**: nombre con namespace y versión explícita (p. ej. `ordering.order.confirmed.v1`), evolucionado con compatibilidad hacia atrás.
+- **Solo primitivos y DTOs estables**: nunca expone tipos internos del dominio ni la estructura privada del *Aggregate root*.
+- **Nacido en el borde del contexto**: no lo crea el *Aggregate root*; lo produce un traductor/listener que escucha un *Domain event* interno y decide qué campos exponer al exterior.
+- **Entrega fiable (*at-least-once*)**: respaldado por **Transactional Outbox** para evitar el *dual-write problem*, con `eventId` para que los consumidores sean idempotentes.
+- **Se combina con una carta de *Strategy***: decide explícitamente si su payload será [Slim event](/es/reference/cards/strategy/slim-event/) (*Event Notification*) o [Full event](/es/reference/cards/strategy/full-event/) (*Event-Carried State Transfer*).
+
+Se **relaciona** con:
+
+- **Domain event**: el hecho interno que lo origina dentro del contexto productor.
+- **Event bus** *(Ability)*: el puerto/broker que distribuye el mensaje entre contextos.
+- **Bounded context**: la frontera que protege y atraviesa.
+- **Slim event / Full event** *(Strategy)*: la decisión sobre cuánta información transportar en el payload.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Suele vivir en una carpeta dedicada al contrato publicado (p. ej. `Integration/Events/` o un paquete de contratos compartidos/esquemas JSON Schema, Avro o Protobuf), separado de `Domain/Events/`.
+
+## Ejemplos de código
+
+Traductor en el borde del *Bounded context* `Ordering` que promueve el *Domain event* interno `OrderConfirmed` a un *Integration event* público `v1`:
+
+<CodeExamples
+  badge="Ejemplo · Traductor a Integration event"
+  syncGroup="ie-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class OrderConfirmedIntegrationV1 implements IntegrationEvent
+{
+    public function __construct(
+        public string $eventId,
+        public string $orderId,
+        public string $customerId,
+        public int $totalCents,
+        public string $currency,
+        public DateTimeImmutable $occurredOn,
+    ) {}
+
+    public static function eventName(): string
+    {
+        return 'ordering.order.confirmed.v1';
+    }
+}
+
+final readonly class PublishOrderConfirmedIntegrationEvent
+{
+    public function __construct(private IntegrationEventBus $bus) {}
+
+    public function __invoke(OrderConfirmed $event): void
+    {
+        $this->bus->publish(new OrderConfirmedIntegrationV1(
+            eventId: $event->eventId,
+            orderId: $event->orderId,
+            customerId: $event->customerId,
+            totalCents: $event->totalCents,
+            currency: $event->currency,
+            occurredOn: $event->occurredOn,
+        ));
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class OrderConfirmedIntegrationV1(
+    val eventId: String,
+    val orderId: String,
+    val customerId: String,
+    val totalCents: Long,
+    val currency: String,
+    val occurredOn: Instant,
+) : IntegrationEvent {
+    override fun eventName(): String = "ordering.order.confirmed.v1"
+}
+
+class PublishOrderConfirmedIntegrationEvent(
+    private val bus: IntegrationEventBus,
+) {
+    fun on(event: OrderConfirmed) {
+        bus.publish(
+            OrderConfirmedIntegrationV1(
+                eventId = event.eventId,
+                orderId = event.orderId,
+                customerId = event.customerId,
+                totalCents = event.totalCents,
+                currency = event.currency,
+                occurredOn = event.occurredOn,
+            )
+        )
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface OrderConfirmedIntegrationV1 {
+  readonly eventName: 'ordering.order.confirmed.v1';
+  readonly eventId: string;
+  readonly orderId: string;
+  readonly customerId: string;
+  readonly totalCents: number;
+  readonly currency: string;
+  readonly occurredOn: string;
+}
+
+export class PublishOrderConfirmedIntegrationEvent {
+  constructor(private readonly bus: IntegrationEventBus) {}
+
+  async on(event: OrderConfirmed): Promise<void> {
+    await this.bus.publish({
+      eventName: 'ordering.order.confirmed.v1',
+      eventId: event.eventId,
+      orderId: event.orderId,
+      customerId: event.customerId,
+      totalCents: event.totalCents,
+      currency: event.currency,
+      occurredOn: event.occurredOn.toISOString(),
+    });
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
+
+<PromptBox
+  label="Prueba con IA"
+  title="Define un Integration event versionado"
+  prompt={`Dado este Domain event interno: [DOMAIN_EVENT] y estos Bounded contexts consumidores: [CONSUMIDORES]. Diseña el Integration event público (namespace.entidad.hecho.v1), decide qué campos exponer sin filtrar detalles internos ni PII innecesaria, y escribe el traductor en el borde del contexto (cartas: flow/integration-event, flow/domain-event).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain events vs. Integration events (Slim vs. Full)](/es/06-advanced/domain-vs-integration-events/)
+- [Carta Domain event](/es/reference/cards/flow/domain-event/)
+- [Carta Slim event](/es/reference/cards/strategy/slim-event/)
+- [Carta Full event](/es/reference/cards/strategy/full-event/)
+- [Carta Bounded context](/es/reference/cards/transversal/bounded-context/)
+
+### Lecturas recomendadas
+
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 13 — Integrating Bounded Contexts](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 9 — Communication Patterns (Outbox Pattern)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

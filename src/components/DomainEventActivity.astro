@@ -1,0 +1,520 @@
+---
+/**
+ * DomainEventActivity — interactive "Domain event or not?" code exercise
+ * for the flow/domain-event card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'dea', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Domain event o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada ejemplo y decide si cumple las reglas de un Domain event bien diseñado.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un buen Domain event',
+			noBtn: 'No, tiene problemas de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Domain event or not?',
+			intro:
+				'Pick your language, inspect each snippet, and decide whether it qualifies as a well-designed Domain event.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a good Domain event",
+			noBtn: 'No, it has design flaws',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Este fragmento sigue las reglas de un buen Domain event?'
+	: 'Does this snippet follow the rules of a good Domain event?';
+
+const twistPrompt = isEs
+	? 'Un giro más: ¿por qué esta traducción a Integration event protege los límites del Bounded context?'
+	: 'One more twist: why does translating to an Integration event protect Bounded context boundaries?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Technical / CRUD-style event name & mutable fields -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en el nombre de la clase y en si describe un hecho del negocio o una operación técnica.',
+					'Observa también si sus propiedades pueden modificarse después de crearse.',
+				]
+			: [
+					'Look at the class name: does it describe a business fact or a technical operation?',
+					'Also check whether its fields can be mutated after creation.',
+				],
+		code: {
+			php: `final class SaveOrderEvent
+{
+    public function __construct(
+        public string $orderId,
+        public string $status,
+        public int $retryCount = 0,
+    ) {}
+
+    public function incrementRetry(): void
+    {
+        $this->retryCount++;
+    }
+}`,
+			kotlin: `class SaveOrderEvent(
+    var orderId: String,
+    var status: String,
+    var retryCount: Int = 0,
+) {
+    fun incrementRetry() {
+        retryCount++
+    }
+}`,
+			ts: `export class SaveOrderEvent {
+  constructor(
+    public orderId: string,
+    public status: string,
+    public retryCount: number = 0,
+  ) {}
+
+  incrementRetry(): void {
+    this.retryCount += 1;
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No es un buen Domain event.',
+				points: [
+					'El nombre `SaveOrderEvent` es **imperativo y técnico** (CRUD), no un hecho de negocio en pasado del lenguaje ubicuo (como `OrderConfirmed` o `OrderCancelled`).',
+					'Es **mutable** (`retryCount` y propiedades modificables): un Domain event representa algo que ya ocurrió en el pasado y debe ser estrictamente inmutable.',
+					'Mezcla metadatos de infraestructura (`retryCount`) dentro del evento de dominio: los reintentos pertenecen al transporte/broker, no al modelo.',
+				],
+			},
+			{
+				verdict: 'Not a good Domain event.',
+				points: [
+					'`SaveOrderEvent` is an **imperative, technical (CRUD)** name, not a past-tense business fact from the ubiquitous language (such as `OrderConfirmed` or `OrderCancelled`).',
+					'It is **mutable** (`retryCount` and writable fields): a Domain event records a historical fact and must be strictly immutable.',
+					'It mixes infrastructure concerns (`retryCount`) into the domain event: retry counters belong to the transport/broker, not the model.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Publishing directly from the Aggregate root (before save) -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira quién tiene inyectado el `EventBus` y en qué momento exacto se llama a `publish()`.',
+					'¿Qué ocurre si después de llamar a `order.confirm()` falla el `repository.save(order)`?',
+				]
+			: [
+					'Check who holds the `EventBus` and the exact moment `publish()` is invoked.',
+					'What happens if `repository.save(order)` fails right after `order.confirm()` runs?',
+				],
+		code: {
+			php: `final class Order
+{
+    public function __construct(
+        private readonly OrderId $id,
+        private OrderStatus $status,
+        private readonly EventBus $eventBus,
+    ) {}
+
+    public function confirm(): void
+    {
+        $this->status = OrderStatus::CONFIRMED;
+        $this->eventBus->publish(OrderConfirmed::occurred($this->id));
+    }
+}`,
+			kotlin: `class Order(
+    val id: OrderId,
+    private var status: OrderStatus,
+    private val eventBus: EventBus,
+) {
+    fun confirm() {
+        status = OrderStatus.CONFIRMED
+        eventBus.publish(OrderConfirmed.occurred(id))
+    }
+}`,
+			ts: `export class Order {
+  constructor(
+    private readonly _id: OrderId,
+    private _status: OrderStatus,
+    private readonly eventBus: EventBus,
+  ) {}
+
+  confirm(): void {
+    this._status = OrderStatus.confirmed();
+    this.eventBus.publish(OrderConfirmed.occurred(this._id));
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, viola dos reglas críticas de Domain events.',
+				points: [
+					'El *Aggregate root* **no debe inyectar ni invocar el `EventBus`**: solo **registra** (`record(...)`) el evento en memoria.',
+					'Publicar dentro de `confirm()` lanza el evento **antes de persistir el agregado**: si `repository.save()` falla o hace rollback, habrás publicado un evento fantasma de un cambio que nunca existió.',
+					'El responsable de extraer (`pullDomainEvents()`) y publicar los eventos **después de persistir** es el *Command use case* (idealmente respaldado por el patrón *Transactional Outbox*).',
+				],
+			},
+			{
+				verdict: 'No, it breaks two critical Domain event rules.',
+				points: [
+					'The *Aggregate root* **must not inject or call the `EventBus`**: it only **records** (`record(...)`) events in memory.',
+					'Publishing inside `confirm()` dispatches the event **before the aggregate is persisted**: if `repository.save()` fails or rolls back, you emit a phantom event for a change that never happened.',
+					'The *Command use case* is responsible for pulling (`pullDomainEvents()`) and publishing events **after persistence** (ideally backed by the *Transactional Outbox* pattern).',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Passing the whole Aggregate root instance as payload -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa qué tipo de dato se guarda dentro del evento `OrderConfirmed`.',
+					'Piensa qué pasa si `Order` muta después o si intentas serializar este evento para enviarlo por una cola.',
+				]
+			: [
+					'Look closely at what type is stored inside `OrderConfirmed`.',
+					'Think about what happens if `Order` mutates later or when you try to serialize this event to a message broker.',
+				],
+		code: {
+			php: `final readonly class OrderConfirmed implements DomainEvent
+{
+    public function __construct(
+        public string $eventId,
+        public DateTimeImmutable $occurredOn,
+        public Order $order,
+    ) {}
+}`,
+			kotlin: `data class OrderConfirmed(
+    val eventId: String,
+    val occurredOn: Instant,
+    val order: Order,
+) : DomainEvent`,
+			ts: `export class OrderConfirmed implements DomainEvent {
+  constructor(
+    public readonly eventId: string,
+    public readonly occurredOn: Date,
+    public readonly order: Order,
+  ) {}
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, no debes meter la instancia del Aggregate root en el evento.',
+				points: [
+					'Pasar `Order` completo rompe la **inmutabilidad real**: si `Order` vuelve a cambiar antes de que el consumidor lea el evento, el snapshot del hecho queda corrupto.',
+					'Acopla a todos los consumidores y la serialización a la **estructura interna del agregado** (métodos, colecciones privadas, relaciones internas).',
+					'Un Domain event debe transportar solo los **datos relevantes del hecho** (IDs, primitivos o *Value objects* inmutables y serializables).',
+				],
+			},
+			{
+				verdict: 'No — never embed the full Aggregate root instance inside the event.',
+				points: [
+					'Passing the live `Order` object breaks **true immutability**: if `Order` mutates further before handlers read the event, the historical snapshot is corrupted.',
+					'It couples every consumer and serializer to the **internal structure of the aggregate** (methods, private collections, internal state).',
+					'A Domain event should carry only the **relevant facts** (IDs, primitives, or immutable, serializable *Value objects*).',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean immutable Domain event -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Comprueba nombre, inmutabilidad, metadatos (`eventId`, `occurredOn`) y el tipo de datos del payload.',
+					'Fíjate en cómo se identifica el tipo de evento (`eventName`) y cómo se serializa.',
+				]
+			: [
+					'Check the name, immutability, metadata (`eventId`, `occurredOn`), and payload types.',
+					'Notice how the event type (`eventName`) is identified and serialized.',
+				],
+		code: {
+			php: `final readonly class OrderConfirmed implements DomainEvent
+{
+    public function __construct(
+        public string $eventId,
+        public string $orderId,
+        public string $customerId,
+        public int $totalCents,
+        public string $currency,
+        public DateTimeImmutable $occurredOn,
+    ) {}
+
+    public static function eventName(): string
+    {
+        return 'ordering.order.confirmed.v1';
+    }
+
+    public function toPrimitives(): array
+    {
+        return [
+            'eventId' => $this->eventId,
+            'orderId' => $this->orderId,
+            'customerId' => $this->customerId,
+            'totalCents' => $this->totalCents,
+            'currency' => $this->currency,
+            'occurredOn' => $this->occurredOn->format(DateTimeInterface::ATOM),
+        ];
+    }
+}`,
+			kotlin: `data class OrderConfirmed(
+    val eventId: String,
+    val orderId: String,
+    val customerId: String,
+    val totalCents: Long,
+    val currency: String,
+    val occurredOn: Instant,
+) : DomainEvent {
+    override fun eventName(): String = "ordering.order.confirmed.v1"
+
+    override fun toPrimitives(): Map<String, Any> = mapOf(
+        "eventId" to eventId,
+        "orderId" to orderId,
+        "customerId" to customerId,
+        "totalCents" to totalCents,
+        "currency" to currency,
+        "occurredOn" to occurredOn.toString(),
+    )
+}`,
+			ts: `export class OrderConfirmed implements DomainEvent {
+  static readonly EVENT_NAME = 'ordering.order.confirmed.v1';
+
+  constructor(
+    public readonly eventId: string,
+    public readonly orderId: string,
+    public readonly customerId: string,
+    public readonly totalCents: number,
+    public readonly currency: string,
+    public readonly occurredOn: Date,
+  ) {}
+
+  eventName(): string {
+    return OrderConfirmed.EVENT_NAME;
+  }
+
+  toPrimitives(): Record<string, unknown> {
+    return {
+      eventId: this.eventId,
+      orderId: this.orderId,
+      customerId: this.customerId,
+      totalCents: this.totalCents,
+      currency: this.currency,
+      occurredOn: this.occurredOn.toISOString(),
+    };
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es un Domain event limpio y bien diseñado.',
+				points: [
+					'**Nombre en pasado del lenguaje ubicuo** (`OrderConfirmed`) que expresa un hecho relevante de negocio.',
+					'**Estrictamente inmutable** y con **metadatos estándar**: `eventId` (clave para idempotencia en consumidores) y `occurredOn` en formato estándar.',
+					'**Payload mínimo y serializable** (sin arrastrar la instancia del agregado) y nombre versionado (`ordering.order.confirmed.v1`).',
+				],
+			},
+			{
+				verdict: 'Yes, this is a clean, well-designed Domain event.',
+				points: [
+					'**Past-tense ubiquitous language name** (`OrderConfirmed`) describing a meaningful business fact.',
+					'**Strictly immutable** with **standard metadata**: `eventId` (essential for idempotent consumers) and `occurredOn`.',
+					'**Minimal, serializable payload** (no live aggregate reference) and explicit versioned event name (`ordering.order.confirmed.v1`).',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 5 (Bonus twist): Translating Domain event -> Integration event
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-5',
+		tabLabel: isEs ? 'Giro extra' : 'Bonus twist',
+		kind: 'twist',
+		prompt: twistPrompt,
+		hints: isEs
+			? [
+					'Fíjate en que hay dos eventos distintos: `OrderConfirmed` (interno) y `OrderConfirmedIntegrationEvent` (público).',
+					'Piensa qué pasa cuando `Order` evoluciona internamente en el Bounded context `Ordering` y otros contextos (`Billing`, `Shipping`) están suscritos.',
+				]
+			: [
+					'Notice there are two distinct events: `OrderConfirmed` (internal) and `OrderConfirmedIntegrationEvent` (public).',
+					'Think about what happens when `Order` evolves inside the `Ordering` Bounded context while `Billing` and `Shipping` subscribe to it.',
+				],
+		code: {
+			php: `// Listener interno en el borde del Bounded context "Ordering"
+final readonly class PublishOrderConfirmedIntegrationEvent
+{
+    public function __construct(
+        private IntegrationEventBus $integrationBus,
+    ) {}
+
+    public function __invoke(OrderConfirmed $domainEvent): void
+    {
+        $this->integrationBus->publish(new OrderConfirmedIntegrationEvent(
+            eventId: $domainEvent->eventId,
+            schemaVersion: 1,
+            orderId: $domainEvent->orderId,
+            customerId: $domainEvent->customerId,
+            occurredOn: $domainEvent->occurredOn,
+        ));
+    }
+}`,
+			kotlin: `// Internal listener at the boundary of the "Ordering" Bounded context
+class PublishOrderConfirmedIntegrationEvent(
+    private val integrationBus: IntegrationEventBus,
+) {
+    fun on(domainEvent: OrderConfirmed) {
+        integrationBus.publish(
+            OrderConfirmedIntegrationEvent(
+                eventId = domainEvent.eventId,
+                schemaVersion = 1,
+                orderId = domainEvent.orderId,
+                customerId = domainEvent.customerId,
+                occurredOn = domainEvent.occurredOn,
+            )
+        )
+    }
+}`,
+			ts: `// Internal listener at the boundary of the "Ordering" Bounded context
+export class PublishOrderConfirmedIntegrationEvent {
+  constructor(private readonly integrationBus: IntegrationEventBus) {}
+
+  async on(domainEvent: OrderConfirmed): Promise<void> {
+    await this.integrationBus.publish(
+      new OrderConfirmedIntegrationEvent(
+        domainEvent.eventId,
+        1,
+        domainEvent.orderId,
+        domainEvent.customerId,
+        domainEvent.occurredOn,
+      ),
+    );
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Separa el modelo interno del contrato público entre Bounded contexts.',
+				points: [
+					'Tu **Domain event** puede evolucionar libremente dentro del *Bounded context* `Ordering` sin romper a `Billing` ni `Shipping`.',
+					'El **Integration event** actúa como *Published Language*: expone solo los campos públicos necesarios, con versionado explícito (`schemaVersion: 1`) y primitivos estables.',
+					'Regla práctica: no todo Domain event tiene que salir fuera del contexto — solo publicas hacia fuera los hechos que forman parte del contrato con otros contextos.',
+				],
+			},
+			{
+				verdict: 'It decouples the internal domain model from the public contract between Bounded contexts.',
+				points: [
+					'Your **Domain event** can evolve freely inside the `Ordering` *Bounded context* without breaking `Billing` or `Shipping`.',
+					'The **Integration event** acts as a *Published Language*: it exposes only the public fields needed, with explicit versioning (`schemaVersion: 1`) and stable primitives.',
+					'Rule of thumb: not every Domain event should leave its context — only promote facts that are part of your public contract with other contexts.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>

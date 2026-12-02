@@ -1,0 +1,218 @@
+---
+title: "Domain events vs. Integration events (Slim vs. Full)"
+description: "How to separate event scope (internal vs. cross-Bounded context) from payload strategy (Event Notification vs. Event-Carried State Transfer) and guarantee reliable delivery with Outbox."
+level: advanced
+module: "06-advanced"
+order: 5
+estMinutes: 14
+cards:
+  - flow/domain-event
+  - flow/integration-event
+  - strategy/slim-event
+  - strategy/full-event
+  - ability/event-bus
+sidebar:
+  order: 5
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+questionnaire: pending
+reviewNotes: "Artículo nuevo en 06-advanced separando los dos ejes (Domain vs Integration, Slim vs Full), matriz 2x2, Outbox y ejemplos PHP/Kotlin/TS EN/ES"
+---
+
+import CodeExamples from '../../../components/CodeExamples.astro';
+import PromptBox from '../../../components/PromptBox.astro';
+
+When teams start adopting events in DDD, they often conflate two completely different decisions in the same discussion: **who is allowed to subscribe to the event** and **how much data the payload should carry**. The usual outcome is either leaking internal domain models across services or designing contracts that are impossible to version.
+
+To keep things clear, split the problem into **two independent axes**:
+
+1. **Scope axis (Flow)**: *Domain event* (internal) vs. *Integration event* (across *Bounded contexts*).
+2. **Payload axis (Strategy)**: *Slim event* (*Event Notification*) vs. *Full event* (*Event-Carried State Transfer*).
+
+## Axis 1: Domain event vs. Integration event
+
+| Dimension | Domain event | Integration event |
+| --- | --- | --- |
+| **Boundary** | **Inside** a single *Bounded context* | **Across** *Bounded contexts* (*Published Language*) |
+| **Purpose** | Decouple internal reactions (local projections, notifications, reactive policies) | Communicate public facts without leaking the internal model |
+| **Who creates it** | The *Aggregate root* (`record(...)`) | A boundary translator/listener at the edge of the context |
+| **Contract** | May use internal domain vocabulary and types | Thin, stable, **versioned** public contract (`v1`, `v2`), primitives only |
+| **Infrastructure** | Can run in-process or on an internal queue | Message broker + **Transactional Outbox** + idempotent consumers |
+
+**Rule of thumb**: not every *Domain event* should leave its *Bounded context*. Only promote facts that belong to your public contract into *Integration events*. That way your internal model can be refactored freely without breaking `Billing`, `Shipping`, or `Analytics`.
+
+## Axis 2: Slim event vs. Full event
+
+Once an event travels asynchronously (especially across *Bounded contexts*), the second question arises: **how much information goes into the payload?**
+
+In Martin Fowler's classic taxonomy (*What do you mean by "Event-Driven"?*), the two poles have clear names:
+
+| Dimension | Slim event (*Event Notification*) | Full event (*Event-Carried State Transfer*) |
+| --- | --- | --- |
+| **Payload** | Minimal: `eventId`, `occurredOn`, `aggregateId` (plus key identifiers) | All business-relevant data of the fact / state snapshot at event time |
+| **Consumer autonomy** | **Low**: to get details, consumers must call back the producer's API | **High**: consumers process the event and keep a local copy even if the producer is down |
+| **Historical snapshot** | **No**: when queried later, the data may already have changed | **Yes**: captures the exact state at the moment the fact occurred |
+| **Versioning & coupling** | **Very easy**: minimal schema, rarely breaks | **More demanding**: wider schema surface to keep backward-compatible |
+| **Privacy (PII / GDPR)** | **Clear advantage**: avoids replicating personal data into brokers/logs | **Risk**: requires filtering PII or applying anonymization/crypto-shredding |
+| **Main risk** | *Thundering herd*: 10 consumers hitting `GET /orders/{id}` simultaneously | Excessive duplication and large messages (SQS/Kafka size limits) |
+
+:::tip[Not all or nothing]
+*Full event* does **not** mean dumping every database column or serializing the entire *Aggregate root*. It means carrying the **business facts relevant to the event** (e.g. lines, total, currency on `OrderConfirmed`) so downstream consumers can operate autonomously without knowing your internal tables.
+:::
+
+## 2×2 Matrix: when to use each combination
+
+| | **Slim event** *(Notification)* | **Full event** *(ECST)* |
+| --- | --- | --- |
+| **Domain event** *(internal)* | **Default inside the same context** when listeners share the DB or read from the local repository. | Useful when an internal listener needs the **exact snapshot** at change time (e.g. audit log, commission calculation) or runs in a separate worker. |
+| **Integration event** *(cross-context)* | When **sensitive data (PII/GDPR)** is involved, few consumers exist, or consumers **always** need the freshest state via API. | **Default for high service autonomy**: local *Read models*, resilience to producer downtime, and immutable business facts (billing, shipping). |
+
+## Code examples: boundary contracts (Slim vs. Full)
+
+At the edge of the `Ordering` *Bounded context*, a boundary listener receives the internal `OrderConfirmed` *Domain event* and translates it into a versioned public *Integration event*. Compare how the contract changes by strategy:
+
+<CodeExamples
+  badge="Example · Integration event (Slim vs. Full)"
+  syncGroup="ev-strat-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// SLIM strategy (Event Notification): minimal contract, no PII
+final readonly class OrderConfirmedSlimV1 implements IntegrationEvent
+{
+    public function __construct(
+        public string $eventId,
+        public string $orderId,
+        public string $customerId,
+        public DateTimeImmutable $occurredOn,
+    ) {}
+
+    public static function eventName(): string
+    {
+        return 'ordering.order.confirmed.v1';
+    }
+}
+
+// FULL strategy (ECST): autonomous + exact snapshot at event time
+final readonly class OrderConfirmedFullV1 implements IntegrationEvent
+{
+    /** @param list<array{sku: string, quantity: int, unitPriceCents: int}> $lines */
+    public function __construct(
+        public string $eventId,
+        public string $orderId,
+        public string $customerId,
+        public array $lines,
+        public int $totalCents,
+        public string $currency,
+        public DateTimeImmutable $occurredOn,
+    ) {}
+
+    public static function eventName(): string
+    {
+        return 'ordering.order.confirmed.v1';
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// SLIM strategy (Event Notification): minimal contract, no PII
+data class OrderConfirmedSlimV1(
+    val eventId: String,
+    val orderId: String,
+    val customerId: String,
+    val occurredOn: Instant,
+) : IntegrationEvent {
+    override fun eventName() = "ordering.order.confirmed.v1"
+}
+
+// FULL strategy (ECST): autonomous + exact snapshot at event time
+data class OrderLineDto(val sku: String, val quantity: Int, val unitPriceCents: Long)
+
+data class OrderConfirmedFullV1(
+    val eventId: String,
+    val orderId: String,
+    val customerId: String,
+    val lines: List<OrderLineDto>,
+    val totalCents: Long,
+    val currency: String,
+    val occurredOn: Instant,
+) : IntegrationEvent {
+    override fun eventName() = "ordering.order.confirmed.v1"
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// SLIM strategy (Event Notification): minimal contract, no PII
+export interface OrderConfirmedSlimV1 {
+  readonly eventName: 'ordering.order.confirmed.v1';
+  readonly eventId: string;
+  readonly orderId: string;
+  readonly customerId: string;
+  readonly occurredOn: string;
+}
+
+// FULL strategy (ECST): autonomous + exact snapshot at event time
+export interface OrderConfirmedFullV1 {
+  readonly eventName: 'ordering.order.confirmed.v1';
+  readonly eventId: string;
+  readonly orderId: string;
+  readonly customerId: string;
+  readonly lines: ReadonlyArray<{ sku: string; quantity: number; unitPriceCents: number }>;
+  readonly totalCents: number;
+  readonly currency: string;
+  readonly occurredOn: string;
+}`,
+    },
+  ]}
+/>
+
+## Reliable delivery: Dual-write, Outbox, and idempotency
+
+Whether you choose *Slim* or *Full*, as soon as you publish to an external broker (RabbitMQ, Kafka, SQS) you face the **dual-write problem**:
+
+1. If you publish **before** saving to the DB and the DB fails → you emit a **phantom event**.
+2. If you save to the DB and publish **afterwards**, and the process crashes in between → you **lose the event** and contexts drift out of sync.
+
+The standard solution is the **Transactional Outbox Pattern**:
+- Within the **same database transaction** that saves the *Aggregate root*, insert the serialized event into an `outbox_events` table.
+- A background relay (polling or *Change Data Capture* / WAL) reads `outbox_events` and publishes to the broker.
+- Because the Outbox guarantees **at-least-once** delivery, all consumers must be **idempotent** by checking `eventId`.
+
+## Quick decision guide
+
+1. **Does the consumer live inside the same Bounded context?** → Keep it as an internal **Domain event** (no *Integration event* needed).
+2. **Does it cross into another Bounded context?** → Emit a versioned **Integration event** at the context boundary and back it with **Outbox**.
+3. **Does it involve PII/GDPR or do consumers always need the freshest state?** → **Slim event** (*Event Notification*).
+4. **Do you want service autonomy or need the exact historical snapshot?** → **Full event** (*Event-Carried State Transfer*).
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Design your event strategy"
+  prompt={`For this business fact: [EVENT] in Bounded context [CONTEXT], with these consumers: [CONSUMERS]. Decide: 1) whether it should remain an internal Domain event or be promoted to an Integration event, 2) whether Slim (Event Notification) or Full (ECST) fits best considering PII/privacy, autonomy, and versioning, and 3) propose the versioned JSON contract (.v1) ready for Transactional Outbox (cards: flow/domain-event, flow/integration-event, strategy/slim-event, strategy/full-event).`}
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain event card](/reference/cards/flow/domain-event/)
+- [Integration event card](/reference/cards/flow/integration-event/)
+- [Slim event card](/reference/cards/strategy/slim-event/)
+- [Full event card](/reference/cards/strategy/full-event/)
+- [Event bus card](/reference/cards/ability/event-bus/)
+- [Bounded context card](/reference/cards/transversal/bounded-context/)
+
+### Recommended reading
+
+- [What do you mean by "Event-Driven"? (Martin Fowler)](https://martinfowler.com/articles/201701-event-driven.html) *(the classic reference defining Event Notification vs. Event-Carried State Transfer)*
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 8 — Domain Events & Chapter 13 — Integrating Bounded Contexts](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 9 — Communication Patterns (Outbox Pattern)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

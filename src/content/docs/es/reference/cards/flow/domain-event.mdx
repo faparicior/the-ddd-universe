@@ -1,40 +1,214 @@
 ---
 title: "Domain event"
-description: "La carta de 'Domain event' por si sola abarcaría un libro. Es el pegamento que une los bounded contexts."
+description: "Un hecho inmutable y en pasado que atestigua que algo relevante para el negocio acaba de ocurrir en el dominio."
 cards:
   - flow/domain-event
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+questionnaire: pending
+reviewNotes: "Precisión Domain vs Integration event, Transactional Outbox, CodeExamples (OrderConfirmed PHP/Kotlin/TS), DomainEventActivity con pistas y lecturas recomendadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import DomainEventActivity from '../../../../../../components/DomainEventActivity.astro';
 
-<CardHero src="/img/cards/flow/flow-domain-event-header.png" alt="El mapa del tablero con la posición de Domain event" title="Domain event" description="La carta de 'Domain event' por si sola abarcaría un libro. Es el pegamento que une los bounded contexts." tag="flow-cards" />
+<CardHero src="/img/cards/flow/flow-domain-event-header.png" alt="El mapa del tablero con la posición de Domain event" title="Domain event" description="Un hecho inmutable y en pasado que atestigua que algo relevante para el negocio acaba de ocurrir en el dominio." level="middle" tag="flow-cards" />
 
-En este caso, sólo la comentaremos brevemente, ya que la mecánica que la acompaña es extensa y no es el objetivo del juego.
+La carta **Domain event** por sí sola abarcaría un libro entero. En el tablero es el puente que permite reaccionar a cambios de negocio de forma desacoplada — primero dentro del propio *Bounded context* y, cuando procede, hacia otros contextos.
 
 ## Especificaciones
 
 ![Domain event](/img/cards/flow/flow-domain-event.png)
 
-En si, no es muy compleja. Contiene información, cuya responsabilidad de gestionarla recae en el *Aggregate Root*. Por eso le damos una **complejidad de 1**.
+En sí, su estructura de datos no es compleja: es un objeto inmutable que registra un hecho. Por eso le damos una **complejidad de 1**.
 
-Su **objetivo principal** es atestiguar que se ha producido un cambio en el *Domain*. Dichos cambios los genera y guarda el mismo *Aggregate root* para su procesado posterior en otras capas.
+Su **objetivo principal** es atestiguar que se ha producido un cambio relevante para el negocio en el *Domain*. Esos hechos los crea y acumula en memoria el propio *Aggregate root* (`record(...)`) para que la capa de Aplicación los procese después de persistir el estado.
 
-Sus **características** más definidas son contener información del cambio en un *Aggregate root*, su nombre se formaliza en un tiempo pasado, se suele crear versionaje para gestionar los cambios en la estructura de su contenido y sólo si el *Aggregate root* ha sido persistida con el cambio que almacena el *Domain event*, dicho *Domain event* puede ser publicado.
+Sus **características** más definidas:
 
-Se **relaciona** con el *Aggregate Root* que lo ha creado y el *Event Bus*.
+- **Inmutable**: representa algo que ya ocurrió en el pasado; nunca se modifica.
+- **Nombre en pasado del lenguaje ubicuo**: `OrderConfirmed`, `SubscriptionRenewed`, `InvoiceIssued` (nunca `UpdateOrderEvent` ni `OrderSaved`).
+- **Metadatos estándar**: `eventId` (imprescindible para que los consumidores sean idempotentes), `aggregateId`, `occurredOn` (timestamp UTC) y nombre/versión del esquema si se serializa.
+- **Payload limpio**: transporta solo los datos relevantes del hecho (IDs, primitivos o *Value objects* serializables), **nunca** la instancia viva y mutable del *Aggregate root*.
+- **Solo se publica tras persistir**: un *Domain event* únicamente puede despacharse si el *Aggregate root* que lo originó se ha guardado correctamente.
 
-Como **observaciones**, sólo remarcar que aunque el *Domain event* parece simple, su mecánica posterior es algo más compleja.
-En si, un *Domain event* atraviesa todas las capas de dentro a fuera, paralela al flujo, y sirve para ser un mensaje al *Bounded context* primero, y posteriormente a los otros *Bounded context* por si alguno de ellos está interesado. Como es un mensaje que va fuera de las fronteras del *Bounded context*, necesita versionaje cuando su estructura interna evoluciona, que suele suceder cuando el *Aggregate root* evoluciona.
+Se **relaciona** con:
+
+- **Aggregate root**: crea y acumula los eventos en memoria al ejecutar comportamiento de negocio (`record(...)`).
+- **Command use case**: tras guardar el agregado en el repositorio, extrae los eventos (`pullDomainEvents()`) y los entrega al *Event bus*.
+- **Event bus** *(Ability)*: despacha los eventos hacia sus suscriptores (proyecciones, notificaciones, políticas reactivas o traductores a *Integration events*).
+
+:::tip[Dual-write y Transactional Outbox]
+Si guardas el agregado en la base de datos y justo después cae el broker de mensajería (RabbitMQ, Kafka…), el evento se pierde (*dual-write problem*). En sistemas en producción, la solución estándar es el **Transactional Outbox Pattern**: guardar el estado del agregado y los eventos pendientes en una tabla `outbox` **dentro de la misma transacción de base de datos**, y dejar que un *relay* en segundo plano los publique con entrega *at-least-once* (exigiendo consumidores idempotentes gracias al `eventId`).
+:::
+
+### Domain event vs. Integration event
+
+Un error frecuente es publicar el *Domain event* interno tal cual hacia otros *Bounded contexts*. Cuando el modelo interno evoluciona, rompes a todos los contextos suscritos.
+
+| Dimensión | Domain event | Integration event |
+| --- | --- | --- |
+| **Ámbito** | Dentro de un mismo *Bounded context* | Entre distintos *Bounded contexts* (*Published Language*) |
+| **Contrato** | Puede usar vocabulario y tipos internos del contexto | Contrato público fino, estable y **versionado** (`v1`, `v2`) |
+| **Quién decide publicarlo** | El *Aggregate root* lo registra en memoria | Un listener/traductor en el borde del contexto lo promueve al exterior |
+| **Frecuencia de cambio** | Evoluciona al ritmo del modelo de dominio | Retrocompatible; requiere política de versionado |
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
-Como indica el icono de arriba a la izquierda, corresponde a una clase, pero también a una carpeta (por ejemplo, una carpeta llamada *Events* dentro de la carpeta *Domain*)
+Como indica el icono de arriba a la izquierda, corresponde a una clase inmutable y también a una carpeta (por ejemplo, `Domain/Event/` o `domain/events/` junto al *Aggregate root* que los emite).
+
+## Ejemplos de código
+
+Así se define un `OrderConfirmed` inmutable y cómo colaboran `Order` (*Aggregate root*) y `ConfirmOrderUseCase` (*Command use case*) sin acoplar el dominio al *Event bus*:
+
+<CodeExamples
+  badge="Ejemplo · OrderConfirmed (Domain event)"
+  syncGroup="de-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class OrderConfirmed implements DomainEvent
+{
+    public function __construct(
+        public string $eventId,
+        public string $orderId,
+        public string $customerId,
+        public int $totalCents,
+        public string $currency,
+        public DateTimeImmutable $occurredOn,
+    ) {}
+
+    public static function eventName(): string
+    {
+        return 'ordering.order.confirmed.v1';
+    }
+
+    public function toPrimitives(): array
+    {
+        return [
+            'eventId' => $this->eventId,
+            'orderId' => $this->orderId,
+            'customerId' => $this->customerId,
+            'totalCents' => $this->totalCents,
+            'currency' => $this->currency,
+            'occurredOn' => $this->occurredOn->format(DateTimeInterface::ATOM),
+        ];
+    }
+}
+
+// 1. El Aggregate root solo registra el hecho en memoria
+$order->confirm(); // -> $this->record(new OrderConfirmed(...))
+
+// 2. El Command use case persiste primero y publica después
+$this->orders->save($order);
+$this->eventBus->publish(...$order->pullDomainEvents());`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class OrderConfirmed(
+    val eventId: String,
+    val orderId: String,
+    val customerId: String,
+    val totalCents: Long,
+    val currency: String,
+    val occurredOn: Instant,
+) : DomainEvent {
+    override fun eventName(): String = "ordering.order.confirmed.v1"
+
+    override fun toPrimitives(): Map<String, Any> = mapOf(
+        "eventId" to eventId,
+        "orderId" to orderId,
+        "customerId" to customerId,
+        "totalCents" to totalCents,
+        "currency" to currency,
+        "occurredOn" to occurredOn.toString(),
+    )
+}
+
+// 1. The Aggregate root only records the fact in memory
+order.confirm() // -> record(OrderConfirmed(...))
+
+// 2. The Command use case persists first and publishes afterwards
+orders.save(order)
+eventBus.publish(order.pullDomainEvents())`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class OrderConfirmed implements DomainEvent {
+  static readonly EVENT_NAME = 'ordering.order.confirmed.v1';
+
+  constructor(
+    public readonly eventId: string,
+    public readonly orderId: string,
+    public readonly customerId: string,
+    public readonly totalCents: number,
+    public readonly currency: string,
+    public readonly occurredOn: Date,
+  ) {}
+
+  eventName(): string {
+    return OrderConfirmed.EVENT_NAME;
+  }
+
+  toPrimitives(): Record<string, unknown> {
+    return {
+      eventId: this.eventId,
+      orderId: this.orderId,
+      customerId: this.customerId,
+      totalCents: this.totalCents,
+      currency: this.currency,
+      occurredOn: this.occurredOn.toISOString(),
+    };
+  }
+}
+
+// 1. The Aggregate root only records the fact in memory
+order.confirm(); // -> this.record(new OrderConfirmed(...))
+
+// 2. The Command use case persists first and publishes afterwards
+await this.orders.save(order);
+await this.eventBus.publish(order.pullDomainEvents());`,
+    },
+  ]}
+/>
+
+## Ponlo en práctica
+
+<DomainEventActivity lang="es" syncGroup="de-lang" />
 
 ## Practica con IA
 
 <PromptBox
   label="Prueba con IA"
   title="Diseña Domain events"
-  prompt={`Dado este Aggregate root: [AGGREGATE]. Lista los cambios de estado que merecen un Domain event (nombres en pasado), el payload mínimo de cada uno y qué versionado necesitas si el evento cruza fronteras del Bounded context (carta: flow/domain-event).`}
+  prompt={`Dado este Aggregate root: [AGGREGATE]. Lista los cambios de estado que merecen un Domain event (nombres en pasado del lenguaje ubicuo), el payload mínimo de cada uno (sin pasar el agregado completo) y qué eventos conviene promover como Integration events versionados fuera del Bounded context (carta: flow/domain-event).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain events vs. Integration events (Slim vs. Full)](/es/06-advanced/domain-vs-integration-events/)
+- [Carta Integration event](/es/reference/cards/flow/integration-event/)
+- [Carta Slim event](/es/reference/cards/strategy/slim-event/)
+- [Carta Full event](/es/reference/cards/strategy/full-event/)
+- [Carta Aggregate root](/es/reference/cards/primary/aggregate-root/)
+- [Carta Command use case](/es/reference/cards/primary/command-use-case/)
+- [Carta Event bus](/es/reference/cards/ability/event-bus/)
+- [Carta Bounded context](/es/reference/cards/transversal/bounded-context/)
+- [Taller · Domain events](/es/05-workshops/domain-events/)
+
+### Lecturas recomendadas
+
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 8 — Domain Events](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Patterns, Principles, and Practices of Domain-Driven Design (Scott Millett & Nick Tune): Chapter 18 — Domain Events](https://www.goodreads.com/book/show/18040560-patterns-principles-and-practices-of-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 9 — Communication Patterns (Outbox Pattern)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

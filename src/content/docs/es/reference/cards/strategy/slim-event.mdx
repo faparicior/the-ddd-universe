@@ -1,0 +1,113 @@
+---
+title: "Estrategia de evento — Slim event"
+description: "Solo aviso de que ocurrió (Event Notification): payload mínimo, sin duplicar datos ni exponer PII."
+cards:
+  - strategy/slim-event
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+questionnaire: pending
+reviewNotes: "Nueva carta Strategy para Event Notification (Slim event), cuándo jugarla, trade-offs y CodeExamples PHP/Kotlin/TS EN/ES"
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="El plano del universo DDD — estrategia" title="Estrategia de evento — Slim event" description="Solo aviso de que ocurrió (Event Notification): payload mínimo, sin duplicar datos ni exponer PII." level="middle" tag="strategy-cards" />
+
+## Especificaciones
+
+Como carta de *Strategy*, **Slim event** (conocida en la literatura como **Event Notification**) tiene una **complejidad de 1**: mantiene el esquema lo más pequeño posible y se aplica sobre un [Domain event](/es/reference/cards/flow/domain-event/) o un [Integration event](/es/reference/cards/flow/integration-event/).
+
+Su **idea principal**: *"Aviso de qué ha pasado y te doy el ID; si necesitas más detalles, pregúntame."*
+
+**Características**:
+
+- **Payload mínimo**: solo `eventId`, `occurredOn`, `aggregateId` y, como mucho, claves de contexto (`customerId`).
+- **Versionado casi indoloro**: al exponer tan pocos campos, el contrato rara vez necesita cambios disruptivos.
+- **Amigable con privacidad (PII / GDPR)**: evita replicar emails, direcciones o datos financieros en colas y logs de eventos.
+- **Frescura garantizada**: si el consumidor consulta la API del productor al recibir el evento, obtiene el estado más reciente.
+
+### Cuándo jugar esta carta
+
+- Cuando el evento involucra **datos sensibles (PII / GDPR)** que no deberían viajar ni persistirse en el broker.
+- Cuando tienes **pocos consumidores** o muchos consumidores solo necesitan saber que el hecho ocurrió (disparar una invalidación de caché o una alerta).
+- Dentro del **mismo Bounded context** cuando el listener puede consultar el repositorio local sin salto de red.
+
+### Cuándo NO jugarla (trade-offs)
+
+- **Acoplamiento temporal / disponibilidad**: si el productor está caído cuando llega el evento, el consumidor no puede enriquecer los datos.
+- **Thundering herd**: si 10 servicios distintos reciben `OrderConfirmed(orderId)` a la vez y todos llaman a `GET /orders/{id}`, multiplicas la carga sobre el productor.
+- **Sin snapshot histórico**: al consultar después, el dato puede haber cambiado respecto al instante en que ocurrió el evento (para eso existe [Full event](/es/reference/cards/strategy/full-event/)).
+
+## Ejemplos de código
+
+<CodeExamples
+  badge="Ejemplo · Slim event (Event Notification)"
+  syncGroup="slim-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class CustomerProfileUpdatedV1 implements IntegrationEvent
+{
+    public function __construct(
+        public string $eventId,
+        public string $customerId,
+        public DateTimeImmutable $occurredOn,
+    ) {}
+
+    public static function eventName(): string
+    {
+        return 'customers.profile.updated.v1';
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class CustomerProfileUpdatedV1(
+    val eventId: String,
+    val customerId: String,
+    val occurredOn: Instant,
+) : IntegrationEvent {
+    override fun eventName(): String = "customers.profile.updated.v1"
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface CustomerProfileUpdatedV1 {
+  readonly eventName: 'customers.profile.updated.v1';
+  readonly eventId: string;
+  readonly customerId: string;
+  readonly occurredOn: string;
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
+
+<PromptBox
+  label="Prueba con IA"
+  title="Evalúa si te conviene un Slim event"
+  prompt={`Para este evento: [EVENTO] con estos consumidores: [CONSUMIDORES]. Analiza si la estrategia Slim event (Event Notification) es adecuada aquí: evalúa riesgo de PII/GDPR, carga de callbacks HTTP (thundering herd), dependencia de disponibilidad y si los consumidores necesitan el snapshot histórico del momento del hecho (carta: strategy/slim-event).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain events vs. Integration events (Slim vs. Full)](/es/06-advanced/domain-vs-integration-events/)
+- [Carta Full event](/es/reference/cards/strategy/full-event/)
+- [Carta Domain event](/es/reference/cards/flow/domain-event/)
+- [Carta Integration event](/es/reference/cards/flow/integration-event/)
+
+### Lecturas recomendadas
+
+- [What do you mean by "Event-Driven"? — Event Notification (Martin Fowler)](https://martinfowler.com/articles/201701-event-driven.html)
