@@ -187,6 +187,10 @@ Como indica el icono de arriba a la izquierda, corresponde a una clase.
   ]}
 />
 
+:::note[¿Transiciones complejas o dudas sobre quién genera el ID?]
+Si el ciclo de vida de tu *Aggregate root* tiene varios estados o reglas complejas (*Policies* / *Specifications*), consulta [Máquinas de estados en Entities y Aggregate roots](/es/06-advanced/state-machines/). Y para decidir si `OrderId` debe generarlo el cliente, el *Command controller* o el *Command use case*, revisa [Dónde generar los identificadores](/es/06-advanced/identity-generation/).
+:::
+
 ## Actividad: ¿Aggregate root o no?
 
 A continuación veremos ejemplos con código y decidiremos si es un Aggregate root o no.

@@ -1,0 +1,187 @@
+---
+title: "Where to Generate Identifiers"
+description: "Client, Command controller, Command use case, or database: choosing where an Aggregate root ID is born without breaking CQRS or domain purity."
+level: advanced
+module: "06-advanced"
+order: 3
+estMinutes: 10
+cards:
+  - "primary/entity"
+  - "primary/aggregate-root"
+  - "primary/command"
+  - "primary/command-controller"
+sidebar:
+  label: "Identity generation"
+  order: 3
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "New 06-advanced article on ID generation strategies (Client, Controller, Use case, DB) with Vernon Ch. 5 references"
+---
+
+import PromptBox from '../../../components/PromptBox.astro';
+import CodeExamples from '../../../components/CodeExamples.astro';
+
+One of the most frequent tactical debates in DDD + CQRS is **who should generate the identifier** of an `Entity` or `Aggregate root`: the database, the `Command use case`, the `Command controller`, or the client itself?
+
+There is no single answer for every case — it depends on **whether the ID carries business rules** and **whether your architecture needs `Command` handling to stay `void` (compatible with an async `Command bus`)**.
+
+## Comparing the 4 strategies
+
+| Strategy | How it works | Pros | When to use / When to avoid |
+|---|---|---|---|
+| **1. Client** *(UUID in `PUT /orders/{id}`)* | The frontend or API consumer generates a UUID and sends it | Keeps `Command` 100% `void` (async-queue friendly) + free **idempotency** on network retries | Ideal for strict CQRS and modern APIs. Avoid when you don't control clients or the ID has domain format rules |
+| **2. Command controller** *(pragmatic bridge)* | Controller generates the UUID before building the `Command` and returns `202` + `Location` | Keeps `Command` `void` and async even when clients only `POST /orders` without an ID | Great middle ground when clients don't generate UUIDs yet you want to return `Location` without waiting on the DB |
+| **3. Command use case** *(injected `IdGenerator`)* | Use case generates the ID (UUID or business format like `INV-2026-0042`) | Natural when the ID has domain rules or when the endpoint returns `204` and doesn't need to return the ID | If the client needs the new ID back, it forces the `Command` to return a value (breaking strict CQS / async) |
+| **4. Database** *(auto-increment / sequence)* | The table assigns the ID on `INSERT` | Familiar in traditional CRUD apps | **Least recommended in DDD**: aggregates are born without valid identity until persisted, hurting unit tests and creation *Domain events* |
+
+> **Golden rule regardless of who proposes the ID**: the *Domain* always has the final word when instantiating the *Value object* (`OrderId::fromString(...)`). Client or controller only supply a primitive; the domain validates its invariants.
+
+## Why `PUT /orders/{id}` instead of `POST /orders`?
+
+Per the HTTP specification (**RFC 9110**), both `POST` and `PUT` can **create resources** — the difference is **who chooses the identifier** and **idempotency**:
+
+- **`PUT /orders/{id}`** *(client chooses the ID)*: creates the resource at that exact URI if it does not exist yet (or replaces it if it does). It is **idempotent**: if the client retries after a network timeout with the same UUID, no duplicate order is created.
+- **`POST /orders`** *(server chooses the ID)*: creates a new subordinate resource under `/orders` and the server (in the *Command controller* or *Command use case*) generates the identifier. It is **not idempotent** on its own: two identical `POST` requests create two separate resources.
+
+## Code comparison: Client/Controller vs. Command use case
+
+<CodeExamples
+  badge="Example · CQRS strategy (upfront UUID) vs. Use case"
+  syncGroup="id-gen-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// Option A (CQRS / async): client sends UUID (PUT /orders/{id})
+// or controller generates it and responds 202 + Location without waiting on domain/DB.
+final class PlaceOrderController
+{
+    public function __construct(
+        private CommandBus $commandBus,
+        private UuidGenerator $uuid,
+    ) {}
+
+    public function __invoke(Request $request): Response
+    {
+        $orderId = $request->attributes->get('id') ?? $this->uuid->generate();
+
+        $this->commandBus->dispatch(new PlaceOrderCommand(
+            orderId: $orderId,
+            customerId: (string) $request->attributes->get('user_id'),
+        ));
+
+        return new Response('', 202, ['Location' => "/orders/{$orderId}"]);
+    }
+}
+
+// Option B (business-meaningful ID, e.g. fiscal invoice number):
+// lives in the Command use case using an InvoiceNumberGenerator port.
+final class IssueInvoiceUseCase
+{
+    public function __construct(
+        private InvoiceNumberGenerator $numbers,
+        private InvoiceRepository $invoices,
+    ) {}
+
+    public function __invoke(IssueInvoiceCommand $command): void
+    {
+        $invoiceId = $this->numbers->nextForYear($command->fiscalYear);
+        $invoice = Invoice::issue($invoiceId, OrderId::fromString($command->orderId));
+        $this->invoices->save($invoice);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// Option A (CQRS / async): client supplies UUID (PUT /orders/{id})
+// or controller generates it and returns 202 + Location without waiting on DB.
+class PlaceOrderController(
+    private val commandBus: CommandBus,
+    private val uuid: UuidGenerator,
+) {
+    fun place(idFromClient: String?, userId: String): HttpResponse {
+        val orderId = idFromClient ?: uuid.generate()
+
+        commandBus.dispatch(PlaceOrderCommand(orderId = orderId, customerId = userId))
+
+        return HttpResponse.accepted(headers = mapOf("Location" to "/orders/$orderId"))
+    }
+}
+
+// Option B (business-meaningful ID, e.g. sequential invoice number):
+// generated inside the Command use case via a domain/application port.
+class IssueInvoiceUseCase(
+    private val numbers: InvoiceNumberGenerator,
+    private val invoices: InvoiceRepository,
+) {
+    fun execute(command: IssueInvoiceCommand) {
+        val invoiceId = numbers.nextForYear(command.fiscalYear)
+        val invoice = Invoice.issue(invoiceId, OrderId.fromString(command.orderId))
+        invoices.save(invoice)
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// Option A (CQRS / async): client supplies UUID (PUT /orders/:id)
+// or controller generates it and returns 202 + Location without waiting on DB.
+class PlaceOrderController {
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly uuid: UuidGenerator,
+  ) {}
+
+  async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
+    const orderId = req.params.id ?? this.uuid.generate();
+
+    await this.commandBus.dispatch(new PlaceOrderCommand(orderId, req.user.id));
+
+    res.status(202).setHeader('Location', \`/orders/\${orderId}\`).send();
+  }
+}
+
+// Option B (business-meaningful ID, e.g. fiscal invoice number):
+// generated inside the Command use case via a port.
+class IssueInvoiceUseCase {
+  constructor(
+    private readonly numbers: InvoiceNumberGenerator,
+    private readonly invoices: InvoiceRepository,
+  ) {}
+
+  async execute(command: IssueInvoiceCommand): Promise<void> {
+    const invoiceId = await this.numbers.nextForYear(command.fiscalYear);
+    const invoice = Invoice.issue(invoiceId, OrderId.fromString(command.orderId));
+    await this.invoices.save(invoice);
+  }
+}`,
+    },
+  ]}
+/>
+
+## Quick decision guide
+
+1. **Does the ID have business rules** (legal sequence, fiscal prefix, human-readable code)? → **Command use case** (via a generator port).
+2. **Technical UUID + CQRS / async Command Bus?** → **Client** (`PUT /{resource}/{uuid}`) or **Command controller** bridge returning `202 + Location`.
+3. **Technical UUID, synchronous flow, no need to return the ID?** → **Command use case** (with an injected `UuidGenerator`).
+4. **Legacy DB with `AUTO_INCREMENT`?** → Isolate it inside the repository (*Secondary adapter*) and avoid depending on it for creation *Domain events*.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Choose your identity strategy"
+  prompt={`For the Aggregate root [AGGREGATE] in this flow: [FLOW]. Analyze which identity generation strategy fits best (client, Command controller, Command use case, or persistence) considering idempotency, CQRS/async, and whether the ID has business rules. Propose the ID Value object and the full flow (cards: primary/aggregate-root, primary/command-controller, primary/command).`}
+/>
+
+## Go deeper
+
+- [Implementing Domain-Driven Design: Chapter 5 — Entities (Unique Identity)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design) *(sections: User Provides Identity, Application Generates Identity, Persistence Mechanism Generates Identity, When the Timing of Identity Generation Matters)*
+- [Entity card](/reference/cards/primary/entity/)
+- [Aggregate root card](/reference/cards/primary/aggregate-root/)
+- [Command controller card](/reference/cards/primary/command-controller/)

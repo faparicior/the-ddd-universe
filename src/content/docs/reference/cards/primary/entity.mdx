@@ -194,6 +194,10 @@ itself.
   ]}
 />
 
+:::note[Complex lifecycles or wondering who creates the ID?]
+When an `Entity` grows to multiple states with strict transition rules, model its lifecycle explicitly: see [State Machines in Entities & Aggregate Roots](/06-advanced/state-machines/). And if you're wondering where `SubscriptionId` should be generated (client, controller, use case, or DB), check [Where to Generate Identifiers](/06-advanced/identity-generation/).
+:::
+
 ## Activity: Entity or not?
 
 Next we will see code examples and decide whether each one is an Entity or not.
@@ -211,6 +215,8 @@ Next we will see code examples and decide whether each one is an Entity or not.
 ## Go deeper
 
 [State Machines in Entities & Aggregate Roots](/06-advanced/state-machines/)
+
+[Where to Generate Identifiers](/06-advanced/identity-generation/)
 
 [Implementing Domain-Driven Design: Chapter 5 — Entities (Objects with Identity)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
 

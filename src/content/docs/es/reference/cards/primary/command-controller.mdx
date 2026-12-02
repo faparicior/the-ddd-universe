@@ -127,6 +127,10 @@ No es obligatorio usar un *Command bus*: inyectar directamente el *Command use c
   ]}
 />
 
+:::note[¿Y los errores o la generación del ID?]
+Fíjate en que este controller **no tiene bloques `try/catch`**: lo habitual es dejar subir las excepciones para que un *Exception Handler* global del framework traduzca `DomainException` e `InfrastructureException` a sus códigos HTTP (`4xx`/`5xx`) — consulta [Gestión de excepciones entre capas](/es/06-advanced/exception-handling/). Y si te preguntas si al crear un recurso el ID debe generarlo el cliente (`PUT`), el controller o el caso de uso (`POST`), lo tienes en [Dónde generar los identificadores](/es/06-advanced/identity-generation/).
+:::
+
 ## Actividad: ¿Command controller o no?
 
 A continuación veremos ejemplos con código y decidiremos si es un Command controller bien diseñado o no.
@@ -143,7 +147,12 @@ A continuación veremos ejemplos con código y decidiremos si es un Command cont
 
 ## Para profundizar más
 
+- [Gestión de excepciones entre capas](/es/06-advanced/exception-handling/)
+- [Dónde generar los identificadores](/es/06-advanced/identity-generation/)
 - [Carta Command](/es/reference/cards/primary/command/)
 - [Carta Command use case](/es/reference/cards/primary/command-use-case/)
 - [Carta Command / Query bus](/es/reference/cards/ability/command-query-bus/)
 - [Carta Query controller](/es/reference/cards/primary/query-controller/)
+- [Implementing Domain-Driven Design: Chapter 4 — Architecture (Hexagonal, REST & CQRS) & Chapter 14 — Application](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design: Chapter 8 — Architectural Patterns (Ports & Adapters, CQRS)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+- [Patterns, Principles, and Practices of DDD: Commands — Application Service Patterns for Processing Business Use Cases](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)

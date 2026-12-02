@@ -127,6 +127,10 @@ A *Command bus* is optional: injecting the *Command use case* directly is the si
   ]}
 />
 
+:::note[What about errors or ID generation?]
+Notice this controller **has no `try/catch` blocks**: the standard approach is to let exceptions bubble up to a global framework *Exception Handler* that maps `DomainException` and `InfrastructureException` to HTTP status codes (`4xx`/`5xx`) — see [Exception Handling Across Layers](/06-advanced/exception-handling/). And if you're wondering whether a new resource ID should come from the client (`PUT`), the controller, or the use case (`POST`), check [Where to Generate Identifiers](/06-advanced/identity-generation/).
+:::
+
 ## Activity: Command controller or not?
 
 Next we will see code examples and decide whether each one is a properly designed Command controller or not.
@@ -143,7 +147,12 @@ Next we will see code examples and decide whether each one is a properly designe
 
 ## Go deeper
 
+- [Exception Handling Across Layers](/06-advanced/exception-handling/)
+- [Where to Generate Identifiers](/06-advanced/identity-generation/)
 - [Command card](/reference/cards/primary/command/)
 - [Command use case card](/reference/cards/primary/command-use-case/)
 - [Command / Query bus card](/reference/cards/ability/command-query-bus/)
 - [Query controller card](/reference/cards/primary/query-controller/)
+- [Implementing Domain-Driven Design: Chapter 4 — Architecture (Hexagonal, REST & CQRS) & Chapter 14 — Application](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design: Chapter 8 — Architectural Patterns (Ports & Adapters, CQRS)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+- [Patterns, Principles, and Practices of DDD: Commands — Application Service Patterns for Processing Business Use Cases](https://www.goodreads.com/book/show/25531393-patterns-principles-and-practices-of-domain-driven-design)

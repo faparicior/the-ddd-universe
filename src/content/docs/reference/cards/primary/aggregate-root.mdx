@@ -201,6 +201,10 @@ As the icon in the top-left corner indicates, it corresponds to a class.
   ]}
 />
 
+:::note[Complex transitions or wondering who generates the ID?]
+When your *Aggregate root* lifecycle involves multiple states or richer transition rules (*Policies* / *Specifications*), see [State Machines in Entities & Aggregate Roots](/06-advanced/state-machines/). And to decide whether `OrderId` should come from the client, *Command controller*, or *Command use case*, check [Where to Generate Identifiers](/06-advanced/identity-generation/).
+:::
+
 ## Activity: Aggregate root or not?
 
 Next we will see code examples and decide whether each one is an Aggregate root or not.

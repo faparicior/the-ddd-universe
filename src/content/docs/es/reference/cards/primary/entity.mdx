@@ -195,6 +195,10 @@ cada operación que altera el estado protege sus invariantes y registra un
   ]}
 />
 
+:::note[¿Ciclos de vida complejos o dudas con el ID?]
+Cuando una `Entity` acumula varios estados con reglas estrictas de transición, conviene modelar su ciclo de vida explícitamente: consulta [Máquinas de estados en Entities y Aggregate roots](/es/06-advanced/state-machines/). Y si te preguntas quién debe generar `SubscriptionId` (cliente, controller, caso de uso o BD), lo tienes detallado en [Dónde generar los identificadores](/es/06-advanced/identity-generation/).
+:::
+
 ## Actividad: ¿Entity o no?
 
 A continuación veremos ejemplos con código y decidiremos si es una Entity o no.
@@ -212,6 +216,8 @@ A continuación veremos ejemplos con código y decidiremos si es una Entity o no
 ## Para profundizar más...
 
 [Máquinas de estados en Entities y Aggregate roots](/es/06-advanced/state-machines/)
+
+[Dónde generar los identificadores](/es/06-advanced/identity-generation/)
 
 [Implementing Domain-Driven Design: Chapter 5 — Entities (Objects with Identity)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
 

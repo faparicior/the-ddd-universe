@@ -1,0 +1,142 @@
+---
+title: "Exception Handling Across Layers"
+description: "How to map Domain and Infrastructure exceptions to HTTP responses without cluttering your controllers with repetitive try/catch blocks."
+level: advanced
+module: "06-advanced"
+order: 4
+estMinutes: 10
+cards:
+  - "flow/domain-exception"
+  - "flow/infrastructure-exception"
+  - "primary/command-controller"
+sidebar:
+  label: "Exception handling"
+  order: 4
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-02
+reviewNotes: "06-advanced article simplified to DomainException and InfrastructureException (global handler vs local try/catch vs async workers)"
+---
+
+import PromptBox from '../../../components/PromptBox.astro';
+import CodeExamples from '../../../components/CodeExamples.astro';
+
+When you keep a *Command controller* thin without scattering `try/catch` blocks everywhere, a fair question comes up immediately: **if something fails inside the *Command use case* or *Domain*, who turns that failure into a clean HTTP response?**
+
+In DDD + Hexagonal Architecture, **two clear exception families** are enough — translated at the HTTP Infrastructure boundary:
+
+## The 2 exception families
+
+| Card (*Flow*) | Where it originates | What it means | Typical HTTP mapping |
+|---|---|---|---|
+| **Domain exception** | *Domain* (`Value object`, `Entity`, `Aggregate root`, `Domain service`, `Repository` port) | A business rule was violated or a domain object does not exist (`OrderAlreadyConfirmedException`, `OrderNotFoundException`, `InvalidEmailException`) | `400`, `404 Not Found`, `409 Conflict`, or `422 Unprocessable Entity` |
+| **Infrastructure exception** | *Infrastructure* (DB down, HTTP timeout, queue unreachable) | Technical failure unrelated to business rules | `500` or `503 Service Unavailable` *(never leak internal details to clients)* |
+
+> **Why is `OrderNotFoundException` usually a `DomainException`?** Because the `OrderRepository` interface lives in `Domain`. If `getById(OrderId): Order` throws `OrderNotFoundException`, that exception belongs in `Domain` to respect the dependency rule and be reusable across all use cases. Meanwhile, HTTP format and authentication errors (`400`/`401`/`403`) are handled directly at the HTTP edge (*Controller* or security middleware), with no need for a third exception hierarchy.
+
+## Where to catch them? Global handler vs. local `try/catch`
+
+### 1. Global Exception Handler / Middleware *(recommended default)*
+- The `CommandController` lets exceptions bubble up instead of repeating `try/catch` everywhere.
+- A framework-level listener/middleware (Symfony `ExceptionListener`, Spring `@ControllerAdvice`, Express/Fastify error middleware) catches the exception, consults an **`Exception → HTTP status` map**, and returns a consistent payload (e.g. RFC 7807 `application/problem+json`).
+- **Benefit**: thin controllers, uniform error responses across the API, zero boilerplate.
+
+### 2. Local `try/catch` inside the controller *(for narrow edge cases)*
+- Useful when one specific endpoint needs a custom HTTP status different from the global default.
+- **Rule**: that `catch` **only translates** the exception into an HTTP response; never put business logic or complex retries inside it.
+
+### 3. What if the `Command` is asynchronous (`202 Accepted`)?
+- Once the `CommandBus` enqueues the message and the controller returns `202 Accepted`, later failures **cannot return over HTTP**.
+- Instead, the queue worker reacts based on the exception family:
+  - `InfrastructureException` (transient network/DB failure) → **retry with backoff**.
+  - `DomainException` (business rule violation) → **do not retry** (it will fail every time); route to a *Dead Letter Queue* (DLQ) and/or emit a failure event/notification.
+
+## Global Exception Handler example
+
+<CodeExamples
+  badge="Example · HttpExceptionMapper"
+  syncGroup="exc-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class HttpExceptionMapper
+{
+    /** @var array<class-string<Throwable>, int> */
+    private const STATUS_MAP = [
+        OrderNotFoundException::class => 404,
+        OrderAlreadyConfirmedException::class => 409,
+        EmptyOrderException::class => 422,
+    ];
+
+    public function toResponse(Throwable $e): JsonResponse
+    {
+        foreach (self::STATUS_MAP as $exceptionClass => $status) {
+            if ($e instanceof $exceptionClass) {
+                return new JsonResponse(['error' => $e->getMessage()], $status);
+            }
+        }
+
+        if ($e instanceof DomainException) {
+            return new JsonResponse(['error' => $e->getMessage()], 422);
+        }
+
+        // Infrastructure / unexpected errors: log internally, hide internals from client
+        return new JsonResponse(['error' => 'Internal server error'], 500);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class HttpExceptionMapper {
+    fun toResponse(e: Throwable): HttpResponse = when (e) {
+        is OrderNotFoundException -> HttpResponse.of(404, e.message)
+        is OrderAlreadyConfirmedException -> HttpResponse.of(409, e.message)
+        is EmptyOrderException -> HttpResponse.of(422, e.message)
+        is DomainException -> HttpResponse.of(422, e.message)
+        else -> HttpResponse.of(500, "Internal server error") // Log internally
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `function httpErrorMiddleware(err: unknown, _req: HttpRequest, res: HttpResponse): void {
+  if (err instanceof OrderNotFoundException) {
+    res.status(404).json({ error: err.message });
+    return;
+  }
+  if (err instanceof OrderAlreadyConfirmedException) {
+    res.status(409).json({ error: err.message });
+    return;
+  }
+  if (err instanceof DomainException) {
+    res.status(422).json({ error: err.message });
+    return;
+  }
+
+  // Infrastructure / unexpected errors: log internally, never leak internals
+  res.status(500).json({ error: 'Internal server error' });
+}`,
+    },
+  ]}
+/>
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Design your exception map"
+  prompt={`Given these exceptions in my codebase: [EXCEPTIONS]. Classify each as DomainException or InfrastructureException, propose a clean HTTP status map for a global Exception Handler, and specify which ones should be retried vs. sent to DLQ in an async Command Bus (cards: flow/domain-exception, flow/infrastructure-exception, primary/command-controller).`}
+/>
+
+## Go deeper
+
+- [Domain exception card](/reference/cards/flow/domain-exception/)
+- [Infrastructure exception card](/reference/cards/flow/infrastructure-exception/)
+- [Command controller card](/reference/cards/primary/command-controller/)
+- [Workshop · Exceptions and alternatives](/05-workshops/exceptions-and-alternatives/)
