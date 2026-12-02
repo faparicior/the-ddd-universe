@@ -45,6 +45,8 @@ The same value any *Controller* card brings:
 
 As the top-left icon indicates, it corresponds to a class.
 
+A *Command bus* is optional: injecting the *Command use case* directly is the simplest and most direct default. If you later adopt the *Command / Query bus* ability card (for middlewares or async execution), you simply swap the direct call for `commandBus.dispatch(...)`.
+
 <CodeExamples
   badge="Example · ConfirmOrderController"
   syncGroup="cmd-ctrl-lang"
@@ -56,7 +58,7 @@ As the top-left icon indicates, it corresponds to a class.
       code: `final class ConfirmOrderController
 {
     public function __construct(
-        private CommandBus $commandBus,
+        private ConfirmOrderUseCase $confirmOrder,
     ) {}
 
     public function __invoke(Request $request, string $id): Response
@@ -66,14 +68,14 @@ As the top-left icon indicates, it corresponds to a class.
             return new JsonResponse(['error' => 'Unauthorized'], 401);
         }
 
-        $this->commandBus->dispatch(
+        ($this->confirmOrder)(
             new ConfirmOrderCommand(
                 orderId: $id,
                 customerId: $customerId,
             ),
         );
 
-        return new Response('', 202);
+        return new Response('', 204);
     }
 }`,
     },
@@ -82,21 +84,21 @@ As the top-left icon indicates, it corresponds to a class.
       label: 'Kotlin',
       lang: 'kotlin',
       code: `class ConfirmOrderController(
-    private val commandBus: CommandBus,
+    private val confirmOrder: ConfirmOrderUseCase,
 ) {
     fun confirm(id: String, customerId: String?): HttpResponse {
         if (customerId.isNullOrBlank()) {
             return HttpResponse.unauthorized()
         }
 
-        commandBus.dispatch(
+        confirmOrder.execute(
             ConfirmOrderCommand(
                 orderId = id,
                 customerId = customerId,
             ),
         )
 
-        return HttpResponse.accepted()
+        return HttpResponse.noContent()
     }
 }`,
     },
@@ -105,7 +107,7 @@ As the top-left icon indicates, it corresponds to a class.
       label: 'TypeScript',
       lang: 'ts',
       code: `class ConfirmOrderController {
-  constructor(private readonly commandBus: CommandBus) {}
+  constructor(private readonly confirmOrder: ConfirmOrderUseCase) {}
 
   async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
     const customerId = req.user?.id;
@@ -114,11 +116,11 @@ As the top-left icon indicates, it corresponds to a class.
       return;
     }
 
-    await this.commandBus.dispatch(
+    await this.confirmOrder.execute(
       new ConfirmOrderCommand(req.params.id, customerId),
     );
 
-    res.status(202).send();
+    res.status(204).send();
   }
 }`,
     },

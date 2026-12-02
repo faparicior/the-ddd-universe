@@ -362,7 +362,7 @@ const cases: QuizCase[] = [
 			php: `final class ConfirmOrderController
 {
     public function __construct(
-        private CommandBus $commandBus,
+        private ConfirmOrderUseCase $confirmOrder,
     ) {}
 
     public function __invoke(Request $request, string $id): Response
@@ -372,36 +372,36 @@ const cases: QuizCase[] = [
             return new JsonResponse(['error' => 'Unauthorized'], 401);
         }
 
-        $this->commandBus->dispatch(
+        ($this->confirmOrder)(
             new ConfirmOrderCommand(
                 orderId: $id,
                 customerId: $customerId,
             ),
         );
 
-        return new Response('', 202);
+        return new Response('', 204);
     }
 }`,
 			kotlin: `class ConfirmOrderController(
-    private val commandBus: CommandBus,
+    private val confirmOrder: ConfirmOrderUseCase,
 ) {
     fun confirm(id: String, customerId: String?): HttpResponse {
         if (customerId.isNullOrBlank()) {
             return HttpResponse.unauthorized()
         }
 
-        commandBus.dispatch(
+        confirmOrder.execute(
             ConfirmOrderCommand(
                 orderId = id,
                 customerId = customerId,
             ),
         )
 
-        return HttpResponse.accepted()
+        return HttpResponse.noContent()
     }
 }`,
 			ts: `class ConfirmOrderController {
-    constructor(private readonly commandBus: CommandBus) {}
+    constructor(private readonly confirmOrder: ConfirmOrderUseCase) {}
 
     async handle(req: HttpRequest, res: HttpResponse): Promise<void> {
         const customerId = req.user?.id;
@@ -410,11 +410,11 @@ const cases: QuizCase[] = [
             return;
         }
 
-        await this.commandBus.dispatch(
+        await this.confirmOrder.execute(
             new ConfirmOrderCommand(req.params.id, customerId),
         );
 
-        res.status(202).send();
+        res.status(204).send();
     }
 }`,
 		},
@@ -422,17 +422,17 @@ const cases: QuizCase[] = [
 			{
 				verdict: 'SÍ es un Command controller.',
 				points: [
-					'Controller delgado: valida el contexto de acceso/petición, traduce la entrada a ConfirmOrderCommand y lo despacha al CommandBus.',
-					'No contiene lógica de dominio ni accede a repositorios.',
-					'Devuelve 202 Accepted sin filtrar el modelo de dominio, permitiendo que el CommandBus ejecute el caso de uso de forma síncrona o asíncrona.',
+					'Controller delgado: valida el contexto de acceso/petición, traduce la entrada a ConfirmOrderCommand y lo delega al ConfirmOrderUseCase.',
+					'No necesitas un CommandBus obligatorio: inyectar el Command use case directamente es más simple y mantiene exactamente el mismo desacoplamiento.',
+					'No contiene lógica de dominio, no toca repositorios y devuelve 204 No Content sin filtrar el modelo de dominio.',
 				],
 			},
 			{
 				verdict: 'It IS a Command controller.',
 				points: [
-					'Thin controller: checks request/access context, translates input into ConfirmOrderCommand, and dispatches it through the CommandBus.',
-					'Contains no domain logic and touches no repositories.',
-					'Returns 202 Accepted without leaking the domain model, allowing the CommandBus to run the use case synchronously or asynchronously.',
+					'Thin controller: checks request/access context, translates input into ConfirmOrderCommand, and delegates to ConfirmOrderUseCase.',
+					'A CommandBus is not mandatory: injecting the Command use case directly is simpler and preserves the exact same decoupling.',
+					'Contains no domain logic, touches no repositories, and returns 204 No Content without leaking the domain model.',
 				],
 			},
 		),
