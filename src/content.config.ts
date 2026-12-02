@@ -30,6 +30,8 @@ export const collections = {
 				reviewStatus: z.enum(['draft', 'in-progress', 'reviewed', 'needs-en-sync', 'deprecated']).optional(),
 				/** Date of the last editorial review (YYYY-MM-DD). */
 				reviewedAt: z.coerce.date().optional(),
+				/** Interactive preferences/decision questionnaire status (internal tracking). */
+				questionnaire: z.enum(['done', 'pending', 'na']).optional(),
 				/** Short internal note about what was reviewed or still pending. */
 				reviewNotes: z.string().optional(),
 			}),
