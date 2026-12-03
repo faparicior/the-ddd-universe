@@ -46,7 +46,15 @@ En DDD + Arquitectura Hexagonal basta con **dos familias claras de excepciones**
 - Tiene sentido si un endpoint concreto necesita un código HTTP distinto al mapeo por defecto para una excepción puntual.
 - **Regla**: ese `catch` **solo traduce** la excepción a respuesta HTTP; nunca ejecuta lógica de negocio ni reintentos complejos.
 
-### 3. ¿Y si el `Command` es asíncrono (`202 Accepted`)?
+### 3. Captura en el *Command use case* *(solo ante recuperación o fallback real)*
+- Por defecto el *Use case* **no captura excepciones**; las deja subir hacia el borde.
+- Solo tiene sentido un `try/catch` en el caso de uso cuando **toma una decisión real de negocio o recuperación**:
+  - **Fallback ante fallo técnico**: el proveedor de scoring crediticio da *timeout* (`InfrastructureException`) → el caso de uso deja el pedido en `PendingManualReview` en vez de perder la venta.
+  - **Plan B de dominio**: falla el cobro con la tarjeta principal (`InsufficientFundsException`) → intenta el método de pago secundario.
+  - **Idempotencia**: un comando duplicado lanza `OrderAlreadyConfirmedException` → el caso de uso la absorbe sin fallar.
+- **Regla de oro**: si el `catch` solo hace `log + rethrow` o intenta traducir a HTTP, **no** debe estar en el caso de uso.
+
+### 4. ¿Y si el `Command` es asíncrono (`202 Accepted`)?
 - Cuando el `CommandBus` encola el mensaje y el controller ya respondió `202 Accepted`, las excepciones posteriores **ya no pueden volver por HTTP**.
 - En ese escenario, el *worker* de la cola decide según la familia de excepción:
   - `InfrastructureException` (red/BD temporalmente caída) → **reintento con backoff**.

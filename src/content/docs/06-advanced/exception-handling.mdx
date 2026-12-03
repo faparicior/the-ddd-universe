@@ -46,7 +46,15 @@ In DDD + Hexagonal Architecture, **two clear exception families** are enough —
 - Useful when one specific endpoint needs a custom HTTP status different from the global default.
 - **Rule**: that `catch` **only translates** the exception into an HTTP response; never put business logic or complex retries inside it.
 
-### 3. What if the `Command` is asynchronous (`202 Accepted`)?
+### 3. Catching inside the *Command use case* *(only for real recovery or fallback)*
+- By default, the *Use case* **does not catch exceptions**; it lets them bubble up to the boundary.
+- A `try/catch` inside a use case only makes sense when it **makes a real business or recovery decision**:
+  - **Business fallback on technical failure**: the credit-scoring provider times out (`InfrastructureException`) → the use case transitions the order to `PendingManualReview` instead of losing the sale.
+  - **Domain Plan B**: charging the primary card fails (`InsufficientFundsException`) → the use case falls back to the secondary payment method.
+  - **Idempotency**: a duplicate command throws `OrderAlreadyConfirmedException` → the use case absorbs it as a no-op.
+- **Rule of thumb**: if the `catch` only logs and rethrows or maps to HTTP, it does **not** belong in the use case.
+
+### 4. What if the `Command` is asynchronous (`202 Accepted`)?
 - Once the `CommandBus` enqueues the message and the controller returns `202 Accepted`, later failures **cannot return over HTTP**.
 - Instead, the queue worker reacts based on the exception family:
   - `InfrastructureException` (transient network/DB failure) → **retry with backoff**.
