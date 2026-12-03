@@ -35,9 +35,9 @@ def main() -> int:
         text = mdx.read_text(encoding="utf-8")
         lines = text.splitlines(keepends=True)
         out, changed = [], False
-        for line in lines:
+        for idx, line in enumerate(lines):
             m = ITEM_RE.search(line)
-            if m and (PUBLIC / (m.group(2).lstrip("/") + ".en.png")).is_file():
+            if m and "srcEn" not in line and (PUBLIC / (m.group(2).lstrip("/") + ".en.png")).is_file():
                 out.append(line.replace(
                     m.group(0),
                     f"{m.group(1)}{m.group(2)}.png', srcEn: '{m.group(2)}.en.png{m.group(3)}",
@@ -47,6 +47,10 @@ def main() -> int:
                 continue
             m = ATTR_RE.match(line.rstrip("\n"))
             if m and (PUBLIC / (m.group(2).lstrip("/") + ".en.png")).is_file():
+                nxt = lines[idx + 1] if idx + 1 < len(lines) else ""
+                if "srcEn=" in nxt:
+                    out.append(line)
+                    continue
                 out.append(line)
                 out.append(f"{m.group(1)}srcEn=\"{m.group(2)}.en.png\"\n")
                 wired += 1
