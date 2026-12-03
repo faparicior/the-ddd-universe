@@ -19,15 +19,15 @@ A lot of cooking happens here, so complexity can get high. Being the flow orches
 
 Its **main** purpose is to represent the read use case of domain information.
 
-More concrete **characteristics**: the *Query use case* knows what is needed to achieve the goal of obtaining *Domain* information. To shed responsibilities it leans on *Domain services* and *Application services*. And since it is a query, it **does not need to be transactional**.
+More concrete **characteristics**: the *Query use case* knows what is needed to achieve the goal of obtaining information from the *Domain* (or a *Read model*). And since it is a query, it **does not need to be transactional**.
 
-It is **related to** *Queries*, *Application services*, and *Domain services*.
+It is **related to** *Queries*, *Read model*, and *Response*.
 
 ## What value does implementing a *Query use case* bring?
 
 The *Query use case* is the flow orchestrator par excellence of the use case. It knows every service it needs and uses them to fulfill the goal of the *Query* it handles.
 
-This layer must be very simple: managing flow only, and pushing whatever does not belong to the flow into *Application services* or *Domain services*.
+This layer must be very simple: orchestrate the lookup against the *Read model* and return a clean *Response*.
 
 This way we will not lose the purpose of the use case.
 

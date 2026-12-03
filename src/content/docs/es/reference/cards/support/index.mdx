@@ -10,15 +10,12 @@ import CategoryHero from '../../../../../../components/CategoryHero.astro';
 
 <CategoryHero src="/img/cards/support/support-reverse-header.png" alt="El mapa del universo DDD — support" title="Las cartas Support" />
 
-Las cartas de soporte son las **piezas de apoyo** del mazo: clases sin identidad propia que existen para que los *Use cases* se mantengan delgados y los *Aggregates* centrados en el negocio. Las dos topean en complejidad 3 — si un servicio crece más, está intentando ser algo que no es.
+Las cartas de soporte son las **piezas de apoyo** del mazo: clases sin identidad propia que existen para encapsular reglas de negocio que no pertenecen a un único *Aggregate root*, manteniendo el modelo cohesionado. Topean en complejidad 3 — si un servicio crece más, está intentando ser algo que no es.
 
 <CardGallery
   items={[
     { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/es/reference/cards/support/domain-services/', alt: 'Carta Domain services' },
-    { src: '/img/cards/support/application-services/support-application-services.png', href: '/es/reference/cards/support/application-services/', alt: 'Carta Application services' },
   ]}
 />
-/>
 
-- **Domain services** llevan reglas de negocio que no pertenecen a *ningún Aggregate* en particular — pueden cambiar el estado del dominio.
-- **Application services** llevan trabajo repetitivo sin lógica de negocio (mails, llamadas a terceros) que ensuciaría el caso de uso o se filtraría a infraestructura.
+- **Domain services** llevan reglas, cálculos o políticas de negocio sin estado (*stateless*) que no pertenecen de forma natural a una sola *Entity* ni a un *Value object*.

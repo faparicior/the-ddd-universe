@@ -91,15 +91,15 @@ A card with three related slots makes a good example:
   altEn="Related cards section (Spanish original — English redraw pending)"
 />
 
-Here, on its left it expects to touch only the **Command** card; on its right it
-may meet **Application services** or **Domain services**… and downward (third
-row) it can touch the **Persistence** ability card.
+Here, on its left it expects to touch **Command use case / Query use case** or
+**Domain services**… and downward (third row) it can touch **Persistence
+strategies**.
 
 Cards try to be as specific as possible, but you must still interpret *which* of
 the possible cards is the right one per use case. If your use case mutates the
-domain state, it's more natural to lean on Application or Domain services; a
-simple use case might just generate an **Aggregate root** with no supporting
-card at all.
+domain state, it may lean on **Domain services** when a rule spans multiple
+concepts; a simple use case might just work with an **Aggregate root** with no
+supporting card at all.
 
 ## Going deeper: where it lives in the general scheme
 

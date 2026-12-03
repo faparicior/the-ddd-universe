@@ -1,70 +1,155 @@
 ---
 title: "Domain services"
-description: "Los Domain services son aquellas acciones de negocio que no pueden ser gestionadas por un Aggregate o un Value object. Cosas satelitales, para que los Aggregates no queden anémicos."
+description: "Operaciones de negocio sin estado (stateless) que no pertenecen de forma natural a una sola Entity ni a un Value object."
 cards:
   - support/domain-services
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-03
+questionnaire: pending
+reviewNotes: "Eliminadas referencias a Application services y Aggregate, precisión DDD (stateless, anti-anemic, diferencia con Use case), CodeExamples (OrderPricingService PHP/Kotlin/TS), DomainServiceActivity y lecturas verificadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import DomainServiceActivity from '../../../../../../components/DomainServiceActivity.astro';
 
-<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" alt="El mapa del tablero con la posición de Domain services" title="Domain services" description="Los Domain services son aquellas acciones de negocio que no pueden ser gestionadas por un Aggregate o un Value object. Cosas satelitales, para que los Aggregates no queden anémicos." level="middle" tag="support-cards" />
+<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" alt="El mapa del tablero con la posición de Domain services" title="Domain services" description="Operaciones de negocio sin estado (stateless) que no pertenecen de forma natural a una sola Entity ni a un Value object." level="middle" tag="support-cards" />
 
 ## Especificaciones
 
-Los *Domain service* deben ser similares a los *Application service*, con lo que no deben superar el nivel de **complejidad 3**.
+Un **Domain service** agrupa lógica de negocio compleja que involucra varios elementos del dominio, pero sigue siendo una operación acotada y sin estado. Por eso le damos una **complejidad de 3**.
 
-Su **principal cometido** es cubrir todas aquellas acciones o reglas del negocio que no sean responsabilidad de un *Aggregate*.
+Su **principal cometido** es expresar **reglas, cálculos o políticas de negocio** que no encajan de forma natural dentro de una sola *Entity*, *Aggregate root* o *Value object*.
 
-Como **características** más concretas: puede cambiar el estado de objetos de tipo *Domain*. Cuando hay dos *Aggregates* que se influencian entre ellos, mejor usar un servicio que lo gestione — por ejemplo, un *Finder*. Otras veces se usan para construir objetos complejos de tipo *Domain* usando composición.
+Sus **características** más definidas:
 
-Se **relaciona** con el *Command use case*, *Aggregate root*, *Aggregate* y *Value objects*. En ocasiones también con *Query use case*.
+- **Sin estado (*stateless*)**: no guarda estado mutable entre llamadas; recibe objetos de dominio, aplica la regla y devuelve un resultado (o coordina el cambio).
+- **Lenguaje ubicuo**: su nombre y sus métodos describen una operación real del dominio (`OrderPricingService::calculateFinalTotal`, `FundsTransferService::transfer`, `TaxCalculationPolicy::compute`), nunca un nombre genérico de infraestructura.
+- **Lógica pura de dominio**: no abre transacciones, no llama a repositorios para guardar ni publica en el *Event bus* — esa orquestación pertenece al [Command use case](/es/reference/cards/primary/command-use-case/).
+- **Último recurso, no el primero**: antes de crear un *Domain service*, pregúntate siempre si la regla pertenece a un *Aggregate root*, una *Entity* o un *Value object*.
 
-Como **observación**: puede que te hayas dado cuenta de que no se relaciona habitualmente con *Query use case*. Es porque las *Querys* no alteran el estado del dominio, así que sería muy extraño que en circunstancias normales existiese dicha relación.
+:::caution[Cuidado con el Anemic Domain Model]
+Abusar de *Domain services* (`OrderConfirmService`, `UserUpdater`, `InvoiceCreator`) para hacer lógica que corresponde a una sola entidad vacía tu modelo de dominio y lo convierte en simples bolsas de getters/setters (*Anemic Domain Model*). Crea un *Domain service* solo cuando forzar el método dentro de una sola clase resulte antinatural o acople dos agregados que no deberían conocerse.
+:::
+
+Se **relaciona** con:
+
+- **Command use case**: quien carga los agregados necesarios e invoca al *Domain service* (o lo pasa por método al *Aggregate root* cuando actúa como *Policy* / *Specification*).
+- **Aggregate root / Entity / Value object**: los elementos del dominio sobre los que opera.
+- **Domain exception**: los invariantes de negocio que puede lanzar cuando la operación no es válida.
+
+Como **observación**: en arquitecturas CQRS, un *Domain service* rara vez se relaciona con un *Query use case*, porque las consultas leen proyecciones (*Read models*) y no alteran el estado del dominio.
 
 ## ¿Qué valor me aporta implementar un *Domain service*?
 
-- Libera al caso de uso de los pequeños detalles que se suelen gestionar cuando tratamos con reglas de dominio. Así, cuando haya otro caso de uso que lo necesite, esos pequeños detalles estarán ya resueltos y concentrados.
-- Si nos lo montamos bien, sólo con los servicios de dominio podemos ver las reglas que rigen nuestro dominio a nivel de relaciones entre sus elementos.
+- **Mantiene los agregados cohesionados**: evita acoplar dos *Aggregate roots* entre sí o inflar una entidad con reglas que dependen de múltiples conceptos externos (tarifas, promociones, impuestos).
+- **Evita duplicar lógica de dominio en casos de uso**: concentra la regla en un único lugar del *Domain* reutilizable por distintos *Command use cases*.
+- **100% testeable en memoria**: al ser *stateless* y sin I/O, sus tests unitarios son rápidos, deterministas y sin mocks de infraestructura.
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
-Como indican los iconos de arriba a la izquierda, corresponde a una clase que contendrá la funcionalidad; como estructura organizativa, es interesante dejar dichas clases dentro de una carpeta.
+Como indican los iconos de arriba a la izquierda, corresponde a una clase dentro de la *Domain layer* y suele organizarse en una carpeta como `Domain/Service/` o `domain/services/` (o `domain/policies/`).
 
-```php
-final class UserCreator
+## Ejemplos de código
+
+Ejemplo clásico de *Domain service* (`OrderPricingService`): combina tres conceptos del dominio (`Order`, `CustomerTier` y `SeasonalPromotion`) sin acoplarlos entre sí ni depender de infraestructura:
+
+<CodeExamples
+  badge="Ejemplo · OrderPricingService (Domain service)"
+  syncGroup="ds-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class OrderPricingService
 {
-    public function __construct(
-        private SignUpUserSpecificationChain $signUpUserSpecificationChain
-    ) {
-    }
+    public function calculateFinalTotal(
+        Order $order,
+        CustomerTier $tier,
+        ?SeasonalPromotion $promotion = null,
+    ): Money {
+        $afterTier = $tier->applyDiscount($order->subtotal());
 
-    public function signUp(UserId $userId, UserName $userName, Email $email, Password $password): User
-    {
-        $user = User::signUp($userId, $userName, $email, $password);
-        $this->guard($user, $this->signUpUserSpecificationChain);
-
-        return $user;
-    }
-
-    private function guard(User $user, SpecificationChain $specificationChain): void
-    {
-        if (isset($specificationChain)) {
-            $isValid = $specificationChain->evalSpecifications($user);
-
-            if (!$isValid) {
-                throw UserInvalidException::build($specificationChain->getFailedResultsAsString());
-            }
+        if ($promotion === null || !$promotion->isApplicableTo($order)) {
+            return $afterTier;
         }
-    }
-}
-```
 
-## Practice with AI
+        return $promotion->applyTo($afterTier);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class OrderPricingService {
+    fun calculateFinalTotal(
+        order: Order,
+        tier: CustomerTier,
+        promotion: SeasonalPromotion? = null,
+    ): Money {
+        val afterTier = tier.applyDiscount(order.subtotal())
+
+        if (promotion == null || !promotion.isApplicableTo(order)) {
+            return afterTier
+        }
+
+        return promotion.applyTo(afterTier)
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class OrderPricingService {
+  calculateFinalTotal(
+    order: Order,
+    tier: CustomerTier,
+    promotion: SeasonalPromotion | null = null,
+  ): Money {
+    const afterTier = tier.applyDiscount(order.subtotal());
+
+    if (!promotion || !promotion.isApplicableTo(order)) {
+      return afterTier;
+    }
+
+    return promotion.applyTo(afterTier);
+  }
+}`,
+    },
+  ]}
+/>
+
+Si la regla requiere consultar una API o base de datos (`async` / I/O), resuelve esos datos antes en el *Command use case* y pásalos como valores puros al dominio — consulta [Máquinas de estados: Policies e I/O](/es/06-advanced/state-machines/).
+
+## Ponlo en práctica
+
+<DomainServiceActivity lang="es" syncGroup="ds-lang" />
+
+## Practica con IA
 
 <PromptBox
-  label="Pruébalo con IA"
+  label="Prueba con IA"
   title="Candidatos a Domain service"
-  prompt={`Aquí tienes dos Aggregates: [AGGREGATES]. Identifica reglas que cruzan ambos y que hoy viven en casos de uso, y diseña el Domain service que debería asumirlas: nombre, método, excepciones que lanza y por qué no pertenecen a ningún Aggregate (carta: support/domain-services).`}
+  prompt={`Aquí tienes estos Aggregate roots / Value objects: [AGGREGATES]. Identifica qué reglas de negocio cruzan varios de ellos (y hoy viven en casos de uso) y diseña un Domain service stateless con lenguaje ubicuo: nombre, firma pura sin I/O, Domain exceptions que lanza y por qué no pertenece a un único Aggregate root (carta: support/domain-services).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Carta Aggregate root](/es/reference/cards/primary/aggregate-root/)
+- [Carta Entity](/es/reference/cards/primary/entity/)
+- [Carta Value object](/es/reference/cards/primary/value-object/)
+- [Carta Command use case](/es/reference/cards/primary/command-use-case/)
+- [Máquinas de estados: Policies e I/O](/es/06-advanced/state-machines/)
+
+### Lecturas recomendadas
+
+- [Domain-Driven Design (Eric Evans): Chapter 5 — A Model Expressed in Software (Services)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 7 — Services](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Patterns, Principles, and Practices of Domain-Driven Design (Scott Millett & Nick Tune): Chapter 17 — Domain Services](https://www.goodreads.com/book/show/18040560-patterns-principles-and-practices-of-domain-driven-design)

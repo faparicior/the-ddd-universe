@@ -1,0 +1,438 @@
+---
+/**
+ * DomainServiceActivity — interactive "Domain service or not?" code exercise
+ * for the support/domain-services card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'dsa', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Domain service o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada clase y decide si es un Domain service bien diseñado.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un buen Domain service',
+			noBtn: 'No, tiene problemas de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Domain service or not?',
+			intro:
+				'Pick your language, inspect each class, and decide whether it is a well-designed Domain service.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a good Domain service",
+			noBtn: 'No, it has design flaws',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase es un Domain service bien diseñado?'
+	: 'Is this class a properly designed Domain service?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Anemic Domain Model (logic belongs inside Order) -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Cuenta cuántos objetos de dominio necesita realmente esta operación.',
+					'¿Por qué `Order` expone `setStatus(...)` y no valida él mismo si tiene líneas?',
+				]
+			: [
+					'Count how many domain objects this operation actually needs.',
+					'Why does `Order` expose `setStatus(...)` instead of checking its own lines?',
+				],
+		code: {
+			php: `final class OrderConfirmationService
+{
+    public function confirm(Order $order): void
+    {
+        if ($order->lines() === []) {
+            throw EmptyOrderException::forOrder($order->id());
+        }
+
+        $order->setStatus(OrderStatus::CONFIRMED);
+    }
+}`,
+			kotlin: `class OrderConfirmationService {
+    fun confirm(order: Order) {
+        if (order.lines.isEmpty()) {
+            throw EmptyOrderException.forOrder(order.id)
+        }
+
+        order.status = OrderStatus.CONFIRMED
+    }
+}`,
+			ts: `export class OrderConfirmationService {
+  confirm(order: Order): void {
+    if (order.lines.length === 0) {
+      throw EmptyOrderException.forOrder(order.id);
+    }
+
+    order.setStatus(OrderStatus.confirmed());
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, es un síntoma clásico de Anemic Domain Model.',
+				points: [
+					'Toda la información y los invariantes pertenecen a un **único Aggregate root** (`Order`).',
+					'Sacar `confirm()` a un servicio obliga a exponer `setStatus(...)` en `Order`, rompiendo su encapsulación.',
+					'Esa regla debe vivir dentro de `$order->confirm()` — no en un Domain service.',
+				],
+			},
+			{
+				verdict: 'No, this is a classic Anemic Domain Model smell.',
+				points: [
+					'All the data and invariants belong to a **single Aggregate root** (`Order`).',
+					'Extracting `confirm()` into a service forces `Order` to expose `setStatus(...)`, breaking encapsulation.',
+					'This rule belongs directly inside `order.confirm()` — not in a Domain service.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Command use case disguised as a Domain service -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira las dependencias del constructor y las operaciones que realiza.',
+					'¿A qué capa pertenece persistir agregados y publicar en el `EventBus`?',
+				]
+			: [
+					'Inspect the constructor dependencies and what operations are executed.',
+					'Which layer is responsible for persisting aggregates and publishing to the `EventBus`?',
+				],
+		code: {
+			php: `final readonly class FundsTransferDomainService
+{
+    public function __construct(
+        private AccountRepository $accounts,
+        private EventBus $eventBus,
+    ) {}
+
+    public function transfer(AccountId $fromId, AccountId $toId, Money $amount): void
+    {
+        $from = $this->accounts->findById($fromId);
+        $to = $this->accounts->findById($toId);
+
+        $from->withdraw($amount);
+        $to->deposit($amount);
+
+        $this->accounts->save($from);
+        $this->accounts->save($to);
+        $this->eventBus->publish(...$from->pullDomainEvents(), ...$to->pullDomainEvents());
+    }
+}`,
+			kotlin: `class FundsTransferDomainService(
+    private val accounts: AccountRepository,
+    private val eventBus: EventBus,
+) {
+    fun transfer(fromId: AccountId, toId: AccountId, amount: Money) {
+        val from = accounts.findById(fromId)
+        val to = accounts.findById(toId)
+
+        from.withdraw(amount)
+        to.deposit(amount)
+
+        accounts.save(from)
+        accounts.save(to)
+        eventBus.publish(from.pullDomainEvents() + to.pullDomainEvents())
+    }
+}`,
+			ts: `export class FundsTransferDomainService {
+  constructor(
+    private readonly accounts: AccountRepository,
+    private readonly eventBus: EventBus,
+  ) {}
+
+  async transfer(fromId: AccountId, toId: AccountId, amount: Money): Promise<void> {
+    const from = await this.accounts.findById(fromId);
+    const to = await this.accounts.findById(toId);
+
+    from.withdraw(amount);
+    to.deposit(amount);
+
+    await this.accounts.save(from);
+    await this.accounts.save(to);
+    await this.eventBus.publish([...from.pullDomainEvents(), ...to.pullDomainEvents()]);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, esto es un Command use case disfrazado de Domain service.',
+				points: [
+					'Un *Domain service* **no orquesta infraestructura**: no carga de repositorios, no persiste ni publica en el `EventBus`.',
+					'Cargar los agregados, persistir y publicar eventos es responsabilidad del **Command use case** (capa de Aplicación).',
+					'El *Domain service* puro recibiría directamente `(Account $from, Account $to, Money $amount)` ya cargados y ejecutaría solo las reglas de negocio de la transferencia.',
+				],
+			},
+			{
+				verdict: 'No, this is a Command use case disguised as a Domain service.',
+				points: [
+					'A *Domain service* **does not orchestrate infrastructure**: it does not load from repositories, persist, or publish to the `EventBus`.',
+					'Loading aggregates, saving, and publishing events belong to the **Command use case** (Application layer).',
+					'The pure *Domain service* should receive already-loaded `(from: Account, to: Account, amount: Money)` and execute only the transfer business rules.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Stateful Domain service -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en las propiedades mutables de la clase (`lastCalculatedTotal`, `appliedCount`).',
+					'¿Qué ocurre si el contenedor de dependencias comparte esta instancia entre varias peticiones concurrentes?',
+				]
+			: [
+					'Look at the mutable fields on the class (`lastCalculatedTotal`, `appliedCount`).',
+					'What happens if the DI container shares this instance across concurrent requests?',
+				],
+		code: {
+			php: `final class OrderPricingService
+{
+    private ?Money $lastCalculatedTotal = null;
+    private int $appliedDiscounts = 0;
+
+    public function calculateTotal(Order $order, CustomerTier $tier): Money
+    {
+        $total = $tier->applyDiscount($order->subtotal());
+        $this->lastCalculatedTotal = $total;
+        $this->appliedDiscounts++;
+
+        return $total;
+    }
+
+    public function lastCalculatedTotal(): ?Money
+    {
+        return $this->lastCalculatedTotal;
+    }
+}`,
+			kotlin: `class OrderPricingService {
+    var lastCalculatedTotal: Money? = null
+        private set
+    private var appliedDiscounts = 0
+
+    fun calculateTotal(order: Order, tier: CustomerTier): Money {
+        val total = tier.applyDiscount(order.subtotal())
+        lastCalculatedTotal = total
+        appliedDiscounts++
+        return total
+    }
+}`,
+			ts: `export class OrderPricingService {
+  private lastCalculatedTotal: Money | null = null;
+  private appliedDiscounts = 0;
+
+  calculateTotal(order: Order, tier: CustomerTier): Money {
+    const total = tier.applyDiscount(order.subtotal());
+    this.lastCalculatedTotal = total;
+    this.appliedDiscounts += 1;
+    return total;
+  }
+
+  getLastCalculatedTotal(): Money | null {
+    return this.lastCalculatedTotal;
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, un Domain service debe ser estrictamente stateless.',
+				points: [
+					'Guardar estado mutable (`lastCalculatedTotal`, `appliedDiscounts`) entre llamadas provoca condiciones de carrera y bugs sutiles en entornos concurrentes.',
+					'El estado del negocio vive en **Entities / Aggregate roots** (o se devuelve como un **Value object**), nunca dentro de un servicio de dominio.',
+				],
+			},
+			{
+				verdict: 'No, a Domain service must be strictly stateless.',
+				points: [
+					'Holding mutable state (`lastCalculatedTotal`, `appliedDiscounts`) across calls causes race conditions and subtle bugs under concurrency.',
+					'Business state belongs in **Entities / Aggregate roots** (or returned as a **Value object**), never inside a Domain service.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean stateless Domain service spanning multiple domain concepts -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Comprueba si tiene estado mutable, si depende de infraestructura y si la regla encaja en un solo objeto de dominio.',
+					'Fíjate en que coordina varios conceptos del lenguaje ubicuo (`Order`, `CustomerTier`, `SeasonalPromotion`) y devuelve un `Money`.',
+				]
+			: [
+					'Check whether it holds mutable state, depends on infrastructure, or belongs to a single domain object.',
+					'Notice it combines multiple ubiquitous-language concepts (`Order`, `CustomerTier`, `SeasonalPromotion`) and returns a `Money` Value object.',
+				],
+		code: {
+			php: `final readonly class OrderPricingService
+{
+    public function calculateFinalTotal(
+        Order $order,
+        CustomerTier $tier,
+        ?SeasonalPromotion $promotion,
+    ): Money {
+        $subtotal = $order->subtotal();
+        $afterTier = $tier->applyDiscount($subtotal);
+
+        if ($promotion === null || !$promotion->isApplicableTo($order)) {
+            return $afterTier;
+        }
+
+        return $promotion->applyTo($afterTier);
+    }
+}`,
+			kotlin: `class OrderPricingService {
+    fun calculateFinalTotal(
+        order: Order,
+        tier: CustomerTier,
+        promotion: SeasonalPromotion?,
+    ): Money {
+        val afterTier = tier.applyDiscount(order.subtotal())
+
+        if (promotion == null || !promotion.isApplicableTo(order)) {
+            return afterTier
+        }
+
+        return promotion.applyTo(afterTier)
+    }
+}`,
+			ts: `export class OrderPricingService {
+  calculateFinalTotal(
+    order: Order,
+    tier: CustomerTier,
+    promotion: SeasonalPromotion | null,
+  ): Money {
+    const afterTier = tier.applyDiscount(order.subtotal());
+
+    if (!promotion || !promotion.isApplicableTo(order)) {
+      return afterTier;
+    }
+
+    return promotion.applyTo(afterTier);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es un Domain service limpio y canónico.',
+				points: [
+					'**Sin estado (*stateless*)** y **100% síncrono/puro**: trivial de testear sin mocks ni base de datos.',
+					'**Cruza varios conceptos de dominio** (`Order`, `CustomerTier`, `SeasonalPromotion`) que no deberían acoplarse entre sí.',
+					'**Lenguaje ubicuo**: expresa una regla comercial clara y devuelve un *Value object* (`Money`).',
+				],
+			},
+			{
+				verdict: 'Yes, this is a clean, canonical Domain service.',
+				points: [
+					'**Stateless** and **100% synchronous/pure**: trivial to unit-test with zero mocks or database.',
+					'**Spans multiple domain concepts** (`Order`, `CustomerTier`, `SeasonalPromotion`) without coupling them to each other.',
+					'**Ubiquitous language**: expresses a clear commercial rule and returns a `Money` *Value object*.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>

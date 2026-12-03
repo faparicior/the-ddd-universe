@@ -10,15 +10,12 @@ import CategoryHero from '../../../../../components/CategoryHero.astro';
 
 <CategoryHero src="/img/cards/support/support-reverse-header.png" alt="The DDD universe map — support" title="Support cards" />
 
-Support cards are the **helper pieces** of the deck: classes with no identity of their own that exist so *Use cases* stay thin and *Aggregates* stay focused on the business. Both cap out at complexity 3 — if a service grows past that, it is trying to be something it is not.
+Support cards are the **helper pieces** of the deck: stateless classes with no identity of their own that encapsulate business rules belonging to no single *Aggregate root*, keeping the model cohesive. They cap out at complexity 3 — if a service grows past that, it is trying to be something it is not.
 
 <CardGallery
   items={[
     { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/reference/cards/support/domain-services/', alt: 'Domain services card' },
-    { src: '/img/cards/support/application-services/support-application-services.png', href: '/reference/cards/support/application-services/', alt: 'Application services card' },
   ]}
 />
-/>
 
-- **Domain services** carry business rules that belong to *no single Aggregate* — they may change domain state.
-- **Application services** carry repetitive, non-business work (emails, third-party calls) that would otherwise pollute the use case or leak into infrastructure.
+- **Domain services** carry stateless business rules, calculations, or policies that do not naturally belong to a single *Entity* or *Value object*.
