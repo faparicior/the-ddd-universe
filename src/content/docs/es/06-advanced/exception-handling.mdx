@@ -127,6 +127,16 @@ En DDD + Arquitectura Hexagonal basta con **dos familias claras de excepciones**
   ]}
 />
 
+## ¿Y si usas `Result` / `Either` en lugar de excepciones?
+
+Si tu equipo prefiere modelar los errores de negocio de forma explícita con `Result` o `Either` (*Railway Oriented Programming*), el reparto entre capas cambia de forma muy clara:
+
+- **Secondary adapters (APIs externas, BD, SDKs)**: aquí es donde encajan `runCatching` (en Kotlin) o un `try/catch` acotado para traducir las excepciones crudas de drivers/clientes HTTP a un `Result` / `Either.Left` limpio (teniendo cuidado de re-lanzar `CancellationException` en corrutinas).
+- **Command use case**: **no** debería envolver todo el caso de uso en un `runCatching` genérico; simplemente **compone** los `Result` / `Either` que devuelven el dominio y los puertos (`flatMap`, `bind`, `either { ... }`) y devuelve un resultado tipado.
+- **Command controller**: traduce el resultado explícitamente con `fold` / `when` / `match` a `200`, `404`, `409` o `422`, dejando el *Exception Handler* global únicamente como red de seguridad para bugs y fallos inesperados (`500`).
+
+Para comparar los 5 patrones con código en PHP, Kotlin y TypeScript y practicar con casos reales, consulta [Patrones de gestión de errores: Exceptions vs. Result vs. Either](/es/06-advanced/error-handling-patterns/).
+
 ## Practica con IA
 
 <PromptBox
