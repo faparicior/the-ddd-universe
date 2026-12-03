@@ -1,0 +1,377 @@
+---
+/**
+ * DomainExceptionActivity — interactive "Domain exception or not?" code exercise
+ * for the flow/domain-exception card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'dexa', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Domain exception o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada ejemplo y decide si representa una Domain exception bien diseñada.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es una buena Domain exception',
+			noBtn: 'No, tiene problemas de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Domain exception or not?',
+			intro:
+				'Pick your language, inspect each snippet, and decide whether it is a well-designed Domain exception.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a good Domain exception",
+			noBtn: 'No, it has design flaws',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase sigue las reglas de una buena Domain exception?'
+	: 'Does this class follow the rules of a good Domain exception?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Coupled to HTTP status codes -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en las propiedades y métodos de la excepción: ¿pertenecen todos al negocio?',
+					'Piensa qué pasa si este mismo caso de uso se ejecuta desde una cola o un Console command en lugar de HTTP.',
+				]
+			: [
+					'Look at the fields and methods on the exception: do they all belong to the business domain?',
+					'Think about what happens if the same use case runs from a queue or a Console command instead of HTTP.',
+				],
+		code: {
+			php: `final class OrderAlreadyConfirmedException extends DomainException
+{
+    public function __construct(
+        string $orderId,
+        public readonly int $httpStatusCode = 409,
+    ) {
+        parent::__construct("HTTP 409: Order {$orderId} is already confirmed");
+    }
+
+    public function toJsonResponse(): array
+    {
+        return ['status' => $this->httpStatusCode, 'error' => $this->getMessage()];
+    }
+}`,
+			kotlin: `class OrderAlreadyConfirmedException(
+    orderId: String,
+    val httpStatusCode: Int = 409,
+) : DomainException("HTTP 409: Order $orderId is already confirmed") {
+    fun toJsonResponse(): Map<String, Any> =
+        mapOf("status" to httpStatusCode, "error" to (message ?: ""))
+}`,
+			ts: `export class OrderAlreadyConfirmedException extends DomainException {
+  public readonly httpStatusCode = 409;
+
+  constructor(orderId: string) {
+    super(\`HTTP 409: Order \${orderId} is already confirmed\`);
+  }
+
+  toJsonResponse(): Record<string, unknown> {
+    return { status: this.httpStatusCode, error: this.message };
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, acopla el dominio al protocolo HTTP.',
+				points: [
+					'El dominio no sabe nada de códigos `409` ni de respuestas JSON: esa traducción pertenece a la capa de entrada (Controller o Exception Handler global).',
+					'Si el mismo agregado se usa desde un `Console command` o un consumidor de eventos, `httpStatusCode` y `toJsonResponse()` no tienen sentido.',
+					'La excepción de dominio debe expresar únicamente el hecho de negocio y su contexto (`orderId`).',
+				],
+			},
+			{
+				verdict: 'No, it couples the domain to HTTP.',
+				points: [
+					'The domain knows nothing about `409` status codes or JSON responses: that mapping belongs to the entry boundary (Controller or global Exception Handler).',
+					'If the same aggregate runs inside a `Console command` or an event consumer, `httpStatusCode` and `toJsonResponse()` make no sense.',
+					'A Domain exception should only express the violated business rule and its domain context (`orderId`).',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Generic exception without ubiquitous language -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa el tipo de excepción que se lanza y la información que lleva el mensaje.',
+					'¿Cómo distinguiría un Exception Handler o un test este error de cualquier otro fallo?',
+				]
+			: [
+					'Look at the exception type being thrown and the context carried in the message.',
+					'How could an Exception Handler or a test distinguish this error from any other failure?',
+				],
+		code: {
+			php: `public function confirm(): void
+{
+    if ($this->lines === []) {
+        throw new \\RuntimeException('Invalid order');
+    }
+
+    $this->status = OrderStatus::CONFIRMED;
+}`,
+			kotlin: `fun confirm() {
+    if (lines.isEmpty()) {
+        throw RuntimeException("Invalid order")
+    }
+
+    status = OrderStatus.CONFIRMED
+}`,
+			ts: `confirm(): void {
+  if (this.lines.length === 0) {
+    throw new Error('Invalid order');
+  }
+
+  this.status = OrderStatus.confirmed();
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, es una excepción genérica sin lenguaje ubicuo.',
+				points: [
+					'Lanzar `RuntimeException` / `Error` impide que el borde de la aplicación distinga un error de negocio esperado de un bug inesperado.',
+					'El mensaje `"Invalid order"` no dice **qué invariante** falló ni **qué pedido** (`orderId`) está afectado, dificultando logs y depuración.',
+					'Debería lanzar una excepción específica del lenguaje ubicuo, como `EmptyOrderCannotBeConfirmedException::forOrder($this->id)`.',
+				],
+			},
+			{
+				verdict: 'No, it is a generic exception with no ubiquitous language.',
+				points: [
+					'Throwing a raw `RuntimeException` / `Error` prevents the boundary from telling an expected business rule violation apart from an unexpected bug.',
+					'The message `"Invalid order"` hides **which invariant** failed and **which order** (`orderId`) was affected, hurting logs and debugging.',
+					'It should throw a specific ubiquitous-language exception such as `EmptyOrderCannotBeConfirmedException::forOrder(id)`.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Using DomainException for a database timeout -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Piensa en el origen del fallo: ¿se rompió una regla de negocio o falló un componente técnico?',
+					'Recuerda qué pasa si una cola asíncrona recibe una `DomainException` frente a una `InfrastructureException`.',
+				]
+			: [
+					'Think about the source of the failure: was a business rule broken or did a technical dependency fail?',
+					'Remember how an async worker treats a `DomainException` vs. an `InfrastructureException`.',
+				],
+		code: {
+			php: `final class PostgresConnectionTimeoutException extends DomainException
+{
+    public static function afterSeconds(int $seconds): self
+    {
+        return new self("PostgreSQL timed out after {$seconds}s");
+    }
+}`,
+			kotlin: `class PostgresConnectionTimeoutException(seconds: Int) :
+    DomainException("PostgreSQL timed out after \${seconds}s")`,
+			ts: `export class PostgresConnectionTimeoutException extends DomainException {
+  static afterSeconds(seconds: number): PostgresConnectionTimeoutException {
+    return new PostgresConnectionTimeoutException(
+      \`PostgreSQL timed out after \${seconds}s\`,
+    );
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, un timeout de PostgreSQL es una Infrastructure exception.',
+				points: [
+					'Que PostgreSQL no responda es un **fallo técnico de infraestructura**, no una regla de negocio.',
+					'Herederarlo de `DomainException` haría que el Exception Handler devuelva un `422` al usuario en lugar de `500`/`503` y que una cola asíncrona **no reintente** un fallo transitorio.',
+					'Debe heredar de `InfrastructureException` y vivir en el *Secondary adapter*.',
+				],
+			},
+			{
+				verdict: 'No, a PostgreSQL timeout is an Infrastructure exception.',
+				points: [
+					'PostgreSQL timing out is a **technical infrastructure failure**, not a business rule.',
+					'Extending `DomainException` would make the Exception Handler return a `422` to the client instead of `500`/`503`, and prevent an async worker from **retrying** a transient failure.',
+					'It should extend `InfrastructureException` and live in the *Secondary adapter*.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean DomainException with base class & named constructor -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Comprueba el nombre, la herencia, el contexto que guarda y si depende de algún detalle técnico.',
+					'Fíjate en el uso del named constructor `forOrder(...)`.',
+				]
+			: [
+					'Check the name, inheritance, carried context, and whether it depends on any technical detail.',
+					'Notice the named constructor `forOrder(...)`.',
+				],
+		code: {
+			php: `final class OrderAlreadyConfirmedException extends DomainException
+{
+    private function __construct(
+        public readonly OrderId $orderId,
+        string $message,
+    ) {
+        parent::__construct($message);
+    }
+
+    public static function forOrder(OrderId $orderId): self
+    {
+        return new self(
+            $orderId,
+            sprintf('Order <%s> is already confirmed and cannot be confirmed again.', $orderId->value()),
+        );
+    }
+}`,
+			kotlin: `class OrderAlreadyConfirmedException private constructor(
+    val orderId: OrderId,
+    message: String,
+) : DomainException(message) {
+    companion object {
+        fun forOrder(orderId: OrderId) = OrderAlreadyConfirmedException(
+            orderId = orderId,
+            message = "Order <\${orderId.value}> is already confirmed and cannot be confirmed again.",
+        )
+    }
+}`,
+			ts: `export class OrderAlreadyConfirmedException extends DomainException {
+  private constructor(
+    public readonly orderId: OrderId,
+    message: string,
+  ) {
+    super(message);
+  }
+
+  static forOrder(orderId: OrderId): OrderAlreadyConfirmedException {
+    return new OrderAlreadyConfirmedException(
+      orderId,
+      \`Order <\${orderId.value}> is already confirmed and cannot be confirmed again.\`,
+    );
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es una Domain exception limpia y expresiva.',
+				points: [
+					'**Lenguaje ubicuo**: el nombre dice exactamente qué invariante se rompió (`OrderAlreadyConfirmedException`).',
+					'**Jerarquía clara**: hereda de `DomainException`, permitiendo mapearla de forma uniforme en la frontera sin contaminar el dominio con HTTP.',
+					'**Contexto rico + named constructor**: expone `orderId` y genera un mensaje consistente y útil para logs y tests.',
+				],
+			},
+			{
+				verdict: 'Yes, this is a clean, expressive Domain exception.',
+				points: [
+					'**Ubiquitous language**: the name states the exact business rule violated (`OrderAlreadyConfirmedException`).',
+					'**Clear hierarchy**: extends `DomainException`, letting the boundary map it consistently without polluting the domain with HTTP.',
+					'**Rich context + named constructor**: exposes `orderId` and builds a consistent message for logs and tests.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>
