@@ -14,7 +14,6 @@ sidebar:
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
-import CardGallery from '../../../../../../components/CardGallery.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import DomainEventActivity from '../../../../../../components/DomainEventActivity.astro';
 
@@ -23,13 +22,6 @@ import DomainEventActivity from '../../../../../../components/DomainEventActivit
 La carta **Domain event** por sí sola abarcaría un libro entero. En el tablero es el puente que permite reaccionar a cambios de negocio de forma desacoplada — primero dentro del propio *Bounded context* y, cuando procede, hacia otros contextos.
 
 ## Especificaciones
-
-<CardGallery
-  items={[
-    { src: '/img/cards/flow/flow-domain-event.png', srcEn: '/img/cards/flow/flow-domain-event.en.png', alt: 'Carta Domain event — anverso', altEn: 'Domain event card — front' },
-    { src: '/img/cards/flow/flow-domain-event-reverse.png', srcEn: '/img/cards/flow/flow-domain-event-reverse.en.png', alt: 'Carta Domain event — reverso', altEn: 'Domain event card — back' },
-  ]}
-/>
 
 En sí, su estructura de datos no es compleja: es un objeto inmutable que registra un hecho. Por eso le damos una **complejidad de 1**.
 
