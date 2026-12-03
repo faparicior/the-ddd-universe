@@ -1,51 +1,182 @@
 ---
 title: "Infrastructure exception"
-description: "En este caso nos encontramos con una carta de ruptura de flujo con información en su interior."
+description: "Carta de ruptura de flujo que representa un fallo técnico en un Secondary adapter (BD, red, broker, disco o API externa)."
 cards:
   - flow/infrastructure-exception
+level: middle
 sidebar:
   order: 21
+reviewStatus: reviewed
+reviewedAt: 2026-12-03
+questionnaire: pending
+reviewNotes: "CardSpread ES/EN, precisión DDD (wrapping de drivers con cause, sin filtrar detalles técnicos, reintentos y diferencia con not found), enlace a error-handling-patterns y CodeExamples PHP/Kotlin/TS EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/flow/flow-infrastructure-exception-header.png" alt="El mapa del tablero con la posición de Infrastructure exception" title="Infrastructure exception" description="En este caso nos encontramos con una carta de ruptura de flujo con información en su interior." tag="flow-cards" />
+<CardHero src="/img/cards/flow/flow-infrastructure-exception-header.png" alt="El mapa del tablero con la posición de Infrastructure exception" title="Infrastructure exception" description="Carta de ruptura de flujo que representa un fallo técnico en un Secondary adapter (BD, red, broker, disco o API externa)." level="middle" tag="flow-cards" />
 
-Si sale, hará que el flujo se interrumpa y vuelva hacia las capas superiores. Una *Infrastructure exception* ocurre cuando algo en la capa de *Infrastructure* no ha ido bien.
+Si se lanza, interrumpe el flujo normal y lo devuelve hacia las capas superiores. Una **Infrastructure exception** ocurre cuando falla una **dependencia técnica** fuera del dominio: base de datos caída, *timeout* de red, error de serialización, broker inaccesible o API externa devolviendo `503`.
 
 ## Especificaciones
 
-![Infrastructure exception](/img/cards/flow/flow-infrastructure-exception.png)
+<CardSpread
+  front="/img/cards/flow/flow-infrastructure-exception.png"
+  frontEn="/img/cards/flow/flow-infrastructure-exception.en.png"
+  reverse="/img/cards/flow/flow-infrastructure-exception-reverse.png"
+  reverseEn="/img/cards/flow/flow-infrastructure-exception-reverse.en.png"
+  alt="Infrastructure exception"
+/>
 
-Las *Exceptions* por naturaleza se crean y como mucho se le pasan valores para rellenar un mensaje, por eso le damos una **complejidad de 1**.
+Su implementación es sencilla — envolver el fallo técnico con contexto útil para diagnóstico —, por eso le damos una **complejidad de 1**.
 
-Una *Exception* sólo tiene una **misión principal**. Interrumpir el flujo y dar contexto al que lo vigila. Es lo que llamaríamos un error controlado.
+Su **misión principal** es aislar al dominio y a la capa de Aplicación de las excepciones específicas de cada driver o SDK (`PDOException`, `SQLException`, `AxiosError`), interrumpiendo el flujo de forma controlada.
 
-Sus **características** son bastante sencillas. Interrumpe el flujo y aporta información al que lo está esperando. Los mensajes de las *Exceptions* cuanto más completos sean a nivel de información, mejor nos irá si decidimos loguearlo.
-  
-Se **relaciona** con los que habitualmente esperan su llegada, como son los *Command / Query REST controllers* y los *Console command*.
+Sus **características** más definidas:
 
-## Cómo gestionar las excepciones
+- **Envuelve la causa original (`previous` / `cause`)**: el *Secondary adapter* captura la excepción del driver y la envuelve en una `InfrastructureException` propia conservando el error original para los logs internos.
+- **Nunca filtra detalles internos al usuario**: el mensaje técnico, la query SQL o el stack trace se registran internamente (`error` log + alerta), pero al cliente se le devuelve un `500` o `503` genérico.
+- **Candidata a reintentos**: a diferencia de una `DomainException`, un fallo transitorio de infraestructura (timeout, deadlock, caída puntual de proveedor) **suele poder reintentarse** con *backoff* exponencial o *circuit breaker*, especialmente en consumidores asíncronos.
+- **No confundir "no encontrado" con fallo técnico**: si `OrderRepository::findById()` no encuentra el pedido, eso es un resultado de negocio (`null` o `OrderNotFoundException`, una *Domain exception*). Si la base de datos no responde por timeout, eso **sí** es una `InfrastructureException`.
 
-Existen varias estrategias para gestionar una ruptura de flujo. La ideal es que dichas excepciones las capture el *Controller* y actúe en consecuencia según las necesidades del *User* que ha iniciado el proceso.
+Se **relaciona** con:
 
-Si se captura antes, hay que ir con cuidado, ya que el tema se complica con escalado de *Exceptions* o cambios de comportamiento, con lo que es mejor evitarlo, ya que en un escalado de excepciones se puede perder el origen del problema que ha iniciado el proceso.
+- **Secondary adapters** (*Persistence*, *API connection*, *Event bus*, *Notifications*): quienes capturan fallos de drivers/SDKs y lanzan la `InfrastructureException`.
+- **Command / Query controllers, Console commands y Workers**: fronteras donde se traduce a `500`/`503` genérico, código de salida o política de reintento.
 
-## ¿Qué valor me aporta implementar un *Infrastructure exception*?
+## Cómo gestionar una ruptura de flujo
 
-- El valor real de una excepción es poder dar visibilidad de un error de forma concreta y específica.
+Existen varias estrategias según el escenario:
 
-- Una *Exception* nos da la oportunidad de ofrecer un comportamiento más controlado y previsible al *User*. Separando errores esperados de los no esperados.
+- **Por defecto**, deja que suba hasta un **Exception Handler global** en la frontera, que registra la causa interna con nivel `error` y devuelve un error genérico seguro al *User*.
+- **En escenarios concretos**, un *Use case* o adaptador puede capturarla en local si existe un **fallback real** (p. ej. degradación controlada a caché o proveedor secundario) o una política explícita de reintentos.
+
+Para ver el mapa completo de estrategias, cuándo capturar en local y cómo tratarlas en colas asíncronas, consulta [Gestión de excepciones](/es/06-advanced/exception-handling/).
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
-Corresponde a una clase, pero también a una carpeta (por ejemplo, una carpeta llamada *Exceptions* dentro de la carpeta *Infrastructure*)
+Corresponde a una clase concreta y a una carpeta dentro de la capa técnica (por ejemplo, `Infrastructure/Exception/` o `secondary-adapters/exceptions/`).
+
+## Ejemplos de código
+
+Así envuelve un repositorio (*Secondary adapter*) un error de driver sin filtrar detalles de SQL al dominio ni perder la causa original:
+
+<CodeExamples
+  badge="Ejemplo · Wrapping de fallo técnico en repositorio"
+  syncGroup="iex-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `abstract class InfrastructureException extends \\RuntimeException {}
+
+final class OrderPersistenceException extends InfrastructureException
+{
+    public static function whileSaving(OrderId $orderId, \\Throwable $previous): self
+    {
+        return new self(
+            sprintf('Failed to persist order <%s>.', $orderId->value()),
+            0,
+            $previous,
+        );
+    }
+}
+
+// Dentro de PostgresOrderRepository (Secondary adapter):
+public function save(Order $order): void
+{
+    try {
+        $this->connection->executeStatement(/* ... */);
+    } catch (\\PDOException $e) {
+        throw OrderPersistenceException::whileSaving($order->id(), $e);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `abstract class InfrastructureException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
+
+class OrderPersistenceException private constructor(
+    message: String,
+    cause: Throwable,
+) : InfrastructureException(message, cause) {
+    companion object {
+        fun whileSaving(orderId: OrderId, cause: Throwable) =
+            OrderPersistenceException("Failed to persist order <\${orderId.value}>.", cause)
+    }
+}
+
+// Inside PostgresOrderRepository (Secondary adapter):
+override fun save(order: Order) {
+    try {
+        dataSource.execute(/* ... */)
+    } catch (e: SQLException) {
+        throw OrderPersistenceException.whileSaving(order.id, e)
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export abstract class InfrastructureException extends Error {
+  protected constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = new.target.name;
+  }
+}
+
+export class OrderPersistenceException extends InfrastructureException {
+  static whileSaving(orderId: OrderId, cause: unknown): OrderPersistenceException {
+    return new OrderPersistenceException(
+      \`Failed to persist order <\${orderId.value}>.\`,
+      { cause },
+    );
+  }
+}
+
+// Inside PostgresOrderRepository (Secondary adapter):
+async save(order: Order): Promise<void> {
+  try {
+    await this.pool.query(/* ... */);
+  } catch (err) {
+    throw OrderPersistenceException.whileSaving(order.id, err);
+  }
+}`,
+    },
+  ]}
+/>
+
+Si quieres comparar cómo encajan las **Custom/Generic Exceptions** frente a **Result**, **`runCatching`** o **Either** al modelar rupturas de flujo, consulta [Patrones de gestión de errores: Exceptions vs. Result vs. Either](/es/06-advanced/error-handling-patterns/).
 
 ## Practica con IA
 
 <PromptBox
   label="Prueba con IA"
   title="Fallos de infraestructura"
-  prompt={`Dado este adaptador secundario: [ADAPTER]. Diseña las Infrastructure exceptions para sus fallos (caída, timeout, formato inválido) y muestra cómo la Application layer las gestiona sin filtrar detalles técnicos al User (carta: flow/infrastructure-exception).`}
+  prompt={`Dado este adaptador secundario: [ADAPTER]. Diseña las Infrastructure exceptions para sus fallos técnicos (caída, timeout, error de serialización) preservando la causa original, indica cuáles deben reintentarse con backoff y muestra cómo el Exception Handler evita filtrar detalles técnicos al User (carta: flow/infrastructure-exception).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Gestión de excepciones entre capas](/es/06-advanced/exception-handling/)
+- [Patrones de gestión de errores: Exceptions vs. Result vs. Either](/es/06-advanced/error-handling-patterns/)
+- [Carta Domain exception](/es/reference/cards/flow/domain-exception/)
+- [Carta Secondary adapters](/es/reference/cards/territory/secondary-adapters/)
+- [Taller · Excepciones y alternativas](/es/05-workshops/exceptions-and-alternatives/)
+
+### Lecturas recomendadas
+
+- [Domain Modeling Made Functional (Scott Wlaschin): Working with Errors](https://www.goodreads.com/book/show/34921689-domain-modeling-made-functional) *(distinción entre errores de dominio, fallos de infraestructura y panics)*
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)

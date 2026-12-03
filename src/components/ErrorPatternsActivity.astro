@@ -1,0 +1,392 @@
+---
+/**
+ * ErrorPatternsActivity — interactive error-handling patterns exercise
+ * for 06-advanced/error-handling-patterns (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'epa', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Patrón bien aplicado o trampa?',
+			intro:
+				'Elige tu lenguaje, analiza cada implementación y decide si aplica bien el patrón de gestión de errores.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, está bien aplicado',
+			noBtn: 'No, tiene una trampa o error de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Well-applied pattern or trap?',
+			intro:
+				'Pick your language, inspect each snippet, and decide whether the error-handling pattern is well applied.',
+			reset: 'Reset',
+			yesBtn: 'Yes, well applied',
+			noBtn: 'No, it has a trap or design flaw',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Este fragmento aplica correctamente su patrón de gestión de errores?'
+	: 'Does this snippet apply its error-handling pattern properly?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Generic Exception Pattern for business rules -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira cómo decide el bloque `catch` qué código HTTP devolver.',
+					'Piensa qué ocurre si alguien corrige una tilde o traduce el texto del mensaje de error.',
+				]
+			: [
+					'Look at how the `catch` block decides which HTTP status code to return.',
+					'Think about what breaks if someone rewords or translates the error message.',
+				],
+		code: {
+			php: `try {
+    $this->confirmOrder->execute($command);
+} catch (\\RuntimeException $e) {
+    if (str_contains($e->getMessage(), 'already confirmed')) {
+        return new JsonResponse(['error' => $e->getMessage()], 409);
+    }
+    if (str_contains($e->getMessage(), 'not found')) {
+        return new JsonResponse(['error' => $e->getMessage()], 404);
+    }
+    return new JsonResponse(['error' => 'Internal error'], 500);
+}`,
+			kotlin: `try {
+    confirmOrder.execute(command)
+} catch (e: RuntimeException) {
+    when {
+        e.message?.contains("already confirmed") == true -> respond(409, e.message)
+        e.message?.contains("not found") == true -> respond(404, e.message)
+        else -> respond(500, "Internal error")
+    }
+}`,
+			ts: `try {
+  await this.confirmOrder.execute(command);
+} catch (err) {
+  const message = err instanceof Error ? err.message : '';
+  if (message.includes('already confirmed')) {
+    return res.status(409).json({ error: message });
+  }
+  if (message.includes('not found')) {
+    return res.status(404).json({ error: message });
+  }
+  return res.status(500).json({ error: 'Internal error' });
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, es la trampa clásica del Generic Exception Pattern.',
+				points: [
+					'Inspeccionar substrings del mensaje (`"already confirmed"`) es **extremadamente frágil**: cualquier cambio de redacción rompe silenciosamente el mapeo HTTP.',
+					'Usar `Custom Exception Pattern` (`OrderAlreadyConfirmedException`, `OrderNotFoundException`) o un `Result` / `Either` tipado permite discriminar por **tipo**, no por texto.',
+				],
+			},
+			{
+				verdict: 'No, this is the classic trap of the Generic Exception Pattern.',
+				points: [
+					'Matching substrings in error messages (`"already confirmed"`) is **extremely fragile**: any rewording silently breaks HTTP status mapping.',
+					'Using **Custom Exception Pattern** (`OrderAlreadyConfirmedException`, `OrderNotFoundException`) or a typed `Result` / `Either` lets you match by **type**, never by string.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Swallowing every Throwable inside Result / runCatching -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en qué tipo de errores está atrapando y convirtiendo en un fallo de dominio (`Result.failure` / `err`).',
+					'¿Qué pasa si se produce un fallo de base de datos, un bug (`NullPointerException` / `TypeError`) o una cancelación de corrutina?',
+				]
+			: [
+					'Check what kinds of failures are being caught and turned into a domain failure (`Result.failure` / `err`).',
+					'What happens if a database crash, a bug (`NullPointerException` / `TypeError`), or a coroutine cancellation occurs?',
+				],
+		code: {
+			php: `public function execute(ConfirmOrderCommand $cmd): Result
+{
+    try {
+        $order = $this->orders->getById(OrderId::fromString($cmd->orderId));
+        $order->confirm();
+        $this->orders->save($order);
+        return Result::ok($order->id());
+    } catch (\\Throwable $e) {
+        return Result::fail('Could not confirm order');
+    }
+}`,
+			kotlin: `suspend fun execute(cmd: ConfirmOrderCommand): Result<OrderId> =
+    runCatching {
+        val order = orders.getById(OrderId.fromString(cmd.orderId))
+        order.confirm()
+        orders.save(order)
+        order.id
+    }`,
+			ts: `async execute(cmd: ConfirmOrderCommand): Promise<Result<OrderId, string>> {
+  try {
+    const order = await this.orders.getById(OrderId.fromString(cmd.orderId));
+    order.confirm();
+    await this.orders.save(order);
+    return ok(order.id);
+  } catch {
+    return err('Could not confirm order');
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, traga bugs, fallos técnicos y (en Kotlin) `CancellationException`.',
+				points: [
+					'Envolver todo un caso de uso en `catch (Throwable)` / `runCatching` **mezcla errores de dominio esperados con bugs y fallos de infraestructura**.',
+					'En Kotlin, `runCatching` dentro de una función `suspend` captura incluso `CancellationException`, rompiendo la concurrencia estructurada de corrutinas.',
+					'Usa `Result` / `runCatching` solo en fronteras acotadas (p. ej. parsear una respuesta externa) y deja que bugs y fallos técnicos inesperados suban o se traduzcan explícitamente.',
+				],
+			},
+			{
+				verdict: 'No — it swallows bugs, infrastructure crashes, and (in Kotlin) `CancellationException`.',
+				points: [
+					'Wrapping an entire use case in `catch (Throwable)` / `runCatching` **blurs expected domain failures with bugs and infrastructure outages**.',
+					'In Kotlin, `runCatching` inside a `suspend` function even catches `CancellationException`, breaking structured concurrency.',
+					'Reserve `Result` / `runCatching` for narrow boundaries (e.g. parsing external responses) and keep unexpected crashes/bugs distinct from domain errors.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Inverted Either (putting success in Left and error in Right) -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira en qué lado (`Left` vs. `Right`) devuelve el pedido confirmado y en cuál devuelve el error.',
+					'Recuerda qué lado transforman por defecto `map` y `flatMap` en `Either`.',
+				]
+			: [
+					'Check which branch (`Left` vs. `Right`) returns the confirmed order and which returns the error.',
+					'Remember which branch `map` and `flatMap` operate on by default in `Either`.',
+				],
+		code: {
+			php: `/** @return Either<OrderConfirmedDto, OrderError> */
+public function confirm(): Either
+{
+    if ($this->lines === []) {
+        return Either::right(OrderError::EMPTY_ORDER);
+    }
+
+    $this->status = OrderStatus::CONFIRMED;
+    return Either::left(OrderConfirmedDto::from($this));
+}`,
+			kotlin: `fun confirm(): Either<OrderConfirmedDto, OrderError> {
+    if (lines.isEmpty()) {
+        return Either.Right(OrderError.EmptyOrder)
+    }
+
+    status = OrderStatus.CONFIRMED
+    return Either.Left(OrderConfirmedDto.from(this))
+}`,
+			ts: `confirm(): Either<OrderConfirmedDto, OrderError> {
+  if (this.lines.length === 0) {
+    return right(OrderError.EmptyOrder);
+  }
+
+  this.status = OrderStatus.confirmed();
+  return left(OrderConfirmedDto.from(this));
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, los carriles de `Either` están invertidos.',
+				points: [
+					'Por convención universal (*right-biased*), **`Right` es siempre el éxito** (*"right = correcto"*) y **`Left` es el error**.',
+					'Al invertirlos, encadenar operaciones con `.map()` o `.flatMap()` transformaría los errores en lugar del resultado válido, rompiendo *Railway Oriented Programming*.',
+					'La firma correcta es `Either<OrderError, OrderConfirmedDto>`.',
+				],
+			},
+			{
+				verdict: 'No, the `Either` tracks are inverted.',
+				points: [
+					'By universal right-biased convention, **`Right` is always success** (*"right = correct"*) and **`Left` is the error**.',
+					'Inverting them causes `.map()` and `.flatMap()` to transform errors instead of valid values, breaking Railway Oriented Programming.',
+					'The proper signature is `Either<OrderError, OrderConfirmedDto>`.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean typed Result / sealed error in domain -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa la firma del método: ¿queda claro qué errores de negocio pueden ocurrir sin leer la implementación?',
+					'Comprueba si el llamador puede manejar cada caso de error de forma exhaustiva por tipo.',
+				]
+			: [
+					'Inspect the method signature: are all expected business errors visible without reading the body?',
+					'Check whether the caller can handle every error case exhaustively by type.',
+				],
+		code: {
+			php: `enum ConfirmOrderError: string
+{
+    case EmptyOrder = 'empty_order';
+    case AlreadyConfirmed = 'already_confirmed';
+}
+
+/** @return Result<OrderId, ConfirmOrderError> */
+public function confirm(): Result
+{
+    if ($this->status === OrderStatus::CONFIRMED) {
+        return Result::err(ConfirmOrderError::AlreadyConfirmed);
+    }
+    if ($this->lines === []) {
+        return Result::err(ConfirmOrderError::EmptyOrder);
+    }
+
+    $this->status = OrderStatus::CONFIRMED;
+    return Result::ok($this->id);
+}`,
+			kotlin: `sealed interface ConfirmOrderError {
+    data object EmptyOrder : ConfirmOrderError
+    data object AlreadyConfirmed : ConfirmOrderError
+}
+
+fun confirm(): Result<OrderId, ConfirmOrderError> {
+    if (status == OrderStatus.CONFIRMED) return Result.Err(ConfirmOrderError.AlreadyConfirmed)
+    if (lines.isEmpty()) return Result.Err(ConfirmOrderError.EmptyOrder)
+
+    status = OrderStatus.CONFIRMED
+    return Result.Ok(id)
+}`,
+			ts: `export type ConfirmOrderError = 'EMPTY_ORDER' | 'ALREADY_CONFIRMED';
+
+confirm(): Result<OrderId, ConfirmOrderError> {
+  if (this.status.isConfirmed()) {
+    return err('ALREADY_CONFIRMED');
+  }
+  if (this.lines.length === 0) {
+    return err('EMPTY_ORDER');
+  }
+
+  this.status = OrderStatus.confirmed();
+  return ok(this.id);
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es un uso limpio y expresivo del Result Pattern.',
+				points: [
+					'**Errores explícitos en la firma**: cualquier consumidor sabe exactamente qué errores de negocio pueden ocurrir (`EmptyOrder`, `AlreadyConfirmed`).',
+					'**Chequeo exhaustivo por tipo** (`match` / `when` / `switch` discriminado): cero dependencia de strings frágiles.',
+					'Mantiene los **fallos técnicos inesperados** fuera del tipo de error de dominio.',
+				],
+			},
+			{
+				verdict: 'Yes, this is a clean, expressive use of the Result Pattern.',
+				points: [
+					'**Explicit errors in the signature**: every caller knows the exact business errors possible (`EmptyOrder`, `AlreadyConfirmed`).',
+					'**Exhaustive type checking** (`match` / `when` / discriminated union): zero reliance on brittle error strings.',
+					'Keeps **unexpected technical failures** cleanly separated from the domain error type.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>

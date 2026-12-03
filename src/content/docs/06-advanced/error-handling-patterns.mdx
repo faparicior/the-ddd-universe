@@ -1,0 +1,186 @@
+---
+title: "Error-handling patterns: Exceptions vs. Result vs. Either"
+description: "Compare the five main patterns for modeling flow disruptions in DDD: Generic Exception, Custom Exception, Result, Result with runCatching, and Either (Railway Oriented Programming)."
+level: advanced
+module: "06-advanced"
+order: 7
+estMinutes: 16
+cards:
+  - flow/domain-exception
+  - flow/infrastructure-exception
+sidebar:
+  label: "Error-handling patterns"
+  order: 7
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-03
+questionnaire: pending
+reviewNotes: "Artículo nuevo en 06-advanced comparando los 5 patrones de ruptura de flujo (Generic/Custom Exception, Result, runCatching, Either), mismo ejemplo en PHP/Kotlin/TS, ErrorPatternsActivity y referencias verificadas EN/ES"
+---
+
+import CodeExamples from '../../../components/CodeExamples.astro';
+import PromptBox from '../../../components/PromptBox.astro';
+import ErrorPatternsActivity from '../../../components/ErrorPatternsActivity.astro';
+
+The [Domain exception](/reference/cards/flow/domain-exception/) and [Infrastructure exception](/reference/cards/flow/infrastructure-exception/) cards represent a **flow disruption**. Once you know *what* went wrong, your team still has to choose **which code pattern** expresses and propagates that failure.
+
+In real-world DDD codebases, **five patterns** show up again and again: two built on **exceptions** and three built on **explicit return types**.
+
+## The 5 patterns at a glance
+
+| Pattern | How it signals failure | Main advantage | Risk / trade-off | Best fit |
+| --- | --- | --- | --- | --- |
+| **1. Generic Exception** | Throws `RuntimeException` / `Error` with a message | Zero upfront boilerplate | Brittle: forces callers to inspect error strings to distinguish failures | Quick prototypes; **avoid** in production domain models |
+| **2. Custom Exception** | Dedicated hierarchy (`DomainException` → `OrderAlreadyConfirmedException`) | OOP standard, ubiquitous language, automatic stack traces, clean with a global *Exception Handler* | Errors are invisible in method signatures (outside checked exceptions) | **Default** for OOP teams in PHP, Java, C#, Kotlin, or TypeScript |
+| **3. Result Pattern** | Returns `Result<Ok, Err>` (`Success` / `Failure`) | **Explicit errors in signatures** and exhaustive type checking without stack-trace overhead | Extra plumbing across layers if the language lacks `?` syntax | Domains where failures are frequent/expected and closed contracts shine (Rust, TS, Kotlin) |
+| **4. Result with `runCatching`** | Wraps throwing blocks into a `Result` (Kotlin idiom) | Convenient bridge to throwing libraries/SDKs | **Trap**: catches `Throwable` — in coroutines it even catches `CancellationException` unless rethrown | Narrow boundaries only (parsing, external clients), **never** wrapping an entire use case |
+| **5. Either Pattern** | Returns `Either<LeftError, RightSuccess>` (*Railway Oriented Programming*) | Clean functional chaining (`flatMap` / `map` / `fold`) along two tracks | Learning curve (`Left` = error, `Right` = success) and library dependency (Arrow, `fp-ts`) | Functional-leaning teams composing multi-step fallible pipelines |
+
+:::note[`Either` vs. `Result` naming convention]
+- In **`Either<L, R>`**, the universal right-biased convention is **`Right` = success** (*"right = correct"*) and **`Left` = error**. Operations like `map` and `flatMap` transform the right track and short-circuit on the first `Left`.
+- In **`Result<T, E>`**, there is no left or right: branches have explicit names (**`Ok`/`Err`** or **`Success`/`Failure`**), which is usually more readable for OOP teams.
+:::
+
+## The same use case with Custom Exception, Result, and Either
+
+Compare how the signature of `Order::confirm()` changes across patterns:
+
+<CodeExamples
+  badge="Example · Custom Exception vs. Result vs. Either"
+  syncGroup="ep-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// 1) Custom Exception Pattern (standard in PHP)
+public function confirm(): void
+{
+    if ($this->status === OrderStatus::CONFIRMED) {
+        throw OrderAlreadyConfirmedException::forOrder($this->id);
+    }
+    $this->status = OrderStatus::CONFIRMED;
+}
+
+// 2) Result Pattern (explicit errors in signature)
+enum ConfirmOrderError: string { case AlreadyConfirmed = 'already_confirmed'; }
+
+/** @return Result<OrderId, ConfirmOrderError> */
+public function confirmWithResult(): Result
+{
+    if ($this->status === OrderStatus::CONFIRMED) {
+        return Result::err(ConfirmOrderError::AlreadyConfirmed);
+    }
+    $this->status = OrderStatus::CONFIRMED;
+    return Result::ok($this->id);
+}
+
+// 3) Either Pattern (Left = error, Right = success)
+/** @return Either<ConfirmOrderError, OrderId> */
+public function confirmWithEither(): Either
+{
+    if ($this->status === OrderStatus::CONFIRMED) {
+        return Either::left(ConfirmOrderError::AlreadyConfirmed);
+    }
+    $this->status = OrderStatus::CONFIRMED;
+    return Either::right($this->id);
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// 1) Custom Exception Pattern
+fun confirm() {
+    if (status == OrderStatus.CONFIRMED) {
+        throw OrderAlreadyConfirmedException.forOrder(id)
+    }
+    status = OrderStatus.CONFIRMED
+}
+
+// 2) Result Pattern (with typed domain error)
+sealed interface ConfirmOrderError { data object AlreadyConfirmed : ConfirmOrderError }
+
+fun confirmWithResult(): Result<OrderId, ConfirmOrderError> =
+    if (status == OrderStatus.CONFIRMED) Result.Err(ConfirmOrderError.AlreadyConfirmed)
+    else { status = OrderStatus.CONFIRMED; Result.Ok(id) }
+
+// 3) Result with runCatching (only at boundaries calling throwing libraries)
+fun parseExternalPayload(raw: String): kotlin.Result<Payload> =
+    runCatching { json.decodeFromString<Payload>(raw) }
+
+// 4) Either Pattern (Arrow: Left = error, Right = success)
+fun confirmWithEither(): Either<ConfirmOrderError, OrderId> =
+    if (status == OrderStatus.CONFIRMED) Either.Left(ConfirmOrderError.AlreadyConfirmed)
+    else { status = OrderStatus.CONFIRMED; Either.Right(id) }`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// 1) Custom Exception Pattern
+confirm(): void {
+  if (this.status.isConfirmed()) {
+    throw OrderAlreadyConfirmedException.forOrder(this.id);
+  }
+  this.status = OrderStatus.confirmed();
+}
+
+// 2) Result Pattern (discriminated union — idiomatic in TS)
+export type ConfirmOrderError = 'ALREADY_CONFIRMED' | 'EMPTY_ORDER';
+export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+
+confirmWithResult(): Result<OrderId, ConfirmOrderError> {
+  if (this.status.isConfirmed()) {
+    return { ok: false, error: 'ALREADY_CONFIRMED' };
+  }
+  this.status = OrderStatus.confirmed();
+  return { ok: true, value: this.id };
+}
+
+// 3) Either Pattern (Left = error, Right = success)
+confirmWithEither(): Either<ConfirmOrderError, OrderId> {
+  if (this.status.isConfirmed()) {
+    return left('ALREADY_CONFIRMED');
+  }
+  this.status = OrderStatus.confirmed();
+  return right(this.id);
+}`,
+    },
+  ]}
+/>
+
+## Quick guide for your team
+
+1. **Do not mix patterns arbitrarily**: pick one convention per *Bounded context* (e.g. *Custom Exceptions* in the domain, or `Result` for expected business errors and exceptions strictly for unexpected technical failures / panics).
+2. **Classic OOP frameworks (Symfony, Spring, NestJS)** → **Custom Exception Pattern** + global *Exception Handler* ([Exception handling across layers](/06-advanced/exception-handling/)) offers the cleanest clarity-to-complexity ratio.
+3. **Want exhaustive errors in method signatures (TypeScript, Kotlin, Rust)** → **Result Pattern** for expected business failures, keeping exceptions for unexpected infrastructure crashes.
+4. **Functional-leaning teams (Arrow, `fp-ts`)** → **Either Pattern** shines when chaining 3+ fallible steps.
+5. **Need to collect multiple validation errors at once** (e.g. a form with 5 invalid fields) → consider the **Notification Pattern** (Martin Fowler) instead of failing fast on the first error.
+
+## Put it into practice
+
+<ErrorPatternsActivity lang="en" syncGroup="ep-lang" />
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Compare Exceptions vs. Result vs. Either for your use case"
+  prompt={`For this use case in [LANGUAGE/FRAMEWORK]: [USE_CASE] with these possible business errors: [ERRORS]. Implement the flow in two variants — Custom Exception Pattern and Result/Either Pattern — and compare pros, cons, and which fits our team's maturity best (cards: flow/domain-exception, flow/infrastructure-exception).`}
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Exception handling across layers](/06-advanced/exception-handling/)
+- [Domain exception card](/reference/cards/flow/domain-exception/)
+- [Infrastructure exception card](/reference/cards/flow/infrastructure-exception/)
+- [Workshop · Exceptions and alternatives](/05-workshops/exceptions-and-alternatives/)
+
+### Recommended reading
+
+- [Domain Modeling Made Functional (Scott Wlaschin): Working with Errors](https://www.goodreads.com/book/show/34921689-domain-modeling-made-functional)
+- [Railway Oriented Programming (Scott Wlaschin)](https://fsharpforfunandprofit.com/posts/recipe-part2/) and its counterpoint [Against Railway-Oriented Programming](https://fsharpforfunandprofit.com/posts/against-railway-oriented-programming/) *(when to use Result/Either — and when not to)*
+- [Replacing Throwing Exceptions with Notification in Validations (Martin Fowler)](https://martinfowler.com/articles/replaceThrowWithNotification.html)

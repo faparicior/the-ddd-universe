@@ -1,64 +1,186 @@
 ---
 title: "Domain exception"
-description: "A flow-break card carrying information inside. A Domain exception happens when something in the Domain does not obey the rules."
+description: "A flow-break card signaling that a business rule or invariant has been violated inside the Domain."
 cards:
   - flow/domain-exception
 level: middle
 sidebar:
   order: 20
+reviewStatus: reviewed
+reviewedAt: 2026-12-03
+questionnaire: pending
+reviewNotes: "CardSpread ES/EN, precisión DDD (lenguaje ubicuo, sin HTTP), enlace a exception-handling y error-handling-patterns, CodeExamples PHP/Kotlin/TS y DomainExceptionActivity EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import DomainExceptionActivity from '../../../../../components/DomainExceptionActivity.astro';
 
-<CardHero src="/img/cards/flow/flow-domain-exception-header.png" alt="The board map highlighting where Domain exception lives" title="Domain exception" description="A flow-break card carrying information inside. A Domain exception happens when something in the Domain does not obey the rules." level="middle" tag="flow-cards" />
+<CardHero src="/img/cards/flow/flow-domain-exception-header.png" alt="The board map highlighting where Domain exception lives" title="Domain exception" description="A flow-break card signaling that a business rule or invariant has been violated inside the Domain." level="middle" tag="flow-cards" />
 
-If thrown, it interrupts the flow and sends it back up to the upper layers. A
-*Domain exception* occurs when something in the *Domain* does not comply with the
-rules.
+When thrown, it interrupts the normal flow and sends control back up to the upper layers. A **Domain exception** occurs when an operation violates a **business rule or invariant** in the *Domain*.
 
 ## Specifications
 
-![Domain exception](/img/cards/flow/flow-domain-exception.png)
+<CardSpread
+  front="/img/cards/flow/flow-domain-exception.png"
+  frontEn="/img/cards/flow/flow-domain-exception.en.png"
+  reverse="/img/cards/flow/flow-domain-exception-reverse.png"
+  reverseEn="/img/cards/flow/flow-domain-exception-reverse.en.png"
+  alt="Domain exception"
+/>
 
-*Exceptions* by nature are created and at most given values to fill a message, so
-we give it a **complexity of 1**.
+Its implementation is straightforward — a specific exception class carrying the failure context — so we give it a **complexity of 1**.
 
-An *Exception* has a single **main mission**: interrupt the flow and give context
-to whoever watches over it. What we would call a controlled error.
+Its **main mission** is to interrupt the flow on an **expected business error** and provide clear context to whoever translates or logs it.
 
-Its **characteristics** are quite simple. It interrupts the flow and provides
-information to whoever is expecting it. The more complete the *Exception*
-messages are in terms of information, the better it will go for us if we decide
-to log them.
+Its most defining **characteristics**:
 
-It is **related to** those who usually await its arrival: the *Command / Query
-REST controllers* and the *Console command*.
+- **Ubiquitous language**: the class name states the violated business rule (`OrderAlreadyConfirmedException`, `InsufficientStockException`, `OrderNotFoundException`), never a generic error (`RuntimeException('Error')`).
+- **Transport-agnostic**: it knows nothing about HTTP status codes (`404`, `422`), JSON payloads, or CLI formatting. Translation happens at the entry boundary.
+- **Structured context**: carries relevant identifiers or values (`orderId`, `sku`) and typically uses *named constructors* (`forOrder(...)`) for consistent messages in logs and tests.
+- **Shared base hierarchy**: extending a common `DomainException` base class lets the boundary tell expected business errors apart from technical failures (`InfrastructureException`) or unexpected bugs.
 
-## How to handle exceptions
+It is **related to**:
 
-There are several strategies for handling a flow break. The ideal is that these
-exceptions are caught by the *Controller*, which acts accordingly to the needs of
-the *User* who started the process.
+- **Aggregate root / Entity / Value object / Domain services**: the domain objects enforcing invariants and throwing the exception when they are violated.
+- **Command / Query controllers and Console commands**: the entry boundaries where the failure is translated into a response for the *User* or an exit code.
 
-If caught earlier, be careful: things get complicated with *Exception* escalation
-or behavior changes, so it is better to avoid it — in an escalation of exceptions
-the origin of the problem that started the process can be lost.
+## How to handle a flow break
 
-## What value does implementing a *Domain exception* bring?
+There are several strategies depending on the situation:
 
-- The real value of an exception is being able to give visibility to an error in a concrete, specific way.
-- An *Exception* gives us the opportunity to offer the *User* more controlled and predictable behavior — separating expected errors from unexpected ones.
+- **By default**, let `DomainException` bubble up to the boundary (a **global Exception Handler** or HTTP/CLI middleware) so it is mapped consistently without cluttering every *Controller* with repetitive `try/catch` blocks.
+- **In specific cases**, catching locally (in a *Use case* or *Controller*) makes sense when there is a **real business recovery/fallback** or a custom response needed for that endpoint.
+- **In async flows (queues/buses)**, a `DomainException` is **not retried** (it will fail the same business rule again); log it and route to a dead-letter queue or notify as appropriate.
+
+For a full comparison of strategies and HTTP status mapping, see [Exception handling](/06-advanced/exception-handling/).
 
 ## How is this card expressed in the real world?
 
-As the icon in the top-left corner indicates, it corresponds to a class, but also
-to a folder (for example, a folder called *Exceptions* inside the *Domain* folder).
+It corresponds to a concrete class and a folder (for example, `Domain/Exception/` or `domain/exceptions/` alongside the domain model).
+
+## Code examples
+
+<CodeExamples
+  badge="Example · DomainException + named constructor"
+  syncGroup="dex-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `abstract class DomainException extends \\DomainException {}
+
+final class OrderAlreadyConfirmedException extends DomainException
+{
+    private function __construct(
+        public readonly OrderId $orderId,
+        string $message,
+    ) {
+        parent::__construct($message);
+    }
+
+    public static function forOrder(OrderId $orderId): self
+    {
+        return new self(
+            $orderId,
+            sprintf('Order <%s> is already confirmed.', $orderId->value()),
+        );
+    }
+}
+
+// Inside Order (Aggregate root):
+if ($this->status === OrderStatus::CONFIRMED) {
+    throw OrderAlreadyConfirmedException::forOrder($this->id);
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `abstract class DomainException(message: String) : RuntimeException(message)
+
+class OrderAlreadyConfirmedException private constructor(
+    val orderId: OrderId,
+    message: String,
+) : DomainException(message) {
+    companion object {
+        fun forOrder(orderId: OrderId) = OrderAlreadyConfirmedException(
+            orderId = orderId,
+            message = "Order <\${orderId.value}> is already confirmed.",
+        )
+    }
+}
+
+// Inside Order (Aggregate root):
+if (status == OrderStatus.CONFIRMED) {
+    throw OrderAlreadyConfirmedException.forOrder(id)
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export abstract class DomainException extends Error {
+  protected constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
+  }
+}
+
+export class OrderAlreadyConfirmedException extends DomainException {
+  private constructor(
+    public readonly orderId: OrderId,
+    message: string,
+  ) {
+    super(message);
+  }
+
+  static forOrder(orderId: OrderId): OrderAlreadyConfirmedException {
+    return new OrderAlreadyConfirmedException(
+      orderId,
+      \`Order <\${orderId.value}> is already confirmed.\`,
+    );
+  }
+}
+
+// Inside Order (Aggregate root):
+if (this.status.isConfirmed()) {
+  throw OrderAlreadyConfirmedException.forOrder(this.id);
+}`,
+    },
+  ]}
+/>
+
+If your team is considering modeling these flow disruptions with **Result**, **`runCatching`**, or **Either** (*Railway Oriented Programming*) instead of throwing exceptions, compare all 5 patterns with code and an interactive activity in [Error-handling patterns: Exceptions vs. Result vs. Either](/06-advanced/error-handling-patterns/).
+
+## Put it into practice
+
+<DomainExceptionActivity lang="en" syncGroup="dex-lang" />
 
 ## Practice with AI
 
 <PromptBox
   label="Try with AI"
   title="Design the domain exceptions"
-  prompt={`Here is my Aggregate root: [AGGREGATE]. List the invariants that can be violated and design one Domain exception per each: name, context-rich message for logging, and what the Controller catches to answer the User (card: flow/domain-exception).`}
+  prompt={`Here is my Aggregate root: [AGGREGATE]. List the invariants that can be violated and design one Domain exception per each (ubiquitous language name, named constructor with context, no HTTP coupling). Also show how to map them in a global Exception Handler (card: flow/domain-exception).`}
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Exception handling across layers](/06-advanced/exception-handling/)
+- [Error-handling patterns: Exceptions vs. Result vs. Either](/06-advanced/error-handling-patterns/)
+- [Infrastructure exception card](/reference/cards/flow/infrastructure-exception/)
+- [Aggregate root card](/reference/cards/primary/aggregate-root/)
+- [Command controller card](/reference/cards/primary/command-controller/)
+- [Workshop · Exceptions and alternatives](/05-workshops/exceptions-and-alternatives/)
+
+### Recommended reading
+
+- [Domain Modeling Made Functional (Scott Wlaschin): Working with Errors](https://www.goodreads.com/book/show/34921689-domain-modeling-made-functional)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 5 — Entities (Validation & Notification)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
