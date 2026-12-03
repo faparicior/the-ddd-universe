@@ -14,16 +14,22 @@ sidebar:
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CardGallery from '../../../../../components/CardGallery.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import DomainEventActivity from '../../../../../components/DomainEventActivity.astro';
 
-<CardHero src="/img/cards/flow/flow-domain-event-header.png" alt="The board map highlighting where Domain event lives" title="Domain event" description="An immutable, past-tense fact attesting that something meaningful to the business has just happened in the domain." level="middle" tag="flow-cards" />
+<CardHero src="/img/cards/flow/flow-domain-event-header.png" srcEn="/img/cards/flow/flow-domain-event-header-en.png" alt="The Domain event card: front and back" title="Domain event" description="An immutable, past-tense fact attesting that something meaningful to the business has just happened in the domain." level="middle" tag="flow-cards" />
 
 The **Domain event** card alone could fill an entire book. On the board, it is the bridge that lets the system react to business changes in a decoupled way — first inside its own *Bounded context* and, when needed, across context boundaries.
 
 ## Specifications
 
-![Domain event](/img/cards/flow/flow-domain-event.png)
+<CardGallery
+  items={[
+    { src: '/img/cards/flow/flow-domain-event.png', srcEn: '/img/cards/flow/flow-domain-event.en.png', alt: 'Domain event card — front' },
+    { src: '/img/cards/flow/flow-domain-event-reverse.png', srcEn: '/img/cards/flow/flow-domain-event-reverse.en.png', alt: 'Domain event card — back' },
+  ]}
+/>
 
 In itself, its data structure is simple: an immutable object recording a fact. That is why we give it a **complexity of 1**.
 
@@ -44,7 +50,7 @@ It is **related to**:
 - **Event bus** *(Ability)*: dispatches events to subscribers (projections, notifications, reactive policies, or translators to *Integration events*).
 
 :::tip[Dual-write and Transactional Outbox]
-If you save the aggregate to the database and the message broker (RabbitMQ, Kafka…) goes down right afterwards, the event is lost (*dual-write problem*). In production systems, the standard solution is the **Transactional Outbox Pattern**: persist both the aggregate state and the pending events into an `outbox` table **within the same database transaction**, and let a background relay publish them with *at-least-once* delivery (relying on idempotent consumers via `eventId`).
+If you save the aggregate to the database and the message broker (RabbitMQ, Kafka…) goes down right afterwards, the event is lost (*dual-write problem*). In production systems, the standard solution is the [**Transactional Outbox Pattern**](/06-advanced/transactional-outbox/): persist both the aggregate state and the pending events into an `outbox` table **within the same database transaction**, and use a low-latency relay (Polling, `LISTEN/NOTIFY`, best-effort, or CDC with Debezium) with *at-least-once* delivery and idempotent consumers via `eventId`.
 :::
 
 ### Domain event vs. Integration event
@@ -200,6 +206,7 @@ await this.eventBus.publish(order.pullDomainEvents());`,
 ### In The DDD Universe
 
 - [Domain events vs. Integration events (Slim vs. Full)](/06-advanced/domain-vs-integration-events/)
+- [Transactional Outbox Pattern (and how to keep latency low)](/06-advanced/transactional-outbox/)
 - [Integration event card](/reference/cards/flow/integration-event/)
 - [Slim event card](/reference/cards/strategy/slim-event/)
 - [Full event card](/reference/cards/strategy/full-event/)

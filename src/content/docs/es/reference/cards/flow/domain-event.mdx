@@ -14,16 +14,22 @@ sidebar:
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CardGallery from '../../../../../../components/CardGallery.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import DomainEventActivity from '../../../../../../components/DomainEventActivity.astro';
 
-<CardHero src="/img/cards/flow/flow-domain-event-header.png" alt="El mapa del tablero con la posición de Domain event" title="Domain event" description="Un hecho inmutable y en pasado que atestigua que algo relevante para el negocio acaba de ocurrir en el dominio." level="middle" tag="flow-cards" />
+<CardHero src="/img/cards/flow/flow-domain-event-header.png" srcEn="/img/cards/flow/flow-domain-event-header-en.png" alt="La carta Domain event: anverso y reverso" altEn="The Domain event card: front and back" title="Domain event" description="Un hecho inmutable y en pasado que atestigua que algo relevante para el negocio acaba de ocurrir en el dominio." level="middle" tag="flow-cards" />
 
 La carta **Domain event** por sí sola abarcaría un libro entero. En el tablero es el puente que permite reaccionar a cambios de negocio de forma desacoplada — primero dentro del propio *Bounded context* y, cuando procede, hacia otros contextos.
 
 ## Especificaciones
 
-![Domain event](/img/cards/flow/flow-domain-event.png)
+<CardGallery
+  items={[
+    { src: '/img/cards/flow/flow-domain-event.png', srcEn: '/img/cards/flow/flow-domain-event.en.png', alt: 'Carta Domain event — anverso', altEn: 'Domain event card — front' },
+    { src: '/img/cards/flow/flow-domain-event-reverse.png', srcEn: '/img/cards/flow/flow-domain-event-reverse.en.png', alt: 'Carta Domain event — reverso', altEn: 'Domain event card — back' },
+  ]}
+/>
 
 En sí, su estructura de datos no es compleja: es un objeto inmutable que registra un hecho. Por eso le damos una **complejidad de 1**.
 
@@ -44,7 +50,7 @@ Se **relaciona** con:
 - **Event bus** *(Ability)*: despacha los eventos hacia sus suscriptores (proyecciones, notificaciones, políticas reactivas o traductores a *Integration events*).
 
 :::tip[Dual-write y Transactional Outbox]
-Si guardas el agregado en la base de datos y justo después cae el broker de mensajería (RabbitMQ, Kafka…), el evento se pierde (*dual-write problem*). En sistemas en producción, la solución estándar es el **Transactional Outbox Pattern**: guardar el estado del agregado y los eventos pendientes en una tabla `outbox` **dentro de la misma transacción de base de datos**, y dejar que un *relay* en segundo plano los publique con entrega *at-least-once* (exigiendo consumidores idempotentes gracias al `eventId`).
+Si guardas el agregado en la base de datos y justo después cae el broker de mensajería (RabbitMQ, Kafka…), el evento se pierde (*dual-write problem*). En sistemas en producción, la solución estándar es el [**Transactional Outbox Pattern**](/es/06-advanced/transactional-outbox/): guardar el estado del agregado y los eventos pendientes en una tabla `outbox` **dentro de la misma transacción de base de datos**, y usar un *relay* de baja latencia (Polling, `LISTEN/NOTIFY`, *best-effort* o CDC con Debezium) con entrega *at-least-once* y consumidores idempotentes gracias al `eventId`.
 :::
 
 ### Domain event vs. Integration event
@@ -200,6 +206,7 @@ await this.eventBus.publish(order.pullDomainEvents());`,
 ### En The DDD Universe
 
 - [Domain events vs. Integration events (Slim vs. Full)](/es/06-advanced/domain-vs-integration-events/)
+- [Transactional Outbox Pattern (y cómo reducir su latencia)](/es/06-advanced/transactional-outbox/)
 - [Carta Integration event](/es/reference/cards/flow/integration-event/)
 - [Carta Slim event](/es/reference/cards/strategy/slim-event/)
 - [Carta Full event](/es/reference/cards/strategy/full-event/)
