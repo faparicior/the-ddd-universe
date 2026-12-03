@@ -181,6 +181,8 @@ await this.eventBus.publish(order.pullDomainEvents());`,
   ]}
 />
 
+Fíjate en las dos últimas líneas (`save` seguido de `publish`): si te preguntas cómo evitar perder eventos si cae el broker justo después de guardar — y sin añadir latencia con un polling lento —, consulta [Transactional Outbox Pattern (y cómo reducir su latencia)](/es/06-advanced/transactional-outbox/). Y para decidir cuándo promover este evento hacia otro *Bounded context* y elegir entre payload *Slim* o *Full*, revisa [Domain events vs. Integration events (Slim vs. Full)](/es/06-advanced/domain-vs-integration-events/).
+
 ## Ponlo en práctica
 
 <DomainEventActivity lang="es" syncGroup="de-lang" />

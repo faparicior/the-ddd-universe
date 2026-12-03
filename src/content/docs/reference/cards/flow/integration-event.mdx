@@ -156,6 +156,8 @@ export class PublishOrderConfirmedIntegrationEvent {
   ]}
 />
 
+To decide whether this public contract should carry a *Slim* (*Event Notification*) or *Full* (*Event-Carried State Transfer*) payload, see [Domain events vs. Integration events (Slim vs. Full)](/06-advanced/domain-vs-integration-events/). And to guarantee no *Integration event* is lost between your database `COMMIT` and the broker without hurting latency, read [Transactional Outbox Pattern (and how to keep latency low)](/06-advanced/transactional-outbox/).
+
 ## Practice with AI
 
 <PromptBox
@@ -169,6 +171,7 @@ export class PublishOrderConfirmedIntegrationEvent {
 ### In The DDD Universe
 
 - [Domain events vs. Integration events (Slim vs. Full)](/06-advanced/domain-vs-integration-events/)
+- [Transactional Outbox Pattern (and how to keep latency low)](/06-advanced/transactional-outbox/)
 - [Domain event card](/reference/cards/flow/domain-event/)
 - [Slim event card](/reference/cards/strategy/slim-event/)
 - [Full event card](/reference/cards/strategy/full-event/)

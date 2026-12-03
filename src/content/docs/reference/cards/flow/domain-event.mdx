@@ -181,6 +181,8 @@ await this.eventBus.publish(order.pullDomainEvents());`,
   ]}
 />
 
+Look closely at the last two lines (`save` followed by `publish`): if you wonder how to avoid losing events when the broker fails right after saving — without adding latency through slow polling — see [Transactional Outbox Pattern (and how to keep latency low)](/06-advanced/transactional-outbox/). And to decide when to promote this event across *Bounded contexts* and choose between *Slim* and *Full* payloads, check [Domain events vs. Integration events (Slim vs. Full)](/06-advanced/domain-vs-integration-events/).
+
 ## Put it into practice
 
 <DomainEventActivity lang="en" syncGroup="de-lang" />

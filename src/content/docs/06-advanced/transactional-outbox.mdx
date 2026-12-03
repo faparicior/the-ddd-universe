@@ -1,0 +1,215 @@
+---
+title: "Transactional Outbox Pattern (and how to keep latency low)"
+description: "How to solve the dual-write problem when publishing events and pick the right relay strategy: Polling, PostgreSQL LISTEN/NOTIFY, Best-effort, or CDC with Debezium."
+level: advanced
+module: "06-advanced"
+order: 6
+estMinutes: 15
+cards:
+  - flow/domain-event
+  - flow/integration-event
+  - ability/event-bus
+  - ability/persistence
+sidebar:
+  order: 6
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-03
+questionnaire: pending
+reviewNotes: "Artículo nuevo en 06-advanced sobre Transactional Outbox, comparativa de 4 estrategias de relay (Polling, LISTEN/NOTIFY, Best-effort, CDC/Debezium), acoplamiento en Secondary adapters, Inbox/idempotencia y referencias verificadas EN/ES"
+---
+
+import CodeExamples from '../../../components/CodeExamples.astro';
+import PromptBox from '../../../components/PromptBox.astro';
+
+When a *Command use case* saves an *Aggregate root* to the database and publishes its *Domain events* (or *Integration events*) to an external broker like RabbitMQ, Kafka, or SQS, you are writing to **two independent systems** without a shared distributed transaction. This is the classic **dual-write problem**:
+
+1. Publish **before** saving to the DB and the `COMMIT` fails → you emit a **phantom event** for something that never happened.
+2. Save to the DB and publish **afterwards**, and the process or broker crashes in between → you **lose the event** and downstream systems drift out of sync.
+
+The **Transactional Outbox Pattern** solves this using your **database's own ACID transaction**:
+
+1. Within the **same transaction** that persists the *Aggregate root*, insert the serialized events into an `outbox_events` table.
+2. If the transaction commits, both the new state and the events are saved atomically. If it rolls back, nothing is saved or published.
+3. A separate **Relay** reads `outbox_events`, publishes to the broker, and marks events as published.
+
+So far, clean and reliable. The real production challenge comes next: **if the Relay is just a periodic polling job running every few seconds, you introduce artificial latency and unnecessary database load**.
+
+## Comparing Relay strategies
+
+There are **four practical ways** to move events from `outbox_events` to your broker, each balancing **latency**, **operational complexity**, and **database-engine coupling**:
+
+| Strategy | Typical latency | Operational complexity | DB-engine coupling | Typical tech | What it brings / Main trade-off |
+| --- | --- | --- | --- | --- | --- |
+| **1. Polling Publisher** | Medium (100 ms – several s) | **Very low** | **Low** (standard SQL + `SKIP LOCKED`) | Any SQL (Postgres, MySQL, SQL Server) | Simple, zero extra infra. Direct trade-off between latency (short interval) and empty polling queries on your DB. |
+| **2. `LISTEN/NOTIFY` + safety poll** | **Very low (ms)** | **Low** (no extra infra) | **High to PostgreSQL** *(confined to Secondary adapter)* | PostgreSQL (`pg_notify`) | Wakes up the worker in milliseconds **only after `COMMIT`** without hammering the DB. Needs a slow fallback poll (30–60 s). |
+| **3. Best-effort after `COMMIT` + Outbox fallback** | **Minimal (sub-ms)** | **Low–Medium** | **Low** | Any SQL + Event bus | Publishes right after `COMMIT` in-process and marks `published_at`; the worker only rescues failures. Can produce occasional extra duplicates under high load. |
+| **4. Transaction Log Tailing (CDC)** | **Very low (ms)** | **High** (new infra) | **High to DB log** (WAL / binlog) | **Debezium** + Kafka Connect | Zero extra queries on the primary DB, strict ordering, massive throughput. Requires operating Debezium + Kafka Connect. |
+
+## Is coupling to PostgreSQL with `LISTEN/NOTIFY` a problem?
+
+In Hexagonal Architecture, **no**. The goal of the hexagonal boundary is **not to give up your database's best features** (the *"lowest common denominator"* anti-pattern), but to **confine that coupling inside the *Secondary adapter***:
+
+- Your **Domain** (`Aggregate root`, `Domain event`) and **Application layer** (`Command use case`, `EventBus` port) know nothing about *Polling*, `LISTEN/NOTIFY`, or *Debezium*.
+- If you ever migrate from PostgreSQL to MySQL or DynamoDB, you are already rewriting your persistence adapters (migrations, queries, indexes, locking). Swapping `PostgresListenNotifyRelay` for `MySqlPollingRelay` or `DynamoDbStreamsRelay` stays isolated in that same layer.
+
+### Three operational caveats of `LISTEN/NOTIFY` to keep in mind
+
+1. **It is a doorbell, never the transport**: `NOTIFY` is in-memory *fire-and-forget* (and capped at 8 KB). If the worker restarts or disconnects for 2 seconds, that notification is missed. Always persist the event in `outbox_events`, use `NOTIFY` only to wake the worker immediately, and keep a **safety poll** every 30–60 s to catch anything missed.
+2. **PgBouncer in transaction pooling mode**: `LISTEN` is session-scoped, so the worker needs a direct connection (or a dedicated `session`-mode pool).
+3. **Extreme write throughput**: `NOTIFY` is delivered strictly on `COMMIT` (never on rollback) in global commit order, but at thousands of commits/second it can become an internal bottleneck — at that scale, **CDC (Debezium reading the WAL)** scales much better.
+
+## Four production requirements you cannot skip
+
+1. **Safe worker concurrency**: use `SELECT ... FROM outbox_events WHERE published_at IS NULL ORDER BY sequence_id LIMIT 50 FOR UPDATE SKIP LOCKED` so multiple relay instances can scale horizontally without stepping on each other.
+2. **At-least-once delivery & idempotency (Inbox Pattern)**: the relay can publish to the broker and crash right before updating `published_at`. Outbox guarantees **at-least-once** delivery, so consumers must be **idempotent** (e.g. storing `eventId` in a `processed_events` / **Transactional Inbox** table inside their own transaction).
+3. **Per-aggregate ordering**: include a monotonic `sequence_id` and use `aggregate_id` as the partition key (in Kafka) or routing key when ordering per aggregate matters.
+4. **Retention and cleanup**: `outbox_events` grows fast. Periodically purge published rows or partition the table by date. *(With Debezium/CDC you can even `INSERT` + `DELETE` inside the same transaction: the table stays nearly empty while Debezium still captures the `INSERT` from the WAL).*
+
+## Code examples: Outbox + `pg_notify` behind the port
+
+The *Command use case* keeps calling a clean port (`EventBus` / `TransactionManager`). All `outbox_events` and `pg_notify` mechanics live inside the *Secondary adapter*:
+
+<CodeExamples
+  badge="Example · Outbox table + pg_notify in Secondary adapter"
+  syncGroup="outbox-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// SQL (PostgreSQL):
+// CREATE TABLE outbox_events (
+//   sequence_id  BIGSERIAL PRIMARY KEY,
+//   event_id     UUID NOT NULL UNIQUE,
+//   aggregate_id UUID NOT NULL,
+//   event_name   TEXT NOT NULL,
+//   payload      JSONB NOT NULL,
+//   occurred_on  TIMESTAMPTZ NOT NULL,
+//   published_at TIMESTAMPTZ NULL
+// );
+
+final readonly class PostgresOutboxEventBus implements EventBus
+{
+    public function __construct(private \\PDO $pdo) {}
+
+    public function publish(DomainEvent ...$events): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO outbox_events (event_id, aggregate_id, event_name, payload, occurred_on)
+             VALUES (:event_id, :aggregate_id, :event_name, :payload, :occurred_on)'
+        );
+
+        foreach ($events as $event) {
+            $stmt->execute([
+                'event_id' => $event->eventId(),
+                'aggregate_id' => $event->aggregateId(),
+                'event_name' => $event::eventName(),
+                'payload' => json_encode($event->toPrimitives(), JSON_THROW_ON_ERROR),
+                'occurred_on' => $event->occurredOn()->format(DateTimeInterface::ATOM),
+            ]);
+        }
+
+        // Delivered to LISTEN workers only when the enclosing transaction commits
+        if ($events !== []) {
+            $this->pdo->exec("SELECT pg_notify('outbox_events', 'wakeup')");
+        }
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class PostgresOutboxEventBus(
+    private val jdbc: JdbcTemplate,
+    private val serializer: EventSerializer,
+) : EventBus {
+    override fun publish(events: List<DomainEvent>) {
+        if (events.isEmpty()) return
+
+        events.forEach { event ->
+            jdbc.update(
+                """
+                INSERT INTO outbox_events (event_id, aggregate_id, event_name, payload, occurred_on)
+                VALUES (?, ?, ?, ?::jsonb, ?)
+                """.trimIndent(),
+                event.eventId,
+                event.aggregateId,
+                event.eventName(),
+                serializer.toJson(event.toPrimitives()),
+                event.occurredOn,
+            )
+        }
+
+        // Delivered to LISTEN workers only when the enclosing transaction commits
+        jdbc.execute("SELECT pg_notify('outbox_events', 'wakeup')")
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class PostgresOutboxEventBus implements EventBus {
+  constructor(private readonly client: PgClient) {}
+
+  async publish(events: DomainEvent[]): Promise<void> {
+    if (events.length === 0) return;
+
+    for (const event of events) {
+      await this.client.query(
+        \`INSERT INTO outbox_events (event_id, aggregate_id, event_name, payload, occurred_on)
+         VALUES ($1, $2, $3, $4::jsonb, $5)\`,
+        [
+          event.eventId,
+          event.aggregateId,
+          event.eventName(),
+          JSON.stringify(event.toPrimitives()),
+          event.occurredOn.toISOString(),
+        ],
+      );
+    }
+
+    // Delivered to LISTEN workers only when the enclosing transaction commits
+    await this.client.query("SELECT pg_notify('outbox_events', 'wakeup')");
+  }
+}`,
+    },
+  ]}
+/>
+
+## Quick decision guide
+
+1. **Small team, moderate traffic, any SQL database** → Start with **Polling Publisher** (`FOR UPDATE SKIP LOCKED`) every 250–500 ms. Simple and predictable.
+2. **Using PostgreSQL and want millisecond latency without extra infra** → **`LISTEN/NOTIFY` + safety poll** (every 30–60 s), encapsulated inside the *Secondary adapter*.
+3. **Need near-instant delivery on any DB and can tolerate occasional extra redeliveries** → **Best-effort after `COMMIT` + worker rescue**.
+4. **High throughput, multiple microservices, Kafka already in your stack** → **CDC with Debezium** tailing WAL/binlog + *Outbox Event Router*.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Design your Transactional Outbox"
+  prompt={`My stack is [DATABASE] + [BROKER] with roughly [EVENTS/SEC] and max acceptable latency of [LATENCY]. Compare Polling (SKIP LOCKED), LISTEN/NOTIFY + safety poll, Best-effort + fallback, and CDC (Debezium) for this scenario, recommend one strategy, and generate the outbox_events schema + publisher adapter + idempotent Inbox table for consumers (cards: flow/domain-event, flow/integration-event, ability/event-bus).`}
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain events vs. Integration events (Slim vs. Full)](/06-advanced/domain-vs-integration-events/)
+- [Domain event card](/reference/cards/flow/domain-event/)
+- [Integration event card](/reference/cards/flow/integration-event/)
+- [Event bus card](/reference/cards/ability/event-bus/)
+- [Secondary adapters card](/reference/cards/territory/secondary-adapters/)
+
+### Recommended reading
+
+- [Transactional Outbox, Polling Publisher & Transaction Log Tailing (Chris Richardson — microservices.io)](https://microservices.io/patterns/data/transactional-outbox.html) *(classic pattern catalog covering [Polling Publisher](https://microservices.io/patterns/data/polling-publisher.html) and [Transaction Log Tailing](https://microservices.io/patterns/data/transaction-log-tailing.html))*
+- [Reliable Microservices Data Exchange With the Outbox Pattern (Gunnar Morling — Debezium blog)](https://debezium.io/blog/2019/02/19/reliable-microservices-data-exchange-with-the-outbox-pattern/) *(the definitive guide to Outbox + CDC with Debezium and the Outbox Event Router)*
+- [Outbox, Inbox patterns and delivery guarantees explained (Oskar Dudycz — event-driven.io)](https://event-driven.io/en/outbox_inbox_patterns_and_delivery_guarantees_explained/) *(deep dive on delivery guarantees, Outbox, and idempotent Inbox in DDD/EDA)*
+- [PostgreSQL Documentation — NOTIFY & LISTEN](https://www.postgresql.org/docs/current/sql-notify.html) *(official transactional guarantees: commit-time delivery and global ordering)*
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 9 — Communication Patterns](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 8 — Domain Events & Chapter 13 — Integrating Bounded Contexts](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Designing Data-Intensive Applications (Martin Kleppmann): Chapter 11 — Stream Processing (Change Data Capture)](https://www.goodreads.com/book/show/23463279-designing-data-intensive-applications)
