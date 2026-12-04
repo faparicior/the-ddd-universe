@@ -171,12 +171,6 @@ export default defineConfig({
 							items: [{ autogenerate: { directory: 'reference/cards/flow' } }],
 						},
 						{
-							label: 'Support',
-							translations: { es: 'Soporte' },
-							collapsed: true,
-							items: [{ autogenerate: { directory: 'reference/cards/support' } }],
-						},
-						{
 							label: 'Ability',
 							translations: { es: 'Habilidad' },
 							collapsed: true,

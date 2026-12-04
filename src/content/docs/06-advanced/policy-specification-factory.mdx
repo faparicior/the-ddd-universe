@@ -9,7 +9,7 @@ cards:
   - primary/aggregate-root
   - primary/entity
   - primary/value-object
-  - support/domain-services
+  - primary/domain-service
 sidebar:
   label: "Policy, Specification & Factory"
   order: 8
@@ -173,21 +173,21 @@ export class OrderFromCartFactory {
 2. **Does creating an aggregate require translating or combining other domain concepts?** → Extract a **Factory**.
 3. **Do you need reusable, composable `yes/no` eligibility checks?** → Use a pure in-memory **Specification**.
 4. **Do you have a business rule with multiple swappable variations?** → Use a **Policy** and pass it via method.
-5. **Is it a stateless operation spanning multiple domain objects that is neither a swappable strategy nor a predicate?** → Use a [Domain service](/reference/cards/support/domain-services/).
+5. **Is it a stateless operation spanning multiple domain objects that is neither a swappable strategy nor a predicate?** → Use a [Domain service](/reference/cards/primary/domain-service/).
 
 ## Practice with AI
 
 <PromptBox
   label="Try with AI"
   title="Identify Factory, Specification, and Policy"
-  prompt={`Given this business rule or process: [DESCRIPTION]. Evaluate whether it belongs directly inside the Aggregate root or whether extracting a Factory, Specification, Policy, or Domain service adds clarity. Justify the choice without over-engineering and propose the pure I/O-free interface (cards: primary/aggregate-root, support/domain-services).`}
+  prompt={`Given this business rule or process: [DESCRIPTION]. Evaluate whether it belongs directly inside the Aggregate root or whether extracting a Factory, Specification, Policy, or Domain service adds clarity. Justify the choice without over-engineering and propose the pure I/O-free interface (cards: primary/aggregate-root, primary/domain-service).`}
 />
 
 ## Go deeper
 
 ### In The DDD Universe
 
-- [Domain services card](/reference/cards/support/domain-services/)
+- [Domain service card](/reference/cards/primary/domain-service/)
 - [Aggregate root card](/reference/cards/primary/aggregate-root/)
 - [State machines in Entities and Aggregate roots](/06-advanced/state-machines/)
 

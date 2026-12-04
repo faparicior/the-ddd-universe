@@ -19,11 +19,10 @@ tenido una en las manos.
 
 ## Los territorios del mazo
 
-- [Primary](/es/reference/cards/primary/) — los protagonistas: Value object, Entity, Aggregate, Aggregate root y toda la familia de actores y mensajes
-- [Flow](/es/reference/cards/flow/) — mensajes que cruzan capas: Domain event y las tres Exceptions
+- [Primary](/es/reference/cards/primary/) — los protagonistas: Value object, Entity, Aggregate root, Domain service y toda la familia de actores y mensajes
+- [Flow](/es/reference/cards/flow/) — mensajes que cruzan capas: Domain event, Integration event y las Exceptions
 - [Transversal](/es/reference/cards/transversal/) — el contenedor, el mapa, la porción: Domain, Bounded context, Module
 - [Territory](/es/reference/cards/territory/) — el tablero en sí: las capas y zonas de adaptadores
-- [Support](/es/reference/cards/support/) — las piezas de apoyo: Domain services
 - [Ability](/es/reference/cards/ability/) — los superpoderes: persistencia, búsqueda, notificaciones, APIs externas y los buses
 - [Strategy](/es/reference/cards/strategy/) — las decisiones tecnológicas detrás de cada habilidad: Persistence strategy SQL y sus hermanas selladas
 - [Implementation](/es/reference/cards/implementation/) — los productos concretos detrás de las estrategias: PostgreSQL, Redis, Kafka, RabbitMQ, Elasticsearch, Mailchimp…
@@ -38,7 +37,6 @@ tenido una en las manos.
     { href: '#flow', src: '/img/cards/flow/flow-reverse-header.png', alt: 'Cartas Flow', label: 'Flow' },
     { href: '#transversal', src: '/img/cards/transversal-territory-bounded-context-header.png', alt: 'Cartas Transversal', label: 'Transversal' },
     { href: '#territory', src: '/img/cards/territory/territory-reverse-header.png', alt: 'Cartas Territory', label: 'Territory' },
-    { href: '#support', src: '/img/cards/support/support-reverse-header.png', alt: 'Cartas Support', label: 'Support' },
     { href: '#ability', src: '/img/cards/ability/ability-reverse-header.png', alt: 'Cartas Ability', label: 'Ability' },
     { href: '#strategy', src: '/img/cards/strategy/strategy-reverse-header.png', alt: 'Cartas Strategy', label: 'Strategy' },
   ]}
@@ -67,8 +65,8 @@ tenido una en las manos.
     { src: '/img/cards/primary/query-use-case/primary-query-use-case.png', srcEn: '/img/cards/primary/query-use-case/primary-query-use-case.en.png', href: '/es/reference/cards/primary/query-use-case/', alt: 'Carta Query use case' },
     { src: '/img/cards/primary/value-object/primary-value-object.png', srcEn: '/img/cards/primary/value-object/primary-value-object.en.png', href: '/es/reference/cards/primary/value-object/', alt: 'Carta Value object' },
     { src: '/img/cards/primary/entity/primary-entity.png', srcEn: '/img/cards/primary/entity/primary-entity.en.png', href: '/es/reference/cards/primary/entity/', alt: 'Carta Entity' },
-    { src: '/img/cards/primary/aggregate/primary-aggregate.png', srcEn: '/img/cards/primary/aggregate/primary-aggregate.en.png', href: '/es/reference/cards/primary/aggregate/', alt: 'Carta Aggregate' },
     { src: '/img/cards/primary/aggregate-root/primary-aggregate-root.png', srcEn: '/img/cards/primary/aggregate-root/primary-aggregate-root.en.png', href: '/es/reference/cards/primary/aggregate-root/', alt: 'Carta Aggregate root' },
+    { src: '/img/cards/support/domain-services/support-domain-services.png', srcEn: '/img/cards/support/domain-services/support-domain-services.en.png', href: '/es/reference/cards/primary/domain-service/', alt: 'Carta Domain service' },
   ]}
 />
 
@@ -110,16 +108,6 @@ tenido una en las manos.
     { src: '/img/cards/territory/territory-domain-model.png', srcEn: '/img/cards/territory/territory-domain-model.en.png', href: '/es/reference/cards/territory/domain-model/', alt: 'Carta Domain model' },
     { src: '/img/cards/territory/territory-infrastructure-layer.png', srcEn: '/img/cards/territory/territory-infrastructure-layer.en.png', href: '/es/reference/cards/territory/infrastructure-layer/', alt: 'Carta Infrastructure layer' },
     { src: '/img/cards/territory/territory-secondary-adapters.png', srcEn: '/img/cards/territory/territory-secondary-adapters.en.png', href: '/es/reference/cards/territory/secondary-adapters/', alt: 'Carta Secondary adapters' },
-  ]}
-/>
-
-
-## Support
-
-<CardGallery
-  compact
-  items={[
-    { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/es/reference/cards/support/domain-services/', alt: 'Carta Domain services' },
   ]}
 />
 

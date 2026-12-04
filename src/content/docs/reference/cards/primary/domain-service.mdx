@@ -1,13 +1,13 @@
 ---
-title: "Domain services"
+title: "Domain service"
 description: "Stateless business operations that do not naturally belong to a single Entity or Value object."
 cards:
-  - support/domain-services
+  - primary/domain-service
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-03
 questionnaire: pending
-reviewNotes: "Eliminadas referencias a Application services y Aggregate, precisión DDD (stateless, anti-anemic, diferencia con Use case), CodeExamples (OrderPricingService PHP/Kotlin/TS), DomainServiceActivity y lecturas verificadas EN/ES"
+reviewNotes: "Movida a primary/, eliminadas referencias a Application services y Aggregate, precisión DDD (stateless, anti-anemic, diferencia con Use case), CodeExamples (OrderPricingService PHP/Kotlin/TS), DomainServiceActivity y lecturas verificadas EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
@@ -15,7 +15,7 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import DomainServiceActivity from '../../../../../components/DomainServiceActivity.astro';
 
-<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" alt="The board map highlighting where Domain services lives" title="Domain services" description="Stateless business operations that do not naturally belong to a single Entity or Value object." level="middle" tag="support-cards" />
+<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" alt="The board map highlighting where Domain service lives" title="Domain service" description="Stateless business operations that do not naturally belong to a single Entity or Value object." level="middle" tag="primary-cards" />
 
 ## Specifications
 
@@ -135,7 +135,7 @@ If a rule requires querying an external API or database (`async` / I/O), resolve
 <PromptBox
   label="Try with AI"
   title="Domain service candidates"
-  prompt={`Here are these Aggregate roots / Value objects: [AGGREGATES]. Identify which business rules span multiple objects (and currently live in use cases) and design a stateless Domain service in the ubiquitous language: name, pure I/O-free signature, Domain exceptions thrown, and why it does not belong to a single Aggregate root (card: support/domain-services).`}
+  prompt={`Here are these Aggregate roots / Value objects: [AGGREGATES]. Identify which business rules span multiple objects (and currently live in use cases) and design a stateless Domain service in the ubiquitous language: name, pure I/O-free signature, Domain exceptions thrown, and why it does not belong to a single Aggregate root (card: primary/domain-service).`}
 />
 
 ## Go deeper

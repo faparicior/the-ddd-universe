@@ -1,13 +1,13 @@
 ---
-title: "Domain services"
+title: "Domain service"
 description: "Operaciones de negocio sin estado (stateless) que no pertenecen de forma natural a una sola Entity ni a un Value object."
 cards:
-  - support/domain-services
+  - primary/domain-service
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-03
 questionnaire: pending
-reviewNotes: "Eliminadas referencias a Application services y Aggregate, precisión DDD (stateless, anti-anemic, diferencia con Use case), CodeExamples (OrderPricingService PHP/Kotlin/TS), DomainServiceActivity y lecturas verificadas EN/ES"
+reviewNotes: "Movida a primary/, eliminadas referencias a Application services y Aggregate, precisión DDD (stateless, anti-anemic, diferencia con Use case), CodeExamples (OrderPricingService PHP/Kotlin/TS), DomainServiceActivity y lecturas verificadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
@@ -15,7 +15,7 @@ import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import DomainServiceActivity from '../../../../../../components/DomainServiceActivity.astro';
 
-<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" alt="El mapa del tablero con la posición de Domain services" title="Domain services" description="Operaciones de negocio sin estado (stateless) que no pertenecen de forma natural a una sola Entity ni a un Value object." level="middle" tag="support-cards" />
+<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" alt="El mapa del tablero con la posición de Domain service" title="Domain service" description="Operaciones de negocio sin estado (stateless) que no pertenecen de forma natural a una sola Entity ni a un Value object." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
@@ -135,7 +135,7 @@ Si la regla requiere consultar una API o base de datos (`async` / I/O), resuelve
 <PromptBox
   label="Prueba con IA"
   title="Candidatos a Domain service"
-  prompt={`Aquí tienes estos Aggregate roots / Value objects: [AGGREGATES]. Identifica qué reglas de negocio cruzan varios de ellos (y hoy viven en casos de uso) y diseña un Domain service stateless con lenguaje ubicuo: nombre, firma pura sin I/O, Domain exceptions que lanza y por qué no pertenece a un único Aggregate root (carta: support/domain-services).`}
+  prompt={`Aquí tienes estos Aggregate roots / Value objects: [AGGREGATES]. Identifica qué reglas de negocio cruzan varios de ellos (y hoy viven en casos de uso) y diseña un Domain service stateless con lenguaje ubicuo: nombre, firma pura sin I/O, Domain exceptions que lanza y por qué no pertenece a un único Aggregate root (carta: primary/domain-service).`}
 />
 
 ## Para profundizar más

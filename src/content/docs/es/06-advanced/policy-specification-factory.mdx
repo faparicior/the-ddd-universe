@@ -9,7 +9,7 @@ cards:
   - primary/aggregate-root
   - primary/entity
   - primary/value-object
-  - support/domain-services
+  - primary/domain-service
 sidebar:
   label: "Policy, Specification y Factory"
   order: 8
@@ -173,21 +173,21 @@ export class OrderFromCartFactory {
 2. **¿La creación de un agregado necesita traducir o combinar otros conceptos del dominio?** → Extrae una **Factory**.
 3. **¿Necesitas comprobar y combinar condiciones reutilizables (`sí/no`)?** → Usa una **Specification** pura en memoria.
 4. **¿Tienes una regla comercial con múltiples variantes intercambiables?** → Usa una **Policy** y pásala por método.
-5. **¿Es una operación sin estado que coordina varios objetos de dominio pero no es una estrategia intercambiable ni un predicado?** → Usa un [Domain service](/es/reference/cards/support/domain-services/).
+5. **¿Es una operación sin estado que coordina varios objetos de dominio pero no es una estrategia intercambiable ni un predicado?** → Usa un [Domain service](/es/reference/cards/primary/domain-service/).
 
 ## Practica con IA
 
 <PromptBox
   label="Prueba con IA"
   title="Identifica Factory, Specification y Policy"
-  prompt={`Dada esta regla o proceso de negocio: [DESCRIPCIÓN]. Evalúa si basta resolverlo dentro del Aggregate root o si aporta claridad extraer una Factory, una Specification, una Policy o un Domain service. Justifica la decisión sin sobreingeniería y propón la interfaz pura sin I/O (cartas: primary/aggregate-root, support/domain-services).`}
+  prompt={`Dada esta regla o proceso de negocio: [DESCRIPCIÓN]. Evalúa si basta resolverlo dentro del Aggregate root o si aporta claridad extraer una Factory, una Specification, una Policy o un Domain service. Justifica la decisión sin sobreingeniería y propón la interfaz pura sin I/O (cartas: primary/aggregate-root, primary/domain-service).`}
 />
 
 ## Para profundizar más
 
 ### En The DDD Universe
 
-- [Carta Domain services](/es/reference/cards/support/domain-services/)
+- [Carta Domain service](/es/reference/cards/primary/domain-service/)
 - [Carta Aggregate root](/es/reference/cards/primary/aggregate-root/)
 - [Máquinas de estados en Entities y Aggregate roots](/es/06-advanced/state-machines/)
 

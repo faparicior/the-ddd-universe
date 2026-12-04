@@ -19,11 +19,10 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
 
 ## The territories of the deck
 
-- [Primary](/reference/cards/primary/) — the protagonists: Value object, Entity, Aggregate, Aggregate root, and the whole actor-and-message family
-- [Flow](/reference/cards/flow/) — messages that cross layers: Domain event and the three Exceptions
+- [Primary](/reference/cards/primary/) — the protagonists: Value object, Entity, Aggregate root, Domain service, and the whole actor-and-message family
+- [Flow](/reference/cards/flow/) — messages that cross layers: Domain event, Integration event, and Exceptions
 - [Transversal](/reference/cards/transversal/) — the container, the map, the slice: Domain, Bounded context, Module
 - [Territory](/reference/cards/territory/) — the board itself: the layers and adapter zones
-- [Support](/reference/cards/support/) — the helper pieces: Domain services
 - [Ability](/reference/cards/ability/) — the superpowers: persistence, search, notifications, external APIs, and the buses
 - [Strategy](/reference/cards/strategy/) — the technology decisions behind each ability: Persistence strategy SQL, and its stamped siblings
 - [Implementation](/reference/cards/implementation/) — the concrete products behind the strategies: PostgreSQL, Redis, Kafka, RabbitMQ, Elasticsearch, Mailchimp…
@@ -38,7 +37,6 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
     { href: '#flow', src: '/img/cards/flow/flow-reverse-header.png', alt: 'Flow cards', label: 'Flow' },
     { href: '#transversal', src: '/img/cards/transversal-territory-bounded-context-header.png', alt: 'Transversal cards', label: 'Transversal' },
     { href: '#territory', src: '/img/cards/territory/territory-reverse-header.png', alt: 'Territory cards', label: 'Territory' },
-    { href: '#support', src: '/img/cards/support/support-reverse-header.png', alt: 'Support cards', label: 'Support' },
     { href: '#ability', src: '/img/cards/ability/ability-reverse-header.png', alt: 'Ability cards', label: 'Ability' },
     { href: '#strategy', src: '/img/cards/strategy/strategy-reverse-header.png', alt: 'Strategy cards', label: 'Strategy' },
   ]}
@@ -67,8 +65,8 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
     { src: '/img/cards/primary/query-use-case/primary-query-use-case.png', srcEn: '/img/cards/primary/query-use-case/primary-query-use-case.en.png', href: '/reference/cards/primary/query-use-case/', alt: 'Query use case card' },
     { src: '/img/cards/primary/value-object/primary-value-object.png', srcEn: '/img/cards/primary/value-object/primary-value-object.en.png', href: '/reference/cards/primary/value-object/', alt: 'Value object card' },
     { src: '/img/cards/primary/entity/primary-entity.png', srcEn: '/img/cards/primary/entity/primary-entity.en.png', href: '/reference/cards/primary/entity/', alt: 'Entity card' },
-    { src: '/img/cards/primary/aggregate/primary-aggregate.png', srcEn: '/img/cards/primary/aggregate/primary-aggregate.en.png', href: '/reference/cards/primary/aggregate/', alt: 'Aggregate card' },
     { src: '/img/cards/primary/aggregate-root/primary-aggregate-root.png', srcEn: '/img/cards/primary/aggregate-root/primary-aggregate-root.en.png', href: '/reference/cards/primary/aggregate-root/', alt: 'Aggregate root card' },
+    { src: '/img/cards/support/domain-services/support-domain-services.png', srcEn: '/img/cards/support/domain-services/support-domain-services.en.png', href: '/reference/cards/primary/domain-service/', alt: 'Domain service card' },
   ]}
 />
 
@@ -110,16 +108,6 @@ Start with [Card anatomy](/reference/card-anatomy/) if you have never held one.
     { src: '/img/cards/territory/territory-domain-model.png', srcEn: '/img/cards/territory/territory-domain-model.en.png', href: '/reference/cards/territory/domain-model/', alt: 'Domain model card' },
     { src: '/img/cards/territory/territory-infrastructure-layer.png', srcEn: '/img/cards/territory/territory-infrastructure-layer.en.png', href: '/reference/cards/territory/infrastructure-layer/', alt: 'Infrastructure layer card' },
     { src: '/img/cards/territory/territory-secondary-adapters.png', srcEn: '/img/cards/territory/territory-secondary-adapters.en.png', href: '/reference/cards/territory/secondary-adapters/', alt: 'Secondary adapters card' },
-  ]}
-/>
-
-
-## Support
-
-<CardGallery
-  compact
-  items={[
-    { src: '/img/cards/support/domain-services/support-domain-services.png', href: '/reference/cards/support/domain-services/', alt: 'Domain services card' },
   ]}
 />
 
