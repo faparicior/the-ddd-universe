@@ -1,0 +1,197 @@
+---
+title: "Policy, Specification y Factory: patrones de apoyo al dominio"
+description: "Cuándo usar Factory, Specification y Policy en DDD sin sobreingeniería, cómo se relacionan con Aggregate root y Domain services, y ejemplos en PHP, Kotlin y TypeScript."
+level: advanced
+module: "06-advanced"
+order: 8
+estMinutes: 14
+cards:
+  - primary/aggregate-root
+  - primary/entity
+  - primary/value-object
+  - support/domain-services
+sidebar:
+  label: "Policy, Specification y Factory"
+  order: 8
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "Artículo nuevo en 06-advanced sobre Factory, Specification y Policy (cuándo sí/no usarlos, comparativa, CodeExamples PHP/Kotlin/TS y referencias a Evans Caps. 6, 9 y 12) EN/ES"
+---
+
+import CodeExamples from '../../../../components/CodeExamples.astro';
+import PromptBox from '../../../../components/PromptBox.astro';
+
+Cuando un modelo de dominio crece, aparecen reglas que ya no caben cómodamente dentro de un solo método del *Aggregate root*, pero tampoco justifican inflar tu baraja con cartas nuevas. En DDD clásico (Eric Evans), tres patrones tácticos resuelven exactamente ese espacio: **Factory**, **Specification** y **Policy**.
+
+La clave no es usarlos en todas partes, sino **reconocer el momento exacto en que aportan claridad** — y cuándo basta algo más sencillo.
+
+## Comparativa rápida
+
+| Patrón | Pregunta que responde | Cuándo **SÍ** usarlo | Cuándo **NO** hace falta |
+| --- | --- | --- | --- |
+| **Factory** | *¿Cómo construyo un objeto de dominio complejo sin violar invariantes?* | Cuando ensamblar un agregado combina múltiples fuentes, reglas condicionales o varias entidades hijas | Cuando basta un **named constructor** en el propio agregado (`Order::create()`, `Order::rehydrate()`) |
+| **Specification** | *¿Cumple este objeto una regla o criterio de negocio componible?* | Validaciones combinables (`and`, `or`, `not`), elegibilidad (`IsEligibleForFreeShipping`), filtros reutilizables | Para una simple guarda de 1 línea (`if ($lines === [])`) dentro del propio agregado |
+| **Policy** *(Strategy)* | *¿Qué variación de una regla comercial aplico en este caso?* | Reglas intercambiables por cliente, país, fecha o campaña (`DiscountPolicy`, `OrderConfirmationPolicy`) | Cuando solo existe una única regla fija sin variaciones previstas |
+
+## 1. Factory (creación compleja de agregados)
+
+En lenguajes modernos (PHP 8.3, Kotlin, TypeScript), **el 90% de las veces no necesitas una clase `Factory` separada**: un *named constructor* estático en el propio *Aggregate root* (`Order::create(...)` para negocio y `Order::rehydrate(...)` para persistencia) mantiene la creación encapsulada sin boilerplate.
+
+Extrae una clase **`Factory`** (p. ej. `OrderFromCartFactory` o `InvoiceFactory`) solo cuando:
+- La creación requiere ensamblar varios objetos de dominio con reglas complejas (p. ej. convertir un `ShoppingCart` + `CustomerTier` + `TaxTable` en un `Order` válido).
+- Quieres evitar que el constructor de `Order` conozca conceptos ajenos como `ShoppingCart`.
+
+## 2. Specification (predicados componibles del lenguaje ubicuo)
+
+Una **Specification** encapsula una regla booleana del dominio bajo un nombre explícito (`isSatisfiedBy(Order $order): bool`) y permite componer reglas más grandes (`and`, `or`, `not`).
+
+:::caution[Cuidado al mezclar Specification con SQL]
+Es muy tentador hacer que una `Specification` de dominio genere cláusulas `WHERE` de SQL o criterios de ORM. Hacerlo acopla tu modelo de dominio a la base de datos. Mantén tus *Specifications* de dominio **100% puras en memoria** (para validación y reglas de negocio); para consultas complejas en base de datos usa consultas explícitas en el repositorio o un [Read model](/es/reference/cards/primary/read-model/).
+:::
+
+## 3. Policy (el patrón Strategy del dominio)
+
+En DDD, una **Policy** es literalmente el patrón **Strategy** con nombre del lenguaje ubicuo. Encapsula un algoritmo o criterio de negocio **intercambiable** (cálculo de descuentos, reglas de aprobación de crédito, políticas de cancelación).
+
+- **Pásala por método, no en el constructor del agregado**: en lugar de inyectar `DiscountPolicy` al construir `Order`, pásala al método que la necesita (`$order->applyDiscount($policy)`). Así `Order` sigue siendo trivial de hidratar desde base de datos y de testear.
+- **100% síncrona**: si la política necesita datos externos (`async` / I/O), resuélvelos antes en el *Command use case* y pásalos como valores puros (ver [Máquinas de estados: Policies e I/O](/es/06-advanced/state-machines/)).
+
+## Ejemplos de código: Specification + Policy + Factory
+
+Un mismo dominio (`Ordering`) mostrando los tres patrones sin acoplamiento a infraestructura:
+
+<CodeExamples
+  badge="Ejemplo · Specification, Policy y Factory"
+  syncGroup="psf-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// 1) Specification: predicado puro con nombre del lenguaje ubicuo
+final readonly class FreeShippingSpecification
+{
+    public function isSatisfiedBy(Order $order, CustomerTier $tier): bool
+    {
+        return $tier->isVip() || $order->subtotal()->isGreaterOrEqualThan(Money::eur(50_00));
+    }
+}
+
+// 2) Policy (Strategy de dominio): regla intercambiable pasada por método
+interface DiscountPolicy
+{
+    public function calculateFor(Order $order): Money;
+}
+
+final readonly class BlackFridayDiscountPolicy implements DiscountPolicy
+{
+    public function calculateFor(Order $order): Money
+    {
+        return $order->subtotal()->percentage(20);
+    }
+}
+
+// 3) Factory: solo cuando ensamblar un agregado cruza conceptos externos (Cart -> Order)
+final readonly class OrderFromCartFactory
+{
+    public function create(OrderId $orderId, ShoppingCart $cart, DiscountPolicy $discount): Order
+    {
+        $order = Order::create($orderId, $cart->customerId(), $cart->toOrderLines());
+        $order->applyDiscount($discount);
+
+        return $order;
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// 1) Specification: pure predicate in the ubiquitous language
+class FreeShippingSpecification {
+    fun isSatisfiedBy(order: Order, tier: CustomerTier): Boolean =
+        tier.isVip || order.subtotal() >= Money.eur(50_00)
+}
+
+// 2) Policy (Domain Strategy): interchangeable rule passed via method
+fun interface DiscountPolicy {
+    fun calculateFor(order: Order): Money
+}
+
+class BlackFridayDiscountPolicy : DiscountPolicy {
+    override fun calculateFor(order: Order): Money =
+        order.subtotal().percentage(20)
+}
+
+// 3) Factory: only when assembling an aggregate bridges external concepts (Cart -> Order)
+class OrderFromCartFactory {
+    fun create(orderId: OrderId, cart: ShoppingCart, discount: DiscountPolicy): Order =
+        Order.create(orderId, cart.customerId, cart.toOrderLines()).apply {
+            applyDiscount(discount)
+        }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// 1) Specification: pure predicate in the ubiquitous language
+export class FreeShippingSpecification {
+  isSatisfiedBy(order: Order, tier: CustomerTier): boolean {
+    return tier.isVip() || order.subtotal().isGreaterOrEqualThan(Money.eur(50_00));
+  }
+}
+
+// 2) Policy (Domain Strategy): interchangeable rule passed via method
+export interface DiscountPolicy {
+  calculateFor(order: Order): Money;
+}
+
+export class BlackFridayDiscountPolicy implements DiscountPolicy {
+  calculateFor(order: Order): Money {
+    return order.subtotal().percentage(20);
+  }
+}
+
+// 3) Factory: only when assembling an aggregate bridges external concepts (Cart -> Order)
+export class OrderFromCartFactory {
+  create(orderId: OrderId, cart: ShoppingCart, discount: DiscountPolicy): Order {
+    const order = Order.create(orderId, cart.customerId, cart.toOrderLines());
+    order.applyDiscount(discount);
+    return order;
+  }
+}`,
+    },
+  ]}
+/>
+
+## Guía rápida de decisión
+
+1. **¿La regla solo afecta a un *Aggregate root* y no tiene variantes?** → Déjala dentro del propio *Aggregate root* (o en un *named constructor*).
+2. **¿La creación de un agregado necesita traducir o combinar otros conceptos del dominio?** → Extrae una **Factory**.
+3. **¿Necesitas comprobar y combinar condiciones reutilizables (`sí/no`)?** → Usa una **Specification** pura en memoria.
+4. **¿Tienes una regla comercial con múltiples variantes intercambiables?** → Usa una **Policy** y pásala por método.
+5. **¿Es una operación sin estado que coordina varios objetos de dominio pero no es una estrategia intercambiable ni un predicado?** → Usa un [Domain service](/es/reference/cards/support/domain-services/).
+
+## Practica con IA
+
+<PromptBox
+  label="Prueba con IA"
+  title="Identifica Factory, Specification y Policy"
+  prompt={`Dada esta regla o proceso de negocio: [DESCRIPCIÓN]. Evalúa si basta resolverlo dentro del Aggregate root o si aporta claridad extraer una Factory, una Specification, una Policy o un Domain service. Justifica la decisión sin sobreingeniería y propón la interfaz pura sin I/O (cartas: primary/aggregate-root, support/domain-services).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Carta Domain services](/es/reference/cards/support/domain-services/)
+- [Carta Aggregate root](/es/reference/cards/primary/aggregate-root/)
+- [Máquinas de estados en Entities y Aggregate roots](/es/06-advanced/state-machines/)
+
+### Lecturas recomendadas
+
+- [Domain-Driven Design (Eric Evans): Chapter 6 (Factories), Chapter 9 (Specification) & Chapter 12 (Strategy / Policy)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 7 — Services & Chapter 11 — Factories](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)

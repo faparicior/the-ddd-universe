@@ -1,0 +1,197 @@
+---
+title: "Policy, Specification, and Factory: supporting domain patterns"
+description: "When to use Factory, Specification, and Policy in DDD without over-engineering, how they relate to Aggregate roots and Domain services, and examples in PHP, Kotlin, and TypeScript."
+level: advanced
+module: "06-advanced"
+order: 8
+estMinutes: 14
+cards:
+  - primary/aggregate-root
+  - primary/entity
+  - primary/value-object
+  - support/domain-services
+sidebar:
+  label: "Policy, Specification & Factory"
+  order: 8
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "Artículo nuevo en 06-advanced sobre Factory, Specification y Policy (cuándo sí/no usarlos, comparativa, CodeExamples PHP/Kotlin/TS y referencias a Evans Caps. 6, 9 y 12) EN/ES"
+---
+
+import CodeExamples from '../../../components/CodeExamples.astro';
+import PromptBox from '../../../components/PromptBox.astro';
+
+As a domain model grows, you run into rules that no longer fit cleanly inside a single method on an *Aggregate root*, yet do not justify bloating your card deck with extra cards. In classic DDD (Eric Evans), three tactical patterns cover this exact space: **Factory**, **Specification**, and **Policy**.
+
+The key is not using them everywhere, but **recognizing the exact moment they add clarity** — and when something simpler is enough.
+
+## Quick comparison
+
+| Pattern | Question it answers | When **TO** use it | When you **DON'T** need it |
+| --- | --- | --- | --- |
+| **Factory** | *How do I assemble a complex domain object without violating invariants?* | When creating an aggregate combines multiple sources, conditional rules, or child entities | When a **named constructor** on the aggregate is enough (`Order::create()`, `Order::rehydrate()`) |
+| **Specification** | *Does this object satisfy a composable business criterion?* | Composable rules (`and`, `or`, `not`), eligibility checks (`IsEligibleForFreeShipping`), reusable predicates | For a one-line guard (`if ($lines === [])`) inside the aggregate itself |
+| **Policy** *(Strategy)* | *Which variation of a business rule applies here?* | Swappable rules by customer, country, date, or campaign (`DiscountPolicy`, `OrderConfirmationPolicy`) | When there is only one fixed rule with no expected variations |
+
+## 1. Factory (complex aggregate creation)
+
+In modern languages (PHP 8.3, Kotlin, TypeScript), **90% of the time you do not need a separate `Factory` class**: static *named constructors* on the *Aggregate root* itself (`Order::create(...)` for business creation and `Order::rehydrate(...)` for persistence) keep creation encapsulated with zero boilerplate.
+
+Extract a dedicated **`Factory`** class (e.g. `OrderFromCartFactory` or `InvoiceFactory`) only when:
+- Creation requires assembling several domain objects with non-trivial rules (e.g. converting a `ShoppingCart` + `CustomerTier` + `TaxTable` into a valid `Order`).
+- You want to prevent `Order` from depending on unrelated concepts like `ShoppingCart`.
+
+## 2. Specification (composable ubiquitous-language predicates)
+
+A **Specification** encapsulates a boolean business rule under an explicit name (`isSatisfiedBy(Order $order): bool`) and lets you compose larger rules (`and`, `or`, `not`).
+
+:::caution[Be careful mixing Specification with SQL]
+It is tempting to make a domain `Specification` emit SQL `WHERE` clauses or ORM criteria. Doing so couples your domain model to the database. Keep domain *Specifications* **100% pure in memory** (for validation and business rules); for complex database queries, write explicit repository queries or use a [Read model](/reference/cards/primary/read-model/).
+:::
+
+## 3. Policy (the Strategy pattern in the domain)
+
+In DDD, a **Policy** is literally the **Strategy** pattern expressed in the ubiquitous language. It encapsulates a **swappable** business algorithm or criterion (discount calculation, credit approval rules, cancellation policies).
+
+- **Pass it via method, not the aggregate constructor**: instead of injecting `DiscountPolicy` when constructing `Order`, pass it to the method that needs it (`order.applyDiscount(policy)`). That keeps `Order` trivial to rehydrate from the database and unit-test.
+- **100% synchronous**: if a policy needs external data (`async` / I/O), resolve those facts beforehand in the *Command use case* and pass them as pure values (see [State machines: Policies and I/O](/06-advanced/state-machines/)).
+
+## Code examples: Specification + Policy + Factory
+
+One domain (`Ordering`) showing all three patterns completely free of infrastructure coupling:
+
+<CodeExamples
+  badge="Example · Specification, Policy, and Factory"
+  syncGroup="psf-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// 1) Specification: pure predicate in the ubiquitous language
+final readonly class FreeShippingSpecification
+{
+    public function isSatisfiedBy(Order $order, CustomerTier $tier): bool
+    {
+        return $tier->isVip() || $order->subtotal()->isGreaterOrEqualThan(Money::eur(50_00));
+    }
+}
+
+// 2) Policy (Domain Strategy): swappable rule passed via method
+interface DiscountPolicy
+{
+    public function calculateFor(Order $order): Money;
+}
+
+final readonly class BlackFridayDiscountPolicy implements DiscountPolicy
+{
+    public function calculateFor(Order $order): Money
+    {
+        return $order->subtotal()->percentage(20);
+    }
+}
+
+// 3) Factory: only when assembling an aggregate bridges external concepts (Cart -> Order)
+final readonly class OrderFromCartFactory
+{
+    public function create(OrderId $orderId, ShoppingCart $cart, DiscountPolicy $discount): Order
+    {
+        $order = Order::create($orderId, $cart->customerId(), $cart->toOrderLines());
+        $order->applyDiscount($discount);
+
+        return $order;
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// 1) Specification: pure predicate in the ubiquitous language
+class FreeShippingSpecification {
+    fun isSatisfiedBy(order: Order, tier: CustomerTier): Boolean =
+        tier.isVip || order.subtotal() >= Money.eur(50_00)
+}
+
+// 2) Policy (Domain Strategy): swappable rule passed via method
+fun interface DiscountPolicy {
+    fun calculateFor(order: Order): Money
+}
+
+class BlackFridayDiscountPolicy : DiscountPolicy {
+    override fun calculateFor(order: Order): Money =
+        order.subtotal().percentage(20)
+}
+
+// 3) Factory: only when assembling an aggregate bridges external concepts (Cart -> Order)
+class OrderFromCartFactory {
+    fun create(orderId: OrderId, cart: ShoppingCart, discount: DiscountPolicy): Order =
+        Order.create(orderId, cart.customerId, cart.toOrderLines()).apply {
+            applyDiscount(discount)
+        }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// 1) Specification: pure predicate in the ubiquitous language
+export class FreeShippingSpecification {
+  isSatisfiedBy(order: Order, tier: CustomerTier): boolean {
+    return tier.isVip() || order.subtotal().isGreaterOrEqualThan(Money.eur(50_00));
+  }
+}
+
+// 2) Policy (Domain Strategy): swappable rule passed via method
+export interface DiscountPolicy {
+  calculateFor(order: Order): Money;
+}
+
+export class BlackFridayDiscountPolicy implements DiscountPolicy {
+  calculateFor(order: Order): Money {
+    return order.subtotal().percentage(20);
+  }
+}
+
+// 3) Factory: only when assembling an aggregate bridges external concepts (Cart -> Order)
+export class OrderFromCartFactory {
+  create(orderId: OrderId, cart: ShoppingCart, discount: DiscountPolicy): Order {
+    const order = Order.create(orderId, cart.customerId, cart.toOrderLines());
+    order.applyDiscount(discount);
+    return order;
+  }
+}`,
+    },
+  ]}
+/>
+
+## Quick decision guide
+
+1. **Does the rule affect only one *Aggregate root* with no variants?** → Keep it inside the *Aggregate root* (or a *named constructor*).
+2. **Does creating an aggregate require translating or combining other domain concepts?** → Extract a **Factory**.
+3. **Do you need reusable, composable `yes/no` eligibility checks?** → Use a pure in-memory **Specification**.
+4. **Do you have a business rule with multiple swappable variations?** → Use a **Policy** and pass it via method.
+5. **Is it a stateless operation spanning multiple domain objects that is neither a swappable strategy nor a predicate?** → Use a [Domain service](/reference/cards/support/domain-services/).
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Identify Factory, Specification, and Policy"
+  prompt={`Given this business rule or process: [DESCRIPTION]. Evaluate whether it belongs directly inside the Aggregate root or whether extracting a Factory, Specification, Policy, or Domain service adds clarity. Justify the choice without over-engineering and propose the pure I/O-free interface (cards: primary/aggregate-root, support/domain-services).`}
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain services card](/reference/cards/support/domain-services/)
+- [Aggregate root card](/reference/cards/primary/aggregate-root/)
+- [State machines in Entities and Aggregate roots](/06-advanced/state-machines/)
+
+### Recommended reading
+
+- [Domain-Driven Design (Eric Evans): Chapter 6 (Factories), Chapter 9 (Specification) & Chapter 12 (Strategy / Policy)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 7 — Services & Chapter 11 — Factories](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
