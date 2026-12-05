@@ -1,0 +1,364 @@
+---
+/**
+ * QueryActivity — interactive "Query or not?" code exercise
+ * for the primary/query card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'qa', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Query o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada clase y decide si cumple las reglas de una Query bien diseñada.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es una buena Query',
+			noBtn: 'No, tiene problemas de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Query or not?',
+			intro:
+				'Pick your language, inspect each class, and decide whether it is a well-designed Query.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a good Query",
+			noBtn: 'No, it has design flaws',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase es una Query bien diseñada en CQRS?'
+	: 'Is this class a properly designed CQRS Query?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: LoginUserQuery (has side effects -> should be a Command) -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Piensa en qué ocurre en el sistema cuando un usuario hace login (sesión/token, `lastLoginAt`, intentos fallidos).',
+					'Recuerda la regla fundamental de CQS/CQRS: una Query nunca produce efectos secundarios observables.',
+				]
+			: [
+					'Think about what happens in the system when a user logs in (session/token, `lastLoginAt`, failed attempts).',
+					'Remember the core CQS/CQRS rule: a Query never produces observable side effects.',
+				],
+		code: {
+			php: `final readonly class LoginUserQuery
+{
+    public function __construct(
+        public string $email,
+        public string $plainPassword,
+        public string $ipAddress,
+    ) {}
+}`,
+			kotlin: `data class LoginUserQuery(
+    val email: String,
+    val plainPassword: String,
+    val ipAddress: String,
+)`,
+			ts: `export class LoginUserQuery {
+  constructor(
+    public readonly email: string,
+    public readonly plainPassword: string,
+    public readonly ipAddress: string,
+  ) {}
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, autenticar un usuario tiene efectos secundarios — es un Command.',
+				points: [
+					'Un login real crea una sesión o token de refresco, registra `lastLoginAt`, audita `ipAddress` e incrementa contadores de intentos fallidos.',
+					'En CQRS, cualquier operación que **altera el estado del sistema** debe modelarse como un **Command** (`AuthenticateUserCommand`), no como una **Query**.',
+				],
+			},
+			{
+				verdict: 'No — authenticating a user has side effects, so it is a Command.',
+				points: [
+					'A real login creates a session/refresh token, updates `lastLoginAt`, audits `ipAddress`, and increments failed-attempt counters.',
+					'In CQRS, any operation that **mutates system state** must be modeled as a **Command** (`AuthenticateUserCommand`), not a **Query**.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Query coupled to HTTP Request & performing logic -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en el tipo del parámetro del constructor (`Request` / `HttpServletRequest`).',
+					'Piensa si podrías reutilizar esta Query desde un `Console command` o un test sin simular HTTP.',
+				]
+			: [
+					'Look at the constructor parameter type (`Request` / `HttpServletRequest`).',
+					'Ask yourself if you could run this Query from a `Console command` or a test without faking HTTP.',
+				],
+		code: {
+			php: `final class ListCustomerOrdersQuery
+{
+    public function __construct(
+        private readonly HttpRequest $request,
+    ) {}
+
+    public function customerId(): string
+    {
+        return (string) $this->request->attributes->get('customerId');
+    }
+
+    public function page(): int
+    {
+        return max(1, (int) $this->request->query->get('page', 1));
+    }
+}`,
+			kotlin: `class ListCustomerOrdersQuery(
+    private val request: HttpServletRequest,
+) {
+    fun customerId(): String = request.getParameter("customerId")
+    fun page(): Int = (request.getParameter("page")?.toIntOrNull() ?: 1).coerceAtLeast(1)
+}`,
+			ts: `export class ListCustomerOrdersQuery {
+  constructor(private readonly req: ExpressRequest) {}
+
+  customerId(): string {
+    return String(this.req.params.customerId);
+  }
+
+  page(): number {
+    return Math.max(1, Number(this.req.query.page ?? 1));
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, acopla la Application layer al protocolo HTTP.',
+				points: [
+					'Extraer parámetros de `HttpRequest` es responsabilidad del **Query controller**, no de la **Query**.',
+					'Una Query debe ser un **DTO agnóstico del transporte** construido solo con primitivos ya extraídos (`customerId`, `page`).',
+				],
+			},
+			{
+				verdict: 'No, it couples the Application layer to HTTP.',
+				points: [
+					'Extracting parameters from `HttpRequest` belongs to the **Query controller**, not the **Query**.',
+					'A Query must be a **transport-agnostic DTO** carrying only already-extracted primitives (`customerId`, `page`).',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Mutable Query / carrying a full Domain Entity -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa el tipo de `$customer` y si la clase permite mutar sus propiedades después de crearse.',
+					'¿Qué tipo de datos debe transportar una Query según las reglas de la carta?',
+				]
+			: [
+					'Check the type of `customer` and whether the class allows mutating its fields after creation.',
+					'What kinds of data should a Query carry according to the card rules?',
+				],
+		code: {
+			php: `final class ListCustomerOrdersQuery
+{
+    public function __construct(
+        public Customer $customer,
+        public int $page = 1,
+    ) {}
+
+    public function setPage(int $page): void
+    {
+        $this->page = $page;
+    }
+}`,
+			kotlin: `class ListCustomerOrdersQuery(
+    var customer: Customer,
+    var page: Int = 1,
+) {
+    fun setPage(newPage: Int) {
+        page = newPage
+    }
+}`,
+			ts: `export class ListCustomerOrdersQuery {
+  constructor(
+    public customer: Customer,
+    public page: number = 1,
+  ) {}
+
+  setPage(page: number): void {
+    this.page = page;
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, es mutable y transporta una Entity de dominio en lugar de primitivos.',
+				points: [
+					'Una Query debe ser **inmutable** (sin setters ni propiedades `var`/mutables): representa una petición concreta tal como llegó.',
+					'Debe llevar **primitivos** (`string $customerId`), no una `Entity` completa (`Customer`): obligar al *Query controller* a cargar un agregado para construir la Query rompe el desacople.',
+				],
+			},
+			{
+				verdict: 'No — it is mutable and carries a full Domain Entity instead of primitives.',
+				points: [
+					'A Query must be **immutable** (no setters or mutable fields): it represents a concrete read request as received.',
+					'It should carry **primitives** (`customerId: string`), not a live `Customer` entity: forcing the *Query controller* to load an aggregate just to build a Query breaks decoupling.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean immutable Query DTO with primitives -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Comprueba intención de lectura pura, inmutabilidad, tipos primitivos y ausencia de lógica o HTTP.',
+					'Fíjate en que tiene un propósito específico y acotado (`ListCustomerOrdersQuery`).',
+				]
+			: [
+					'Check pure read intent, immutability, primitive types, and absence of logic or HTTP coupling.',
+					'Notice it has a clear, focused business purpose (`ListCustomerOrdersQuery`).',
+				],
+		code: {
+			php: `final readonly class ListCustomerOrdersQuery
+{
+    public function __construct(
+        public string $customerId,
+        public ?string $status = null,
+        public int $page = 1,
+        public int $pageSize = 20,
+    ) {}
+}`,
+			kotlin: `data class ListCustomerOrdersQuery(
+    val customerId: String,
+    val status: String? = null,
+    val page: Int = 1,
+    val pageSize: Int = 20,
+)`,
+			ts: `export class ListCustomerOrdersQuery {
+  constructor(
+    public readonly customerId: string,
+    public readonly status: string | null = null,
+    public readonly page: number = 1,
+    public readonly pageSize: number = 20,
+  ) {}
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es una Query limpia y bien diseñada.',
+				points: [
+					'**Intención pura de lectura** sin efectos secundarios observables (`ListCustomerOrdersQuery`).',
+					'**DTO inmutable con solo primitivos**: sin lógica, sin HTTP y sin objetos de dominio.',
+					'Fácil de pasar directamente al *Query use case* o a través de un *Query bus* (p. ej. para añadir caché o logging).',
+				],
+			},
+			{
+				verdict: 'Yes, this is a clean, well-designed Query.',
+				points: [
+					'**Pure read intent** with zero observable side effects (`ListCustomerOrdersQuery`).',
+					'**Immutable DTO with primitives only**: no logic, no HTTP coupling, and no domain objects.',
+					'Easy to pass directly to a *Query use case* or through a *Query bus* (e.g. for caching or logging).',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>

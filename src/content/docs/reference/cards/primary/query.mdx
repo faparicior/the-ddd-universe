@@ -1,68 +1,133 @@
 ---
 title: "Query"
-description: "The message the domain understands for reading information without altering its content."
+description: "The immutable Application-layer message that requests information without altering domain state."
 cards:
   - primary/query
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "CardSpread ES/EN, precisión CQRS/CQS (sin efectos secundarios, vive en Application layer, relación con Query bus), reemplazo de LoginUserQuery por ListCustomerOrdersQuery en PHP/Kotlin/TS, QueryActivity con pistas y lecturas verificadas EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import QueryActivity from '../../../../../components/QueryActivity.astro';
 
-<CardHero src="/img/cards/primary/query/primary-query-header.png" alt="The board map highlighting where Query lives" title="Query" description="The message the domain understands for reading information without altering its content." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/query/primary-query-header.png" alt="The board map highlighting where Query lives" title="Query" description="The immutable Application-layer message that requests information without altering domain state." level="middle" tag="primary-cards" />
 
 ## Specifications
 
-It differs from the *Command* only in the intent of the *Use case* that will handle it. In this case, *Querys* seek information from the domain **without altering its content**.
+<CardSpread
+  front="/img/cards/primary/query/primary-query.png"
+  frontEn="/img/cards/primary/query/primary-query.en.png"
+  reverse="/img/cards/primary/query/primary-query-reverse.png"
+  reverseEn="/img/cards/primary/query/primary-query-reverse.en.png"
+  alt="Query"
+/>
 
-Its **complexity** is next to nil, but we give it a 1, since that is the minimum value.
+It differs from a [Command](/reference/cards/primary/command/) by its **CQS / CQRS** intent: a **Query** asks for information **without altering domain state** (zero observable side effects) and always expects a [Response](/reference/cards/primary/response/) (or projection from a [Read model](/reference/cards/primary/read-model/)).
 
-Its **main purpose** is to represent the information the user asked the domain for.
+It lives in the **Application layer** alongside its *Query use case*. Its complexity is minimal, so we give it a **complexity of 1**.
 
-Its **characteristics**: it is a DTO — no logic, primitive data only, immutable.
+Its **main purpose** is to encapsulate the parameters of a specific business read request in a transport-agnostic way (HTTP, GraphQL, CLI).
 
-It is **related to** the *Query controller*, which creates it, and the *Query use case*, which receives it.
+Its most defining **characteristics**:
 
-**Observation**: it always needs a *Query use case* able to handle it exclusively. If more than one existed, our application should fail.
+- **Immutable DTO**: no setters, no business logic, and no database access.
+- **Primitives only**: strings, numbers, booleans, plain date strings, or primitive lists — never `HttpRequest` or domain entities.
+- **Exclusive 1:1 relationship**: each `Query` has a single [Query use case](/reference/cards/primary/query-use-case/) handling it. If more than one handler exists, the application should fail.
+- **Specific business name**: `GetOrderSummaryQuery`, `ListCustomerOrdersQuery` (avoid catch-all queries like `GetEverythingQuery` with twenty optional filters).
+
+It is **related to**:
+
+- **Query controller / Console command**: extracts input parameters and instantiates the `Query`.
+- **Query use case**: handles it exclusively and returns the `Response`.
+- **Command / Query bus** *(optional Ability)*: when used, lets you attach cross-cutting middlewares such as read caching, logging, or metrics.
 
 ## What value does implementing a *Query* bring?
 
-- As a DTO, it sets the main rules at primitive-value level and the amount of information the message needs to be useful to the *Domain*. It plays a key role in letting the *Query use case* do its job.
-- It enables using a *Bus* to add functionality to the *Query use case* through *middlewares*, such as logging.
+- **Explicit read contract**: documents exactly which inputs each consultation requires without coupling the *Query use case* to HTTP or frameworks.
+- **Clear CQRS separation**: makes it obvious in code which flows are read-only (safe to cache, replicate, or serve from a *Read model*) and which mutate state (`Command`).
+- **Enables *Query bus* middlewares**: caching, tracing, latency metrics, or centralized access checks.
 
 ## How is this card expressed in the real world?
 
-As the top-left icon indicates, it corresponds to a class.
+As the top-left icon indicates, it corresponds to an immutable class in the *Application layer* (for example `Application/Query/ListCustomerOrdersQuery`).
 
-```php
-final class LoginUserQuery
+## Code examples
+
+<CodeExamples
+  badge="Example · ListCustomerOrdersQuery"
+  syncGroup="query-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class ListCustomerOrdersQuery
 {
-    private function __construct(
-        private readonly string $username,
-        private readonly string $password
+    public function __construct(
+        public string $customerId,
+        public ?string $status = null,
+        public int $page = 1,
+        public int $pageSize = 20,
     ) {}
-
-    public static function build(string $username, string $password): LoginUserQuery
+}`,
+    },
     {
-        return new LoginUserQuery($username, $password);
-    }
-
-    public function username(): string
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class ListCustomerOrdersQuery(
+    val customerId: String,
+    val status: String? = null,
+    val page: Int = 1,
+    val pageSize: Int = 20,
+)`,
+    },
     {
-        return $this->username;
-    }
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class ListCustomerOrdersQuery {
+  constructor(
+    public readonly customerId: string,
+    public readonly status: string | null = null,
+    public readonly page: number = 1,
+    public readonly pageSize: number = 20,
+  ) {}
+}`,
+    },
+  ]}
+/>
 
-    public function password(): string
-    {
-        return $this->password;
-    }
-}
-```
+## Put it into practice
+
+<QueryActivity lang="en" syncGroup="query-lang" />
 
 ## Practice with AI
 
 <PromptBox
-  label="Try it with AI"
-  title="Queries with names and surnames"
-  prompt="These read endpoints: [ENDPOINTS]. Propose one business-named Query per real consultation (no 'GetEverythingQuery'), pure immutable primitives, and a single Query use case per Query (card: primary/query)."
+  label="Try with AI"
+  title="Queries with clear business names"
+  prompt={`These read endpoints: [ENDPOINTS]. Propose an immutable business-named Query per real consultation (no "GetEverythingQuery"), using primitives only and verifying none has hidden side effects (if it does, turn it into a Command) (card: primary/query).`}
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Query controller card](/reference/cards/primary/query-controller/)
+- [Query use case card](/reference/cards/primary/query-use-case/)
+- [Read model card](/reference/cards/primary/read-model/)
+- [Response card](/reference/cards/primary/response/)
+- [Command card](/reference/cards/primary/command/)
+
+### Recommended reading
+
+- [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html) *(separating the write model from the read model)*
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture (CQRS)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 8 — Architectural Patterns (CQRS)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

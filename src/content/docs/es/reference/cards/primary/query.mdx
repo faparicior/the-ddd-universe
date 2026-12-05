@@ -1,68 +1,133 @@
 ---
 title: "Query"
-description: "El mensaje que entiende el dominio para pedir información sin alterar su contenido."
+description: "El mensaje inmutable de la Application layer que solicita información sin alterar el estado del dominio."
 cards:
   - primary/query
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "CardSpread ES/EN, precisión CQRS/CQS (sin efectos secundarios, vive en Application layer, relación con Query bus), reemplazo de LoginUserQuery por ListCustomerOrdersQuery en PHP/Kotlin/TS, QueryActivity con pistas y lecturas verificadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import QueryActivity from '../../../../../../components/QueryActivity.astro';
 
-<CardHero src="/img/cards/primary/query/primary-query-header.png" alt="El mapa del tablero con la posición de Query" title="Query" description="El mensaje que entiende el dominio para pedir información sin alterar su contenido." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/query/primary-query-header.png" alt="El mapa del tablero con la posición de Query" title="Query" description="El mensaje inmutable de la Application layer que solicita información sin alterar el estado del dominio." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
-Se diferencia del *Command* solo en la intención del *Use case* que lo va a gestionar. En este caso, las *Querys* buscan información del dominio **sin alterar su contenido**.
+<CardSpread
+  front="/img/cards/primary/query/primary-query.png"
+  frontEn="/img/cards/primary/query/primary-query.en.png"
+  reverse="/img/cards/primary/query/primary-query-reverse.png"
+  reverseEn="/img/cards/primary/query/primary-query-reverse.en.png"
+  alt="Query"
+/>
 
-Tiene una **complejidad** tirando a nula, pero le ponemos un 1, ya que es el valor mínimo.
+Se diferencia del [Command](/es/reference/cards/primary/command/) por su intención en **CQS / CQRS**: una **Query** pide información **sin alterar el estado del dominio** (cero efectos secundarios observables) y siempre espera recibir una [Response](/es/reference/cards/primary/response/) (o proyección de un [Read model](/es/reference/cards/primary/read-model/)).
 
-Como **principal cometido**, representa la información que el usuario ha solicitado al dominio.
+Vive en la **Application layer** junto a su *Query use case*. Su complejidad es mínima, así que le damos una **complejidad de 1**.
 
-Sus **características**: es un DTO — carece de lógica, contiene solo datos primitivos y es inmutable.
+Su **principal cometido** es encapsular los parámetros de una consulta concreta del negocio de forma agnóstica al transporte (HTTP, GraphQL, CLI).
 
-Se **relaciona** con el *Query controller*, que es el que la crea, y el *Query use case*, que es el que la recibe.
+Sus **características** más definidas:
 
-Como **observación**: siempre necesita tener un *Query use case* que la pueda gestionar en exclusiva. Si hubiera más de uno, nuestra aplicación debería fallar.
+- **DTO inmutable**: sin setters, sin lógica de negocio y sin acceso a base de datos.
+- **Solo datos primitivos**: strings, enteros, booleanos, fechas en formato plano o listas de primitivos — nunca `HttpRequest` ni entidades de dominio.
+- **Relación exclusiva 1:1**: cada `Query` tiene un único [Query use case](/es/reference/cards/primary/query-use-case/) que la gestiona. Si hubiera más de uno, la aplicación debería fallar.
+- **Nombre específico del caso de consulta**: `GetOrderSummaryQuery`, `ListCustomerOrdersQuery` (evita "cajones de sastre" como `GetEverythingQuery` con veinte filtros opcionales).
+
+Se **relaciona** con:
+
+- **Query controller / Console command**: quienes extraen los parámetros de entrada y construyen la `Query`.
+- **Query use case**: quien la recibe en exclusiva y devuelve la `Response`.
+- **Command / Query bus** *(Ability opcional)*: si usas un bus, permite añadir middlewares transversales como caché de lecturas, logging o métricas.
 
 ## ¿Qué valor me aporta implementar una *Query*?
 
-- Como DTO, establecerá las reglas principales a nivel de valores primitivos y la cantidad de información que necesita el mensaje para ser útil al *Domain*. Jugará un papel clave a la hora de que el *Query use case* pueda hacer su trabajo.
-- Habilita la posibilidad de usar un *Bus* para agregarle funcionalidad al *Query use case* a través de *middlewares*, como logging.
+- **Contrato explícito de lectura**: documenta exactamente qué parámetros necesita cada consulta sin acoplar el *Query use case* a HTTP ni a frameworks.
+- **Separación clara en CQRS**: deja visible en el código qué flujos son de solo lectura (seguros de cachear, replicar o ejecutar contra un *Read model*) y cuáles mutan estado (`Command`).
+- **Habilita middlewares en un *Query bus***: caché, trazabilidad, medición de tiempos o control de acceso centralizado.
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
-Como indica el icono de arriba a la izquierda, corresponde a una clase.
+Como indica el icono de arriba a la izquierda, corresponde a una clase inmutable en la *Application layer* (por ejemplo `Application/Query/ListCustomerOrdersQuery`).
 
-```php
-final class LoginUserQuery
+## Ejemplos de código
+
+<CodeExamples
+  badge="Ejemplo · ListCustomerOrdersQuery"
+  syncGroup="query-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class ListCustomerOrdersQuery
 {
-    private function __construct(
-        private readonly string $username,
-        private readonly string $password
+    public function __construct(
+        public string $customerId,
+        public ?string $status = null,
+        public int $page = 1,
+        public int $pageSize = 20,
     ) {}
-
-    public static function build(string $username, string $password): LoginUserQuery
+}`,
+    },
     {
-        return new LoginUserQuery($username, $password);
-    }
-
-    public function username(): string
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class ListCustomerOrdersQuery(
+    val customerId: String,
+    val status: String? = null,
+    val page: Int = 1,
+    val pageSize: Int = 20,
+)`,
+    },
     {
-        return $this->username;
-    }
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class ListCustomerOrdersQuery {
+  constructor(
+    public readonly customerId: string,
+    public readonly status: string | null = null,
+    public readonly page: number = 1,
+    public readonly pageSize: number = 20,
+  ) {}
+}`,
+    },
+  ]}
+/>
 
-    public function password(): string
-    {
-        return $this->password;
-    }
-}
-```
+## Ponlo en práctica
 
-## Practice with AI
+<QueryActivity lang="es" syncGroup="query-lang" />
+
+## Practica con IA
 
 <PromptBox
-  label="Pruébalo con IA"
+  label="Prueba con IA"
   title="Consultas con nombre y apellidos"
-  prompt={`Estos endpoints de lectura: [ENDPOINTS]. Propón una Query con nombre de negocio por cada consulta real (nada de "GetEverythingQuery"), primitivos puros e inmutabilidad, y un único Query use case por Query (carta: primary/query).`}
+  prompt={`Estos endpoints de lectura: [ENDPOINTS]. Propón una Query inmutable con nombre de negocio por cada consulta real (nada de "GetEverythingQuery"), usando solo primitivos y verificando que ninguna tenga efectos secundarios ocultos (si los tiene, conviértela en Command) (carta: primary/query).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Carta Query controller](/es/reference/cards/primary/query-controller/)
+- [Carta Query use case](/es/reference/cards/primary/query-use-case/)
+- [Carta Read model](/es/reference/cards/primary/read-model/)
+- [Carta Response](/es/reference/cards/primary/response/)
+- [Carta Command](/es/reference/cards/primary/command/)
+
+### Lecturas recomendadas
+
+- [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html) *(la separación entre modelo de escritura y modelo de lectura)*
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture (CQRS)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 8 — Architectural Patterns (CQRS)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
