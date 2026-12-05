@@ -1,40 +1,167 @@
 ---
 title: "Query controller"
-description: "Punto de entrada que transforma la petición del usuario en una Query y devuelve la Response en el formato adecuado."
+description: "Adaptador primario que traduce una petición de lectura en una Query y serializa la Response sin filtrar el dominio."
 cards:
   - primary/query-controller
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "CardSpread ES/EN, precisión de capa (Primary adapter), relaciones completas (Query bus opcional), CodeExamples (ListCustomerOrdersController PHP/Kotlin/TS), QueryControllerActivity con pistas y giro QueryBus, y lecturas recomendadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import QueryControllerActivity from '../../../../../../components/QueryControllerActivity.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-query-controller-header.png" alt="El mapa del tablero con la posición de Query controller" title="Query controller" description="Punto de entrada que transforma la petición del usuario en una Query y devuelve la Response en el formato adecuado." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/controller/primary-query-controller-header.png" alt="El mapa del tablero con la posición de Query controller" title="Query controller" description="Adaptador primario que traduce una petición de lectura en una Query y serializa la Response sin filtrar el dominio." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/primary/controller/primary-query-controller.png" reverse="/img/cards/primary/controller/primary-query-controller-reverse.png" alt="Query controller" />
-Tiene una **complejidad de 2** en casos normales.
+<CardSpread
+  front="/img/cards/primary/controller/primary-query-controller.png"
+  frontEn="/img/cards/primary/controller/primary-query-controller.en.png"
+  reverse="/img/cards/primary/controller/primary-query-controller-reverse.png"
+  reverseEn="/img/cards/primary/controller/primary-query-controller-reverse.en.png"
+  alt="Query controller"
+/>
 
-Su **intención principal** es obtener información del *Domain*.
+Vive en **Primary adapters / User interface** (borde HTTP de entrada). Tiene una **complejidad de 2** en casos normales: traduce transporte ↔ aplicación sin contener lógica de negocio ni acceso a base de datos.
 
-Como **características** remarcables: acepta peticiones de tipo GET en HTTP, cumple el estándar REST y representa los datos que el *User* envía buscando una *Response*.
+Su **intención principal** es recibir una petición de lectura (`GET`), construir la [Query](/es/reference/cards/primary/query/), delegar en el [Query use case](/es/reference/cards/primary/query-use-case/) (o [Query bus](/es/reference/cards/ability/command-query-bus/) opcional) y devolver la [Response](/es/reference/cards/primary/response/) en el formato adecuado (`JSON`, `CSV`, `HTML`, cabeceras `Cache-Control` / `ETag`).
 
-Sus **relacionados** son el *User*, el *System process / User* o el *External system* — quienes peticionan — y la *Query*, que es el mensaje que viaja hacia el *Domain*.
+Sus **características** más definidas:
 
-A nivel de **observaciones**: como la intención es solo consultar y no modificamos nada, el *Query use case* que lo gestiona no requiere transaccionalidad.
+- **Solo lectura**: atiende peticiones `GET` sin efectos secundarios ni mutaciones de estado.
+- **Valida el borde de transporte**: comprueba parámetros de URL, paginación (`page`, `pageSize`), tipos básicos y autorización antes de crear la `Query`.
+- **Cero fugas de dominio**: nunca serializa directamente una `Entity`, un `Aggregate root` ni un `Value object`; formatea únicamente la `Response` devuelta por la capa de Aplicación.
+- **Sin acceso directo a datos**: nunca inyecta `PDO`, repositorios ni el ORM.
+
+Se **relaciona** con:
+
+- **User / System process / External system**: quienes inician la petición de consulta.
+- **Query**: el DTO inmutable que construye a partir de los parámetros de la petición.
+- **Query use case** (o **Command / Query bus** como *Ability* opcional): a quien delega la ejecución de la lectura.
+- **Response**: el resultado plano que formatea y devuelve al peticionario.
+
+A nivel de **observaciones**: al ser una lectura pura, el *Query use case* que invoca **no necesita transacción de escritura**, y la respuesta suele ser segura para cachear con cabeceras HTTP (`ETag`, `Cache-Control`).
 
 ## ¿Qué valor me aporta implementar un *Query controller*?
 
-- Como punto de entrada, interpreta la petición y la transforma en un mensaje que entiende el dominio (un DTO).
-- Aquí se establecen las reglas de validez de la petición, la seguridad de acceso y la gestión de errores controlados — responsabilidades que recaen fuera del dominio.
-- También decide en qué formato se devuelve la *Response* al peticionario.
+- **Aísla tu API del modelo interno**: desacopla la estructura de tu respuesta HTTP de tus tablas y entidades de dominio.
+- **Mantiene los endpoints delgados y predecibles**: validación de entrada, seguridad y formato de salida en un único sitio fuera del dominio.
+- **Reutilizable sin tocar HTTP**: toda la lógica de lectura vive en el *Query use case*, no atada al framework web.
 
-## Practice with AI
+## Ejemplos de código
+
+Ejemplo de `ListCustomerOrdersController` inyectando directamente el *Query use case* (sin SQL, sin entidades de dominio y sin `try/catch` repetitivos):
+
+<CodeExamples
+  badge="Ejemplo · ListCustomerOrdersController"
+  syncGroup="qc-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class ListCustomerOrdersController
+{
+    public function __construct(
+        private ListCustomerOrdersUseCase $listOrders,
+    ) {}
+
+    public function __invoke(Request $request, string $customerId): JsonResponse
+    {
+        $query = new ListCustomerOrdersQuery(
+            customerId: $customerId,
+            status: $request->query->get('status'),
+            page: max(1, $request->query->getInt('page', 1)),
+            pageSize: min(100, max(1, $request->query->getInt('pageSize', 20))),
+        );
+
+        $response = $this->listOrders->execute($query);
+
+        return new JsonResponse($response->toArray(), 200);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class ListCustomerOrdersController(
+    private val listOrders: ListCustomerOrdersUseCase,
+) {
+    @GetMapping("/customers/{customerId}/orders")
+    fun handle(
+        @PathVariable customerId: String,
+        @RequestParam(required = false) status: String?,
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") pageSize: Int,
+    ): ResponseEntity<CustomerOrdersResponse> {
+        val query = ListCustomerOrdersQuery(
+            customerId = customerId,
+            status = status,
+            page = page.coerceAtLeast(1),
+            pageSize = pageSize.coerceIn(1, 100),
+        )
+
+        return ResponseEntity.ok(listOrders.execute(query))
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class ListCustomerOrdersController {
+  constructor(private readonly listOrders: ListCustomerOrdersUseCase) {}
+
+  async handle(req: Request, res: Response): Promise<void> {
+    const query = new ListCustomerOrdersQuery(
+      req.params.customerId,
+      typeof req.query.status === 'string' ? req.query.status : null,
+      Math.max(1, Number(req.query.page ?? 1)),
+      Math.min(100, Math.max(1, Number(req.query.pageSize ?? 20))),
+    );
+
+    const response = await this.listOrders.execute(query);
+    res.status(200).json(response);
+  }
+}`,
+    },
+  ]}
+/>
+
+Al igual que en `Command controller`, este controller **no repite bloques `try/catch`**: deja subir las excepciones (`OrderNotFoundException`, `InfrastructureException`) hacia un *Exception Handler* global — consulta [Gestión de excepciones entre capas](/es/06-advanced/exception-handling/).
+
+## Ponlo en práctica
+
+<QueryControllerActivity lang="es" syncGroup="qc-lang" />
+
+## Practica con IA
 
 <PromptBox
-  label="Pruébalo con IA"
-  title="De la URL al Response sin fugas"
-  prompt={`Este controller de lectura: [CÓDIGO]. Revísalo como Query controller: ¿construye la Query, delega en el use case y formatea la Response sin filtrar objetos del dominio? Marca cualquier entidad o Value object que llegue tal cual al usuario (carta: primary/query-controller).`}
+  label="Prueba con IA"
+  title="De la URL a la Response sin fugas"
+  prompt={`Este controller de lectura: [CÓDIGO]. Revísalo como Query controller: ¿valida entrada HTTP, construye la Query, delega en el Query use case (o Query bus) y formatea la Response sin filtrar objetos del dominio ni ejecutar SQL ni mutaciones? (carta: primary/query-controller).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Carta Query](/es/reference/cards/primary/query/)
+- [Carta Query use case](/es/reference/cards/primary/query-use-case/)
+- [Carta Response](/es/reference/cards/primary/response/)
+- [Carta Read model](/es/reference/cards/primary/read-model/)
+- [Carta Command controller](/es/reference/cards/primary/command-controller/)
+- [Gestión de excepciones entre capas](/es/06-advanced/exception-handling/)
+
+### Lecturas recomendadas
+
+- [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture (Hexagonal & CQRS)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 8 — Architectural Patterns (CQRS)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

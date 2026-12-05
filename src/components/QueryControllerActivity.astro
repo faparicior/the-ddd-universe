@@ -1,0 +1,498 @@
+---
+/**
+ * QueryControllerActivity — interactive "Query controller or not?" code exercise
+ * for the primary/query-controller card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'qca', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Query controller o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada controller y decide si cumple las reglas de un Query controller bien diseñado.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un buen Query controller',
+			noBtn: 'No, tiene problemas de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Query controller or not?',
+			intro:
+				'Pick your language, inspect each controller, and decide whether it is a well-designed Query controller.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a good Query controller",
+			noBtn: 'No, it has design flaws',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase es un Query controller bien diseñado?'
+	: 'Is this class a properly designed Query controller?';
+
+const twistPrompt = isEs
+	? 'Un giro más: ¿qué aporta inyectar un `QueryBus` en lugar del `QueryUseCase` directamente?'
+	: 'One more twist: what does injecting a `QueryBus` add compared to injecting the `QueryUseCase` directly?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Controller querying the DB directly -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira las dependencias del constructor: ¿a quién está llamando para obtener los pedidos?',
+					'Comprueba si existe alguna `Query` o `Query use case` entre el HTTP y la base de datos.',
+				]
+			: [
+					'Check the constructor dependencies: what is it calling to fetch the orders?',
+					'See whether any `Query` or `Query use case` sits between HTTP and the database.',
+				],
+		code: {
+			php: `final readonly class ListCustomerOrdersController
+{
+    public function __construct(private \\PDO $pdo) {}
+
+    public function __invoke(Request $request, string $customerId): JsonResponse
+    {
+        $stmt = $this->pdo->prepare('SELECT id, total_cents, status FROM orders WHERE customer_id = ?');
+        $stmt->execute([$customerId]);
+
+        return new JsonResponse($stmt->fetchAll(\\PDO::FETCH_ASSOC), 200);
+    }
+}`,
+			kotlin: `class ListCustomerOrdersController(private val jdbc: JdbcTemplate) {
+    @GetMapping("/customers/{customerId}/orders")
+    fun handle(@PathVariable customerId: String): ResponseEntity<List<Map<String, Any>>> {
+        val rows = jdbc.queryForList(
+            "SELECT id, total_cents, status FROM orders WHERE customer_id = ?",
+            customerId,
+        )
+        return ResponseEntity.ok(rows)
+    }
+}`,
+			ts: `export class ListCustomerOrdersController {
+  constructor(private readonly pool: PgPool) {}
+
+  async handle(req: Request, res: Response): Promise<void> {
+    const result = await this.pool.query(
+      'SELECT id, total_cents, status FROM orders WHERE customer_id = $1',
+      [req.params.customerId],
+    );
+    res.status(200).json(result.rows);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, el controller accede directamente a la base de datos.',
+				points: [
+					'Inyectar `PDO` / `JdbcTemplate` / `PgPool` en el controller **salta por completo la Application layer** (`Query` + `Query use case` + `Read model`).',
+					'Acopla el endpoint HTTP al esquema SQL exacto de tus tablas y hace imposible reutilizar la consulta desde otros adaptadores (GraphQL, CLI) o testearla de forma aislada.',
+				],
+			},
+			{
+				verdict: 'No, the controller queries the database directly.',
+				points: [
+					'Injecting `PDO` / `JdbcTemplate` / `PgPool` into the controller **bypasses the Application layer completely** (`Query` + `Query use case` + `Read model`).',
+					'It couples the HTTP endpoint to your exact SQL schema and prevents reusing the consultation from other adapters (GraphQL, CLI) or testing it in isolation.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Leaking Domain Aggregate directly into JSON response -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en qué objeto recibe el controller y qué pasa directamente al serializador JSON.',
+					'Piensa qué ocurre si mañana renombras una propiedad interna de `Order` o añades un campo privado.',
+				]
+			: [
+					'Look at what object the controller receives and hands directly to the JSON serializer.',
+					'Think about what breaks if you rename an internal field on `Order` or add a private property.',
+				],
+		code: {
+			php: `final readonly class GetOrderController
+{
+    public function __construct(private OrderRepository $orders) {}
+
+    public function __invoke(string $orderId): JsonResponse
+    {
+        $order = $this->orders->getById(OrderId::fromString($orderId));
+
+        return new JsonResponse($order, 200);
+    }
+}`,
+			kotlin: `class GetOrderController(private val orders: OrderRepository) {
+    @GetMapping("/orders/{orderId}")
+    fun handle(@PathVariable orderId: String): ResponseEntity<Order> {
+        val order = orders.getById(OrderId.fromString(orderId))
+        return ResponseEntity.ok(order)
+    }
+}`,
+			ts: `export class GetOrderController {
+  constructor(private readonly orders: OrderRepository) {}
+
+  async handle(req: Request, res: Response): Promise<void> {
+    const order = await this.orders.getById(OrderId.fromString(req.params.orderId));
+    res.status(200).json(order);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, filtra el Aggregate root directamente como respuesta HTTP.',
+				points: [
+					'Serializar la entidad `Order` directamente **expone la estructura interna del modelo de dominio** al cliente HTTP (cualquier refactor interno rompe tu API pública).',
+					'Además salta el *Query use case* inyectando `OrderRepository` en el controller.',
+					'El controller debe recibir una **Response** (DTO plano) del *Query use case* y formatear solo ese contrato.',
+				],
+			},
+			{
+				verdict: 'No, it leaks the Aggregate root directly into the HTTP response.',
+				points: [
+					'Serializing the `Order` entity directly **exposes your internal domain model structure** to HTTP clients (any internal refactor breaks your public API).',
+					'It also bypasses the *Query use case* by injecting `OrderRepository` straight into the controller.',
+					'The controller should receive a flat **Response** DTO from the *Query use case* and serialize only that contract.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Mutating state inside a GET Query controller -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa todas las acciones que ejecuta este endpoint `GET`.',
+					'Recuerda tanto HTTP (`GET` debe ser seguro/sin efectos secundarios) como CQRS.',
+				]
+			: [
+					'Inspect every action executed inside this `GET` endpoint.',
+					'Remember both HTTP semantics (`GET` must be safe/side-effect-free) and CQRS.',
+				],
+		code: {
+			php: `final readonly class GetOrderController
+{
+    public function __construct(
+        private GetOrderUseCase $getOrder,
+        private RecordOrderViewedUseCase $recordViewed,
+    ) {}
+
+    public function __invoke(string $orderId, string $viewerId): JsonResponse
+    {
+        $this->recordViewed->execute(new RecordOrderViewedCommand($orderId, $viewerId));
+        $response = $this->getOrder->execute(new GetOrderQuery($orderId));
+
+        return new JsonResponse($response->toArray(), 200);
+    }
+}`,
+			kotlin: `class GetOrderController(
+    private val getOrder: GetOrderUseCase,
+    private val recordViewed: RecordOrderViewedUseCase,
+) {
+    @GetMapping("/orders/{orderId}")
+    fun handle(@PathVariable orderId: String, @RequestHeader("X-User-Id") viewerId: String): ResponseEntity<OrderResponse> {
+        recordViewed.execute(RecordOrderViewedCommand(orderId, viewerId))
+        val response = getOrder.execute(GetOrderQuery(orderId))
+        return ResponseEntity.ok(response)
+    }
+}`,
+			ts: `export class GetOrderController {
+  constructor(
+    private readonly getOrder: GetOrderUseCase,
+    private readonly recordViewed: RecordOrderViewedUseCase,
+  ) {}
+
+  async handle(req: Request, res: Response): Promise<void> {
+    await this.recordViewed.execute(
+      new RecordOrderViewedCommand(req.params.orderId, String(req.headers['x-user-id'])),
+    );
+    const response = await this.getOrder.execute(new GetOrderQuery(req.params.orderId));
+    res.status(200).json(response);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, mezcla un Command de escritura dentro de un Query controller (`GET`).',
+				points: [
+					'Un `Query controller` atiende peticiones de **solo lectura**: no debe ejecutar *Commands* que muten estado ni rompan la idempotencia/cacheabilidad de `GET`.',
+					'Si necesitas registrar métricas o auditoría de accesos, sepáralo en un endpoint/evento asíncrono o en telemetría HTTP no bloqueante, sin acoplar escritura al flujo de lectura.',
+				],
+			},
+			{
+				verdict: 'No, it executes a write Command inside a `GET` Query controller.',
+				points: [
+					'A `Query controller` serves **read-only** requests: it must not run state-mutating *Commands* that break `GET` safety and cacheability.',
+					'If you need access analytics or auditing, separate it into an async event/endpoint or non-blocking HTTP telemetry rather than coupling writes into the read path.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean thin Query controller -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Comprueba qué dependencias inyecta, cómo construye la `Query` y qué devuelve.',
+					'Fíjate en la ausencia de SQL, entidades de dominio y bloques `try/catch` repetitivos.',
+				]
+			: [
+					'Check its dependencies, how it constructs the `Query`, and what it returns.',
+					'Notice there is no SQL, no domain entities, and no repetitive `try/catch` boilerplate.',
+				],
+		code: {
+			php: `final readonly class ListCustomerOrdersController
+{
+    public function __construct(
+        private ListCustomerOrdersUseCase $listOrders,
+    ) {}
+
+    public function __invoke(Request $request, string $customerId): JsonResponse
+    {
+        $query = new ListCustomerOrdersQuery(
+            customerId: $customerId,
+            status: $request->query->get('status'),
+            page: max(1, $request->query->getInt('page', 1)),
+            pageSize: min(100, max(1, $request->query->getInt('pageSize', 20))),
+        );
+
+        $response = $this->listOrders->execute($query);
+
+        return new JsonResponse($response->toArray(), 200);
+    }
+}`,
+			kotlin: `class ListCustomerOrdersController(
+    private val listOrders: ListCustomerOrdersUseCase,
+) {
+    @GetMapping("/customers/{customerId}/orders")
+    fun handle(
+        @PathVariable customerId: String,
+        @RequestParam(required = false) status: String?,
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") pageSize: Int,
+    ): ResponseEntity<CustomerOrdersResponse> {
+        val query = ListCustomerOrdersQuery(
+            customerId = customerId,
+            status = status,
+            page = page.coerceAtLeast(1),
+            pageSize = pageSize.coerceIn(1, 100),
+        )
+
+        return ResponseEntity.ok(listOrders.execute(query))
+    }
+}`,
+			ts: `export class ListCustomerOrdersController {
+  constructor(private readonly listOrders: ListCustomerOrdersUseCase) {}
+
+  async handle(req: Request, res: Response): Promise<void> {
+    const query = new ListCustomerOrdersQuery(
+      req.params.customerId,
+      typeof req.query.status === 'string' ? req.query.status : null,
+      Math.max(1, Number(req.query.page ?? 1)),
+      Math.min(100, Math.max(1, Number(req.query.pageSize ?? 20))),
+    );
+
+    const response = await this.listOrders.execute(query);
+    res.status(200).json(response);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es un Query controller delgado y bien diseñado.',
+				points: [
+					'Valida y acota los parámetros HTTP de entrada (`page`, `pageSize`) en la frontera.',
+					'Construye una **Query** inmutable con primitivos y delega al **Query use case**.',
+					'Formatea la **Response** a `200 OK` JSON sin filtrar el dominio y deja subir las excepciones al *Exception Handler* global.',
+				],
+			},
+			{
+				verdict: 'Yes, this is a thin, well-designed Query controller.',
+				points: [
+					'Validates and bounds HTTP input parameters (`page`, `pageSize`) at the entry boundary.',
+					'Builds an immutable primitive **Query** and delegates to the **Query use case**.',
+					'Serializes the **Response** as `200 OK` JSON without leaking domain objects, letting exceptions bubble up to the global *Exception Handler*.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 5 (Bonus twist): Dispatching through an optional QueryBus
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-5',
+		tabLabel: isEs ? 'Giro extra' : 'Bonus twist',
+		kind: 'twist',
+		prompt: twistPrompt,
+		hints: isEs
+			? [
+					'Piensa en qué preocupaciones transversales (caché, métricas, logging) se repiten en todas las lecturas.',
+					'Recuerda que en *The DDD Universe*, el `Command / Query bus` es una carta *Ability* opcional.',
+				]
+			: [
+					'Think about which cross-cutting concerns (caching, metrics, logging) repeat across every read endpoint.',
+					'Remember that in *The DDD Universe*, the `Command / Query bus` is an optional *Ability* card.',
+				],
+		code: {
+			php: `final readonly class ListCustomerOrdersController
+{
+    public function __construct(private QueryBus $queryBus) {}
+
+    public function __invoke(Request $request, string $customerId): JsonResponse
+    {
+        /** @var CustomerOrdersResponse $response */
+        $response = $this->queryBus->ask(new ListCustomerOrdersQuery(
+            customerId: $customerId,
+            status: $request->query->get('status'),
+            page: max(1, $request->query->getInt('page', 1)),
+        ));
+
+        return new JsonResponse($response->toArray(), 200);
+    }
+}`,
+			kotlin: `class ListCustomerOrdersController(private val queryBus: QueryBus) {
+    @GetMapping("/customers/{customerId}/orders")
+    fun handle(
+        @PathVariable customerId: String,
+        @RequestParam(required = false) status: String?,
+        @RequestParam(defaultValue = "1") page: Int,
+    ): ResponseEntity<CustomerOrdersResponse> {
+        val response: CustomerOrdersResponse = queryBus.ask(
+            ListCustomerOrdersQuery(customerId, status, page.coerceAtLeast(1))
+        )
+        return ResponseEntity.ok(response)
+    }
+}`,
+			ts: `export class ListCustomerOrdersController {
+  constructor(private readonly queryBus: QueryBus) {}
+
+  async handle(req: Request, res: Response): Promise<void> {
+    const response = await this.queryBus.ask<CustomerOrdersResponse>(
+      new ListCustomerOrdersQuery(
+        req.params.customerId,
+        typeof req.query.status === 'string' ? req.query.status : null,
+        Math.max(1, Number(req.query.page ?? 1)),
+      ),
+    );
+    res.status(200).json(response);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Añade una tubería transversal de lectura (caché, logging, métricas) sin tocar ningún controller.',
+				points: [
+					'El `QueryBus` (*Ability* opcional) permite aplicar **middlewares de lectura** (caché por clave de Query, trazas OpenTelemetry, medición de latencia) de forma centralizada.',
+					'Si no necesitas esos middlewares todavía, inyectar el `QueryUseCase` directamente (Caso 4) es más simple, explícito y con mejor tipado estático.',
+				],
+			},
+			{
+				verdict: 'It adds a cross-cutting read pipeline (caching, logging, metrics) without touching any controller.',
+				points: [
+					'The optional `QueryBus` (*Ability*) lets you apply **read middlewares** (query-key caching, OpenTelemetry tracing, latency metrics) centrally.',
+					'If you do not need those middlewares yet, injecting the `QueryUseCase` directly (Case 4) is simpler, more explicit, and keeps stronger static typing.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>
