@@ -1,0 +1,429 @@
+---
+/**
+ * ResponseActivity — interactive "Well-designed Response or not?" code exercise
+ * for the primary/response card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'respa', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Buena Response o necesita cambios?',
+			intro:
+				'Elige tu lenguaje, analiza cada fragmento y decide si cumple las reglas de una Response en la capa de Application.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, está bien diseñada',
+			noBtn: 'No, necesita cambios',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Good Response or needs changes?',
+			intro:
+				'Pick your language, inspect each snippet, and decide whether it follows the rules of an Application-layer Response.',
+			reset: 'Reset',
+			yesBtn: 'Yes, well designed',
+			noBtn: 'No, needs changes',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta implementación sigue correctamente el patrón Response?'
+	: 'Does this implementation follow the Response pattern properly?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Clean immutable Response mapping domain VOs to primitives -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'OrderDetailResponse' : 'OrderDetailResponse',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en qué tipo de propiedades expone al exterior y si importa algo de HTTP o de base de datos.',
+					'Convierte Value objects y fechas en primitivos seguros, es inmutable y no depende del protocolo de transporte.',
+				]
+			: [
+					'Look at what property types it exposes outward and whether it imports anything from HTTP or persistence.',
+					'It turns Value objects and dates into safe primitives, is immutable, and stays completely transport-agnostic.',
+				],
+		code: {
+			php: `final readonly class OrderDetailResponse
+{
+    private function __construct(
+        public string $orderId,
+        public string $status,
+        public int $totalCents,
+        public string $currency,
+        public string $placedAtIso,
+    ) {}
+
+    public static function fromOrder(Order $order): self
+    {
+        return new self(
+            orderId: $order->id()->value(),
+            status: $order->status()->value,
+            totalCents: $order->total()->cents(),
+            currency: $order->total()->currency(),
+            placedAtIso: $order->placedAt()->format(\\DateTimeInterface::ATOM),
+        );
+    }
+}`,
+			kotlin: `data class OrderDetailResponse(
+    val orderId: String,
+    val status: String,
+    val totalCents: Int,
+    val currency: String,
+    val placedAtIso: String,
+) {
+    companion object {
+        fun fromOrder(order: Order): OrderDetailResponse =
+            OrderDetailResponse(
+                orderId = order.id.value,
+                status = order.status.name,
+                totalCents = order.total.cents,
+                currency = order.total.currency,
+                placedAtIso = order.placedAt.toString(),
+            )
+    }
+}`,
+			ts: `export class OrderDetailResponse {
+  private constructor(
+    public readonly orderId: string,
+    public readonly status: string,
+    public readonly totalCents: number,
+    public readonly currency: string,
+    public readonly placedAtIso: string,
+  ) {}
+
+  static fromOrder(order: Order): OrderDetailResponse {
+    return new OrderDetailResponse(
+      order.id.value,
+      order.status,
+      order.total.cents,
+      order.total.currency,
+      order.placedAt.toISOString(),
+    );
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, está bien diseñada.',
+				points: [
+					'Recibe un objeto de dominio (`Order`) y proyecta únicamente los campos necesarios como **primitivos inmutables**.',
+					'Es **agnóstica del transporte**: no sabe nada de HTTP, JSON ni frameworks, por lo que sirve tanto para un *Controller* como para un *Console command*.',
+					'Complejidad 1: sin efectos secundarios, sin I/O y sin lógica de negocio.',
+				],
+			},
+			{
+				verdict: 'Yes, well designed.',
+				points: [
+					'Takes a domain object (`Order`) and projects only the required fields as **immutable primitives**.',
+					'Stays **transport-agnostic**: knows nothing about HTTP, JSON, or frameworks, so it works equally well for a *Controller* or a *Console command*.',
+					'Complexity 1: zero side effects, zero I/O, and zero business rules.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Exposing the raw domain entity -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'UserProfileResponse' : 'UserProfileResponse',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'¿Qué ocurre cuando el Controller serialice a JSON el campo `user`?',
+					'Al exponer la entidad User directamente, cualquier propiedad interna (`passwordHash`, flags internos) o refactor del dominio filtra o rompe el contrato público.',
+				]
+			: [
+					'What happens when the Controller serializes the `user` field to JSON?',
+					'Exposing the User entity directly leaks internal properties (`passwordHash`, internal flags) and couples the public API to every domain refactor.',
+				],
+		code: {
+			php: `final readonly class UserProfileResponse
+{
+    public function __construct(public User $user) {}
+}`,
+			kotlin: `data class UserProfileResponse(
+    val user: User,
+)`,
+			ts: `export class UserProfileResponse {
+  constructor(public readonly user: User) {}
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'Envolver la entidad `User` sin proyectar sus campos **rompe el propósito de la Response**: cualquier campo privado o sensible (`passwordHash`, estado interno) corre riesgo de filtrarse al serializar.',
+					'Acopla el contrato de la API directamente a la estructura interna del dominio: renombrar un campo en `User` rompe a los clientes.',
+					'Solución: declara explícitamente los primitivos autorizados (`id`, `displayName`, `email`) y mapéalos en una fábrica estática.',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'Wrapping the `User` entity without projecting its fields **defeats the purpose of a Response**: internal or sensitive properties (`passwordHash`, private state) can easily leak during serialization.',
+					'It couples the public API contract directly to the internal domain structure: renaming a field on `User` breaks clients.',
+					'Fix: explicitly declare the allowed primitives (`id`, `displayName`, `email`) and map them in a static factory.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: HTTP transport coupling inside Response -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'ProductCatalogResponse' : 'ProductCatalogResponse',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'¿A qué capa pertenecen los códigos HTTP (`200`, `204`), las cabeceras `Cache-Control` y `JsonResponse`?',
+					'La Response vive en Application y debe ser agnóstica del protocolo; formatear la respuesta HTTP corresponde al Controller.',
+				]
+			: [
+					'Which layer owns HTTP status codes (`200`, `204`), `Cache-Control` headers, and `JsonResponse`?',
+					'A Response lives in Application and must remain protocol-agnostic; formatting the HTTP response belongs to the Controller.',
+				],
+		code: {
+			php: `final readonly class ProductCatalogResponse
+{
+    /** @param list<ProductSummary> $items */
+    public function __construct(private array $items) {}
+
+    public function toHttp(): JsonResponse
+    {
+        return new JsonResponse(
+            data: ['data' => $this->items],
+            status: $this->items === [] ? 204 : 200,
+            headers: ['Cache-Control' => 'public, max-age=60'],
+        );
+    }
+}`,
+			kotlin: `data class ProductCatalogResponse(
+    private val items: List<ProductSummary>,
+) {
+    fun toHttp(): ResponseEntity<Map<String, Any>> {
+        val status = if (items.isEmpty()) HttpStatus.NO_CONTENT else HttpStatus.OK
+        return ResponseEntity
+            .status(status)
+            .header("Cache-Control", "public, max-age=60")
+            .body(mapOf("data" to items))
+    }
+}`,
+			ts: `export class ProductCatalogResponse {
+  constructor(private readonly items: readonly ProductSummary[]) {}
+
+  toHttp(): Response {
+    return new Response(JSON.stringify({ data: this.items }), {
+      status: this.items.length === 0 ? 204 : 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'public, max-age=60',
+      },
+    });
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'Mezcla la *Response* de la capa de *Application* con detalles de transporte HTTP (códigos de estado, cabeceras de caché y objetos del framework).',
+					'Si mañana invocas el mismo caso de uso desde un *Console command*, un resolver GraphQL o un worker, esta *Response* arrastra dependencias HTTP innecesarias.',
+					'Solución: expón `items` (y, si hace falta, `isEmpty()`) en la *Response* y deja el código `200`/`204` y `Cache-Control` en el *Query controller*.',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'Mixes the Application-layer *Response* with HTTP transport details (status codes, cache headers, and framework response objects).',
+					'If tomorrow you invoke the same use case from a *Console command*, a GraphQL resolver, or a background worker, this *Response* drags in HTTP dependencies.',
+					'Fix: expose `items` (and `isEmpty()` if helpful) on the *Response*, and move the `200`/`204` status and `Cache-Control` header to the *Query controller*.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Performing I/O / querying a repository inside Response -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'InvoiceResponse' : 'InvoiceResponse',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira los parámetros de `fromInvoice`: ¿debería una Response recibir un repositorio y hacer consultas?',
+					'Si mapeas una lista de 50 facturas con esta fábrica, dispararás 50 consultas extra (N+1) escondidas en un objeto de presentación.',
+				]
+			: [
+					'Look at the parameters of `fromInvoice`: should a Response receive a repository and run queries?',
+					'If you map a list of 50 invoices with this factory, you trigger 50 hidden extra queries (N+1) inside a presentation object.',
+				],
+		code: {
+			php: `final readonly class InvoiceResponse
+{
+    public function __construct(
+        public string $invoiceId,
+        public string $customerName,
+        public int $totalCents,
+    ) {}
+
+    public static function fromInvoice(
+        Invoice $invoice,
+        CustomerRepository $customerRepository,
+    ): self {
+        $customer = $customerRepository->findById($invoice->customerId());
+
+        return new self(
+            invoiceId: $invoice->id()->value(),
+            customerName: $customer?->fullName() ?? 'Unknown',
+            totalCents: $invoice->total()->cents(),
+        );
+    }
+}`,
+			kotlin: `data class InvoiceResponse(
+    val invoiceId: String,
+    val customerName: String,
+    val totalCents: Int,
+) {
+    companion object {
+        fun fromInvoice(
+            invoice: Invoice,
+            customerRepository: CustomerRepository,
+        ): InvoiceResponse {
+            val customer = customerRepository.findById(invoice.customerId)
+            return InvoiceResponse(
+                invoiceId = invoice.id.value,
+                customerName = customer?.fullName ?: "Unknown",
+                totalCents = invoice.total.cents,
+            )
+        }
+    }
+}`,
+			ts: `export class InvoiceResponse {
+  constructor(
+    public readonly invoiceId: string,
+    public readonly customerName: string,
+    public readonly totalCents: number,
+  ) {}
+
+  static async fromInvoice(
+    invoice: Invoice,
+    customerRepository: CustomerRepository,
+  ): Promise<InvoiceResponse> {
+    const customer = await customerRepository.findById(invoice.customerId);
+    return new InvoiceResponse(
+      invoice.id.value,
+      customer?.fullName ?? 'Unknown',
+      invoice.total.cents,
+    );
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'Una *Response* debe ser un mapeador **puro y sin efectos secundarios** (complejidad 1): nunca consulta repositorios ni realiza I/O.',
+					'Esconder acceso a base de datos dentro de la *Response* provoca problemas N+1 silenciosos y dificulta los tests.',
+					'Solución: carga el cliente en el *Use case* (y pásalo ya resuelto) o, mejor aún, utiliza un *Read model* que traiga ambos datos en una sola consulta.',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'A *Response* must be a **pure, side-effect-free** mapper (complexity 1): it never queries repositories or performs I/O.',
+					'Hiding database access inside a *Response* introduces silent N+1 queries and makes unit testing painful.',
+					'Fix: load the customer in the *Use case* (and pass it in) or, even better, use a *Read model* that fetches both fields in a single query.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>

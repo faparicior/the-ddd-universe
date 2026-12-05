@@ -4,60 +4,191 @@ description: "The Domain is one thing, and what the User needs to see is not alw
 cards:
   - primary/response
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "Added CardSpread, clarified relationship with Read model and CQRS, CodeExamples (PHP 8.3/Kotlin/TS without HTTP coupling), ResponseActivity, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import ResponseActivity from '../../../../../components/ResponseActivity.astro';
 
 <CardHero src="/img/cards/primary/response/primary-response-header.png" srcEn="/img/cards/primary/response/primary-response-header-en.png" alt="The board map highlighting where Response lives" title="Response" description="The Domain is one thing, and what the User needs to see is not always the same." level="middle" tag="primary-cards" />
 
-If everything went well, our *Application layer* gives us an answer to our request. The *Controller* then takes care of showing that information to the *User* in whatever format they need.
+If everything went well, our *Application layer* returns a **Response** carrying the result of the use case. The *Controller* (or *Console command*) then translates that *Response* into whatever format the *User* needs (JSON, HTML, CLI table…).
 
 ## Specifications
 
-It should not be very complex. It should only interpret information from the *Domain* into something the *User* needs. A **complexity** of 1 should be enough.
+<CardSpread front="/img/cards/primary/response/primary-response.png" reverse="/img/cards/primary/response/primary-response-reverse.png" alt="Response" />
 
-Its **main** trait: conveying that the *Domain* is one thing, and what the *User* needs to see is not always the same.
+A *Response* should stay very simple: its sole job is to **project and translate** data leaving the *Domain* (or a *Read model*) into a clean structure the caller can consume. That is why it carries a **complexity of 1**.
 
-More concrete **characteristics**: it is fed by *Domain* elements such as *Value objects* or *Aggregates*, and it decides which information is relevant to the *User* — so it needs to hold some logic.
+Its **main purpose** is protecting the output boundary: *the Domain is one thing, and what the User needs to see is not always the same*.
 
-It is **related to** the *Controllers*, *Console commands*, and the *Use cases*.
+Its most defining **characteristics**:
 
-**Observations**: the *Response* object must convert *Domain* objects into primitives. It should show only what the user needs, not the whole entity.
+- **Translates to primitives**: converts *Value objects*, *Entities*, or *Aggregates* into primitive types or flat structures (`string`, `int`, `bool`, lists of DTOs) ready to cross the application boundary.
+- **Chooses what to expose**: filters out internal or sensitive fields (`passwordHash`, internal margins, private aggregate state) and exposes only what is relevant to that use case.
+- **Light presentation logic**: may format a value or combine simple fields (such as `fullName` or `placedAtIso`), but never holds business rules or performs I/O.
+- **Transport-agnostic**: lives in the *Application layer* and knows **nothing** about HTTP (`JsonResponse`, 200/404 status codes, headers) or serialization frameworks — that belongs to the *Controller*.
+
+It is **related to**:
+
+- **Query use case / Command use case**: builds and returns the *Response* (in strict CQRS, primarily the [Query use case](/reference/cards/primary/query-use-case/), since *Commands* typically return `void` or a minimal acknowledgment).
+- **Aggregate root / Entity / Value object / Read model**: the elements it extracts data from.
+- **Query controller / Command controller / Console command**: the primary adapters that receive the *Response* and serialize it in their protocol.
+
+:::tip[Response vs. Read model]
+When working **without** *Read models* (for example, loading an *Entity* or *Aggregate root* inside a use case), a *Response* is essential to avoid leaking the domain model outward.
+
+When working **with CQRS and a [Read model](/reference/cards/primary/read-model/)**, the *Read model* is already flat and query-shaped. Even then, a *Response* (or *Presenter*) remains valuable when different primary adapters (public API, admin panel, CLI) need to hide fields or shape the same data differently without coupling the *Read model* to any specific channel. When there is a single consumer with a 1:1 shape, returning the *Read model* directly from the *Query use case* is completely valid.
+:::
 
 ## What value does implementing a *Response* bring?
 
-- It sets the main rules at primitive-value level and how much *Domain* information is exposed to the outside.
-- It enables custom constructions using the *Domain* objects we pass it, freeing the other layers from this task.
+- **Decouples the public contract from the domain model**: you can refactor your *Entities* and *Value objects* without automatically breaking the JSON your clients rely on.
+- **Prevents accidental data leaks**: by explicitly declaring every output field, it becomes impossible to accidentally serialize private properties, ORM relations, or sensitive attributes.
+- **Reusable across adapters**: the exact same *Response* works for a REST endpoint, a GraphQL resolver, or a *Console command*, keeping protocol details inside each primary adapter.
 
 ## How is this card expressed in the real world?
 
-As the top-left icon indicates, it corresponds to a class. If we define a *Response* as if it were a *Presenter*, we could have something like this:
+As the top-left icon indicates, it corresponds to an immutable **class** in the *Application* layer. Notice how it converts domain *Value objects* into typed primitives with zero HTTP coupling:
 
-```php
-final readonly class AddFlatResponse
+<CodeExamples
+  badge="OrderDetailResponse"
+  syncGroup="response"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class OrderDetailResponse
 {
-    private function __construct(private FlatModel $flat) {}
+    /** @param list<OrderLineResponse> $lines */
+    private function __construct(
+        public string $orderId,
+        public string $status,
+        public int $totalCents,
+        public string $currency,
+        public string $placedAtIso,
+        public array $lines,
+    ) {}
 
-    public static function write(FlatModel $flat): self
+    public static function fromOrder(Order $order): self
     {
-        return new AddFlatResponse($flat);
+        return new self(
+            orderId: $order->id()->value(),
+            status: $order->status()->value,
+            totalCents: $order->total()->cents(),
+            currency: $order->total()->currency(),
+            placedAtIso: $order->placedAt()->format(\\DateTimeInterface::ATOM),
+            lines: array_map(
+                static fn (OrderLine $line): OrderLineResponse => new OrderLineResponse(
+                    sku: $line->sku()->value(),
+                    quantity: $line->quantity()->value(),
+                    unitPriceCents: $line->unitPrice()->cents(),
+                ),
+                $order->lines(),
+            ),
+        );
     }
-
-    public function read(): array
+}`,
+    },
     {
-        return [
-            'id' => $this->flat->id(),
-            'description' => $this->flat->description(),
-        ];
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class OrderDetailResponse(
+    val orderId: String,
+    val status: String,
+    val totalCents: Int,
+    val currency: String,
+    val placedAtIso: String,
+    val lines: List<OrderLineResponse>,
+) {
+    companion object {
+        fun fromOrder(order: Order): OrderDetailResponse =
+            OrderDetailResponse(
+                orderId = order.id.value,
+                status = order.status.name,
+                totalCents = order.total.cents,
+                currency = order.total.currency,
+                placedAtIso = order.placedAt.toString(),
+                lines = order.lines.map { line ->
+                    OrderLineResponse(
+                        sku = line.sku.value,
+                        quantity = line.quantity.value,
+                        unitPriceCents = line.unitPrice.cents,
+                    )
+                },
+            )
     }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface OrderLineResponse {
+  readonly sku: string;
+  readonly quantity: number;
+  readonly unitPriceCents: number;
 }
-```
+
+export class OrderDetailResponse {
+  private constructor(
+    public readonly orderId: string,
+    public readonly status: string,
+    public readonly totalCents: number,
+    public readonly currency: string,
+    public readonly placedAtIso: string,
+    public readonly lines: readonly OrderLineResponse[],
+  ) {}
+
+  static fromOrder(order: Order): OrderDetailResponse {
+    return new OrderDetailResponse(
+      order.id.value,
+      order.status,
+      order.total.cents,
+      order.total.currency,
+      order.placedAt.toISOString(),
+      order.lines.map((line) => ({
+        sku: line.sku.value,
+        quantity: line.quantity.value,
+        unitPriceCents: line.unitPrice.cents,
+      })),
+    );
+  }
+}`,
+    },
+  ]}
+/>
+
+## Test yourself
+
+<ResponseActivity lang="en" syncGroup="response" />
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Leaks from model to world"
-  prompt="These endpoints and their serializers: [CODE]. Look for domain objects serialized straight to the user: internal fields exposed, primitives not crossing the boundary, technical names leaking. Propose the missing Response (Presenter) (card: primary/response)."
+  prompt="These endpoints and their serializers: [CODE]. Look for domain objects or ORM entities serialized straight to the user: internal or sensitive fields exposed, Value objects crossing the boundary without converting to primitives, or response classes coupled to HTTP. Propose the missing immutable, transport-agnostic Response (card: primary/response)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Responses (Tactical patterns)](/03-tactical-patterns/responses/) — how *Responses* fit into the full input/output flow.
+- [Query use case](/reference/cards/primary/query-use-case/) — the use case that builds and returns the *Response* or *Read model*.
+- [Query controller](/reference/cards/primary/query-controller/) — the primary adapter that translates the *Response* into HTTP/JSON.
+- [Read model](/reference/cards/primary/read-model/) — when to project reads directly instead of mapping from aggregates.
+
+### Recommended reading
+
+- **Martin Fowler** — [Data Transfer Object](https://martinfowler.com/eaaCatalog/dataTransferObject.html) (why separating data crossing a boundary from the domain model matters).
+- **Robert C. Martin** — *Clean Architecture* (*Boundaries* chapter: *Output Data* and *Presenters* as a delivery-agnostic boundary).
