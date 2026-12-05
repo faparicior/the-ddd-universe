@@ -1,0 +1,275 @@
+---
+title: "Read models, proyecciones y estructura de carpetas en CQRS"
+description: "Cuándo crear proyecciones materializadas y cuándo no, cómo organizar Read models y Projectors en las carpetas de un Module, y cómo resolver consistencia eventual y replays."
+level: advanced
+module: "06-advanced"
+order: 9
+estMinutes: 15
+cards:
+  - primary/read-model
+  - primary/query
+  - primary/query-use-case
+  - flow/domain-event
+  - transversal/module
+sidebar:
+  label: "Read models y proyecciones"
+  order: 9
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "Artículo nuevo en 06-advanced sobre proyecciones CQRS (por qué sí/no, árbol de carpetas en Module, proyecciones multi-módulo, read-your-own-writes, idempotencia/orden y replay blue-green) EN/ES"
+---
+
+import CodeExamples from '../../../../components/CodeExamples.astro';
+import PromptBox from '../../../../components/PromptBox.astro';
+
+En DDD, el **modelo de escritura** (*Aggregate roots*, *Entities*, *Value objects*) existe para una sola cosa: **proteger invariantes de negocio**. Cuando intentas usar ese mismo modelo para alimentar listados paginados, filtros combinados, buscadores o paneles de métricas, aparecen *joins* imposibles, cargas N+1 e hidratación de cientos de objetos que nadie va a mutar.
+
+Ahí entran las **proyecciones** (*Read models*). Pero proyectarlo todo por defecto también es un error caro. Veamos cuándo compensa, dónde vive en tus carpetas y cómo operarlo en producción.
+
+## ¿Por qué SÍ y por qué NO crear una proyección materializada?
+
+Recuerda la diferencia entre las dos cartas de [Read model](/es/reference/cards/primary/read-model/):
+
+| Situación | Recomendación | Por qué |
+| --- | --- | --- |
+| Listados o fichas dentro de un mismo módulo con SQL limpio y rápido | **Read model directo *(complejidad 2)*** | Una query SQL proyectada (o vista) sobre la misma BD evita hidratar agregados, mantiene **consistencia fuerte** y añade cero infraestructura. |
+| Consultas que cruzan varios agregados o módulos, búsquedas *full-text*, agregaciones pesadas o alto tráfico de lectura | **Read model + Projector *(complejidad 4)*** | Precalculas la respuesta en tablas desnormalizadas, Elasticsearch o Redis al ritmo de los *Domain events*. Lecturas en milisegundos sin castigar la BD de escritura. |
+| Un CRUD simple de backoffice con 10 peticiones al minuto | **NO crees un Projector** | Mantener proyectores, reintentos, consistencia eventual y *replays* cuesta más que el problema que resuelves. |
+| Validar una regla de negocio antes de escribir | **NUNCA uses una proyección** | Las proyecciones no son fuente de verdad y pueden ir desfasadas. Los invariantes se validan siempre en el *Aggregate root*. |
+
+## Dónde viven en el sistema de carpetas de un `Module`
+
+Una de las dudas más frecuentes al introducir CQRS es **dónde colocar el `Read model`, los DTOs de lectura y los `Projectors`** sin ensuciar `domain/`.
+
+La regla de oro (alineada con la carta [Module](/es/reference/cards/transversal/module/)): **`domain/` es exclusivamente el modelo de escritura** (invariantes, *Aggregate roots*, *Domain events*, repositorios de escritura). El lado de lectura vive en `application/query/` (puertos y DTOs) y `secondary-adapters/projections/` (implementaciones SQL/Elasticsearch y *Projectors*):
+
+```text
+ordering/                                 # Bounded context
+├── checkout/                             # Module (Aggregate root: Order)
+│   ├── ui/                               # Primary adapters
+│   │   ├── ConfirmOrderController
+│   │   └── ListCustomerOrdersController
+│   ├── application/
+│   │   ├── command/                      # Lado de escritura
+│   │   │   ├── ConfirmOrderCommand
+│   │   │   └── ConfirmOrderUseCase
+│   │   └── query/                        # Lado de lectura
+│   │       ├── ListCustomerOrdersQuery
+│   │       ├── ListCustomerOrdersUseCase
+│   │       ├── CustomerOrdersReadModel   # Puerto (interfaz) de lectura
+│   │       ├── OrderSummaryView          # DTO de proyección
+│   │       └── CustomerOrdersResponse
+│   ├── domain/                           # SOLO modelo de escritura (invariantes)
+│   │   ├── Order                         # Aggregate root
+│   │   ├── OrderLine                     # Entity
+│   │   ├── OrderConfirmed                # Domain event
+│   │   └── OrderRepository               # Puerto de escritura
+│   └── secondary-adapters/
+│       ├── persistence/
+│       │   └── PostgresOrderRepository
+│       └── projections/                  # Adaptadores de lectura + Projectors
+│           ├── PostgresCustomerOrdersReadModel
+│           └── OrderConfirmedProjector
+└── reporting/                            # Módulo de lectura multi-módulo (opcional)
+    ├── ui/
+    │   └── GetSalesDashboardController
+    ├── application/
+    │   └── query/                        # Sin carpeta domain/ — solo lee proyecciones
+    └── secondary-adapters/
+        └── projections/                  # Escucha eventos de checkout/, shipping/, billing/
+```
+
+:::tip[Proyecciones que cruzan varios Modules]
+Si una pantalla necesita datos de `checkout/`, `shipping/` y `billing/` a la vez, **no importes clases de `domain/` de esos tres módulos**. Crea un módulo ligero de consulta (como `reporting/` arriba) sin carpeta `domain/`: sus *Projectors* escuchan los *Domain events* de cada módulo y construyen su propia tabla/índice de lectura.
+:::
+
+## Ejemplos de código: consulta directa (2) vs. Projector con control de orden (4)
+
+Compara la implementación del adaptador en ambos niveles:
+
+<CodeExamples
+  badge="Ejemplo · Read model directo (2) vs. Projector idempotente (4)"
+  syncGroup="rmp-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// Nivel 1 — Read model directo (complejidad 2): SQL proyectado en la misma BD
+final readonly class PostgresCustomerOrdersReadModel implements CustomerOrdersReadModel
+{
+    public function __construct(private \\PDO $pdo) {}
+
+    public function findByCustomer(string $customerId, ?string $status, int $page, int $pageSize): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, status, total_cents, currency
+             FROM orders
+             WHERE customer_id = :customer_id AND (:status IS NULL OR status = :status)
+             ORDER BY created_at DESC
+             LIMIT :limit OFFSET :offset'
+        );
+        $stmt->execute([
+            'customer_id' => $customerId,
+            'status' => $status,
+            'limit' => $pageSize,
+            'offset' => ($page - 1) * $pageSize,
+        ]);
+
+        return array_map(
+            fn (array $row) => new OrderSummaryView($row['id'], $row['status'], (int) $row['total_cents'], $row['currency']),
+            $stmt->fetchAll(\\PDO::FETCH_ASSOC),
+        );
+    }
+}
+
+// Nivel 2 — Projector (complejidad 4): idempotente + protege contra eventos fuera de orden
+final readonly class OrderStatusProjector
+{
+    public function __construct(private \\PDO $readDb) {}
+
+    public function onOrderConfirmed(OrderConfirmed $event): void
+    {
+        $stmt = $this->readDb->prepare(
+            'INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency, last_event_at)
+             VALUES (:order_id, :customer_id, :status, :total_cents, :currency, :occurred_on)
+             ON CONFLICT (order_id) DO UPDATE
+               SET status = EXCLUDED.status,
+                   total_cents = EXCLUDED.total_cents,
+                   last_event_at = EXCLUDED.last_event_at
+             WHERE order_summaries.last_event_at <= EXCLUDED.last_event_at'
+        );
+        $stmt->execute([
+            'order_id' => $event->orderId,
+            'customer_id' => $event->customerId,
+            'status' => 'confirmed',
+            'total_cents' => $event->totalCents,
+            'currency' => $event->currency,
+            'occurred_on' => $event->occurredOn->format(DateTimeInterface::ATOM),
+        ]);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// Level 1 — Direct Read model (complexity 2): projected SQL on the same DB
+class PostgresCustomerOrdersReadModel(private val jdbc: JdbcTemplate) : CustomerOrdersReadModel {
+    override fun findByCustomer(customerId: String, status: String?, page: Int, pageSize: Int): List<OrderSummaryView> =
+        jdbc.query(
+            """
+            SELECT id, status, total_cents, currency
+            FROM orders
+            WHERE customer_id = ? AND (? IS NULL OR status = ?)
+            ORDER BY created_at DESC LIMIT ? OFFSET ?
+            """.trimIndent(),
+            { rs, _ -> OrderSummaryView(rs.getString("id"), rs.getString("status"), rs.getLong("total_cents"), rs.getString("currency")) },
+            customerId, status, status, pageSize, (page - 1) * pageSize,
+        )
+}
+
+// Level 2 — Projector (complexity 4): idempotent + guards against out-of-order events
+class OrderStatusProjector(private val readDb: JdbcTemplate) {
+    fun onOrderConfirmed(event: OrderConfirmed) {
+        readDb.update(
+            """
+            INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency, last_event_at)
+            VALUES (?, ?, 'confirmed', ?, ?, ?)
+            ON CONFLICT (order_id) DO UPDATE
+              SET status = EXCLUDED.status,
+                  total_cents = EXCLUDED.total_cents,
+                  last_event_at = EXCLUDED.last_event_at
+            WHERE order_summaries.last_event_at <= EXCLUDED.last_event_at
+            """.trimIndent(),
+            event.orderId, event.customerId, event.totalCents, event.currency, event.occurredOn,
+        )
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// Level 1 — Direct Read model (complexity 2): projected SQL on the same DB
+export class PostgresCustomerOrdersReadModel implements CustomerOrdersReadModel {
+  constructor(private readonly pool: PgPool) {}
+
+  async findByCustomer(p: { customerId: string; status: string | null; page: number; pageSize: number }): Promise<OrderSummaryView[]> {
+    const res = await this.pool.query(
+      \`SELECT id, status, total_cents, currency
+       FROM orders
+       WHERE customer_id = $1 AND ($2::text IS NULL OR status = $2)
+       ORDER BY created_at DESC LIMIT $3 OFFSET $4\`,
+      [p.customerId, p.status, p.pageSize, (p.page - 1) * p.pageSize],
+    );
+    return res.rows.map((r) => ({
+      orderId: r.id,
+      status: r.status,
+      totalCents: Number(r.total_cents),
+      currency: r.currency,
+    }));
+  }
+}
+
+// Level 2 — Projector (complexity 4): idempotent + guards against out-of-order events
+export class OrderStatusProjector {
+  constructor(private readonly readDb: PgPool) {}
+
+  async onOrderConfirmed(event: OrderConfirmed): Promise<void> {
+    await this.readDb.query(
+      \`INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency, last_event_at)
+       VALUES ($1, $2, 'confirmed', $3, $4, $5)
+       ON CONFLICT (order_id) DO UPDATE
+         SET status = EXCLUDED.status,
+             total_cents = EXCLUDED.total_cents,
+             last_event_at = EXCLUDED.last_event_at
+       WHERE order_summaries.last_event_at <= EXCLUDED.last_event_at\`,
+      [event.orderId, event.customerId, event.totalCents, event.currency, event.occurredOn.toISOString()],
+    );
+  }
+}`,
+    },
+  ]}
+/>
+
+## Los 3 retos reales de operar Projectors en producción
+
+1. **Consistencia eventual y *Read-Your-Own-Writes***: si el usuario pulsa "Confirmar pedido" (`POST`) y la pantalla recarga inmediatamente el listado (`GET`), el proyector asíncrono puede ir 100 ms por detrás. Soluciones habituales:
+   - **UI optimista** en el frontend (ya conoce el nuevo estado tras el `200`/`202`).
+   - **Proyector síncrono dentro de la misma transacción** si la proyección vive en la misma BD SQL y necesitas consistencia fuerte inmediata.
+   - **Notificación *push* (SSE / WebSockets)** cuando el proyector termina de actualizar.
+2. **Eventos duplicados o fuera de orden**: el [Transactional Outbox](/es/06-advanced/transactional-outbox/) garantiza entrega *at-least-once*. Haz siempre *upserts* idempotentes y compara una marca de versión o timestamp (`WHERE last_event_at <= EXCLUDED.last_event_at`) para que un evento retrasado nunca sobrescriba un estado más reciente.
+3. **Reconstrucción (*Replay*) sin caída (*Blue/Green*)**: cuando cambias el esquema de una proyección, crea `order_summaries_v2` en paralelo, re-proyecta desde la fuente de verdad (o *Event Store*), valida y cambia el puntero del adaptador sin tirar el servicio.
+
+## Guía rápida de decisión
+
+1. **¿Misma BD y la consulta SQL proyectada responde en < 50 ms?** → **Read model directo (complejidad 2)**; no añadas *Projectors*.
+2. **¿Necesitas búsqueda *full-text*, analítica o unir varios módulos/contextos?** → **Read model + Projector (complejidad 4)** alimentado por *Domain events*.
+3. **¿Dónde poner los archivos?** → Puerto + DTO en `application/query/`, adaptador + *Projector* en `secondary-adapters/projections/`, y **`domain/` intacto solo para escritura**.
+
+## Practica con IA
+
+<PromptBox
+  label="Prueba con IA"
+  title="Diseña tus proyecciones y carpetas CQRS"
+  prompt={`Para esta pantalla o consulta: [PANTALLA/CONSULTA] que necesita datos de estos módulos: [MÓDULOS]. Decide si conviene un Read model directo (complejidad 2) o un Read model + Projector (complejidad 4), propón el árbol exacto de carpetas dentro de nuestra arquitectura hexagonal, define el proyector idempotente resistente a eventos fuera de orden y explica cómo gestionarías Read-Your-Own-Writes (cartas: primary/read-model, primary/query-use-case, transversal/module).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Carta Read model](/es/reference/cards/primary/read-model/)
+- [Carta Query use case](/es/reference/cards/primary/query-use-case/)
+- [Carta Module](/es/reference/cards/transversal/module/)
+- [Transactional Outbox Pattern](/es/06-advanced/transactional-outbox/)
+- [Domain events vs. Integration events](/es/06-advanced/domain-vs-integration-events/)
+
+### Lecturas recomendadas
+
+- [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 8 — Architectural Patterns (CQRS & Projections)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture (CQRS)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)

@@ -1,30 +1,221 @@
 ---
 title: "Read model"
-description: "A projection of the domain tuned for one specific read. Useful, if laborious."
+description: "A projection of the domain tuned for one specific read — from direct projected queries (complexity 2) to materialized projections with a Projector (complexity 4)."
 cards:
   - primary/read-model
 level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "Incluidas ambas cartas con CardSpread ES/EN (Read model [2] y Read model + Projector [4]), tabla comparativa, CodeExamples (puerto ReadModel + Projector idempotente PHP/Kotlin/TS), ReadModelActivity y lecturas verificadas EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import ReadModelActivity from '../../../../../components/ReadModelActivity.astro';
 
-<CardHero src="/img/cards/primary/read-model/primary-read-model-header.png" alt="The board map highlighting where Read model lives" title="Read model" description="A projection of the domain tuned for one specific read. Useful, if laborious." level="advanced" tag="primary-cards" />
+<CardHero src="/img/cards/primary/read-model/primary-read-model-header.png" alt="The board map highlighting where Read model lives" title="Read model" description="A projection of the domain tuned for one specific read — from direct projected queries (complexity 2) to materialized projections with a Projector (complexity 4)." level="advanced" tag="primary-cards" />
 
-## Specifications
+A **Read model** is a **projection of the domain shaped for one specific read**: a listing screen, a metrics dashboard, or a search view. Instead of forcing the *Aggregate root* (designed to protect write invariants) to serve complex queries, the *Read model* exposes the exact perspective the [Query use case](/reference/cards/primary/query-use-case/) needs.
 
-A *Read model* is a **projection of the domain optimized for one specific read**: the listing screen, the metrics dashboard, the search box. Instead of forcing the *Domain model* to answer queries it was never designed for, the *Read model* materializes them where they perform.
+## The two cards: Read model (2) vs. Read model + Projector (4)
 
-Its **complexity is 3**: it contains no business rules, but it does contain projection decisions — what gets denormalized, what gets cached, how often it refreshes.
+On the board, **two cards** make the real CQRS complexity jump visible:
 
-It is **related to** the *Query use case* (which consults it) and, via events or direct queries, to *Aggregate root / Domain services*.
+### 1. Read model *(complexity 2 — direct projected query)*
 
-It is the gateway into the CQRS world: once reads and writes stop sharing a model, each scales on its own. The card warns honestly: **useful, if laborious** — every projection is one more artifact to maintain, with its own freshness budget and its own failure modes.
+<CardSpread
+  front="/img/cards/primary/read-model/primary-read-model.png"
+  frontEn="/img/cards/primary/read-model/primary-read-model.en.png"
+  reverse="/img/cards/primary/read-model/primary-read-model-reverse.png"
+  reverseEn="/img/cards/primary/read-model/primary-read-model-reverse.en.png"
+  alt="Read model"
+/>
+
+Introduces no extra infrastructure: reads directly from the same database through projected SQL queries or views, returning flat DTOs without hydrating full *Aggregate roots*. Keeps **strong consistency**.
+
+### 2. Read model + Projector *(complexity 4 — materialized / hybrid projection)*
+
+<CardSpread
+  front="/img/cards/primary/read-model-plus-projector/primary-read-model-plus-projector.png"
+  frontEn="/img/cards/primary/read-model-plus-projector/primary-read-model-plus-projector.en.png"
+  reverse="/img/cards/primary/read-model-plus-projector/primary-read-model-plus-projector-reverse.png"
+  reverseEn="/img/cards/primary/read-model-plus-projector/primary-read-model-plus-projector-reverse.en.png"
+  alt="Read model + Projector"
+/>
+
+Materializes the projection into denormalized tables or a dedicated read store (Elasticsearch, Redis, MongoDB) kept in sync by **Projectors** reacting to [Domain events](/reference/cards/flow/domain-event/). In exchange for peak read performance, it introduces **eventual consistency**, idempotent projectors, and rebuild/replay workflows.
+
+## Quick comparison
+
+| Dimension | Read model *(complexity 2)* | Read model + Projector *(complexity 4)* |
+| --- | --- | --- |
+| **Data store** | Same DB (projected SQL / view) | Denormalized table or dedicated store (Elasticsearch, Redis, MongoDB) |
+| **Consistency** | **Strong** (always up to date) | **Eventual** (milliseconds/seconds of lag possible) |
+| **How it updates** | On-demand at query time | **Projector** subscribed to *Domain events* (idempotent) |
+| **When to pick it** | **Default** for most views and listings | Complex search, analytics, heavy read traffic, or cross-context views |
+
+## Key rules
+
+- **Never the source of truth**: if you drop a projection, you must be able to rebuild it from the write model or event history.
+- **Zero business logic or invariants**: a *Read model* is passive and immutable; it never makes write decisions and is never queried by a [Command use case](/reference/cards/primary/command-use-case/).
+- **One projection per read need**: shape each view for its exact use case instead of building one generic "mega Read model".
+- **Related to**: [Query use case](/reference/cards/primary/query-use-case/) (which queries it) and, in the *Projector* variant, [Domain event](/reference/cards/flow/domain-event/) (which feeds it).
+
+## Code examples
+
+Projection DTO (`OrderSummaryView`), read port (`CustomerOrdersReadModel`), and an idempotent `OrderConfirmedProjector` keeping a denormalized read table in sync:
+
+<CodeExamples
+  badge="Example · Read model + idempotent Projector"
+  syncGroup="rm-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// Immutable read projection DTO
+final readonly class OrderSummaryView
+{
+    public function __construct(
+        public string $orderId,
+        public string $status,
+        public int $totalCents,
+        public string $currency,
+    ) {}
+}
+
+// Read port (Application layer)
+interface CustomerOrdersReadModel
+{
+    /** @return list<OrderSummaryView> */
+    public function findByCustomer(string $customerId, ?string $status, int $page, int $pageSize): array;
+}
+
+// Projector (Secondary adapter): updates the read table on Domain events
+final readonly class OrderConfirmedProjector
+{
+    public function __construct(private \\PDO $readDb) {}
+
+    public function __invoke(OrderConfirmed $event): void
+    {
+        $stmt = $this->readDb->prepare(
+            'INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency)
+             VALUES (:order_id, :customer_id, :status, :total_cents, :currency)
+             ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, total_cents = EXCLUDED.total_cents'
+        );
+        $stmt->execute([
+            'order_id' => $event->orderId,
+            'customer_id' => $event->customerId,
+            'status' => 'confirmed',
+            'total_cents' => $event->totalCents,
+            'currency' => $event->currency,
+        ]);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// Immutable read projection DTO
+data class OrderSummaryView(
+    val orderId: String,
+    val status: String,
+    val totalCents: Long,
+    val currency: String,
+)
+
+// Read port (Application layer)
+interface CustomerOrdersReadModel {
+    fun findByCustomer(customerId: String, status: String?, page: Int, pageSize: Int): List<OrderSummaryView>
+}
+
+// Projector (Secondary adapter): updates the read table on Domain events
+class OrderConfirmedProjector(private val readDb: JdbcTemplate) {
+    fun on(event: OrderConfirmed) {
+        readDb.update(
+            """
+            INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency)
+            VALUES (?, ?, 'confirmed', ?, ?)
+            ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, total_cents = EXCLUDED.total_cents
+            """.trimIndent(),
+            event.orderId,
+            event.customerId,
+            event.totalCents,
+            event.currency,
+        )
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// Immutable read projection DTO
+export interface OrderSummaryView {
+  readonly orderId: string;
+  readonly status: string;
+  readonly totalCents: number;
+  readonly currency: string;
+}
+
+// Read port (Application layer)
+export interface CustomerOrdersReadModel {
+  findByCustomer(params: {
+    customerId: string;
+    status: string | null;
+    page: number;
+    pageSize: number;
+  }): Promise<OrderSummaryView[]>;
+}
+
+// Projector (Secondary adapter): updates the read table on Domain events
+export class OrderConfirmedProjector {
+  constructor(private readonly readDb: PgPool) {}
+
+  async on(event: OrderConfirmed): Promise<void> {
+    await this.readDb.query(
+      \`INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency)
+       VALUES ($1, $2, 'confirmed', $3, $4)
+       ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, total_cents = EXCLUDED.total_cents\`,
+      [event.orderId, event.customerId, event.totalCents, event.currency],
+    );
+  }
+}`,
+    },
+  ]}
+/>
+
+When your *Projector* consumes from an async broker, make sure write-side publishing is protected by the [Transactional Outbox Pattern](/06-advanced/transactional-outbox/) and keep the projector idempotent (`ON CONFLICT DO UPDATE` or an *Inbox* table). To see **when projections pay off and when they don't**, **where *Read models* and *Projectors* live in a `Module`'s folder tree**, and how to handle *Read-Your-Own-Writes* and zero-downtime replays, read [Read models, projections, and CQRS folder structure](/06-advanced/read-models-and-projections/).
+
+## Put it into practice
+
+<ReadModelActivity lang="en" syncGroup="rm-lang" />
 
 ## Practice with AI
 
 <PromptBox
-  label="Try it with AI"
-  title="Projection or abuse?"
-  prompt="These slow or complex read queries: [QUERIES]. For each, decide whether a Query use case over the domain model suffices or a dedicated Read model is justified; if so, define its source of truth, how it refreshes (event-driven vs on-demand), and its freshness budget (card: primary/read-model)."
+  label="Try with AI"
+  title="Read model (2) or Read model + Projector (4)?"
+  prompt={`These slow or complex read queries: [QUERIES]. For each, decide whether a direct Read model (complexity 2, projected SQL on the same DB) suffices or a Read model + Projector (complexity 4, materialized projection fed by Domain events) is justified. Define its data shape, the updating event, how to keep the projector idempotent, and its freshness budget (card: primary/read-model).`}
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Read models, projections, and CQRS folder structure](/06-advanced/read-models-and-projections/)
+- [Query card](/reference/cards/primary/query/)
+- [Query use case card](/reference/cards/primary/query-use-case/)
+- [Response card](/reference/cards/primary/response/)
+- [Domain event card](/reference/cards/flow/domain-event/)
+- [Transactional Outbox Pattern](/06-advanced/transactional-outbox/)
+
+### Recommended reading
+
+- [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture (CQRS)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 8 — Architectural Patterns (CQRS & Projections)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

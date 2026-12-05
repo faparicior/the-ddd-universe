@@ -1,0 +1,275 @@
+---
+title: "Read models, projections, and CQRS folder structure"
+description: "When to build materialized projections and when not to, where Read models and Projectors live inside a Module's folders, and how to handle eventual consistency and replays."
+level: advanced
+module: "06-advanced"
+order: 9
+estMinutes: 15
+cards:
+  - primary/read-model
+  - primary/query
+  - primary/query-use-case
+  - flow/domain-event
+  - transversal/module
+sidebar:
+  label: "Read models & projections"
+  order: 9
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "Artículo nuevo en 06-advanced sobre proyecciones CQRS (por qué sí/no, árbol de carpetas en Module, proyecciones multi-módulo, read-your-own-writes, idempotencia/orden y replay blue-green) EN/ES"
+---
+
+import CodeExamples from '../../../components/CodeExamples.astro';
+import PromptBox from '../../../components/PromptBox.astro';
+
+In DDD, the **write model** (*Aggregate roots*, *Entities*, *Value objects*) exists for one job: **enforcing business invariants**. The moment you force that same model to power paginated listings, multi-filter search screens, or analytics dashboards, you end up with ugly joins, N+1 queries, and hydrating hundreds of aggregates nobody intends to mutate.
+
+That is why **projections** (*Read models*) exist. Yet turning every query into an async projection is an expensive mistake. Here is when projections pay off, where they belong in your folder tree, and how to run them safely in production.
+
+## When TO and when NOT to build a materialized projection
+
+Recall the two cards on [Read model](/reference/cards/primary/read-model/):
+
+| Scenario | Recommendation | Why |
+| --- | --- | --- |
+| Listings or detail views inside one module with fast, clean SQL | **Direct Read model *(complexity 2)*** | A projected SQL query (or view) on the same DB avoids hydrating aggregates, keeps **strong consistency**, and adds zero extra infra. |
+| Queries spanning multiple aggregates/modules, full-text search, heavy aggregations, or high read traffic | **Read model + Projector *(complexity 4)*** | Precompute the exact view into denormalized tables, Elasticsearch, or Redis from *Domain events*. Millisecond reads without punishing the write DB. |
+| A low-traffic backoffice CRUD screen (10 req/min) | **Do NOT build a Projector** | Operating projectors, retries, eventual consistency, and replays costs far more than the problem it solves. |
+| Checking a business rule before writing | **NEVER use a projection** | Projections are not the source of truth and can lag behind. Invariants always live on the *Aggregate root*. |
+
+## Where they live in a `Module` folder tree
+
+One of the most common questions when adopting CQRS is **where to place the `Read model`, read DTOs, and `Projectors`** without polluting `domain/`.
+
+The golden rule (aligned with the [Module](/reference/cards/transversal/module/) card): **`domain/` is strictly the write model** (invariants, *Aggregate roots*, *Domain events*, write repositories). The read side lives in `application/query/` (ports and DTOs) and `secondary-adapters/projections/` (SQL/Elasticsearch implementations and *Projectors*):
+
+```text
+ordering/                                 # Bounded context
+├── checkout/                             # Module (Aggregate root: Order)
+│   ├── ui/                               # Primary adapters
+│   │   ├── ConfirmOrderController
+│   │   └── ListCustomerOrdersController
+│   ├── application/
+│   │   ├── command/                      # Write side
+│   │   │   ├── ConfirmOrderCommand
+│   │   │   └── ConfirmOrderUseCase
+│   │   └── query/                        # Read side
+│   │       ├── ListCustomerOrdersQuery
+│   │       ├── ListCustomerOrdersUseCase
+│   │       ├── CustomerOrdersReadModel   # Read port (interface)
+│   │       ├── OrderSummaryView          # Projection DTO
+│   │       └── CustomerOrdersResponse
+│   ├── domain/                           # Write model ONLY (invariants)
+│   │   ├── Order                         # Aggregate root
+│   │   ├── OrderLine                     # Entity
+│   │   ├── OrderConfirmed                # Domain event
+│   │   └── OrderRepository               # Write port
+│   └── secondary-adapters/
+│       ├── persistence/
+│       │   └── PostgresOrderRepository
+│       └── projections/                  # Read adapters + Projectors
+│           ├── PostgresCustomerOrdersReadModel
+│           └── OrderConfirmedProjector
+└── reporting/                            # Cross-module read slice (optional)
+    ├── ui/
+    │   └── GetSalesDashboardController
+    ├── application/
+    │   └── query/                        # No domain/ folder — read-only projections
+    └── secondary-adapters/
+        └── projections/                  # Subscribes to checkout/, shipping/, billing/ events
+```
+
+:::tip[Projections spanning multiple Modules]
+When a screen combines data from `checkout/`, `shipping/`, and `billing/`, **do not import `domain/` classes from those three modules**. Create a lightweight read module (like `reporting/` above) with no `domain/` folder: its *Projectors* subscribe to *Domain events* from each module and maintain their own read table or index.
+:::
+
+## Code examples: direct Read model (2) vs. out-of-order-safe Projector (4)
+
+Compare the adapter implementation at both complexity levels:
+
+<CodeExamples
+  badge="Example · Direct Read model (2) vs. idempotent Projector (4)"
+  syncGroup="rmp-lang"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// Level 1 — Direct Read model (complexity 2): projected SQL on the same DB
+final readonly class PostgresCustomerOrdersReadModel implements CustomerOrdersReadModel
+{
+    public function __construct(private \\PDO $pdo) {}
+
+    public function findByCustomer(string $customerId, ?string $status, int $page, int $pageSize): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, status, total_cents, currency
+             FROM orders
+             WHERE customer_id = :customer_id AND (:status IS NULL OR status = :status)
+             ORDER BY created_at DESC
+             LIMIT :limit OFFSET :offset'
+        );
+        $stmt->execute([
+            'customer_id' => $customerId,
+            'status' => $status,
+            'limit' => $pageSize,
+            'offset' => ($page - 1) * $pageSize,
+        ]);
+
+        return array_map(
+            fn (array $row) => new OrderSummaryView($row['id'], $row['status'], (int) $row['total_cents'], $row['currency']),
+            $stmt->fetchAll(\\PDO::FETCH_ASSOC),
+        );
+    }
+}
+
+// Level 2 — Projector (complexity 4): idempotent + guards against out-of-order events
+final readonly class OrderStatusProjector
+{
+    public function __construct(private \\PDO $readDb) {}
+
+    public function onOrderConfirmed(OrderConfirmed $event): void
+    {
+        $stmt = $this->readDb->prepare(
+            'INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency, last_event_at)
+             VALUES (:order_id, :customer_id, :status, :total_cents, :currency, :occurred_on)
+             ON CONFLICT (order_id) DO UPDATE
+               SET status = EXCLUDED.status,
+                   total_cents = EXCLUDED.total_cents,
+                   last_event_at = EXCLUDED.last_event_at
+             WHERE order_summaries.last_event_at <= EXCLUDED.last_event_at'
+        );
+        $stmt->execute([
+            'order_id' => $event->orderId,
+            'customer_id' => $event->customerId,
+            'status' => 'confirmed',
+            'total_cents' => $event->totalCents,
+            'currency' => $event->currency,
+            'occurred_on' => $event->occurredOn->format(DateTimeInterface::ATOM),
+        ]);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// Level 1 — Direct Read model (complexity 2): projected SQL on the same DB
+class PostgresCustomerOrdersReadModel(private val jdbc: JdbcTemplate) : CustomerOrdersReadModel {
+    override fun findByCustomer(customerId: String, status: String?, page: Int, pageSize: Int): List<OrderSummaryView> =
+        jdbc.query(
+            """
+            SELECT id, status, total_cents, currency
+            FROM orders
+            WHERE customer_id = ? AND (? IS NULL OR status = ?)
+            ORDER BY created_at DESC LIMIT ? OFFSET ?
+            """.trimIndent(),
+            { rs, _ -> OrderSummaryView(rs.getString("id"), rs.getString("status"), rs.getLong("total_cents"), rs.getString("currency")) },
+            customerId, status, status, pageSize, (page - 1) * pageSize,
+        )
+}
+
+// Level 2 — Projector (complexity 4): idempotent + guards against out-of-order events
+class OrderStatusProjector(private val readDb: JdbcTemplate) {
+    fun onOrderConfirmed(event: OrderConfirmed) {
+        readDb.update(
+            """
+            INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency, last_event_at)
+            VALUES (?, ?, 'confirmed', ?, ?, ?)
+            ON CONFLICT (order_id) DO UPDATE
+              SET status = EXCLUDED.status,
+                  total_cents = EXCLUDED.total_cents,
+                  last_event_at = EXCLUDED.last_event_at
+            WHERE order_summaries.last_event_at <= EXCLUDED.last_event_at
+            """.trimIndent(),
+            event.orderId, event.customerId, event.totalCents, event.currency, event.occurredOn,
+        )
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// Level 1 — Direct Read model (complexity 2): projected SQL on the same DB
+export class PostgresCustomerOrdersReadModel implements CustomerOrdersReadModel {
+  constructor(private readonly pool: PgPool) {}
+
+  async findByCustomer(p: { customerId: string; status: string | null; page: number; pageSize: number }): Promise<OrderSummaryView[]> {
+    const res = await this.pool.query(
+      \`SELECT id, status, total_cents, currency
+       FROM orders
+       WHERE customer_id = $1 AND ($2::text IS NULL OR status = $2)
+       ORDER BY created_at DESC LIMIT $3 OFFSET $4\`,
+      [p.customerId, p.status, p.pageSize, (p.page - 1) * p.pageSize],
+    );
+    return res.rows.map((r) => ({
+      orderId: r.id,
+      status: r.status,
+      totalCents: Number(r.total_cents),
+      currency: r.currency,
+    }));
+  }
+}
+
+// Level 2 — Projector (complexity 4): idempotent + guards against out-of-order events
+export class OrderStatusProjector {
+  constructor(private readonly readDb: PgPool) {}
+
+  async onOrderConfirmed(event: OrderConfirmed): Promise<void> {
+    await this.readDb.query(
+      \`INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency, last_event_at)
+       VALUES ($1, $2, 'confirmed', $3, $4, $5)
+       ON CONFLICT (order_id) DO UPDATE
+         SET status = EXCLUDED.status,
+             total_cents = EXCLUDED.total_cents,
+             last_event_at = EXCLUDED.last_event_at
+       WHERE order_summaries.last_event_at <= EXCLUDED.last_event_at\`,
+      [event.orderId, event.customerId, event.totalCents, event.currency, event.occurredOn.toISOString()],
+    );
+  }
+}`,
+    },
+  ]}
+/>
+
+## The 3 real challenges of running Projectors in production
+
+1. **Eventual consistency & Read-Your-Own-Writes**: if a user clicks "Confirm order" (`POST`) and the screen immediately reloads the list (`GET`), an async projector might lag by 100 ms. Standard remedies:
+   - **Optimistic UI** on the frontend (it already knows the new state after `200`/`202`).
+   - **Synchronous projector in the same transaction** when the projection lives in the same SQL DB and immediate strong consistency is required.
+   - **Push notifications (SSE / WebSockets)** once the projector finishes updating.
+2. **Duplicate or out-of-order events**: [Transactional Outbox](/06-advanced/transactional-outbox/) delivers *at-least-once*. Always use idempotent upserts and check a version or timestamp (`WHERE last_event_at <= EXCLUDED.last_event_at`) so a delayed event never overwrites fresher state.
+3. **Zero-downtime rebuilds (Blue/Green replay)**: when a projection's schema changes, build `order_summaries_v2` in parallel, replay from the source of truth (or *Event Store*), verify, and swap the read adapter without downtime.
+
+## Quick decision guide
+
+1. **Same DB and a projected SQL query runs in < 50 ms?** → **Direct Read model (complexity 2)**; skip *Projectors*.
+2. **Need full-text search, analytics, or cross-module/cross-context views?** → **Read model + Projector (complexity 4)** fed by *Domain events*.
+3. **Where do files go?** → Port + DTO in `application/query/`, adapter + *Projector* in `secondary-adapters/projections/`, and **`domain/` untouched for writes only**.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Design your CQRS projections and folders"
+  prompt={`For this screen or query: [SCREEN/QUERY] needing data from these modules: [MODULES]. Decide whether a direct Read model (complexity 2) or a Read model + Projector (complexity 4) fits best, propose the exact folder tree inside our hexagonal architecture, design an idempotent out-of-order-safe projector, and explain how to handle Read-Your-Own-Writes (cards: primary/read-model, primary/query-use-case, transversal/module).`}
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Read model card](/reference/cards/primary/read-model/)
+- [Query use case card](/reference/cards/primary/query-use-case/)
+- [Module card](/reference/cards/transversal/module/)
+- [Transactional Outbox Pattern](/06-advanced/transactional-outbox/)
+- [Domain events vs. Integration events](/06-advanced/domain-vs-integration-events/)
+
+### Recommended reading
+
+- [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 8 — Architectural Patterns (CQRS & Projections)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture (CQRS)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)

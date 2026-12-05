@@ -14,17 +14,31 @@ interface Props {
 	level?: string;
 	tag?: string;
 }
+import fs from 'node:fs';
+import path from 'node:path';
 import { withBase } from '../utils/url';
 const { src, srcEn, alt, altEn = alt, title, description, level, tag } = Astro.props;
 const levelLabel = level ? `level/${level}` : '';
+
+function resolveHeaderEn(baseSrc: string, explicitEn?: string): string | undefined {
+	if (explicitEn) return explicitEn;
+	if (baseSrc.endsWith('-header.png')) {
+		const candidate = baseSrc.replace(/-header\.png$/, '-header-en.png');
+		const diskPath = path.join(process.cwd(), 'public', candidate.replace(/^\/+/, ''));
+		if (fs.existsSync(diskPath)) return candidate;
+	}
+	return undefined;
+}
+
+const resolvedSrcEn = resolveHeaderEn(src, srcEn);
 ---
 
 <header class="dddu-card-hero">
 	<figure class="dddu-card-hero__banner">
-		{srcEn ? (
+		{resolvedSrcEn ? (
 			<span class="dddu-i18n-img">
 				<img class="lang-es" src={withBase(src)} alt={alt} loading="eager" decoding="async" />
-				<img class="lang-en" src={withBase(srcEn)} alt={altEn} loading="eager" decoding="async" />
+				<img class="lang-en" src={withBase(resolvedSrcEn)} alt={altEn} loading="eager" decoding="async" />
 			</span>
 		) : (
 			<img src={withBase(src)} alt={alt} loading="eager" decoding="async" />

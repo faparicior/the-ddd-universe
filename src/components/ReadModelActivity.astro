@@ -1,0 +1,450 @@
+---
+/**
+ * ReadModelActivity — interactive "Read model or not?" code exercise
+ * for the primary/read-model card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'rma', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Buen uso del Read model o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada fragmento y decide si aplica bien el patrón Read model en CQRS.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un buen uso del Read model',
+			noBtn: 'No, tiene problemas de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Good Read model usage or not?',
+			intro:
+				'Pick your language, inspect each snippet, and decide whether it applies the CQRS Read model properly.',
+			reset: 'Reset',
+			yesBtn: 'Yes, good Read model usage',
+			noBtn: 'No, it has design flaws',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Este fragmento aplica correctamente un Read model en CQRS?'
+	: 'Does this snippet apply a CQRS Read model properly?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Using an eventually-consistent Read model to enforce a write invariant -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en qué caso de uso está consultando `$this->ordersReadModel` y para qué decisión.',
+					'Piensa qué ocurre si el proyector lleva 500 ms de retraso respecto a la última escritura.',
+				]
+			: [
+					'Check which use case is querying `ordersReadModel` and what decision depends on it.',
+					'Think about what happens if the projector lags 500 ms behind the latest write.',
+				],
+		code: {
+			php: `final readonly class ConfirmOrderUseCase
+{
+    public function __construct(
+        private OrderRepository $orders,
+        private CustomerOrdersReadModel $ordersReadModel,
+    ) {}
+
+    public function execute(ConfirmOrderCommand $cmd): void
+    {
+        $summary = $this->ordersReadModel->findSummary($cmd->orderId);
+        if ($summary->status !== 'draft') {
+            throw OrderAlreadyConfirmedException::forOrder(OrderId::fromString($cmd->orderId));
+        }
+
+        $order = $this->orders->getById(OrderId::fromString($cmd->orderId));
+        $order->confirm();
+        $this->orders->save($order);
+    }
+}`,
+			kotlin: `class ConfirmOrderUseCase(
+    private val orders: OrderRepository,
+    private val ordersReadModel: CustomerOrdersReadModel,
+) {
+    fun execute(cmd: ConfirmOrderCommand) {
+        val summary = ordersReadModel.findSummary(cmd.orderId)
+        if (summary.status != "draft") {
+            throw OrderAlreadyConfirmedException.forOrder(OrderId.fromString(cmd.orderId))
+        }
+
+        val order = orders.getById(OrderId.fromString(cmd.orderId))
+        order.confirm()
+        orders.save(order)
+    }
+}`,
+			ts: `export class ConfirmOrderUseCase {
+  constructor(
+    private readonly orders: OrderRepository,
+    private readonly ordersReadModel: CustomerOrdersReadModel,
+  ) {}
+
+  async execute(cmd: ConfirmOrderCommand): Promise<void> {
+    const summary = await this.ordersReadModel.findSummary(cmd.orderId);
+    if (summary.status !== 'draft') {
+      throw OrderAlreadyConfirmedException.forOrder(OrderId.fromString(cmd.orderId));
+    }
+
+    const order = await this.orders.getById(OrderId.fromString(cmd.orderId));
+    order.confirm();
+    await this.orders.save(order);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, nunca valides invariantes de escritura contra un Read model.',
+				points: [
+					'Un *Read model* **no es la fuente de verdad** y, si está alimentado por proyectores asíncronos, tiene **consistencia eventual** (puede ir desfasado).',
+					'Además, en CQRS el *Command use case* **no depende del Read model**: el invariante debe comprobarse únicamente sobre el *Aggregate root* (`Order::confirm()`) cargado desde el repositorio transaccional.',
+				],
+			},
+			{
+				verdict: 'No — never enforce write invariants against a Read model.',
+				points: [
+					'A *Read model* is **not the source of truth** and, when fed by async projectors, is **eventually consistent** (it may lag behind).',
+					'In CQRS, a *Command use case* **does not depend on the Read model**: invariants belong exclusively on the *Aggregate root* (`Order::confirm()`) loaded from the transactional repository.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Hydrating full Aggregate roots just to build a 3-column list -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa qué está cargando en memoria (`findAllByCustomer`) y cuántos campos usa realmente al final.',
+					'Piensa en el coste de hidratar cientos de `Order` con todas sus `OrderLine` y *Value objects* solo para listar 3 columnas.',
+				]
+			: [
+					'Look at what is being hydrated into memory (`findAllByCustomer`) vs. how many fields are actually returned.',
+					'Think about the cost of hydrating hundreds of `Order` aggregates with all their `OrderLine` entities just to show 3 columns.',
+				],
+		code: {
+			php: `final readonly class PostgresCustomerOrdersReadModel implements CustomerOrdersReadModel
+{
+    public function __construct(private OrderRepository $writeRepository) {}
+
+    public function findByCustomer(string $customerId): array
+    {
+        $aggregates = $this->writeRepository->findAllByCustomer(CustomerId::fromString($customerId));
+
+        return array_map(
+            fn (Order $o) => new OrderSummaryView($o->id()->value(), $o->status()->value, $o->total()->cents()),
+            $aggregates,
+        );
+    }
+}`,
+			kotlin: `class PostgresCustomerOrdersReadModel(
+    private val writeRepository: OrderRepository,
+) : CustomerOrdersReadModel {
+    override fun findByCustomer(customerId: String): List<OrderSummaryView> =
+        writeRepository.findAllByCustomer(CustomerId.fromString(customerId)).map { order ->
+            OrderSummaryView(order.id.value, order.status.name, order.total().cents)
+        }
+}`,
+			ts: `export class PostgresCustomerOrdersReadModel implements CustomerOrdersReadModel {
+  constructor(private readonly writeRepository: OrderRepository) {}
+
+  async findByCustomer(customerId: string): Promise<OrderSummaryView[]> {
+    const aggregates = await this.writeRepository.findAllByCustomer(CustomerId.fromString(customerId));
+    return aggregates.map(
+      (order) => new OrderSummaryView(order.id.value, order.status.value, order.total().cents),
+    );
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, desperdicia el propósito del Read model hidratando agregados completos.',
+				points: [
+					'Reutilizar el `OrderRepository` de escritura carga todas las líneas, relaciones y *Value objects* en memoria solo para leer 3 columnas planas.',
+					'Incluso en un **Read model simple (complejidad 2)** sobre la misma BD, el adaptador debe hacer una **consulta proyectada directa** (`SELECT id, status, total_cents FROM orders ...`) que construya `OrderSummaryView` directamente.',
+				],
+			},
+			{
+				verdict: 'No — it defeats the purpose of a Read model by hydrating full aggregates.',
+				points: [
+					'Reusing the write `OrderRepository` hydrates all lines, child entities, and *Value objects* into memory just to display 3 flat columns.',
+					'Even in a **simple Read model (complexity 2)** on the same DB, the adapter should run a **direct projected query** (`SELECT id, status, total_cents FROM orders ...`) mapping straight into `OrderSummaryView`.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Putting business mutation methods on a Read model DTO -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira el método `cancel()` dentro de `OrderSummaryView`.',
+					'¿Un *Read model* debería tener comportamiento que altera el estado del negocio?',
+				]
+			: [
+					'Look at the `cancel()` method inside `OrderSummaryView`.',
+					'Should a *Read model* carry behavior that mutates business state?',
+				],
+		code: {
+			php: `final class OrderSummaryView
+{
+    public function __construct(
+        public string $orderId,
+        public string $status,
+        public int $totalCents,
+    ) {}
+
+    public function cancel(): void
+    {
+        if ($this->status === 'shipped') {
+            throw new \\DomainException('Cannot cancel a shipped order');
+        }
+        $this->status = 'cancelled';
+    }
+}`,
+			kotlin: `class OrderSummaryView(
+    val orderId: String,
+    var status: String,
+    val totalCents: Long,
+) {
+    fun cancel() {
+        if (status == "shipped") throw IllegalStateException("Cannot cancel a shipped order")
+        status = "cancelled"
+    }
+}`,
+			ts: `export class OrderSummaryView {
+  constructor(
+    public readonly orderId: string,
+    public status: string,
+    public readonly totalCents: number,
+  ) {}
+
+  cancel(): void {
+    if (this.status === 'shipped') {
+      throw new Error('Cannot cancel a shipped order');
+    }
+    this.status = 'cancelled';
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, un Read model es una proyección pasiva e inmutable — nunca muta negocio.',
+				points: [
+					'Las reglas de negocio e invariantes (`cancel()`) viven únicamente en el **Aggregate root** (`Order`), nunca en una vista de lectura.',
+					'Duplicar reglas de estado en un *Read model* provoca divergencias entre lectura y escritura.',
+				],
+			},
+			{
+				verdict: 'No — a Read model is a passive, immutable projection and never mutates business state.',
+				points: [
+					'Business rules and invariants (`cancel()`) live exclusively on the **Aggregate root** (`Order`), never on a read view.',
+					'Duplicating state rules inside a *Read model* causes drift between reads and writes.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean immutable projection + idempotent Projector -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa la inmutabilidad de `OrderSummaryView` y cómo `OrderConfirmedProjector` mantiene la proyección sincronizada.',
+					'Fíjate en `ON CONFLICT DO UPDATE` (upsert): ¿qué garantiza si el mismo evento llega dos veces?',
+				]
+			: [
+					'Notice the immutability of `OrderSummaryView` and how `OrderConfirmedProjector` keeps the projection updated.',
+					'Look at `ON CONFLICT DO UPDATE` (upsert): what does that guarantee if the same event is delivered twice?',
+				],
+		code: {
+			php: `final readonly class OrderSummaryView
+{
+    public function __construct(
+        public string $orderId,
+        public string $status,
+        public int $totalCents,
+        public string $currency,
+    ) {}
+}
+
+final readonly class OrderConfirmedProjector
+{
+    public function __construct(private \\PDO $readDb) {}
+
+    public function __invoke(OrderConfirmed $event): void
+    {
+        $stmt = $this->readDb->prepare(
+            'INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency)
+             VALUES (:order_id, :customer_id, :status, :total_cents, :currency)
+             ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, total_cents = EXCLUDED.total_cents'
+        );
+        $stmt->execute([
+            'order_id' => $event->orderId,
+            'customer_id' => $event->customerId,
+            'status' => 'confirmed',
+            'total_cents' => $event->totalCents,
+            'currency' => $event->currency,
+        ]);
+    }
+}`,
+			kotlin: `data class OrderSummaryView(
+    val orderId: String,
+    val status: String,
+    val totalCents: Long,
+    val currency: String,
+)
+
+class OrderConfirmedProjector(private val readDb: JdbcTemplate) {
+    fun on(event: OrderConfirmed) {
+        readDb.update(
+            """
+            INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency)
+            VALUES (?, ?, 'confirmed', ?, ?)
+            ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, total_cents = EXCLUDED.total_cents
+            """.trimIndent(),
+            event.orderId,
+            event.customerId,
+            event.totalCents,
+            event.currency,
+        )
+    }
+}`,
+			ts: `export interface OrderSummaryView {
+  readonly orderId: string;
+  readonly status: string;
+  readonly totalCents: number;
+  readonly currency: string;
+}
+
+export class OrderConfirmedProjector {
+  constructor(private readonly readDb: PgPool) {}
+
+  async on(event: OrderConfirmed): Promise<void> {
+    await this.readDb.query(
+      \`INSERT INTO order_summaries (order_id, customer_id, status, total_cents, currency)
+       VALUES ($1, $2, 'confirmed', $3, $4)
+       ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, total_cents = EXCLUDED.total_cents\`,
+      [event.orderId, event.customerId, event.totalCents, event.currency],
+    );
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es un Read model + Projector limpio, pasivo e idempotente.',
+				points: [
+					'`OrderSummaryView` es un DTO **inmutable y sin lógica de negocio** hecho a medida de la pantalla de listado.',
+					'`OrderConfirmedProjector` reacciona a un **Domain event** y actualiza la tabla de lectura con un **upsert idempotente** (`ON CONFLICT DO UPDATE`), tolerando reentregas *at-least-once* del *Transactional Outbox*.',
+				],
+			},
+			{
+				verdict: 'Yes, this is a clean, passive, idempotent Read model + Projector.',
+				points: [
+					'`OrderSummaryView` is an **immutable, logic-free DTO** shaped specifically for the listing view.',
+					'`OrderConfirmedProjector` reacts to a **Domain event** and updates the read table with an **idempotent upsert** (`ON CONFLICT DO UPDATE`), safely handling *at-least-once* redeliveries from a *Transactional Outbox*.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>

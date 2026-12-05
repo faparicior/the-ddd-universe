@@ -1,17 +1,42 @@
 ---
 /**
  * Front + reverse of a card presented side by side, as one object.
+ *
+ * Locale-aware: on English pages (root locale), uses `frontEn` / `reverseEn`
+ * when provided, or automatically resolves `<name>.en.png` if it exists in
+ * `public/`, falling back to `front` / `reverse`.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { withBase } from '../utils/url';
+
 interface Props {
 	front: string;
+	frontEn?: string;
 	reverse: string;
+	reverseEn?: string;
 	alt: string;
 }
-import { withBase } from '../utils/url';
-const { front, reverse, alt } = Astro.props;
+
+const { front, frontEn, reverse, reverseEn, alt } = Astro.props;
+const isEs = Astro.currentLocale === 'es' || Astro.url.pathname.includes('/es/');
+
+function resolveLocalized(src: string, explicitEn?: string): string {
+	if (isEs) return src;
+	if (explicitEn) return explicitEn;
+	if (src.endsWith('.png') && !src.endsWith('.en.png')) {
+		const candidate = src.replace(/\.png$/, '.en.png');
+		const diskPath = path.join(process.cwd(), 'public', candidate.replace(/^\/+/, ''));
+		if (fs.existsSync(diskPath)) return candidate;
+	}
+	return src;
+}
+
+const resolvedFront = resolveLocalized(front, frontEn);
+const resolvedReverse = resolveLocalized(reverse, reverseEn);
 ---
 
 <div class="dddu-card-spread">
-	<img src={withBase(front)} alt={`${alt} — front`} width="300" loading="lazy" decoding="async" />
-	<img src={withBase(reverse)} alt={`${alt} — reverse`} width="300" loading="lazy" decoding="async" />
+	<img src={withBase(resolvedFront)} alt={`${alt} — front`} width="300" loading="lazy" decoding="async" />
+	<img src={withBase(resolvedReverse)} alt={`${alt} — reverse`} width="300" loading="lazy" decoding="async" />
 </div>

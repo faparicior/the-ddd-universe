@@ -12,12 +12,15 @@ reviewNotes: "Movida a primary/, eliminadas referencias a Application services y
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import DomainServiceActivity from '../../../../../components/DomainServiceActivity.astro';
 
-<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" alt="The board map highlighting where Domain service lives" title="Domain service" description="Stateless business operations that do not naturally belong to a single Entity or Value object." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/support/domain-services/support-domain-services-header.png" srcEn="/img/cards/support/domain-services/support-domain-services-header-en.png" alt="The board map highlighting where Domain service lives" title="Domain service" description="Stateless business operations that do not naturally belong to a single Entity or Value object." level="middle" tag="primary-cards" />
 
 ## Specifications
+
+<CardSpread front="/img/cards/support/domain-services/support-domain-services.png" reverse="/img/cards/support/domain-services/support-domain-services-reverse.png" alt="Domain service" />
 
 A **Domain service** encapsulates rich business logic spanning multiple domain concepts while remaining focused and stateless. That is why we give it a **complexity of 3**.
 
