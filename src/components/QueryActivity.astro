@@ -94,7 +94,7 @@ const sameSolution = (
 
 const cases: QuizCase[] = [
 	// ---------------------------------------------------------------------------
-	// Case 1: LoginUserQuery (has side effects -> should be a Command) -> NO
+	// Case 1: ApplyCouponAndGetOrderTotalQuery (mutates state + reads -> Command + Query) -> NO
 	// ---------------------------------------------------------------------------
 	{
 		id: 'case-1',
@@ -104,48 +104,45 @@ const cases: QuizCase[] = [
 		prompt: casePrompt,
 		hints: isEs
 			? [
-					'Piensa en qué ocurre en el sistema cuando un usuario hace login (sesión/token, `lastLoginAt`, intentos fallidos).',
-					'Recuerda la regla fundamental de CQS/CQRS: una Query nunca produce efectos secundarios observables.',
+					'Lee el nombre de la clase despacio: ¿hace una sola cosa o mezcla dos intenciones distintas?',
+					'Recuerda la regla fundamental de CQS/CQRS: una Query nunca puede modificar el estado del dominio.',
 				]
 			: [
-					'Think about what happens in the system when a user logs in (session/token, `lastLoginAt`, failed attempts).',
-					'Remember the core CQS/CQRS rule: a Query never produces observable side effects.',
+					'Read the class name carefully: does it express a single read or mix two different intents?',
+					'Remember the core CQS/CQRS rule: a Query must never mutate domain state.',
 				],
 		code: {
-			php: `final readonly class LoginUserQuery
+			php: `final readonly class ApplyCouponAndGetOrderTotalQuery
 {
     public function __construct(
-        public string $email,
-        public string $plainPassword,
-        public string $ipAddress,
+        public string $orderId,
+        public string $couponCode,
     ) {}
 }`,
-			kotlin: `data class LoginUserQuery(
-    val email: String,
-    val plainPassword: String,
-    val ipAddress: String,
+			kotlin: `data class ApplyCouponAndGetOrderTotalQuery(
+    val orderId: String,
+    val couponCode: String,
 )`,
-			ts: `export class LoginUserQuery {
+			ts: `export class ApplyCouponAndGetOrderTotalQuery {
   constructor(
-    public readonly email: string,
-    public readonly plainPassword: string,
-    public readonly ipAddress: string,
+    public readonly orderId: string,
+    public readonly couponCode: string,
   ) {}
 }`,
 		},
 		solution: sameSolution(
 			{
-				verdict: 'No, autenticar un usuario tiene efectos secundarios — es un Command.',
+				verdict: 'No, mezcla una mutación de estado con una lectura — viola CQS/CQRS.',
 				points: [
-					'Un login real crea una sesión o token de refresco, registra `lastLoginAt`, audita `ipAddress` e incrementa contadores de intentos fallidos.',
-					'En CQRS, cualquier operación que **altera el estado del sistema** debe modelarse como un **Command** (`AuthenticateUserCommand`), no como una **Query**.',
+					'Aplicar un cupón **modifica el estado del pedido** (y consume el uso del cupón), por lo que tiene efectos secundarios claros.',
+					'La solución limpia en CQRS es separarlo en dos mensajes: un **`ApplyCouponCommand`** (escritura) y una **`GetOrderSummaryQuery`** (lectura pura).',
 				],
 			},
 			{
-				verdict: 'No — authenticating a user has side effects, so it is a Command.',
+				verdict: 'No — it mixes a state mutation with a read, violating CQS/CQRS.',
 				points: [
-					'A real login creates a session/refresh token, updates `lastLoginAt`, audits `ipAddress`, and increments failed-attempt counters.',
-					'In CQRS, any operation that **mutates system state** must be modeled as a **Command** (`AuthenticateUserCommand`), not a **Query**.',
+					'Applying a coupon **mutates the order state** (and consumes the coupon), producing clear side effects.',
+					'The clean CQRS solution is splitting it into two messages: an **`ApplyCouponCommand`** (write) and a **`GetOrderSummaryQuery`** (pure read).',
 				],
 			},
 		),
