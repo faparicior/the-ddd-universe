@@ -1,63 +1,157 @@
 ---
 title: "Query use case"
-description: "El orquestador del flujo de lectura: obtiene información del Domain sin alterar su contenido."
+description: "El orquestador del flujo de lectura en la Application layer: consulta el Read model sin alterar el dominio y devuelve una Response."
 cards:
   - primary/query-use-case
 level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-05
+questionnaire: pending
+reviewNotes: "CardSpread ES/EN, precisión CQRS (puerto Read model sin hidratar agregados, sin mutaciones ni transacciones), CodeExamples (ListCustomerOrdersUseCase PHP/Kotlin/TS), QueryUseCaseActivity con pistas y lecturas recomendadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import QueryUseCaseActivity from '../../../../../../components/QueryUseCaseActivity.astro';
 
-<CardHero src="/img/cards/primary/query-use-case/primary-query-use-case-header.png" alt="El mapa del tablero con la posición de Query use case" title="Query use case" description="El orquestador del flujo de lectura: obtiene información del Domain sin alterar su contenido." level="advanced" tag="primary-cards" />
+<CardHero src="/img/cards/primary/query-use-case/primary-query-use-case-header.png" alt="El mapa del tablero con la posición de Query use case" title="Query use case" description="El orquestador del flujo de lectura en la Application layer: consulta el Read model sin alterar el dominio y devuelve una Response." level="advanced" tag="primary-cards" />
 
-Su objetivo es similar al del *Command use case*, pero en este caso **extrae** información en lugar de modificarla.
+Es la contraparte de lectura del [Command use case](/es/reference/cards/primary/command-use-case/): en lugar de modificar estado, **orquesta una consulta pura** y devuelve una [Response](/es/reference/cards/primary/response/).
 
 ## Especificaciones
 
-Aquí se cuecen muchas cosas, con lo que la complejidad puede llegar a ser alta. Al ser el orquestador del flujo, a veces tiene que lidiar con situaciones complejas. Le damos de **complejidad** un 6.
+<CardSpread
+  front="/img/cards/primary/query-use-case/primary-query-use-case.png"
+  frontEn="/img/cards/primary/query-use-case/primary-query-use-case.en.png"
+  reverse="/img/cards/primary/query-use-case/primary-query-use-case-reverse.png"
+  reverseEn="/img/cards/primary/query-use-case/primary-query-use-case-reverse.en.png"
+  alt="Query use case"
+/>
 
-Como **principal cometido**, representa el caso de uso de lectura de información del dominio.
+Vive en la **Application layer**. Al ser un orquestador que en pantallas complejas puede combinar varias fuentes de lectura o proyecciones, le damos una **complejidad de 6**.
 
-Como **características** más concretas, el *Query use case* conoce lo necesario para conseguir el objetivo de obtener información del *Domain* (o de un *Read model*). Y, al ser una consulta, **no necesita ser transaccional**.
+Su **principal cometido** es atender en exclusiva (relación 1:1) a una [Query](/es/reference/cards/primary/query/), consultar los datos necesarios a través de un puerto de lectura ([Read model](/es/reference/cards/primary/read-model/) o *Search*) y construir una [Response](/es/reference/cards/primary/response/) lista para el consumidor.
 
-Se **relaciona** con las *Queries*, el *Read model* y la *Response*.
+Sus **características** más definidas:
+
+- **Solo lectura, cero efectos secundarios**: nunca muta estado, nunca llama a `save()`, nunca abre transacciones de escritura y nunca publica *Domain events*.
+- **Sin hidratar agregados pesados**: en CQRS, el *Query use case* consulta un puerto de lectura dedicado (`CustomerOrdersReadModel`) que proyecta directamente los campos necesarios — evitando cargar un *Aggregate root* entero con todas sus colecciones para mostrar un listado.
+- **Desacoplado de SQL y de HTTP**: depende de interfaces de lectura (puertos), nunca de `PDO`/`JdbcTemplate` ni de `HttpRequest`.
+- **Siempre devuelve una `Response`**: nunca retorna una `Entity` ni un `Aggregate root` hacia el controller.
+
+Se **relaciona** con:
+
+- **Query**: el DTO inmutable de entrada (relación exclusiva 1:1).
+- **Read model / Search / Persistence (lectura)**: el puerto desde el que obtiene los datos proyectados.
+- **Response**: el DTO de salida que devuelve al *Query controller* o *Console command*.
+- **Domain exception / Infrastructure exception**: si el recurso buscado no existe (`OrderNotFoundException`) o falla la fuente de datos.
 
 ## ¿Qué valor me aporta implementar un *Query use case*?
 
-El *Query use case* es el orquestador de flujo por excelencia del caso de uso. Conoce todos los servicios que necesita y hace uso de ellos para cumplir el objetivo de la *Query* que maneja.
-
-Esta capa tiene que ser muy sencilla: solo orquestar la consulta contra el *Read model* y devolver una *Response* limpia.
-
-De esta forma no perderemos el objetivo del caso de uso.
+- **Lecturas rápidas y a medida**: optimizas cada pantalla o listado sin ensuciar ni penalizar el modelo de escritura (*Aggregate roots*).
+- **Escalado independiente**: al no tener efectos secundarios ni transacciones de escritura, puedes apuntar su adaptador a réplicas de lectura, vistas materializadas, Elasticsearch o caché sin tocar una línea del caso de uso.
+- **Fácil de testear**: con un doble en memoria del *Read model*, los tests del caso de uso se ejecutan en milisegundos.
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
-Como indica el icono de arriba a la izquierda, corresponde a una clase.
+Como indica el icono de arriba a la izquierda, corresponde a una clase en la *Application layer* (por ejemplo `Application/Query/ListCustomerOrdersUseCase`).
 
-```php
-final class GetUserNameQueryUseCase implements QueryUseCase
-{
-    public function __construct(private UserRepository $userRepository) {
-    }
+## Ejemplos de código
 
-    public function __invoke(GetUserNameQuery $query): UserNamePresenter
+<CodeExamples
+  badge="Ejemplo · ListCustomerOrdersUseCase"
+  syncGroup="quc-lang"
+  items={[
     {
-        $user = $this->userRepository->findById(
-            UserId::fromString($query->userId())
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class ListCustomerOrdersUseCase
+{
+    public function __construct(
+        private CustomerOrdersReadModel $ordersReadModel,
+    ) {}
+
+    public function execute(ListCustomerOrdersQuery $query): CustomerOrdersResponse
+    {
+        $page = $this->ordersReadModel->findByCustomer(
+            customerId: $query->customerId,
+            status: $query->status,
+            page: $query->page,
+            pageSize: $query->pageSize,
         );
 
-        return UserNamePresenter::write($user);
+        return CustomerOrdersResponse::fromPage($page);
     }
-}
-```
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class ListCustomerOrdersUseCase(
+    private val ordersReadModel: CustomerOrdersReadModel,
+) {
+    fun execute(query: ListCustomerOrdersQuery): CustomerOrdersResponse {
+        val page = ordersReadModel.findByCustomer(
+            customerId = query.customerId,
+            status = query.status,
+            page = query.page,
+            pageSize = query.pageSize,
+        )
 
-*(En el ejemplo original el `__invoke` recibía un Command por error tipográfico del borrador; aquí está corregido a su Query.)*
+        return CustomerOrdersResponse.fromPage(page)
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class ListCustomerOrdersUseCase {
+  constructor(private readonly ordersReadModel: CustomerOrdersReadModel) {}
 
-## Practice with AI
+  async execute(query: ListCustomerOrdersQuery): Promise<CustomerOrdersResponse> {
+    const page = await this.ordersReadModel.findByCustomer({
+      customerId: query.customerId,
+      status: query.status,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
+
+    return CustomerOrdersResponse.fromPage(page);
+  }
+}`,
+    },
+  ]}
+/>
+
+## Ponlo en práctica
+
+<QueryUseCaseActivity lang="es" syncGroup="quc-lang" />
+
+## Practica con IA
 
 <PromptBox
-  label="Pruébalo con IA"
-  title="Lecturas sin efectos secundarios"
-  prompt="Estos use cases de lectura: [CÓDIGO]. Verifica que no modifican el dominio ni se esconden transacciones, que delegan lo que no es flujo en services, y que devuelven una Presenter/Response en lugar de entidades. Señala las excepciones y su capa correcta (carta: primary/query-use-case)."
+  label="Prueba con IA"
+  title="Lecturas limpias y sin efectos secundarios"
+  prompt={`Estos use cases de lectura: [CÓDIGO]. Revísalos como Query use cases en CQRS: verifica que no mutan estado ni abren transacciones, que dependen de un puerto de Read model (sin SQL crudo ni hidratar Aggregate roots completos) y que devuelven una Response en lugar de entidades (carta: primary/query-use-case).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Carta Query](/es/reference/cards/primary/query/)
+- [Carta Query controller](/es/reference/cards/primary/query-controller/)
+- [Carta Read model](/es/reference/cards/primary/read-model/)
+- [Carta Response](/es/reference/cards/primary/response/)
+- [Carta Command use case](/es/reference/cards/primary/command-use-case/)
+
+### Lecturas recomendadas
+
+- [CQRS (Martin Fowler)](https://martinfowler.com/bliki/CQRS.html)
+- [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 4 — Architecture (CQRS)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 8 — Architectural Patterns (CQRS)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)

@@ -1,0 +1,392 @@
+---
+/**
+ * QueryUseCaseActivity — interactive "Query use case or not?" code exercise
+ * for the primary/query-use-case card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'quca', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Query use case o no?',
+			intro:
+				'Elige tu lenguaje, analiza cada clase y decide si cumple las reglas de un Query use case bien diseñado.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un buen Query use case',
+			noBtn: 'No, tiene problemas de diseño',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Query use case or not?',
+			intro:
+				'Pick your language, inspect each class, and decide whether it is a well-designed Query use case.',
+			reset: 'Reset',
+			yesBtn: "Yes, it's a good Query use case",
+			noBtn: 'No, it has design flaws',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Esta clase es un Query use case bien diseñado?'
+	: 'Is this class a properly designed Query use case?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Mutating state & saving inside a Query use case -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Revisa todas las llamadas sobre `$order` y `$this->orders` dentro de `execute()`.',
+					'Recuerda: una lectura nunca debe modificar estado ni persistir cambios.',
+				]
+			: [
+					'Check every call on `order` and `orders` inside `execute()`.',
+					'Remember: a read must never mutate state or persist changes.',
+				],
+		code: {
+			php: `final readonly class GetOrderDetailUseCase
+{
+    public function __construct(private OrderRepository $orders) {}
+
+    public function execute(GetOrderDetailQuery $query): OrderDetailResponse
+    {
+        $order = $this->orders->getById(OrderId::fromString($query->orderId));
+        $order->markAsViewed(new DateTimeImmutable());
+        $this->orders->save($order);
+
+        return OrderDetailResponse::fromOrder($order);
+    }
+}`,
+			kotlin: `class GetOrderDetailUseCase(private val orders: OrderRepository) {
+    fun execute(query: GetOrderDetailQuery): OrderDetailResponse {
+        val order = orders.getById(OrderId.fromString(query.orderId))
+        order.markAsViewed(Instant.now())
+        orders.save(order)
+
+        return OrderDetailResponse.fromOrder(order)
+    }
+}`,
+			ts: `export class GetOrderDetailUseCase {
+  constructor(private readonly orders: OrderRepository) {}
+
+  async execute(query: GetOrderDetailQuery): Promise<OrderDetailResponse> {
+    const order = await this.orders.getById(OrderId.fromString(query.orderId));
+    order.markAsViewed(new Date());
+    await this.orders.save(order);
+
+    return OrderDetailResponse.fromOrder(order);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, muta estado y persiste cambios dentro de un Query use case.',
+				points: [
+					'`markAsViewed()` + `save()` produce efectos secundarios en un flujo de lectura, rompiendo CQS/CQRS.',
+					'Un *Query use case* es **estrictamente de solo lectura**: no llama a `save()`, no abre transacciones de escritura ni publica *Domain events*.',
+				],
+			},
+			{
+				verdict: 'No, it mutates state and persists changes inside a Query use case.',
+				points: [
+					'`markAsViewed()` + `save()` introduces side effects into a read path, violating CQS/CQRS.',
+					'A *Query use case* is **strictly read-only**: it never calls `save()`, never opens write transactions, and never publishes *Domain events*.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Returning the Domain Aggregate root directly -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en el tipo de retorno del método `execute()`.',
+					'Piensa qué pasa si el `Query controller` recibe directamente un `Aggregate root` (`Order`) en lugar de una `Response`.',
+				]
+			: [
+					'Look at the return type of `execute()`.',
+					'Think about what happens when the `Query controller` receives a live `Aggregate root` (`Order`) instead of a `Response`.',
+				],
+		code: {
+			php: `final readonly class GetOrderDetailUseCase
+{
+    public function __construct(private OrderRepository $orders) {}
+
+    public function execute(GetOrderDetailQuery $query): Order
+    {
+        return $this->orders->getById(OrderId::fromString($query->orderId));
+    }
+}`,
+			kotlin: `class GetOrderDetailUseCase(private val orders: OrderRepository) {
+    fun execute(query: GetOrderDetailQuery): Order =
+        orders.getById(OrderId.fromString(query.orderId))
+}`,
+			ts: `export class GetOrderDetailUseCase {
+  constructor(private readonly orders: OrderRepository) {}
+
+  async execute(query: GetOrderDetailQuery): Promise<Order> {
+    return this.orders.getById(OrderId.fromString(query.orderId));
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, devuelve el Aggregate root directamente hacia la capa de presentación.',
+				points: [
+					'Devolver `Order` expone métodos mutadores (`confirm()`, `cancel()`) y estructura interna del dominio al *Query controller* y a los serializadores HTTP.',
+					'Un *Query use case* siempre devuelve una **Response** (DTO plano optimizado para la consulta) y, en CQRS, idealmente lee de un **Read model** sin hidratar el agregado completo.',
+				],
+			},
+			{
+				verdict: 'No, it returns the Aggregate root directly to the presentation layer.',
+				points: [
+					'Returning `Order` exposes mutating methods (`confirm()`, `cancel()`) and internal domain structure to the *Query controller* and HTTP serializers.',
+					'A *Query use case* always returns a flat **Response** DTO and, in CQRS, ideally reads from a **Read model** without hydrating the full aggregate.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Raw SQL / database driver directly inside the Query use case -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		kind: 'yes-no',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira qué dependencia técnica entra en el constructor (`PDO` / `JdbcTemplate` / `PgPool`).',
+					'Comprueba si la *Application layer* está desacoplada del motor de base de datos mediante un puerto.',
+				]
+			: [
+					'Look at the technical dependency injected into the constructor (`PDO` / `JdbcTemplate` / `PgPool`).',
+					'Check whether the *Application layer* is decoupled from the database engine via a port.',
+				],
+		code: {
+			php: `final readonly class ListCustomerOrdersUseCase
+{
+    public function __construct(private \\PDO $pdo) {}
+
+    public function execute(ListCustomerOrdersQuery $query): CustomerOrdersResponse
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, total_cents, status FROM orders WHERE customer_id = :id LIMIT :limit'
+        );
+        $stmt->execute(['id' => $query->customerId, 'limit' => $query->pageSize]);
+
+        return CustomerOrdersResponse::fromRows($stmt->fetchAll(\\PDO::FETCH_ASSOC));
+    }
+}`,
+			kotlin: `class ListCustomerOrdersUseCase(private val jdbc: JdbcTemplate) {
+    fun execute(query: ListCustomerOrdersQuery): CustomerOrdersResponse {
+        val rows = jdbc.queryForList(
+            "SELECT id, total_cents, status FROM orders WHERE customer_id = ? LIMIT ?",
+            query.customerId,
+            query.pageSize,
+        )
+        return CustomerOrdersResponse.fromRows(rows)
+    }
+}`,
+			ts: `export class ListCustomerOrdersUseCase {
+  constructor(private readonly pool: PgPool) {}
+
+  async execute(query: ListCustomerOrdersQuery): Promise<CustomerOrdersResponse> {
+    const result = await this.pool.query(
+      'SELECT id, total_cents, status FROM orders WHERE customer_id = $1 LIMIT $2',
+      [query.customerId, query.pageSize],
+    );
+    return CustomerOrdersResponse.fromRows(result.rows);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, acopla el Query use case a SQL y al driver de base de datos.',
+				points: [
+					'El *Query use case* vive en la **Application layer** y debe depender de una **interfaz (puerto de lectura / Read model)**, nunca de `PDO` / `JdbcTemplate` / `PgPool`.',
+					'El SQL vive en el *Secondary adapter* (p. ej. `PostgresCustomerOrdersReadModel`), permitiendo testear el caso de uso en memoria y cambiar la fuente de lectura (SQL, Elasticsearch, caché) sin tocar el caso de uso.',
+				],
+			},
+			{
+				verdict: 'No, it couples the Query use case to raw SQL and the database driver.',
+				points: [
+					'The *Query use case* lives in the **Application layer** and should depend on a **read port / Read model interface**, never on `PDO` / `JdbcTemplate` / `PgPool`.',
+					'SQL belongs in the *Secondary adapter* (e.g. `PostgresCustomerOrdersReadModel`), keeping the use case testable in memory and letting you swap the read store (SQL, Elasticsearch, cache) cleanly.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Clean Query use case reading from a Read model port -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		kind: 'yes-no',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Comprueba el tipo de entrada, el puerto inyectado, si hay mutaciones y qué tipo devuelve.',
+					'Fíjate en que no hidrata agregados pesados ni depende de SQL ni de HTTP.',
+				]
+			: [
+					'Check the input type, the injected port, whether anything mutates, and the return type.',
+					'Notice it avoids hydrating heavy aggregates and has zero SQL or HTTP coupling.',
+				],
+		code: {
+			php: `final readonly class ListCustomerOrdersUseCase
+{
+    public function __construct(
+        private CustomerOrdersReadModel $ordersReadModel,
+    ) {}
+
+    public function execute(ListCustomerOrdersQuery $query): CustomerOrdersResponse
+    {
+        $page = $this->ordersReadModel->findByCustomer(
+            customerId: $query->customerId,
+            status: $query->status,
+            page: $query->page,
+            pageSize: $query->pageSize,
+        );
+
+        return CustomerOrdersResponse::fromPage($page);
+    }
+}`,
+			kotlin: `class ListCustomerOrdersUseCase(
+    private val ordersReadModel: CustomerOrdersReadModel,
+) {
+    fun execute(query: ListCustomerOrdersQuery): CustomerOrdersResponse {
+        val page = ordersReadModel.findByCustomer(
+            customerId = query.customerId,
+            status = query.status,
+            page = query.page,
+            pageSize = query.pageSize,
+        )
+
+        return CustomerOrdersResponse.fromPage(page)
+    }
+}`,
+			ts: `export class ListCustomerOrdersUseCase {
+  constructor(private readonly ordersReadModel: CustomerOrdersReadModel) {}
+
+  async execute(query: ListCustomerOrdersQuery): Promise<CustomerOrdersResponse> {
+    const page = await this.ordersReadModel.findByCustomer({
+      customerId: query.customerId,
+      status: query.status,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
+
+    return CustomerOrdersResponse.fromPage(page);
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es un Query use case limpio y alineado con CQRS.',
+				points: [
+					'Recibe una **Query** inmutable (relación 1:1) y **no produce efectos secundarios** ni requiere transacción de escritura.',
+					'Consulta un **puerto de lectura (`CustomerOrdersReadModel`)** sin hidratar el *Aggregate root* completo ni acoplarse a SQL.',
+					'Devuelve una **Response** plana lista para que el *Query controller* la serialice.',
+				],
+			},
+			{
+				verdict: 'Yes, this is a clean, CQRS-aligned Query use case.',
+				points: [
+					'Accepts an immutable **Query** (1:1 relationship) with **zero side effects** and no write transaction.',
+					'Queries a **read port (`CustomerOrdersReadModel`)** without hydrating heavy *Aggregate roots* or coupling to SQL.',
+					'Returns a flat **Response** DTO ready for the *Query controller* to serialize.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>
