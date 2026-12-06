@@ -27,8 +27,20 @@ interface Props {
 	/** Dense shelf: more cards per row, shorter scroll (catalog wall). */
 	compact?: boolean;
 }
+import fs from 'node:fs';
+import path from 'node:path';
 import { withBase } from '../utils/url';
 const { items = [], hero, heroAlt = 'Category banner', compact = false } = Astro.props;
+
+function resolveSrcEn(src: string, explicitEn?: string): string | undefined {
+	if (explicitEn) return explicitEn;
+	if (src.endsWith('.png') && !src.endsWith('.en.png')) {
+		const candidate = src.replace(/\.png$/, '.en.png');
+		const diskPath = path.join(process.cwd(), 'public', candidate.replace(/^\/+/, ''));
+		if (fs.existsSync(diskPath)) return candidate;
+	}
+	return undefined;
+}
 ---
 
 {
@@ -43,10 +55,11 @@ const { items = [], hero, heroAlt = 'Category banner', compact = false } = Astro
 	<div class="dddu-card-shelf" class:list={{ 'is-compact': compact }}>
 		<div class="dddu-card-gallery">
 		{items.map((c) => {
-			const img = c.srcEn ? (
+			const resolvedSrcEn = resolveSrcEn(c.src, c.srcEn);
+			const img = resolvedSrcEn ? (
 				<span class="dddu-i18n-img">
 					<img class="lang-es" src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
-					<img class="lang-en" src={withBase(c.srcEn)} alt={c.altEn ?? c.alt} width="300" loading="lazy" />
+					<img class="lang-en" src={withBase(resolvedSrcEn)} alt={c.altEn ?? c.alt} width="300" loading="lazy" />
 				</span>
 			) : (
 				<img src={withBase(c.src)} alt={c.alt} width="300" loading="lazy" />
