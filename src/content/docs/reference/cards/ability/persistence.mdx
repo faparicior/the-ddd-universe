@@ -1,39 +1,117 @@
 ---
 title: "Persistence"
-description: "All our work comes down to the Aggregate root being stored coherently. This is where the magic happens."
+description: "The domain's archivist: a port (interface) in the core to store and retrieve Aggregate roots without coupling to any database."
 cards:
   - ability/persistence
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "DDD precision (one repository per Aggregate root, removed Application services, write vs Read model separation, transactionality and InfrastructureException wrapping), CodeExamples PHP 8.3/Kotlin/TS, PersistenceActivity, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+import PersistenceActivity from '../../../../../components/PersistenceActivity.astro';
 
-<CardHero src="/img/cards/ability/persistence/ability-persistence-header.png" alt="The board map highlighting where Persistence lives" title="Persistence" description="All our work comes down to the Aggregate root being stored coherently. This is where the magic happens." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/persistence/ability-persistence-header.png" alt="The board map highlighting where Persistence lives" title="Persistence" description="The domain's archivist: a port (interface) in the core to store and retrieve Aggregate roots without coupling to any database." level="middle" tag="ability-cards" />
+
+Everything on the write side boils down to storing and retrieving the *Aggregate root* consistently. The **Persistence** card defines that contract without committing to any specific storage technology.
 
 ## Specifications
 
 <CardSpread front="/img/cards/ability/persistence/ability-persistence.png" reverse="/img/cards/ability/persistence/ability-persistence-reverse.png" alt="Persistence" />
-Being an interface, it has a **complexity value of 0**.
 
-It is an ability card, which grants it *Port* characteristics in the *Ports and adapters* philosophy of the *Hexagonal architecture*.
+As the `I` icon in the top-left corner indicates, it is an **interface** (a *Secondary Port* in *Hexagonal architecture*), which gives it a **complexity of 0**.
 
-We usually say its **main idea** is to be regarded as the domain's filing clerk.
+Its **main idea**: acting as the *domain's archivist*. It speaks strictly the Ubiquitous Language (`OrderRepository`, `OrderId`, `Order`), never SQL, tables, or ORM types.
 
-More specific **characteristics**: it is used by *Use cases* (also called *Handlers* or *Application services*) and, occasionally, by some *Domain services*, to store or retrieve information from the *Domain*.
+Its most defining **characteristics**:
 
-Worth highlighting: even though the contract does not specify it, the implementation requires this ability to be able to find an *Adapter* that guarantees transactionality when we are about to persist a domain entity.
+- **One repository per *Aggregate root***: only complete aggregate roots are stored and retrieved. Child *Entities* (such as `OrderLine`) never get their own repository; they live and are saved through their *Aggregate root* to protect invariants.
+- **Invoked from *Application* (and occasionally *Domain*)**: typically used by a [Command use case](/reference/cards/primary/command-use-case/) to load the aggregate, run the operation, and save it (and occasionally by a [Domain service](/reference/cards/primary/domain-service/) for read-only rule checks such as uniqueness).
+- **Transactional guarantee**: even though the interface does not expose `beginTransaction()` or `commit()`, the adapter (or the *Command use case* transaction middleware) must guarantee that saving the aggregate — and its [Transactional Outbox](/06-advanced/transactional-outbox/) when emitting events — is atomic.
+- **Isolates technical errors**: connection drops, deadlocks, or constraint violations are wrapped into an [Infrastructure exception](/reference/cards/flow/infrastructure-exception/) inside the adapter, never leaking raw driver exceptions into the domain.
 
-### To dig deeper
+It is **related to**:
 
-- [Implementing Domain-Driven Design — Chapter 4: Architecture (Hexagonal / Ports and Adapters)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
-- [Clean Architecture — Chapter 34: The missing chapter (Ports and adapters)](https://www.goodreads.com/book/show/18043011-clean-architecture)
+- **Command use case / Query use case**: whoever invokes the port (in CQRS, the *Query use case* usually relies on a dedicated [Read model](/reference/cards/primary/read-model/) port instead of hydrating full aggregates).
+- **Domain service**: for occasional domain checks that require querying existence or uniqueness.
+- **Persistence strategies**: the strategy cards (such as [Persistence — SQL](/reference/cards/strategy/persistence-sql/)) implementing this port in *Secondary adapters*.
+
+## How is this card expressed in the real world?
+
+It lives in the **Domain** layer as a minimal, *Aggregate root*-oriented interface completely blind to SQL, ORMs, or NoSQL:
+
+<CodeExamples
+  badge="OrderRepository (Port)"
+  syncGroup="persistence-port"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface OrderRepository
+{
+    /**
+     * @throws OrderNotFound
+     * @throws OrderPersistenceFailed
+     */
+    public function getById(OrderId $id): Order;
+
+    public function findById(OrderId $id): ?Order;
+
+    /** @throws OrderPersistenceFailed */
+    public function save(Order $order): void;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface OrderRepository {
+    fun getById(id: OrderId): Order
+    fun findById(id: OrderId): Order?
+    fun save(order: Order)
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface OrderRepository {
+  getById(id: OrderId): Promise<Order>;
+  findById(id: OrderId): Promise<Order | null>;
+  save(order: Order): Promise<void>;
+}`,
+    },
+  ]}
+/>
+
+## Test yourself
+
+<PersistenceActivity lang="en" syncGroup="persistence-port" />
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Audit your ports"
-  prompt="These repositories and their consumption from use cases: [CODE]. Review the Persistence ability card: is it a complexity-0 interface whose contract leaks no adapter details (SQL, ORM, HTTP)? Flag adapter leaks into the port and missing transactional guarantees (card: ability/persistence)."
+  prompt="These repositories and their usage in use cases: [CODE]. Review the Persistence ability card: is it a pure interface per Aggregate root with no SQL/ORM leaks, no child-entity repositories, and no partial updates bypassing invariants? Point out concrete improvements (card: ability/persistence)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Persistence strategy — SQL](/reference/cards/strategy/persistence-sql/) — implementing this port with direct SQL and explicit mapping.
+- [Aggregate root](/reference/cards/primary/aggregate-root/) — why a repository always loads and saves the whole aggregate.
+- [Read model](/reference/cards/primary/read-model/) — why complex CQRS reads should bypass the write repository.
+- [Transactional Outbox](/06-advanced/transactional-outbox/) — persisting the aggregate and its events atomically.
+
+### Recommended reading
+
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (*Repositories* chapter: *Collection-Oriented* vs. *Persistence-Oriented* repositories).
+- **Robert C. Martin** — *Clean Architecture* (Chapter 34: *The Missing Chapter — Ports and Adapters*).

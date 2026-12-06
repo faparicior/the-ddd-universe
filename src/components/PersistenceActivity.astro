@@ -1,0 +1,326 @@
+---
+/**
+ * PersistenceActivity — interactive "Good Persistence port or not?" code exercise
+ * for the ability/persistence card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'persa', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Buen puerto de Persistence o necesita cambios?',
+			intro:
+				'Elige tu lenguaje, analiza cada contrato de repositorio y decide si respeta las reglas de Persistence en DDD y Arquitectura Hexagonal.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, es un buen puerto',
+			noBtn: 'No, necesita cambios',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Good Persistence port or needs changes?',
+			intro:
+				'Pick your language, inspect each repository contract, and decide whether it follows the Persistence rules in DDD and Hexagonal Architecture.',
+			reset: 'Reset',
+			yesBtn: 'Yes, good port',
+			noBtn: 'No, needs changes',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Este puerto de persistencia está bien diseñado según DDD?'
+	: 'Is this persistence port well designed according to DDD?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Clean Aggregate Root repository port -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'OrderRepository' : 'OrderRepository',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en los tipos de entrada y salida de cada método: ¿aparece algo de SQL, ORM o infraestructura?',
+					'Trabaja exclusivamente con el Aggregate root (`Order`) y su `Value object` de identidad (`OrderId`).',
+				]
+			: [
+					'Check the input and return types of each method: does any SQL, ORM, or infrastructure type appear?',
+					'It operates strictly on the Aggregate root (`Order`) and its identity Value object (`OrderId`).',
+				],
+		code: {
+			php: `interface OrderRepository
+{
+    public function findById(OrderId $id): ?Order;
+
+    public function save(Order $order): void;
+}`,
+			kotlin: `interface OrderRepository {
+    fun findById(id: OrderId): Order?
+    fun save(order: Order)
+}`,
+			ts: `export interface OrderRepository {
+  findById(id: OrderId): Promise<Order | null>;
+  save(order: Order): Promise<void>;
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, es un buen puerto.',
+				points: [
+					'Es una **interfaz pura** en el dominio (complejidad 0) sin ninguna dependencia de SQL, ORM ni drivers.',
+					'Persiste y recupera el **Aggregate root completo** (`Order`), garantizando que todas sus invariantes viajen siempre juntas.',
+					'Su contrato es tan pequeño que permite intercambiar una implementación *SQL*, *ORM* o *InMemory* para tests sin tocar el dominio.',
+				],
+			},
+			{
+				verdict: 'Yes, good port.',
+				points: [
+					'It is a **pure interface** in the domain (complexity 0) with zero SQL, ORM, or driver dependencies.',
+					'It loads and saves the **whole Aggregate root** (`Order`), keeping all invariants intact.',
+					'Its minimal contract lets you swap *SQL*, *ORM*, or *InMemory* implementations in tests without touching the domain.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Repository for a child Entity (OrderLineRepository) -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'OrderLineRepository' : 'OrderLineRepository',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'¿Es `OrderLine` un *Aggregate root* o una *Entity* hija que pertenece a `Order`?',
+					'Si modificas o borras una línea directamente desde este repositorio, ¿quién recalcula el total del pedido o valida que el pedido no esté ya enviado?',
+				]
+			: [
+					'Is `OrderLine` an *Aggregate root* or a child *Entity* owned by `Order`?',
+					'If you mutate or delete a line directly through this repository, who recalculates the order total or checks that the order has not shipped yet?',
+				],
+		code: {
+			php: `interface OrderLineRepository
+{
+    public function addLine(OrderId $orderId, OrderLine $line): void;
+
+    public function deleteLine(OrderLineId $lineId): void;
+}`,
+			kotlin: `interface OrderLineRepository {
+    fun addLine(orderId: OrderId, line: OrderLine)
+    fun deleteLine(lineId: OrderLineId)
+}`,
+			ts: `export interface OrderLineRepository {
+  addLine(orderId: OrderId, line: OrderLine): Promise<void>;
+  deleteLine(lineId: OrderLineId): Promise<void>;
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'En DDD existe **un repositorio por cada *Aggregate root***, nunca para entidades hijas como `OrderLine`.',
+					'Permitir añadir o borrar líneas directamente esquiva al agregado `Order`: puedes acabar con pedidos enviados modificados, totales descuadrados o pedidos con 0 líneas.',
+					'Solución: elimina `OrderLineRepository`, carga `Order` desde `OrderRepository`, llama a `$order->removeLine($lineId)` y guarda `Order`.',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'In DDD there is **one repository per *Aggregate root***, never for child entities like `OrderLine`.',
+					'Adding or deleting lines directly bypasses the `Order` aggregate: you can end up mutating shipped orders, breaking order totals, or leaving empty orders.',
+					'Fix: delete `OrderLineRepository`, load `Order` from `OrderRepository`, call `order.removeLine(lineId)`, and save `Order`.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Infrastructure / ORM leakage in the Port signature -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'CustomerRepository (fuga de infraestructura)' : 'CustomerRepository (infra leak)',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa los tipos de parámetro y retorno del contrato: `QueryBuilder`, `PageRequest`, `ResultSet`…',
+					'Si mañana cambias de ORM o pasas a SQL directo, ¿podrías implementar esta interfaz sin reescribir los casos de uso?',
+				]
+			: [
+					'Look at the parameter and return types in the contract: `QueryBuilder`, `Specification`, `Prisma`…',
+					'If you swap your ORM or switch to raw SQL tomorrow, could you implement this interface without rewriting your use cases?',
+				],
+		code: {
+			php: `use Doctrine\\ORM\\QueryBuilder;
+
+interface CustomerRepository
+{
+    public function createQueryBuilder(string $alias): QueryBuilder;
+
+    public function flush(): void;
+}`,
+			kotlin: `import org.springframework.data.jpa.domain.Specification
+import org.springframework.data.domain.Page
+
+interface CustomerRepository {
+    fun findAll(spec: Specification<CustomerJpaEntity>): Page<CustomerJpaEntity>
+    fun flush()
+}`,
+			ts: `import type { Prisma } from '@prisma/client';
+
+export interface CustomerRepository {
+  findMany(args: Prisma.CustomerFindManyArgs): Promise<Prisma.CustomerGetPayload<{}>[]>;
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'El puerto **filtra el framework de persistencia** (`Doctrine QueryBuilder`, `Spring JPA`, `Prisma`) directamente hacia el dominio y los casos de uso.',
+					'Además expone detalles internos del ORM como `flush()`, rompiendo la inversión de dependencias de Arquitectura Hexagonal.',
+					'Solución: declara métodos con intención de dominio (`findByEmail(Email): ?Customer`, `save(Customer): void`) y oculta el ORM o SQL dentro del *Secondary adapter*.',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'The port **leaks the persistence framework** (`Doctrine QueryBuilder`, `Spring JPA`, `Prisma`) straight into the domain and use cases.',
+					'It also exposes ORM internals like `flush()`, breaking Hexagonal Architecture’s dependency inversion.',
+					'Fix: declare domain-intent methods (`findByEmail(Email): Customer?`, `save(Customer): void`) and hide the ORM or SQL inside the *Secondary adapter*.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Partial status update bypassing the Aggregate Root -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'OrderRepository (update parcial)' : 'OrderRepository (partial update)',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en el método `markAsConfirmed`: ¿qué ocurre con las reglas de estado de `Order` y sus *Domain events*?',
+					'En un repositorio de escritura, los cambios de estado deben ocurrir en el agregado, no mediante un `UPDATE` directo.',
+				]
+			: [
+					'Look at `markAsConfirmed`: what happens to `Order`’s state invariants and *Domain events*?',
+					'In a write repository, state transitions belong on the aggregate, not in a direct SQL `UPDATE`.',
+				],
+		code: {
+			php: `interface OrderRepository
+{
+    public function findById(OrderId $id): ?Order;
+
+    public function markAsConfirmed(OrderId $id, \\DateTimeImmutable $confirmedAt): void;
+}`,
+			kotlin: `interface OrderRepository {
+    fun findById(id: OrderId): Order?
+    fun markAsConfirmed(id: OrderId, confirmedAt: Instant)
+}`,
+			ts: `export interface OrderRepository {
+  findById(id: OrderId): Promise<Order | null>;
+  markAsConfirmed(id: OrderId, confirmedAt: Date): Promise<void>;
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'Un método `markAsConfirmed(...)` en el repositorio invita a hacer un `UPDATE orders SET status = \'confirmed\'` directo, **saltándose el Aggregate root**.',
+					'Al no pasar por `Order::confirm()`, se pierden las validaciones de transición (ej. no confirmar un pedido cancelado o sin líneas) y **no se emite el evento `OrderConfirmed`**.',
+					'Solución: el repositorio solo expone `save(Order $order)`; toda transición de estado ocurre dentro de un método del agregado.',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'A `markAsConfirmed(...)` method on the repository encourages a direct `UPDATE orders SET status = \'confirmed\'`, **bypassing the Aggregate root**.',
+					'Without going through `Order.confirm()`, state transition checks (e.g. refusing to confirm a cancelled or empty order) are skipped and **`OrderConfirmed` is never emitted**.',
+					'Fix: the repository exposes `save(order)`; every state transition happens inside an aggregate method.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>

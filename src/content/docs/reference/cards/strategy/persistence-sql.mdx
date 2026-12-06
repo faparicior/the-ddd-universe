@@ -1,9 +1,13 @@
 ---
 title: "Persistence strategy — SQL"
-description: "I skip the ORM — going straight to SQL is better."
+description: "Skipping the ORM in favor of direct SQL: full query control, explicit mapping, and zero hidden magic in the secondary adapter."
 cards:
   - strategy/persistence-sql
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "Aligned with exact card tagline, added direct SQL vs ORM comparison table, CodeExamples (SqlOrderRepository with optimistic locking and reconstitution in PHP 8.3/Kotlin/TS), and separated further reading EN/ES"
 sidebar:
   order: 10
 ---
@@ -11,36 +15,249 @@ sidebar:
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="The DDD universe blueprint — strategy" title="Persistence strategy — SQL" description="I skip the ORM — going straight to SQL is better." level="middle" tag="strategy-cards" />
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="The DDD Universe board — strategy" title="Persistence strategy — SQL" description="Skipping the ORM in favor of direct SQL: full query control, explicit mapping, and zero hidden magic in the secondary adapter." level="middle" tag="strategy-cards" />
 
 ## Specifications
 
 <CardSpread front="/img/cards/strategy/persistence-sql/strategy-persistence-sql.png" reverse="/img/cards/strategy/persistence-sql/strategy-persistence-sql-reverse.png" alt="Persistence strategy SQL" />
-As a *Strategy* card it has a **complexity of 2** — a deliberate technology decision, not a free choice.
 
-Its **main idea** is written on the card itself: *"I skip the ORM, going straight to SQL is better."* The *Database adapter* talks to the database with hand-written statements — typically through a thin gateway around the driver — instead of delegating the mapping of every *Aggregate* to an ORM.
+As a *Strategy* card, it carries a **complexity of 2**: a deliberate architectural decision on **how to implement** the [Persistence](/reference/cards/ability/persistence/) port inside *Secondary adapters*.
 
-**Characteristics**:
+Its **main idea** is printed right on the card: *"Skipping the ORM — direct SQL instead."* Rather than delegating aggregate mapping to ORM annotations, proxies, or lazy loading, the adapter talks to the database with parameterized SQL and explicit mappers owned by the team.
 
-- The SQL lives in the **adapter** (the secondary/driven side of the board), never in the *Domain*. The *Domain* keeps only the *Persistence* port.
-- Mapping between rows and domain objects is **explicit code** — mappers you own and can test, rather than metadata the ORM interprets at runtime.
-- Queries are **written on purpose**: joins, projections and indexes are chosen by the team, which keeps read paths honest as the *Read models* grow.
-- It pairs naturally with *Command use case* and *Query use case*, since each use case knows exactly which statements it needs.
+Its most defining **characteristics**:
 
-### When to play this card
+- **SQL lives strictly in the adapter**: the *Domain* still sees only the `OrderRepository` interface. One module can use direct SQL while another uses an ORM without the domain ever noticing.
+- **Explicit, testable mapping**: hydration (`Order::reconstitute(...)`) and row extraction are plain, readable code — no magic annotations polluting your *Entities* or *Value objects*.
+- **No surprise queries**: goodbye accidental *N+1* loops, unexpected lazy loading, and auto-generated `SELECT *` queries with 12 `LEFT JOIN`s.
+- **Natural fit for CQRS**: [Read model](/reference/cards/primary/read-model/) queries shine with direct SQL because they select the exact columns and indexes each view needs.
 
-This strategy wins when the model is small, the queries are peculiar, or performance really matters — and when the team is comfortable in SQL. It costs more mapping code than an ORM strategy, so it should be a debated decision recorded on the table, not a default inherited from a framework.
+## Direct SQL vs. ORM
 
-### To dig deeper
+| Dimension | Direct SQL (hand-written *Data Mapper*) | ORM (Doctrine, Hibernate, Prisma…) |
+| :--- | :--- | :--- |
+| ***Domain* purity** | Maximum: zero annotations, proxies, or empty constructors required | Needs external XML/YAML mapping or separate persistence entities to keep the domain clean |
+| **Performance control** | Total: you see every query, `JOIN`, index, and lock | High risk of *N+1* and over-fetching unless actively profiled |
+| **Mapping boilerplate** | Higher: you write `INSERT`/`UPDATE` statements and mappers by hand | Lower for standard CRUD (*Unit of Work* + automatic dirty checking) |
+| **Complex reads (*Read models*)** | Excellent: purpose-built SQL and flat projections | Often gets in the way; many teams mix ORM on writes with SQL on reads |
 
-- [Patterns of Enterprise Application Architecture — Data Mapper and Table Data Gateway](https://www.goodreads.com/book/show/85074.The_Patterns_of_Enterprise_Application_Architecture)
-- [Designing Data-Intensive Applications — Encoding and Evolution (query languages)](https://www.goodreads.com/book/show/23463279-designing-data-intensive-applications)
+:::tip[It does not have to be all or nothing]
+A very pragmatic CQRS combination is using an **ORM** (if your team already masters it) for write-side *Aggregates*, and **direct SQL** for all *Read models* and projectors. Play this card wherever explicit control saves more pain than writing the mapper costs.
+:::
+
+## How is this card expressed in the real world?
+
+Notice how the adapter implements `OrderRepository` with parameterized SQL, **optimistic locking** (`version`), explicit aggregate reconstitution, and driver error wrapping into an [Infrastructure exception](/reference/cards/flow/infrastructure-exception/):
+
+<CodeExamples
+  badge="SqlOrderRepository (Secondary adapter)"
+  syncGroup="persistence-sql"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class SqlOrderRepository implements OrderRepository
+{
+    public function __construct(private \\PDO $pdo) {}
+
+    public function findById(OrderId $id): ?Order
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT id, customer_id, status, total_cents, currency, version
+                 FROM orders
+                 WHERE id = :id'
+            );
+            $stmt->execute(['id' => $id->value()]);
+            $row = $stmt->fetch(\\PDO::FETCH_ASSOC);
+        } catch (\\PDOException $e) {
+            throw OrderPersistenceFailed::because($e);
+        }
+
+        if ($row === false) {
+            return null;
+        }
+
+        return Order::reconstitute(
+            id: OrderId::fromString($row['id']),
+            customerId: CustomerId::fromString($row['customer_id']),
+            status: OrderStatus::from($row['status']),
+            total: Money::fromCents((int) $row['total_cents'], $row['currency']),
+            version: (int) $row['version'],
+        );
+    }
+
+    public function save(Order $order): void
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO orders (id, customer_id, status, total_cents, currency, version)
+                 VALUES (:id, :customer_id, :status, :total_cents, :currency, :next_version)
+                 ON CONFLICT (id) DO UPDATE SET
+                     status = EXCLUDED.status,
+                     total_cents = EXCLUDED.total_cents,
+                     version = EXCLUDED.version
+                 WHERE orders.version = :expected_version'
+            );
+            $stmt->execute([
+                'id' => $order->id()->value(),
+                'customer_id' => $order->customerId()->value(),
+                'status' => $order->status()->value,
+                'total_cents' => $order->total()->cents(),
+                'currency' => $order->total()->currency(),
+                'expected_version' => $order->version(),
+                'next_version' => $order->version() + 1,
+            ]);
+
+            if ($stmt->rowCount() === 0) {
+                throw OrderConcurrencyConflict::forId($order->id());
+            }
+        } catch (\\PDOException $e) {
+            throw OrderPersistenceFailed::because($e);
+        }
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class SqlOrderRepository(
+    private val jdbc: NamedParameterJdbcTemplate,
+) : OrderRepository {
+
+    override fun findById(id: OrderId): Order? =
+        try {
+            jdbc.query(
+                """
+                SELECT id, customer_id, status, total_cents, currency, version
+                FROM orders
+                WHERE id = :id
+                """.trimIndent(),
+                mapOf("id" to id.value),
+            ) { rs, _ ->
+                Order.reconstitute(
+                    id = OrderId(rs.getString("id")),
+                    customerId = CustomerId(rs.getString("customer_id")),
+                    status = OrderStatus.valueOf(rs.getString("status")),
+                    total = Money(rs.getInt("total_cents"), rs.getString("currency")),
+                    version = rs.getInt("version"),
+                )
+            }.firstOrNull()
+        } catch (e: DataAccessException) {
+            throw OrderPersistenceFailed(e)
+        }
+
+    override fun save(order: Order) {
+        try {
+            val updated = jdbc.update(
+                """
+                INSERT INTO orders (id, customer_id, status, total_cents, currency, version)
+                VALUES (:id, :customerId, :status, :totalCents, :currency, :nextVersion)
+                ON CONFLICT (id) DO UPDATE SET
+                    status = EXCLUDED.status,
+                    total_cents = EXCLUDED.total_cents,
+                    version = EXCLUDED.version
+                WHERE orders.version = :expectedVersion
+                """.trimIndent(),
+                mapOf(
+                    "id" to order.id.value,
+                    "customerId" to order.customerId.value,
+                    "status" to order.status.name,
+                    "totalCents" to order.total.cents,
+                    "currency" to order.total.currency,
+                    "expectedVersion" to order.version,
+                    "nextVersion" to order.version + 1,
+                ),
+            )
+            if (updated == 0) throw OrderConcurrencyConflict(order.id)
+        } catch (e: DataAccessException) {
+            throw OrderPersistenceFailed(e)
+        }
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class SqlOrderRepository implements OrderRepository {
+  constructor(private readonly db: SqlClient) {}
+
+  async findById(id: OrderId): Promise<Order | null> {
+    try {
+      const row = await this.db.queryOne<OrderRow>(
+        \`SELECT id, customer_id, status, total_cents, currency, version
+         FROM orders
+         WHERE id = $1\`,
+        [id.value],
+      );
+      if (!row) return null;
+
+      return Order.reconstitute({
+        id: OrderId.fromString(row.id),
+        customerId: CustomerId.fromString(row.customer_id),
+        status: row.status as OrderStatus,
+        total: Money.fromCents(row.total_cents, row.currency),
+        version: row.version,
+      });
+    } catch (error) {
+      throw new OrderPersistenceFailed(error);
+    }
+  }
+
+  async save(order: Order): Promise<void> {
+    try {
+      const affected = await this.db.execute(
+        \`INSERT INTO orders (id, customer_id, status, total_cents, currency, version)
+         VALUES ($1, $2, $3, $4, $5, $7)
+         ON CONFLICT (id) DO UPDATE SET
+           status = EXCLUDED.status,
+           total_cents = EXCLUDED.total_cents,
+           version = EXCLUDED.version
+         WHERE orders.version = $6\`,
+        [
+          order.id.value,
+          order.customerId.value,
+          order.status,
+          order.total.cents,
+          order.total.currency,
+          order.version,
+          order.version + 1,
+        ],
+      );
+      if (affected === 0) throw new OrderConcurrencyConflict(order.id);
+    } catch (error) {
+      if (error instanceof OrderConcurrencyConflict) throw error;
+      throw new OrderPersistenceFailed(error);
+    }
+  }
+}`,
+    },
+  ]}
+/>
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Review your data access strategy"
-  prompt="This repository layer: [CODE]. Review the Persistence strategy SQL card (complexity 2, 'I skip the ORM, going straight to SQL is better'): would hand-written SQL with explicit mappers be a better recorded decision here than the current ORM usage? Keep the Persistence port untouched — only reason about the adapter side (card: strategy/persistence-sql)."
+  prompt="This repository layer: [CODE]. Review the Persistence strategy — SQL card (complexity 2, 'Skipping the ORM — direct SQL instead'): would hand-written SQL with explicit mappers be a better decision here than the current ORM, or does a hybrid approach (ORM on writes + SQL on Read models) fit better? Keep the Persistence port intact (card: strategy/persistence-sql)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Persistence](/reference/cards/ability/persistence/) — the port (interface) this strategy implements.
+- [Read model](/reference/cards/primary/read-model/) — where direct SQL shines with flat queries and projections.
+- [Infrastructure exception](/reference/cards/flow/infrastructure-exception/) — wrapping SQL driver errors without leaking them into the domain.
+- [Transactional Outbox](/06-advanced/transactional-outbox/) — persisting the aggregate and its events in the same SQL transaction.
+
+### Recommended reading
+
+- **Martin Fowler** — *Patterns of Enterprise Application Architecture* (*Data Mapper* and *Table Data Gateway*).
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (*Data Models and Query Languages* chapter).
