@@ -1,0 +1,150 @@
+---
+title: "Persistence strategy — NoSQL"
+description: "Document-oriented storage: storing the entire Aggregate as a single self-contained document with no joins or rigid schemas."
+cards:
+  - strategy/persistence-nosql
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "New Strategy card for document NoSQL (complexity 2), natural fit with full Aggregate roots and denormalized Read models, trade-offs, and separated further reading EN/ES. TODO: review front map callout (currently points to ORM/SQL Adapter instead of a document adapter)"
+sidebar:
+  order: 12
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="The DDD Universe board — strategy" title="Persistence strategy — NoSQL" description="Document-oriented storage: storing the entire Aggregate as a single self-contained document with no joins or rigid schemas." level="middle" tag="strategy-cards" />
+
+## Specifications
+
+<CardSpread front="/img/cards/strategy/persistence-nosql/strategy-persistence-nosql.png" reverse="/img/cards/strategy/persistence-nosql/strategy-persistence-nosql-reverse.png" alt="Persistence strategy NoSQL" />
+
+As a *Strategy* card, it carries a **complexity of 2**: it replaces normalized tables and `JOIN`s with **self-contained documents** (MongoDB, DynamoDB, Couchbase, Firestore…) inside the *Secondary adapter* implementing [Persistence](/reference/cards/ability/persistence/).
+
+Its **main idea**: storing the **entire Aggregate root as a single document** (or a complete denormalized view as a *Read model*), giving you single-document atomic reads and writes without object-relational impedance mismatch.
+
+Its **characteristics** in DDD:
+
+- **Natural fit for *Aggregate roots***: an `Order` with embedded `OrderLine`s and addresses serializes and persists in one atomic document operation.
+- **Great for denormalized *Read models***: CQRS projections map cleanly to document stores because they are already shaped for a specific view.
+- **Schema-on-read evolution**: evolving the model requires versioning documents (`schemaVersion`) inside the adapter's mapper so older documents still load safely.
+- **Trade-off on cross-document queries and transactions**: if you need frequent relational joins or complex multi-collection transactions, SQL is usually the stronger choice.
+
+## How is this card expressed in the real world?
+
+The adapter serializes and reconstitutes the entire *Aggregate root* as a JSON/BSON document with optimistic locking on `version`:
+
+<CodeExamples
+  badge="DocumentOrderRepository (Secondary adapter)"
+  syncGroup="persistence-nosql"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class DocumentOrderRepository implements OrderRepository
+{
+    public function __construct(private Collection $orders) {}
+
+    public function findById(OrderId $id): ?Order
+    {
+        $doc = $this->orders->findOne(['_id' => $id->value()]);
+        if ($doc === null) {
+            return null;
+        }
+
+        return OrderDocumentMapper::toDomain($doc);
+    }
+
+    public function save(Order $order): void
+    {
+        $doc = OrderDocumentMapper::toDocument($order);
+        $result = $this->orders->replaceOne(
+            ['_id' => $order->id()->value(), 'version' => $order->version()],
+            $doc,
+            ['upsert' => $order->version() === 0],
+        );
+
+        if ($result->getModifiedCount() === 0 && $result->getUpsertedCount() === 0) {
+            throw OrderConcurrencyConflict::forId($order->id());
+        }
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class DocumentOrderRepository(
+    private val collection: MongoCollection<Document>,
+) : OrderRepository {
+
+    override fun findById(id: OrderId): Order? =
+        collection.find(eq("_id", id.value)).first()?.let(OrderDocumentMapper::toDomain)
+
+    override fun save(order: Order) {
+        val doc = OrderDocumentMapper.toDocument(order)
+        val result = collection.replaceOne(
+            and(eq("_id", order.id.value), eq("version", order.version)),
+            doc,
+            ReplaceOptions().upsert(order.version == 0),
+        )
+        if (result.modifiedCount == 0L && result.upsertedId == null) {
+            throw OrderConcurrencyConflict(order.id)
+        }
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class DocumentOrderRepository implements OrderRepository {
+  constructor(private readonly collection: Collection<OrderDocument>) {}
+
+  async findById(id: OrderId): Promise<Order | null> {
+    const doc = await this.collection.findOne({ _id: id.value });
+    return doc ? OrderDocumentMapper.toDomain(doc) : null;
+  }
+
+  async save(order: Order): Promise<void> {
+    const doc = OrderDocumentMapper.toDocument(order);
+    const result = await this.collection.replaceOne(
+      { _id: order.id.value, version: order.version },
+      doc,
+      { upsert: order.version === 0 },
+    );
+
+    if (result.modifiedCount === 0 && result.upsertedCount === 0) {
+      throw new OrderConcurrencyConflict(order.id);
+    }
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Does document NoSQL fit here?"
+  prompt="These aggregates and access patterns: [CODE]. Evaluate whether Persistence strategy — NoSQL fits better than SQL: check document size, query patterns, schema evolution (schemaVersion), and whether multi-aggregate transactions are needed (card: strategy/persistence-nosql)."
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Persistence](/reference/cards/ability/persistence/) — the port this strategy implements.
+- [Persistence strategy — SQL](/reference/cards/strategy/persistence-sql/) and [Persistence strategy — Key](/reference/cards/strategy/persistence-key/) — the other persistence strategies in the deck.
+- [Read Models & Projections in CQRS](/06-advanced/read-models-and-projections/) — why document stores excel for read projections.
+
+### Recommended reading
+
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (Chapter 2: *Document Model vs. Relational Model*).
+- **Pramod J. Sadalage & Martin Fowler** — *NoSQL Distilled* (*Aggregate Data Models* chapter).

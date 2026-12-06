@@ -1,0 +1,157 @@
+---
+title: "Estrategia de persistencia — ODM"
+description: "Traduzco de objetos a documentos NoSQL y viceversa: mapeo automatizado, esquemas y validaciones en el adaptador secundario."
+cards:
+  - strategy/persistence-odm
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "Nueva ficha Strategy para ODM (complejidad 1, simétrica a ORM sobre bases documentales), CodeExamples PHP 8.3/Kotlin/TS y lecturas separadas EN/ES. TODO: diseñar reverso (strategy-persistence-odm-reverse.png) y revisar ilustración del anverso (señala ORM/SQL Adapter en lugar de un adaptador documental)"
+sidebar:
+  order: 14
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="El plano del universo DDD — estrategia" title="Estrategia de persistencia — ODM" description="Traduzco de objetos a documentos NoSQL y viceversa: mapeo automatizado, esquemas y validaciones en el adaptador secundario." level="middle" tag="strategy-cards" />
+
+## Especificaciones
+
+<CardSpread front="/img/cards/strategy/persistence-odm/strategy-persistence-odm.png" reverse="/img/cards/strategy/persistence-odm/strategy-persistence-odm-reverse.png" alt="Estrategia de persistencia ODM" />
+
+Como carta de *Strategy*, tiene una **complejidad de 1**: es el equivalente al [ORM](/es/reference/cards/strategy/persistence-orm/) para bases de datos documentales. En lugar de escribir manualmente la serialización BSON/JSON con el driver nativo ([Persistence — NoSQL](/es/reference/cards/strategy/persistence-nosql/)), delegas el mapeo en un **Object-Document Mapper** (Doctrine MongoDB ODM, Spring Data MongoDB, Mongoose, Morphia…).
+
+Su **idea principal**: *"Traduzco de objetos a documentos y viceversa."* Reduce el código repetitivo de serialización, aporta definición de esquemas/índices y *Unit of Work* o hidratación automática, siempre confinado dentro de los *Secondary adapters*.
+
+Sus **características** y precauciones en DDD:
+
+- **El ODM vive en el adaptador, nunca en el *Domain***: el dominio solo conoce la interfaz de [Persistence](/es/reference/cards/ability/persistence/).
+- **No pongas `@Document` ni `mongoose.Schema` sobre tu *Aggregate root***: igual que con un ORM, usa mapeo externo o un modelo de documento dedicado (`OrderDocument` ↔ `Order`) dentro del adaptador para que tus entidades y *Value objects* no dependan del ODM.
+- **Cuidado con referencias entre documentos (`DBRef` / `populate`)**: en DDD los agregados se referencian por ID (`CustomerId`), no cargando árboles de documentos relacionados automáticamente.
+- **Evolución de esquema (*schemaVersion*)**: aunque el ODM defina un esquema en código, los documentos antiguos en producción siguen teniendo la forma previa; gestiona la compatibilidad en el mapeador del adaptador.
+
+## ¿Cuándo jugar esta carta?
+
+- **Juega ODM** cuando usas una base documental (MongoDB, Couchbase…) en escritura y quieres reducir el *boilerplate* de serializar agregados con muchos *Value objects* y colecciones embebidas.
+- **Juega [Persistence — NoSQL](/es/reference/cards/strategy/persistence-nosql/)** directo cuando prefieres control total sobre las *aggregation pipelines*, rendimiento máximo en *Read models* o cero dependencias extra sobre el driver.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Fíjate en cómo el adaptador traduce entre el agregado de dominio `Order` y el documento gestionado por el ODM (`OrderOdmDocument`), manteniendo el *Domain* 100 % limpio:
+
+<CodeExamples
+  badge="OdmOrderRepository (Secondary adapter)"
+  syncGroup="persistence-odm"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class OdmOrderRepository implements OrderRepository
+{
+    public function __construct(private DocumentManager $dm) {}
+
+    public function findById(OrderId $id): ?Order
+    {
+        try {
+            $doc = $this->dm->find(OrderOdmDocument::class, $id->value());
+        } catch (MongoDBException $e) {
+            throw OrderPersistenceFailed::because($e);
+        }
+
+        return $doc?->toDomain();
+    }
+
+    public function save(Order $order): void
+    {
+        try {
+            $doc = $this->dm->find(OrderOdmDocument::class, $order->id()->value())
+                ?? new OrderOdmDocument($order->id()->value());
+
+            $doc->syncFromDomain($order);
+            $this->dm->persist($doc);
+        } catch (MongoDBException $e) {
+            throw OrderPersistenceFailed::because($e);
+        }
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class SpringDataMongoOrderRepository(
+    private val mongoRepo: SpringOrderMongoRepository,
+) : OrderRepository {
+
+    override fun findById(id: OrderId): Order? =
+        try {
+            mongoRepo.findById(id.value).orElse(null)?.toDomain()
+        } catch (e: DataAccessException) {
+            throw OrderPersistenceFailed(e)
+        }
+
+    override fun save(order: Order) {
+        try {
+            mongoRepo.save(OrderMongoDocument.fromDomain(order))
+        } catch (e: DataAccessException) {
+            throw OrderPersistenceFailed(e)
+        }
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class MongooseOrderRepository implements OrderRepository {
+  constructor(private readonly model: Model<OrderMongooseDoc>) {}
+
+  async findById(id: OrderId): Promise<Order | null> {
+    try {
+      const doc = await this.model.findById(id.value).lean().exec();
+      return doc ? OrderDocumentMapper.toDomain(doc) : null;
+    } catch (error) {
+      throw new OrderPersistenceFailed(error);
+    }
+  }
+
+  async save(order: Order): Promise<void> {
+    try {
+      const payload = OrderDocumentMapper.toPersistence(order);
+      await this.model
+        .findByIdAndUpdate(payload._id, payload, { upsert: true })
+        .exec();
+    } catch (error) {
+      throw new OrderPersistenceFailed(error);
+    }
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Aísla el ODM del dominio"
+  prompt={`Estos modelos y repositorios con ODM (Mongoose / Doctrine ODM / Spring Data Mongo): [CODE]. Señala dónde el ODM se está filtrando al Domain (decoradores, populate/DBRef entre agregados, métodos del documento en casos de uso) y propón cómo encapsularlo en el adaptador secundario (carta: strategy/persistence-odm).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Persistence](/es/reference/cards/ability/persistence/) — el puerto que esta estrategia implementa.
+- [Estrategia de persistencia — NoSQL](/es/reference/cards/strategy/persistence-nosql/) — la alternativa sin ODM trabajando directamente con el driver documental.
+- [Estrategia de persistencia — ORM](/es/reference/cards/strategy/persistence-orm/) — la carta hermana para bases de datos relacionales.
+
+### Lecturas recomendadas
+
+- **Pramod J. Sadalage & Martin Fowler** — *NoSQL Distilled* (capítulo *Aggregate Data Models*).
+- **Martin Fowler** — *Patterns of Enterprise Application Architecture* (*Data Mapper*).

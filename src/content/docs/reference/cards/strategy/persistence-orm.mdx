@@ -1,0 +1,161 @@
+---
+title: "Persistence strategy — ORM"
+description: "Translating between objects and SQL: automated mapping, Unit of Work, and dirty checking kept strictly inside the secondary adapter."
+cards:
+  - strategy/persistence-orm
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "New Strategy card for ORM (complexity 1), DDD trade-offs (external XML/YAML mapping or separate persistence records to protect domain purity), CodeExamples PHP 8.3/Kotlin/TS, and separated further reading EN/ES"
+sidebar:
+  order: 11
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="The DDD Universe board — strategy" title="Persistence strategy — ORM" description="Translating between objects and SQL: automated mapping, Unit of Work, and dirty checking kept strictly inside the secondary adapter." level="middle" tag="strategy-cards" />
+
+## Specifications
+
+<CardSpread front="/img/cards/strategy/persistence-orm/strategy-persistence-orm.png" reverse="/img/cards/strategy/persistence-orm/strategy-persistence-orm-reverse.png" alt="Persistence strategy ORM" />
+
+As a *Strategy* card, it carries a **complexity of 1**: it cuts down write-side boilerplate by delegating object-to-table translation to an **Object-Relational Mapper** (Doctrine, Hibernate/JPA, Prisma, TypeORM…).
+
+Its **main idea**: *"I translate objects to SQL and back."* The ORM provides *Unit of Work*, automatic dirty checking, and structured migrations — while remaining strictly confined inside *Secondary adapters*.
+
+Its **characteristics** and DDD guardrails:
+
+- **The ORM lives in the adapter, never in the *Domain***: the domain still talks solely to the [Persistence](/reference/cards/ability/persistence/) interface.
+- **Shield aggregates from ORM annotations**: to prevent `@Entity`, `@Column`, or empty constructors from leaking into your domain model, use **external mapping** (XML/YAML) or **dedicated persistence records** (`OrderRecord` ↔ `Order`) inside the adapter.
+- **Watch out for lazy loading and *N+1***: avoid object-graph relations across aggregates (in DDD aggregates reference each other by ID) and keep complex reads in a [Read model](/reference/cards/primary/read-model/) with direct SQL.
+- **Explicit transactional boundary**: control `flush()` / `commit()` at the *Command use case* boundary so aggregate mutations and *Outbox* records commit atomically.
+
+## When to play this card
+
+- **Play ORM** on the write side when using a relational database, the team knows the ORM well, and you want to avoid hand-writing boilerplate across many aggregates.
+- **Pair it with [Persistence — SQL](/reference/cards/strategy/persistence-sql/)** on the read side (*Read models*) so complex queries stay fast and explicit.
+
+## How is this card expressed in the real world?
+
+Notice how the adapter maps between the domain aggregate `Order` and the ORM persistence record (`OrderOrmRecord`), keeping the *Domain* 100% pure:
+
+<CodeExamples
+  badge="OrmOrderRepository (Secondary adapter)"
+  syncGroup="persistence-orm"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class OrmOrderRepository implements OrderRepository
+{
+    public function __construct(private EntityManagerInterface $em) {}
+
+    public function findById(OrderId $id): ?Order
+    {
+        try {
+            $record = $this->em->find(OrderOrmRecord::class, $id->value());
+        } catch (ORMException $e) {
+            throw OrderPersistenceFailed::because($e);
+        }
+
+        return $record?->toDomain();
+    }
+
+    public function save(Order $order): void
+    {
+        try {
+            $record = $this->em->find(OrderOrmRecord::class, $order->id()->value())
+                ?? new OrderOrmRecord($order->id()->value());
+
+            $record->syncFromDomain($order);
+            $this->em->persist($record);
+        } catch (ORMException $e) {
+            throw OrderPersistenceFailed::because($e);
+        }
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class JpaOrderRepository(
+    private val springRepo: SpringOrderJpaRepository,
+) : OrderRepository {
+
+    override fun findById(id: OrderId): Order? =
+        try {
+            springRepo.findById(id.value).orElse(null)?.toDomain()
+        } catch (e: DataAccessException) {
+            throw OrderPersistenceFailed(e)
+        }
+
+    override fun save(order: Order) {
+        try {
+            springRepo.save(OrderJpaEntity.fromDomain(order))
+        } catch (e: DataAccessException) {
+            throw OrderPersistenceFailed(e)
+        }
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class PrismaOrderRepository implements OrderRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async findById(id: OrderId): Promise<Order | null> {
+    try {
+      const record = await this.prisma.order.findUnique({
+        where: { id: id.value },
+      });
+      return record ? OrderMapper.toDomain(record) : null;
+    } catch (error) {
+      throw new OrderPersistenceFailed(error);
+    }
+  }
+
+  async save(order: Order): Promise<void> {
+    try {
+      const data = OrderMapper.toPersistence(order);
+      await this.prisma.order.upsert({
+        where: { id: data.id },
+        create: data,
+        update: data,
+      });
+    } catch (error) {
+      throw new OrderPersistenceFailed(error);
+    }
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Decouple the ORM from your domain"
+  prompt="These ORM entities and repositories: [CODE]. Flag where the ORM is leaking into the Domain (annotations, lazy loading, cross-aggregate relations, EntityManager inside use cases) and propose how to isolate it inside the secondary adapter (card: strategy/persistence-orm)."
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Persistence](/reference/cards/ability/persistence/) — the port this strategy implements.
+- [Persistence strategy — SQL](/reference/cards/strategy/persistence-sql/) — the ORM-free alternative for full SQL control.
+- [Aggregate root](/reference/cards/primary/aggregate-root/) — why aggregates reference each other by ID rather than ORM object graphs.
+
+### Recommended reading
+
+- **Martin Fowler** — *Patterns of Enterprise Application Architecture* (*Unit of Work* and *Data Mapper*).
+- **Vlad Mihalcea** — *High-Performance Java Persistence* (avoiding *N+1* queries, bad mappings, and lazy-loading leaks in ORMs).

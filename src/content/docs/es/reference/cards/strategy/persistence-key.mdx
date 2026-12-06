@@ -1,0 +1,151 @@
+---
+title: "Estrategia de persistencia — Key"
+description: "Key-Value: rápido y sencillo. Acceso por clave con latencia de milisegundos para estados efímeros, cachés y proyecciones simples."
+cards:
+  - strategy/persistence-key
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "Nueva ficha Strategy para Key-Value (complejidad 2, lema exacto de la carta), casos de uso ideales (carritos, sesiones, rate limits, Read models por ID), limitaciones y CodeExamples PHP 8.3/Kotlin/TS EN/ES"
+sidebar:
+  order: 13
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="El plano del universo DDD — estrategia" title="Estrategia de persistencia — Key" description="Key-Value: rápido y sencillo. Acceso por clave con latencia de milisegundos para estados efímeros, cachés y proyecciones simples." level="middle" tag="strategy-cards" />
+
+## Especificaciones
+
+<CardSpread front="/img/cards/strategy/persistence-key/strategy-persistence-key.png" reverse="/img/cards/strategy/persistence-key/strategy-persistence-key-reverse.png" alt="Estrategia de persistencia Key-Value" />
+
+Como carta de *Strategy*, tiene una **complejidad de 2**: implementa el puerto de [Persistence](/es/reference/cards/ability/persistence/) apoyándose en un almacén **clave-valor** (Redis, Valkey, Memcached, DynamoDB en modo KV…) donde toda lectura y escritura ocurre directamente por clave.
+
+Su **idea principal** está en la propia carta: *"Key-Value. Rápido y sencillo."* Sin joins, sin búsquedas ad-hoc y con latencias de submilisegundos (y soporte nativo de **TTL** para expiración automática).
+
+Sus **características** en DDD:
+
+- **Excelente para acceso por clave exacta**: carritos de compra, claves de idempotencia (`Idempotency-Key`), *rate limiting*, estados de sesión o *Read models* que siempre se consultan por `id`.
+- **TTL nativo**: ideal para datos con caducidad automática que en SQL exigirían jobs periódicos de limpieza.
+- **No sirve como almacén analítico ni relacional**: si necesitas filtrar por múltiples campos, ordenar o cruzar datos, necesitarás otro almacén (o proyectar a SQL / [Search](/es/reference/cards/ability/search/)).
+- **Ojo con la durabilidad**: decide conscientemente si el almacén es **volátil** (caché reconstruible) o **persistente** (AOF/RDB o DynamoDB) antes de guardar en él datos que no puedas perder.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Fíjate en cómo un `KeyValueCartRepository` implementa el puerto del dominio usando una clave prefijada y un TTL de expiración, manteniendo Redis completamente oculto dentro del adaptador:
+
+<CodeExamples
+  badge="KeyValueCartRepository (Secondary adapter)"
+  syncGroup="persistence-key"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class KeyValueCartRepository implements CartRepository
+{
+    private const int TTL_SECONDS = 86_400; // 24h
+
+    public function __construct(private \\Redis $redis) {}
+
+    public function findById(CartId $id): ?Cart
+    {
+        $raw = $this->redis->get($this->key($id));
+        if (!is_string($raw)) {
+            return null;
+        }
+
+        return CartSerializer::fromJson($raw);
+    }
+
+    public function save(Cart $cart): void
+    {
+        $this->redis->setEx(
+            $this->key($cart->id()),
+            self::TTL_SECONDS,
+            CartSerializer::toJson($cart),
+        );
+    }
+
+    private function key(CartId $id): string
+    {
+        return 'cart:' . $id->value();
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class KeyValueCartRepository(
+    private val redis: StringRedisTemplate,
+) : CartRepository {
+
+    override fun findById(id: CartId): Cart? =
+        redis.opsForValue().get(key(id))?.let(CartSerializer::fromJson)
+
+    override fun save(cart: Cart) {
+        redis.opsForValue().set(
+            key(cart.id),
+            CartSerializer.toJson(cart),
+            Duration.ofHours(24),
+        )
+    }
+
+    private fun key(id: CartId): String = "cart:\${id.value}"
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class KeyValueCartRepository implements CartRepository {
+  private static readonly TTL_SECONDS = 86_400;
+
+  constructor(private readonly redis: RedisClient) {}
+
+  async findById(id: CartId): Promise<Cart | null> {
+    const raw = await this.redis.get(this.key(id));
+    return raw ? CartSerializer.fromJson(raw) : null;
+  }
+
+  async save(cart: Cart): Promise<void> {
+    await this.redis.set(
+      this.key(cart.id),
+      CartSerializer.toJson(cart),
+      { EX: KeyValueCartRepository.TTL_SECONDS },
+    );
+  }
+
+  private key(id: CartId): string {
+    return \`cart:\${id.value}\`;
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="¿Encaja Key-Value aquí?"
+  prompt={`Este repositorio y sus patrones de acceso: [CODE]. Evalúa si la estrategia Persistence — Key es adecuada: comprueba si todos los accesos son por clave exacta, si conviene un TTL, qué ocurre si el almacén se reinicia (durabilidad) y si el puerto de dominio queda libre de detalles de Redis/KV (carta: strategy/persistence-key).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Persistence](/es/reference/cards/ability/persistence/) — el puerto que esta estrategia implementa.
+- [Estrategia de persistencia — SQL](/es/reference/cards/strategy/persistence-sql/) y [Estrategia de persistencia — NoSQL](/es/reference/cards/strategy/persistence-nosql/) — cuándo necesitas consultas más allá de la clave exacta.
+- [Read model](/es/reference/cards/primary/read-model/) — cómo usar un almacén Key-Value como proyección ultrarrápida por ID.
+
+### Lecturas recomendadas
+
+- **Pramod J. Sadalage & Martin Fowler** — *NoSQL Distilled* (capítulo *Key-Value Databases*).
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (capítulo 3: *Storage and Retrieval*).

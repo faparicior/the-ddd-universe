@@ -1,0 +1,151 @@
+---
+title: "Persistence strategy — Key"
+description: "Key-Value: fast and simple. Sub-millisecond key lookups for ephemeral state, caches, idempotency keys, and simple ID-based projections."
+cards:
+  - strategy/persistence-key
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "New Strategy card for Key-Value (complexity 2, exact card tagline), ideal use cases (carts, sessions, rate limits, ID-based Read models), trade-offs, and CodeExamples PHP 8.3/Kotlin/TS EN/ES"
+sidebar:
+  order: 13
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/strategy/strategy-reverse-header.png" alt="The DDD Universe board — strategy" title="Persistence strategy — Key" description="Key-Value: fast and simple. Sub-millisecond key lookups for ephemeral state, caches, idempotency keys, and simple ID-based projections." level="middle" tag="strategy-cards" />
+
+## Specifications
+
+<CardSpread front="/img/cards/strategy/persistence-key/strategy-persistence-key.png" reverse="/img/cards/strategy/persistence-key/strategy-persistence-key-reverse.png" alt="Persistence strategy Key-Value" />
+
+As a *Strategy* card, it carries a **complexity of 2**: it implements the [Persistence](/reference/cards/ability/persistence/) port backed by a **key-value store** (Redis, Valkey, Memcached, DynamoDB in KV mode…) where every read and write happens directly by key.
+
+Its **main idea** is right on the card: *"Key-Value. Fast and simple."* No joins, no ad-hoc queries, sub-millisecond latency, and native **TTL** expiration.
+
+Its **characteristics** in DDD:
+
+- **Great for exact-key access**: shopping carts, `Idempotency-Key` records, rate limiting, session state, or *Read models* always fetched by `id`.
+- **Native TTL**: ideal for expiring data that in SQL would require periodic cleanup jobs.
+- **Not an analytical or relational store**: if you need multi-field filtering, sorting, or joins, choose another store (or project into SQL / [Search](/reference/cards/ability/search/)).
+- **Be explicit about durability**: decide upfront whether the store is **volatile** (rebuildable cache) or **durable** (AOF/RDB or DynamoDB) before storing data you cannot afford to lose.
+
+## How is this card expressed in the real world?
+
+Notice how `KeyValueCartRepository` implements the domain port with a prefixed key and a TTL, keeping Redis completely hidden inside the adapter:
+
+<CodeExamples
+  badge="KeyValueCartRepository (Secondary adapter)"
+  syncGroup="persistence-key"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class KeyValueCartRepository implements CartRepository
+{
+    private const int TTL_SECONDS = 86_400; // 24h
+
+    public function __construct(private \\Redis $redis) {}
+
+    public function findById(CartId $id): ?Cart
+    {
+        $raw = $this->redis->get($this->key($id));
+        if (!is_string($raw)) {
+            return null;
+        }
+
+        return CartSerializer::fromJson($raw);
+    }
+
+    public function save(Cart $cart): void
+    {
+        $this->redis->setEx(
+            $this->key($cart->id()),
+            self::TTL_SECONDS,
+            CartSerializer::toJson($cart),
+        );
+    }
+
+    private function key(CartId $id): string
+    {
+        return 'cart:' . $id->value();
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class KeyValueCartRepository(
+    private val redis: StringRedisTemplate,
+) : CartRepository {
+
+    override fun findById(id: CartId): Cart? =
+        redis.opsForValue().get(key(id))?.let(CartSerializer::fromJson)
+
+    override fun save(cart: Cart) {
+        redis.opsForValue().set(
+            key(cart.id),
+            CartSerializer.toJson(cart),
+            Duration.ofHours(24),
+        )
+    }
+
+    private fun key(id: CartId): String = "cart:\${id.value}"
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class KeyValueCartRepository implements CartRepository {
+  private static readonly TTL_SECONDS = 86_400;
+
+  constructor(private readonly redis: RedisClient) {}
+
+  async findById(id: CartId): Promise<Cart | null> {
+    const raw = await this.redis.get(this.key(id));
+    return raw ? CartSerializer.fromJson(raw) : null;
+  }
+
+  async save(cart: Cart): Promise<void> {
+    await this.redis.set(
+      this.key(cart.id),
+      CartSerializer.toJson(cart),
+      { EX: KeyValueCartRepository.TTL_SECONDS },
+    );
+  }
+
+  private key(id: CartId): string {
+    return \`cart:\${id.value}\`;
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Does Key-Value fit here?"
+  prompt="This repository and its access patterns: [CODE]. Evaluate whether Persistence strategy — Key fits: check whether all lookups are by exact key, whether a TTL helps, what happens on restart (durability), and whether the domain port stays free of Redis/KV details (card: strategy/persistence-key)."
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Persistence](/reference/cards/ability/persistence/) — the port this strategy implements.
+- [Persistence strategy — SQL](/reference/cards/strategy/persistence-sql/) and [Persistence strategy — NoSQL](/reference/cards/strategy/persistence-nosql/) — when you need queries beyond exact-key lookups.
+- [Read model](/reference/cards/primary/read-model/) — using a Key-Value store as an ultra-fast ID-based projection.
+
+### Recommended reading
+
+- **Pramod J. Sadalage & Martin Fowler** — *NoSQL Distilled* (*Key-Value Databases* chapter).
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (Chapter 3: *Storage and Retrieval*).

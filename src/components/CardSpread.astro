@@ -13,7 +13,7 @@ import { withBase } from '../utils/url';
 interface Props {
 	front: string;
 	frontEn?: string;
-	reverse: string;
+	reverse?: string;
 	reverseEn?: string;
 	alt: string;
 }
@@ -21,22 +21,29 @@ interface Props {
 const { front, frontEn, reverse, reverseEn, alt } = Astro.props;
 const isEs = Astro.currentLocale === 'es' || Astro.url.pathname.includes('/es/');
 
+function existsInPublic(src: string): boolean {
+	const diskPath = path.join(process.cwd(), 'public', src.replace(/^\/+/, ''));
+	return fs.existsSync(diskPath);
+}
+
 function resolveLocalized(src: string, explicitEn?: string): string {
 	if (isEs) return src;
 	if (explicitEn) return explicitEn;
 	if (src.endsWith('.png') && !src.endsWith('.en.png')) {
 		const candidate = src.replace(/\.png$/, '.en.png');
-		const diskPath = path.join(process.cwd(), 'public', candidate.replace(/^\/+/, ''));
-		if (fs.existsSync(diskPath)) return candidate;
+		if (existsInPublic(candidate)) return candidate;
 	}
 	return src;
 }
 
 const resolvedFront = resolveLocalized(front, frontEn);
-const resolvedReverse = resolveLocalized(reverse, reverseEn);
+const resolvedReverse = reverse ? resolveLocalized(reverse, reverseEn) : undefined;
+const showReverse = Boolean(resolvedReverse && existsInPublic(resolvedReverse));
 ---
 
 <div class="dddu-card-spread">
 	<img src={withBase(resolvedFront)} alt={`${alt} — front`} width="300" loading="lazy" decoding="async" />
-	<img src={withBase(resolvedReverse)} alt={`${alt} — reverse`} width="300" loading="lazy" decoding="async" />
+	{showReverse && resolvedReverse && (
+		<img src={withBase(resolvedReverse)} alt={`${alt} — reverse`} width="300" loading="lazy" decoding="async" />
+	)}
 </div>
