@@ -1,34 +1,118 @@
 ---
 title: "Command / Query bus"
-description: "I am the user's messenger: I deliver every Command and Query to its exclusive use case, with middlewares if needed."
+description: "The user's messenger: routing each Command or Query to its single exclusive Use case, wrapped in middlewares."
 cards:
   - ability/command-query-bus
 level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "Strict 1-to-1 routing precision, transactional coordination with Event bus, pragmatic note on when it is optional vs direct use-case injection, CodeExamples PHP 8.3/Kotlin/TS, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/command-query-bus/ability-command-query-bus-header.png" alt="The board map highlighting where Command / Query bus lives" title="Command / Query bus" description="I am the user's messenger: I deliver every Command and Query to its exclusive use case, with middlewares if needed." level="advanced" tag="ability-cards" />
+<CardHero src="/img/cards/ability/command-query-bus/ability-command-query-bus-header.png" alt="The board map highlighting where Command / Query bus lives" title="Command / Query bus" description="The user's messenger: routing each Command or Query to its single exclusive Use case, wrapped in middlewares." level="advanced" tag="ability-cards" />
+
+The *Command controller* built a *Command*; the *Query controller* built a *Query*. The **Command / Query bus** is the port that delivers each message to its **single exclusive *Use case***, offering a central seam to plug in middlewares (transactions, logging, metrics, async queues).
 
 ## Specifications
 
 <CardSpread front="/img/cards/ability/command-query-bus/ability-command-query-bus.png" reverse="/img/cards/ability/command-query-bus/ability-command-query-bus-reverse.png" alt="Command / Query bus" />
-*I am the user's messenger.* The *Command controller* built the *Command*; the *Query controller* built its *Query*. This *Port* is what delivers them to their exclusive *use case* — and nothing else may hold it.
 
-As an ability it is an **interface with complexity 0**; the *C/Q Bus Adapter* (a Symfony Messenger, a custom bus, a queue with a worker) decides how the message travels.
+As an ability card with the `I` icon, it is an **interface with complexity 0**; the *C/Q Bus Adapter* (Symfony Messenger, Tactician, Axon, MediatR, a custom bus, or a worker queue) decides how handlers are resolved and which middlewares wrap execution.
 
-It is **related to** *Command use case* and *Query use case*, its only destinations.
+Its most defining **characteristics**:
 
-Its true value lies in the **middlewares**: logging, transactionality, metrics, or retries attach around the dispatch, and the *Command use case* is freed from that responsibility (as we saw on that card, where transactionality could be delegated to the *Command Bus*).
+- **Strict 1-to-1 routing**: every *Command* and *Query* has **exactly one *Use case***. If two handlers claim the same message, the bus must fail fast at boot or dispatch (when you need multiple listeners, use the [Event bus](/reference/cards/ability/event-bus/)).
+- **Cross-cutting middlewares**: centralizes transactions, logging, correlation IDs, metrics, or retries without cluttering every *Command use case*.
+- **Coordination with the *Event bus***: for a *Command*, the transaction middleware opens the transaction and **holds *Event bus* messages** (or stores them in the *Outbox*) until the transaction commits cleanly.
+- **Path to async *Commands***: today a *Command* runs in-process; tomorrow the adapter can enqueue it without changing a single line in the *Controller*, the *Command*, or the *Use case*.
 
-And it keeps an endgame move for later: today the dispatch is synchronous; tomorrow you can queue the message without the *Controller*, the *Command*, or the *use case* changing a line. Remember the *Command controller* already returns 2XX without waiting for the domain — that room to maneuver gets built here.
+It is **related to**:
+
+- **Command controller / Query controller / Console command**: whoever dispatches messages onto the bus.
+- **Command use case / Query use case**: the exclusive 1-to-1 recipients.
+- **Command / Query bus adapters**: the adapters implementing routing and the middleware pipeline.
+
+:::tip[Is a Command / Query bus mandatory?]
+**No.** It is an *advanced* card and completely optional. If your app is small and does not need generic middlewares or async command queuing, injecting the *Use case* directly into the *Controller* is simpler, easier to navigate in your IDE, and statically typed out of the box. Play the bus when the middleware chain (transactions, auditing, async execution) pays for itself.
+:::
+
+## How is this card expressed in the real world?
+
+Splitting `CommandBus` (`void` return) and `QueryBus` (typed `T` return) reinforces CQRS directly in the port signatures:
+
+<CodeExamples
+  badge="CommandBus & QueryBus (Ports)"
+  syncGroup="cq-bus"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface CommandBus
+{
+    public function dispatch(Command $command): void;
+}
+
+interface QueryBus
+{
+    /**
+     * @template TResponse
+     * @param Query<TResponse> $query
+     * @return TResponse
+     */
+    public function ask(Query $query): mixed;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface CommandBus {
+    fun dispatch(command: Command)
+}
+
+interface QueryBus {
+    fun <R> ask(query: Query<R>): R
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface CommandBus {
+  dispatch(command: Command): Promise<void>;
+}
+
+export interface QueryBus {
+  ask<TResponse>(query: Query<TResponse>): Promise<TResponse>;
+}`,
+    },
+  ]}
+/>
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
-  title="From if to bus"
-  prompt="This use case dispatcher (ifs, switch on message type, or direct calls from controllers): [CODE]. Redesign the path with the Command/Query bus ability: a single dispatch per message, a registry that fails if a Command has two use cases, and middlewares for logging and transactionality (card: ability/command-query-bus)."
+  title="From if-chains to a bus"
+  prompt="This use-case dispatcher (if/switch chains by message type or repeated transaction boilerplate in every use case): [CODE]. Evaluate whether introducing CommandBus and QueryBus pays off: enforce strict 1-to-1 handler registration, void vs typed return separation, and a transaction + EventBus middleware (card: ability/command-query-bus)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Command controller](/reference/cards/primary/command-controller/) and [Query controller](/reference/cards/primary/query-controller/) — how they dispatch to the bus (or directly to the *Use case*).
+- [Command use case](/reference/cards/primary/command-use-case/) and [Query use case](/reference/cards/primary/query-use-case/) — the exclusive 1-to-1 handlers.
+- [Event bus](/reference/cards/ability/event-bus/) — why events are 1-to-N and coordinate with the *Command bus* transaction.
+
+### Recommended reading
+
+- **Matthias Noback** — *Principles of Package Design* (classic series on *Command Bus* and transactional middlewares).
+- **Gregor Hohpe & Bobby Woolf** — *Enterprise Integration Patterns* (*Command Message* and *Point-to-Point Channel*).

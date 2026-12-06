@@ -1,34 +1,98 @@
 ---
 title: "Event bus"
-description: "Soy el enlace de los eventos: el port que publica los Domain events y los lleva a sus suscriptores."
+description: "Soy el enlace de los eventos: el puerto que publica los Domain events (1-a-N) para cualquier suscriptor presente o futuro."
 cards:
   - ability/event-bus
 level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "Añadido CardSpread ES/EN, precisión 1-a-N vs Command/Query bus (1-a-1), colaboración transaccional con Command bus / Transactional Outbox, CodeExamples PHP 8.3/Kotlin/TS y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="El mapa del tablero con la posición de Event bus" title="Event bus" description="Soy el enlace de los eventos: el port que publica los Domain events y los lleva a sus suscriptores." level="advanced" tag="ability-cards" />
+<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="El mapa del tablero con la posición de Event bus" title="Event bus" description="Soy el enlace de los eventos: el puerto que publica los Domain events (1-a-N) para cualquier suscriptor presente o futuro." level="advanced" tag="ability-cards" />
+
+El *Aggregate root* decidió que algo ocurrió y registró un *Domain event*. El **Event bus** es el puerto que se encarga de publicarlo hacia todos los suscriptores interesados — actuales o futuros — sin que el emisor sepa quién escucha ni qué tecnología transporta el mensaje.
 
 ## Especificaciones
 
-*Soy el enlace de los eventos.* El *Aggregate root* decidió que algo ocurrió y emitió un *Domain event*; este *Port* es el que lo publica para que el resto del mundo — dentro y fuera del *Bounded context* — se entere.
+<CardSpread front="/img/cards/ability/event-bus/ability-event-bus.png" reverse="/img/cards/ability/event-bus/ability-event-bus-reverse.png" alt="Event bus" />
 
-Como habilidad es una **interfaz con complejidad 0**; el *Event Bus Adapter* (RabbitMQ, Kafka, SQS, o un simple dispatcher in-process) decide el cómo: orden, reintentos, persistencia del mensaje, entrega.
+Como carta de habilidad con icono `I`, es una **interfaz con complejidad 0**; el *Event Bus Adapter* (in-process, RabbitMQ, Kafka, SQS, *Transactional Outbox*…) decide el transporte, el orden, los reintentos y la durabilidad.
 
-Se **relaciona** con *Domain event* (lo que transporta) y con el *Console command*, su compañero para tareas de mantenimiento: reprocess, replay y sincronizaciones desde consola.
+Sus **características** clave:
 
-Reglas del tablero:
+- **Entrega 1-a-N (*pub/sub*)**: al contrario que el [Command / Query bus](/es/reference/cards/ability/command-query-bus/) (estrictamente 1-a-1), un evento puede tener **cero, uno o muchos suscriptores** (proyectores de *Read models*, notificaciones, otro *Bounded context*…).
+- **El evento ya ocurrió**: el bus no negocia ni valida el pasado — simplemente distribuye el hecho consumado.
+- **Coordinado con la transacción**: si hay una transacción abierta (por ejemplo, desde el *Command bus*), el bus **espera a que la transacción se confirme** antes de liberar los mensajes — o los guarda en la tabla [Transactional Outbox](/es/06-advanced/transactional-outbox/) dentro de la misma transacción para evitar el problema del *dual write*.
+- **Consumo eventual**: el flujo de escritura nunca debe depender de que los suscriptores hayan terminado para considerarse exitoso.
 
-- El **evento ya ocurrió**: es pasado, en pasado perfecto, innegable. El bus no negocia la verdad, la distribuye.
-- **Publicar es parte de la transacción**: o el Aggregate se guarda y el evento viaja, o nada de eso pasa. Los adaptadores tipo *outbox* existen para eso.
-- El **receptor es eventual**: nadie dentro del flujo de escritura debe depender de que el suscriptor ya haya actuado.
+Se **relaciona** con:
 
-## Practice with AI
+- **Domain event / Integration event**: los mensajes que publica.
+- **Command use case / Command bus**: quien extrae los eventos registrados del agregado y los pasa al bus al confirmar la transacción.
+- **Console command**: su compañero operativo para tareas de *replay*, reprocesado de *dead-letter queues* y sincronización.
+- **Event bus adapters**: los adaptadores secundarios que conectan con el broker o el *Outbox*.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+El contrato del puerto es deliberadamente mínimo: acepta uno o varios *Domain events* y no expone detalles de colas, tópicos ni serialización:
+
+<CodeExamples
+  badge="EventBus (Port)"
+  syncGroup="event-bus"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface EventBus
+{
+    public function publish(DomainEvent ...$events): void;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface EventBus {
+    fun publish(events: List<DomainEvent>)
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface EventBus {
+  publish(events: readonly DomainEvent[]): Promise<void>;
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Publicación atómica, consumo eventual"
-  prompt="Este flujo de publicación de eventos de dominio: [CÓDIGO]. Audita la habilidad Event bus: ¿el publish está atómicamente unido a la transacción del Aggregate (outbox/transactional), el contrato del port no menciona broker, y ningún flujo de escritura depende del resultado del suscriptor? (carta: ability/event-bus)."
+  prompt={`Este flujo de publicación de eventos de dominio: [CÓDIGO]. Audita la habilidad Event bus: ¿la publicación está coordinada atómicamente con la transacción del Aggregate (outbox o liberación post-commit), el contrato del puerto está libre de detalles del broker y ningún flujo de escritura depende del resultado de un suscriptor? (carta: ability/event-bus).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain event](/es/reference/cards/flow/domain-event/) e [Integration event](/es/reference/cards/flow/integration-event/) — los dos tipos de eventos que circulan por el bus.
+- [Transactional Outbox](/es/06-advanced/transactional-outbox/) — cómo garantizar publicación atómica sin *dual write*.
+- [Domain Events vs. Integration Events](/es/06-advanced/domain-vs-integration-events/) — qué cruza la frontera del *Bounded context* y qué se queda dentro.
+- [Command / Query bus](/es/reference/cards/ability/command-query-bus/) — la diferencia entre enrutado 1-a-1 y publicación 1-a-N.
+
+### Lecturas recomendadas
+
+- **Gregor Hohpe & Bobby Woolf** — *Enterprise Integration Patterns* (*Publish-Subscribe Channel* y *Guaranteed Delivery*).
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulo *Domain Events*).

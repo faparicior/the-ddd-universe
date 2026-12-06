@@ -1,34 +1,98 @@
 ---
 title: "Event bus"
-description: "I am the link of the events: the port that publishes Domain events and carries them to their subscribers."
+description: "The link for events: the port that publishes Domain events (1-to-N) to any current or future subscriber."
 cards:
   - ability/event-bus
 level: advanced
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "Added CardSpread ES/EN, 1-to-N vs Command/Query bus (1-to-1) precision, transactional coordination with Command bus / Transactional Outbox, CodeExamples PHP 8.3/Kotlin/TS, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="The board map highlighting where Event bus lives" title="Event bus" description="I am the link of the events: the port that publishes Domain events and carries them to their subscribers." level="advanced" tag="ability-cards" />
+<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="The board map highlighting where Event bus lives" title="Event bus" description="The link for events: the port that publishes Domain events (1-to-N) to any current or future subscriber." level="advanced" tag="ability-cards" />
+
+The *Aggregate root* decided something happened and recorded a *Domain event*. The **Event bus** is the port that publishes it to every interested subscriber — current or future — without the emitter knowing who is listening or which broker carries the message.
 
 ## Specifications
 
-*I am the link of the events.* The *Aggregate root* decided something happened and emitted a *Domain event*; this *Port* is what publishes it so the rest of the world — inside and outside the *Bounded context* — finds out.
+<CardSpread front="/img/cards/ability/event-bus/ability-event-bus.png" reverse="/img/cards/ability/event-bus/ability-event-bus-reverse.png" alt="Event bus" />
 
-As an ability it is an **interface with complexity 0**; the *Event Bus Adapter* (RabbitMQ, Kafka, SQS, or a simple in-process dispatcher) decides the how: ordering, retries, message persistence, delivery.
+As an ability card with the `I` icon, it is an **interface with complexity 0**; the *Event Bus Adapter* (in-process, RabbitMQ, Kafka, SQS, *Transactional Outbox*…) owns transport, ordering, retries, and durability.
 
-It is **related to** the *Domain event* (what it carries) and the *Console command*, its companion for maintenance work: reprocess, replay, and synchronizations launched from the console.
+Its key **characteristics**:
 
-Rules of the board:
+- **1-to-N delivery (*pub/sub*)**: unlike the [Command / Query bus](/reference/cards/ability/command-query-bus/) (strictly 1-to-1), an event may have **zero, one, or many subscribers** (*Read model* projectors, notifications, another *Bounded context*…).
+- **The event already happened**: the bus does not negotiate or validate the past — it distributes the established fact.
+- **Transaction-aware**: when a transaction is open (for instance, managed by the *Command bus*), the bus **waits for the transaction to commit** before releasing messages — or writes them to a [Transactional Outbox](/06-advanced/transactional-outbox/) inside the same transaction to eliminate the *dual-write* problem.
+- **Eventual consumption**: the write flow must never depend on subscribers finishing before considering itself successful.
 
-- The **event already happened**: it is past tense, undeniable. The bus does not negotiate the truth, it distributes it.
-- **Publishing is part of the transaction**: either the Aggregate is saved and the event travels, or none of it happens. Outbox-style adapters exist exactly for this.
-- The **receiver is eventual**: no path inside the write flow may depend on the subscriber having already acted.
+It is **related to**:
+
+- **Domain event / Integration event**: the messages it publishes.
+- **Command use case / Command bus**: pulls recorded events from the aggregate and hands them to the bus upon commit.
+- **Console command**: its operational companion for replays, dead-letter queue reprocessing, and backfills.
+- **Event bus adapters**: the secondary adapters connecting to the broker or *Outbox*.
+
+## How is this card expressed in the real world?
+
+The port contract stays deliberately minimal: it accepts one or more *Domain events* and leaks zero queue, topic, or serialization details:
+
+<CodeExamples
+  badge="EventBus (Port)"
+  syncGroup="event-bus"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface EventBus
+{
+    public function publish(DomainEvent ...$events): void;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface EventBus {
+    fun publish(events: List<DomainEvent>)
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface EventBus {
+  publish(events: readonly DomainEvent[]): Promise<void>;
+}`,
+    },
+  ]}
+/>
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
-  title="Atomic publish, eventual consume"
-  prompt="This domain event publishing flow: [CODE]. Audit the Event bus ability: is publish atomically bound to the Aggregate transaction (outbox/transactional), does the port contract mention no broker, and does no write path depend on the subscriber's outcome? (card: ability/event-bus)."
+  title="Atomic publish, eventual consumption"
+  prompt="This domain event publishing flow: [CODE]. Audit the Event bus ability: is publishing atomically coordinated with the Aggregate transaction (outbox or post-commit release), is the port contract free of broker details, and does no write flow depend on a subscriber's outcome? (card: ability/event-bus)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain event](/reference/cards/flow/domain-event/) and [Integration event](/reference/cards/flow/integration-event/) — the two kinds of events flowing through the bus.
+- [Transactional Outbox](/06-advanced/transactional-outbox/) — guaranteeing atomic publishing without *dual writes*.
+- [Domain Events vs. Integration Events](/06-advanced/domain-vs-integration-events/) — what crosses the *Bounded context* boundary and what stays inside.
+- [Command / Query bus](/reference/cards/ability/command-query-bus/) — contrasting 1-to-1 routing with 1-to-N publishing.
+
+### Recommended reading
+
+- **Gregor Hohpe & Bobby Woolf** — *Enterprise Integration Patterns* (*Publish-Subscribe Channel* and *Guaranteed Delivery*).
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (*Domain Events* chapter).
