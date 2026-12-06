@@ -1,32 +1,58 @@
 ---
 title: "External system"
-description: "A User that is really a machine: an automated request that must still enter through the domain's doors."
+description: "An actor that is actually another machine: webhooks, B2B integrators, or other Bounded contexts calling your API."
 cards:
   - primary/external-system
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "DDD precision on machine-to-machine auth, webhook idempotency, contract versioning, ACL translation at the primary adapter, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="The board map highlighting where External system lives" title="External system" description="A User that is really a machine: an automated request that must still enter through the domain's doors." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="The board map highlighting where External system lives" title="External system" description="An actor that is actually another machine: webhooks, B2B integrators, or other Bounded contexts calling your API." level="middle" tag="primary-cards" />
 
-This kind of *User* represents a request from a machine, not the *User* we are used to: another system calling our API, a webhook, an external integrator.
+This type of *User* represents an automated request coming from **another machine**: a third-party provider sending a webhook (payment gateway, shipping carrier), a B2B integrator calling your public API, or even another *Bounded context* communicating synchronously.
 
 ## Specifications
 
 <CardSpread front="/img/cards/primary/user/primary-external-system.png" reverse="/img/cards/primary/user/primary-external-system-reverse.png" alt="External system" />
-Even though no human is on the other side, it behaves like any other actor: it makes requests through the same *Command controllers* and *Query controllers* humans use. The difference lies in credentials, rate limits, and expected format — not in the domain flow.
 
-It is **related to** *Command controller* and *Query controller*.
+Even without a person on the other end, the flow into the domain is identical: it enters through your *Primary adapters* ([Command controller](/reference/cards/primary/command-controller/) or [Query controller](/reference/cards/primary/query-controller/)) and translates into a *Command* or a *Query*. What changes are the guarantees required at the boundary.
 
-Its conceptual value: treating a machine as a first-class citizen of the board forces you to define contract, authentication, and versioning from day one, instead of improvising them when the first external integrator knocks on the door.
+It is **related to**:
+
+- **HTTP message** *(and the HTTP protocol)*: the usual transport for webhooks and APIs.
+- **Command controller / Query controller**: the primary adapters that verify signatures/credentials and translate external payloads into your Ubiquitous Language.
+
+What treating a machine as a first-class citizen requires:
+
+- **Machine-to-machine authentication**: OAuth2 *Client Credentials*, rotatable API keys, mTLS, or HMAC webhook signature verification — never human session cookies.
+- **Idempotency and retries**: a webhook or retrying client can deliver the same request twice; support `Idempotency-Key` or deduplicate by external event ID.
+- **Contract stability and versioning**: a machine does not "refresh the page" when you rename a JSON field; breaking changes require versioning or *expand-and-contract*.
+- **Boundary translation (*Anti-Corruption Layer*)**: the controller translates the third-party payload (foreign field names, statuses, codes) into your own Ubiquitous Language *Command* before crossing into the *Application layer*.
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
-  title="Contract for integrators"
-  prompt="This public API: [API]. From the point of view of the External system consuming it, review: per-client authentication (not per-human), rate limiting, versioning, and contract stability. Flag what today only works when 'the user is a person' (card: primary/external-system)."
+  title="Integrator contract"
+  prompt="This API or webhook receiver: [API]. From the perspective of the External system consuming it, review: machine-to-machine authentication (or signature verification), idempotency under retries, rate limiting, contract versioning, and translation of the external payload into your Ubiquitous Language (card: primary/external-system)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [User](/reference/cards/primary/user/) — the general actor concept on the board.
+- [Command controller](/reference/cards/primary/command-controller/) and [Query controller](/reference/cards/primary/query-controller/) — where you authenticate, verify signatures, and translate external payloads.
+- [Integration event](/reference/cards/flow/integration-event/) — the asynchronous alternative when two *Bounded contexts* communicate via events instead of direct HTTP calls.
+
+### Recommended reading
+
+- **Eric Evans** — *Domain-Driven Design* (*Anti-Corruption Layer*: protecting your model from external schemas and concepts).
+- **Brandur Leach (Stripe)** — [Implementing Stripe-like Idempotency Keys in Postgres](https://brandur.org/idempotency-keys) (handling safe retries in machine-to-machine integrations).

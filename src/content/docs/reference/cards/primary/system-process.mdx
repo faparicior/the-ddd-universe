@@ -1,30 +1,55 @@
 ---
 title: "System process / User"
-description: "A user that exists at server level and can launch specialized commands. The clock is a user, too."
+description: "A technical actor living on the server that triggers scheduled operations: the clock is a user too."
 cards:
   - primary/system-process
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Added CardSpread ES/EN, precision on technical actor auditability, scheduler idempotency, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-system-process-header.png" alt="The board map highlighting where System process / User lives" title="System process / User" description="A user that exists at server level and can launch specialized commands. The clock is a user, too." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-system-process-header.png" alt="The board map highlighting where System process / User lives" title="System process / User" description="A technical actor living on the server that triggers scheduled operations: the clock is a user too." level="middle" tag="primary-cards" />
 
-This kind of *User* has a special characteristic: it exists at server level and can launch specialized commands — cron jobs, schedulers, background processes. The clock, too, is a system user.
+This type of *User* lives on the server and triggers operations with no human in the loop: cron jobs, Kubernetes CronJobs, schedulers, SLA expiration timers, or background processes. **The clock is a user of your system too.**
 
 ## Specifications
 
-It is a technical *User*: there is no person on the other side, yet the interaction with the *Domain* is identical in shape — it launches *Commands* like any other actor, usually through *Console commands*.
+<CardSpread front="/img/cards/primary/user/primary-system-process.png" reverse="/img/cards/primary/user/primary-system-process-reverse.png" alt="System process / User" />
 
-It is **related to** *Console command* exclusively.
+It is a **technical actor**: even without a person clicking a button, its interaction with the *Domain* follows the exact same shape as any other user — it dispatches *Commands* through a [Console command](/reference/cards/primary/console-command/) (or a background worker).
 
-Its conceptual value is the same as [User](/reference/cards/primary/user/)'s: if a scheduled process alters the business, it must enter through the same doors as humans — same use cases, same rules, same traceability. No shortcuts "because it is a cron".
+It is **related to**:
+
+- **Console command**: its natural entry point into the *Application layer*.
+
+Its **key principles**:
+
+- **No shortcuts "because it's a cron"**: if a scheduled job expires orders, closes billing periods, or renews subscriptions, it must go through the same *Command use cases*, invariants, and *Domain events* as a human action.
+- **Explicit identity for auditability**: give it a recognizable technical actor ID (for example, `system:order-expirer`) so logs and domain events clearly record who triggered the change.
+- **Idempotency**: schedulers can retry or overlap; the *Command* it dispatches must safely tolerate running twice without duplicating charges, emails, or state transitions.
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Audit the jobs"
-  prompt="These cron jobs and scheduled tasks: [JOBS]. For each one, identify which domain Command it really launches, whether it enters through the correct door (Console command → use case) or reaches into repositories behind the scenes, and which System process User attributes the domain needs (card: primary/system-process)."
+  prompt="These cron jobs and scheduled tasks: [JOBS]. For each one, identify which domain Command it actually triggers, whether it enters through the right door (Console command → Command use case) or touches repositories behind the scenes, whether it is idempotent under duplicate runs, and what technical identity should be recorded (card: primary/system-process)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Console command](/reference/cards/primary/console-command/) — the primary adapter invoked by the *System process*.
+- [User](/reference/cards/primary/user/) — the general actor concept and the security/domain duality.
+- [Command use case](/reference/cards/primary/command-use-case/) — the single place where domain state mutations belong.
+
+### Recommended reading
+
+- **The Twelve-Factor App** — [XII. Admin processes](https://12factor.net/admin-processes) (running scheduled and administrative tasks using the same codebase and rules as the main application).

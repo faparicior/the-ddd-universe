@@ -1,30 +1,55 @@
 ---
 title: "System process / User"
-description: "Un usuario que existe a nivel de servidor y puede lanzar comandos especializados. El reloj también es un usuario."
+description: "Un actor técnico que vive en el servidor y dispara procesos planificados: el reloj también es un usuario."
 cards:
   - primary/system-process
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Añadido CardSpread ES/EN, precisión sobre trazabilidad de actor técnico, idempotencia de schedulers y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-system-process-header.png" alt="El mapa del tablero con la posición de System process / User" title="System process / User" description="Un usuario que existe a nivel de servidor y puede lanzar comandos especializados. El reloj también es un usuario." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-system-process-header.png" alt="El mapa del tablero con la posición de System process / User" title="System process / User" description="Un actor técnico que vive en el servidor y dispara procesos planificados: el reloj también es un usuario." level="middle" tag="primary-cards" />
 
-Este tipo de *User* tiene como característica especial que existe a nivel de servidor y puede lanzar comandos especializados: cron jobs, schedulers, procesos en segundo plano. El reloj, también, es un usuario del sistema.
+Este tipo de *User* existe a nivel de servidor y dispara operaciones sin intervención humana: cron jobs, Kubernetes CronJobs, schedulers, timers de expiración o procesos en segundo plano. **El reloj también es un usuario del sistema.**
 
 ## Especificaciones
 
-Es un *User* técnico: no hay persona al otro lado, pero la interacción con el *Domain* es idéntica en forma — lanza *Commands* igual que cualquier otro actor, normalmente a través de *Console commands*.
+<CardSpread front="/img/cards/primary/user/primary-system-process.png" reverse="/img/cards/primary/user/primary-system-process-reverse.png" alt="System process / User" />
 
-Se **relaciona** exclusivamente con *Console command*.
+Es un **actor técnico**: aunque no haya una persona pulsando un botón, su interacción con el *Domain* sigue exactamente las mismas reglas que la de cualquier otro usuario — dispara *Commands* a través de un [Console command](/es/reference/cards/primary/console-command/) (o de un worker).
 
-Su valor conceptual es el mismo que el de [User](/es/reference/cards/primary/user/): si un proceso planificado altera el negocio, debe entrar por las mismas puertas que los humanos — mismos casos de uso, mismas reglas, misma trazabilidad. Nada de atajos "porque es un cron".
+Se **relaciona** con:
 
-## Practice with AI
+- **Console command**: su puerta de entrada natural hacia la *Application layer*.
+
+Sus **principios clave**:
+
+- **Sin atajos "porque es un cron"**: si un proceso planificado caduca pedidos, cierra facturas o renueva suscripciones, debe pasar por los mismos *Command use cases*, invariantes y *Domain events* que una acción humana.
+- **Identidad explícita para auditoría**: conviene darle un identificador técnico reconocible (por ejemplo, `system:order-expirer`) para que los logs y eventos de dominio reflejen quién provocó el cambio.
+- **Idempotencia**: los schedulers pueden reintentar o solaparse; el *Command* que dispara debe tolerar ejecutarse dos veces sin duplicar cobros, correos ni transiciones.
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Audita los jobs"
-  prompt={`Estos cron jobs y tareas planificadas: [JOBS]. Para cada una, identifica qué Command del dominio lanza realmente, si está entrando por la puerta correcta (Console command → use case) o tocando repositorios por detrás, y qué atributos del System process User necesita el dominio (carta: primary/system-process).`}
+  prompt={`Estos cron jobs y tareas planificadas: [JOBS]. Para cada una, identifica qué Command del dominio lanza realmente, si entra por la puerta correcta (Console command → Command use case) o toca repositorios por detrás, si es idempotente ante ejecuciones duplicadas y qué identidad técnica debería quedar registrada (carta: primary/system-process).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Console command](/es/reference/cards/primary/console-command/) — el adaptador primario que invoca el *System process*.
+- [User](/es/reference/cards/primary/user/) — el concepto general de actor y su dualidad seguridad/dominio.
+- [Command use case](/es/reference/cards/primary/command-use-case/) — el único lugar donde deben ejecutarse las mutaciones del dominio.
+
+### Lecturas recomendadas
+
+- **The Twelve-Factor App** — [XII. Admin processes](https://12factor.net/admin-processes) (ejecutar tareas planificadas y administrativas dentro del mismo artefacto y reglas que la aplicación principal).

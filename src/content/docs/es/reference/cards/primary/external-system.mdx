@@ -1,32 +1,58 @@
 ---
 title: "External system"
-description: "Un User que en realidad es una máquina: una petición automatizada que también debe entrar por las puertas del dominio."
+description: "Un actor que en realidad es otra máquina: webhooks, integradores B2B u otros Bounded contexts llamando a tu API."
 cards:
   - primary/external-system
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Precisión DDD en autenticación máquina-a-máquina, idempotencia de webhooks, versionado de contrato y traducción ACL en el adaptador primario, y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="El mapa del tablero con la posición de External system" title="External system" description="Un User que en realidad es una máquina: una petición automatizada que también debe entrar por las puertas del dominio." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="El mapa del tablero con la posición de External system" title="External system" description="Un actor que en realidad es otra máquina: webhooks, integradores B2B u otros Bounded contexts llamando a tu API." level="middle" tag="primary-cards" />
 
-Este tipo de *User* representa una petición de una máquina, no un *User* al que estamos acostumbrados: otro sistema llamando a nuestra API, un webhook, un integrador externo.
+Este tipo de *User* representa una petición automatizada procedente de **otra máquina**: un proveedor externo enviando un webhook (pasarela de pagos, transportista), un integrador B2B llamando a tu API pública o incluso otro *Bounded context* que se comunica de forma síncrona.
 
 ## Especificaciones
 
 <CardSpread front="/img/cards/primary/user/primary-external-system.png" reverse="/img/cards/primary/user/primary-external-system-reverse.png" alt="External system" />
-Aunque no haya una persona al otro lado, se comporta como cualquier actor: peticiona a través de los mismos *Command REST controller* y *Query REST controller* que los humanos. La diferencia está en las credenciales, los límites de tasa y el formato esperado — no en el flujo del dominio.
 
-Se **relaciona** con *Command controller* y *Query controller*.
+Aunque no haya una persona al otro lado, el flujo hacia el dominio es idéntico: entra por tus *Primary adapters* ([Command controller](/es/reference/cards/primary/command-controller/) o [Query controller](/es/reference/cards/primary/query-controller/)) y se traduce a un *Command* o una *Query*. Lo que cambia son las garantías que exige la frontera.
 
-Su valor conceptual: tratar una máquina como ciudadana de primera clase del tablero obliga a definir contrato, autenticación y versionado desde el primer día, en lugar de improvisarlos cuando el primer integrador externo llama a la puerta.
+Se **relaciona** con:
 
-## Practice with AI
+- **HTTP message** *(y protocolo HTTP)*: el transporte habitual de webhooks y APIs.
+- **Command controller / Query controller**: los adaptadores primarios que validan la firma/credenciales y traducen el payload externo al lenguaje ubicuo.
+
+Qué exige tratar a una máquina como ciudadana de primera clase:
+
+- **Autenticación máquina a máquina**: OAuth2 *Client Credentials*, API keys rotables, mTLS o verificación de firma HMAC en webhooks — nunca cookies de sesión pensadas para humanos.
+- **Idempotencia y reintentos**: un webhook o un cliente con *retry* puede entregarte la misma petición dos veces; conviene exigir `Idempotency-Key` o deduplicar por identificador externo.
+- **Estabilidad y versionado del contrato**: una máquina no "recarga la página" cuando renombras un campo JSON; los cambios incompatibles exigen versionado o *expand-and-contract*.
+- **Traducción en la frontera (*Anti-Corruption Layer*)**: el controller traduce el payload del tercero (nombres, estados, códigos ajenos) a tu propio *Command* en lenguaje ubicuo antes de entrar en la *Application layer*.
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Contrato para integradores"
-  prompt={`Esta API pública: [API]. Desde el punto de vista del External system que la consume, revisa: autenticación por cliente (no por humano), rate limiting, versionado y estabilidad del contrato. Señala lo que hoy solo funciona cuando "el usuario es una persona" (carta: primary/external-system).`}
+  prompt={`Esta API o receptor de webhooks: [API]. Desde el punto de vista del External system que la consume, revisa: autenticación máquina a máquina (o verificación de firma), idempotencia ante reintentos, rate limiting, versionado de contrato y traducción del payload externo a tu lenguaje ubicuo (carta: primary/external-system).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [User](/es/reference/cards/primary/user/) — el concepto general de actor en el tablero.
+- [Command controller](/es/reference/cards/primary/command-controller/) y [Query controller](/es/reference/cards/primary/query-controller/) — donde autenticas, validas firmas y traduces el payload externo.
+- [Integration event](/es/reference/cards/flow/integration-event/) — la alternativa asíncrona cuando dos *Bounded contexts* se comunican por eventos en lugar de llamadas HTTP directas.
+
+### Lecturas recomendadas
+
+- **Eric Evans** — *Domain-Driven Design* (*Anti-Corruption Layer*: proteger tu modelo de los esquemas y conceptos de sistemas externos).
+- **Brandur Leach (Stripe)** — [Implementing Stripe-like Idempotency Keys in Postgres](https://brandur.org/idempotency-keys) (cómo gestionar reintentos seguros en integraciones máquina a máquina).

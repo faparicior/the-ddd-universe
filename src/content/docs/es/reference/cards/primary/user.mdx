@@ -1,41 +1,63 @@
 ---
 title: "User"
-description: "El protagonista del juego. Necesita información del Domain, y todas las actividades le tienen en cuenta."
+description: "El protagonista del tablero: el actor humano (o rol) que interactúa con el sistema y a quien sirve el Domain."
 cards:
   - primary/user
 level: beginner
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Precisión DDD en dualidad Identity & Access vs. rol de negocio por Bounded context, relación con actores no humanos, enlaces corregidos y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-user-header.png" alt="El mapa del tablero con la posición de User" title="User" description="El protagonista del juego. Necesita información del Domain, y todas las actividades le tienen en cuenta." level="beginner" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-user-header.png" alt="El mapa del tablero con la posición de User" title="User" description="El protagonista del tablero: el actor humano (o rol) que interactúa con el sistema y a quien sirve el Domain." level="beginner" tag="primary-cards" />
+
+El *User* es el punto de partida de casi cualquier flujo del sistema: una persona con un objetivo concreto que dispara una petición para consultar información o provocar un cambio en el negocio.
 
 ## Especificaciones
 
-Representa el concepto de usuario desde un punto de vista de seguridad, pero veremos cómo también parte de él se tiene en cuenta en el *Domain*.
-
 <CardSpread front="/img/cards/primary/user/primary-user.png" reverse="/img/cards/primary/user/primary-user-reverse.png" alt="User" />
-En DDD, un *User* generalmente se refiere a un actor o un rol que interactúa con el sistema en desarrollo. Los usuarios no son solo individuos: también pueden representar otros sistemas, dispositivos o servicios externos (véase [External system](/es/reference/cards/primary/external-system/)) que interactúan con el sistema en consideración. La clave es identificar y definir estos usuarios basándose en sus roles y responsabilidades dentro del dominio.
 
-Los usuarios a menudo se asocian con casos de uso específicos o historias de usuario que describen sus interacciones con el sistema.
+En DDD, un *User* representa un **actor o rol** que interactúa con el sistema. Aunque esta carta simboliza principalmente al usuario humano (y en el tablero tiene variantes especializadas para máquinas como [External system](/es/reference/cards/primary/external-system/) y [System process / User](/es/reference/cards/primary/system-process/)), la clave está en identificar qué rol desempeña dentro del dominio y qué casos de uso dispara.
 
-Está **relacionado** con *HTTP Message* o, si nos saltamos la cadena de flujo hasta donde empezamos a crear contenido, con *Command controller* y *Query controller*.
+Se **relaciona** con:
+
+- **HTTP message** *(y protocolo HTTP)*: el medio por el que suele llegar su petición desde un navegador o una app.
+- **Command controller / Query controller**: las puertas de entrada que reciben su intención y la traducen a la *Application layer*.
+- **Console command**: cuando actúa como *Privileged user* operando directamente desde terminal.
 
 ## La dualidad del *User* como concepto
 
-Existen dos grandes conceptos cuya responsabilidad recae en la figura del *User*:
+Uno de los errores más habituales en proyectos DDD es mezclar en una sola clase `User` dos responsabilidades completamente distintas:
 
-- **Identity & Access** — identificar un usuario y sus características: es la carta que estamos viendo, vive en la capa de seguridad.
-- **Business rule** — un rol "moderador" puede editar un "post": características concretas y específicas del usuario dentro del negocio.
+- **Identity & Access (seguridad)**: quién eres, cómo te autenticas (`email`, `passwordHash`, `mfaEnabled`, tokens JWT, sesiones) y qué permisos globales tienes. Esto vive en un *Generic subdomain* de identidad/seguridad (o en un proveedor externo como Auth0, Keycloak, Cognito).
+- **Rol dentro del dominio (reglas de negocio)**: quién eres *para este Bounded context concreto*. En *Ventas* eres un `Customer` con un `CustomerId` y un nivel de fidelidad; en *Editorial* eres un `Author` o un `Moderator`; en *Soporte* eres un `Agent`.
 
-Teniendo esto en mente, el *Bounded context* solo necesita conocer ciertos atributos del *User* que se usa en la capa de *User Interface* para poder aplicar las *Business rules* del dominio, pero no todo el detalle que nos ofrece la capa de seguridad sobre el usuario.
+:::caution[No importes el `SecurityUser` en tu Domain]
+Cada *Bounded context* solo debe recibir del usuario autenticado los pocos atributos que necesita para aplicar sus reglas de negocio (normalmente un `ActorId` / `CustomerId` y algún rol o permiso de dominio), pasados dentro del *Command* o de la *Query*. Acoplar tus agregados al `User` del framework de seguridad contamina el lenguaje ubicuo y complica enormemente los tests.
+:::
 
-## Practice with AI
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Inventario de actores"
-  prompt={`A partir de estos casos de uso: [CASOS DE USO]. Enumera los User/roles que interactúan con el sistema, los atributos que el dominio realmente necesita de cada uno (identity & access vs business rules) y marca dónde se está filtrando de más el modelo de seguridad al Bounded context (carta: primary/user).`}
+  prompt={`A partir de estos casos de uso: [CASOS DE USO]. Enumera los User/roles que interactúan con el sistema, separa qué pertenece a Identity & Access y qué atributos necesita realmente cada Bounded context para sus reglas de negocio, y señala dónde se está filtrando el modelo de seguridad al Domain (carta: primary/user).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [External system](/es/reference/cards/primary/external-system/) — cuando el actor que llama a tu API es otra máquina o integrador.
+- [System process / User](/es/reference/cards/primary/system-process/) — cuando el actor es un proceso planificado o el reloj del servidor.
+- [Bounded context](/es/reference/cards/transversal/bounded-context/) — por qué el mismo usuario se modela con nombres y atributos distintos en cada contexto.
+- [Command controller](/es/reference/cards/primary/command-controller/) y [Query controller](/es/reference/cards/primary/query-controller/) — las puertas de entrada donde se autentica al actor.
+
+### Lecturas recomendadas
+
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulo *Bounded Contexts*: el ejemplo clásico de *Identity & Access* separado de los contextos de negocio como *Collaboration* o *Agile PM*).
