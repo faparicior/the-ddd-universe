@@ -1,30 +1,54 @@
 ---
 title: "HTTP/2"
-description: "The other face of transport: same message, better journey — multiplexing, binary, server push."
+description: "Same message, better wire transport: binary framing, multiplexing over a single connection, and header compression."
 cards:
   - primary/http2
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Added CardSpread ES/EN, modern technical precision (binary framing, multiplexing, HPACK, HTTP/3/gRPC evolution without touching Domain), and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http2/primary-http-header.png" alt="The board map highlighting where HTTP/2 lives" title="HTTP/2" description="The other face of transport: same message, better journey — multiplexing, binary, server push." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http2/primary-http-header.png" alt="The board map highlighting where HTTP/2 lives" title="HTTP/2" description="Same message, better wire transport: binary framing, multiplexing over a single connection, and header compression." level="middle" tag="primary-cards" />
 
 ## Specifications
 
-Like its sibling [HTTP/1.1](/reference/cards/primary/http1/), it is the **transport layer**: the same message intent, a different journey — binary framing, multiplexing over a single connection, header compression, and push.
+<CardSpread front="/img/cards/primary/http2/primary-http2.png" reverse="/img/cards/primary/http2/primary-http2-reverse.png" alt="HTTP/2" />
 
-**Complexity 0**: also not our code, but a standard inhabiting this plot of the board. Its presence here carries the same lesson: the domain must never notice which protocol version the request arrived on.
+Like its sibling [HTTP/1.1](/reference/cards/primary/http1/), it is a **transport layer**: it preserves the exact same HTTP message semantics while improving how bytes travel over the wire — **binary framing**, **multiplexing** multiple concurrent streams over one TCP connection, and **header compression** (HPACK). It also serves as the underlying transport for protocols like **gRPC**.
 
-It is **related to** *HTTP message* and to the transport layers and *Controllers* through which it flows.
+**Complexity 0**: not our business code either, just an external standard living at the outer edge of the board.
 
-The definitive design test: a request entering through HTTP/1.1 today must be able to enter through HTTP/2 (or gRPC, or a message queue) tomorrow without a single line of the *Domain* flinching. If it hurts, the transport leaked.
+It is **related to**:
+
+- **HTTP message**: the message whose high-level semantics remain unchanged.
+- **Command controller / Query controller**: the primary adapters receiving the request once decoded by the web server or reverse proxy.
+
+:::tip[The protocol-indifference test]
+Wire protocols evolve (HTTP/1.1 → HTTP/2 → HTTP/3 over QUIC, or even gRPC and message queues), while business rules endure. A request arriving over HTTP/1.1 today should be able to arrive over HTTP/2 or HTTP/3 tomorrow **without changing a single line of your *Application* or *Domain* layers**. If switching transport hurts, transport leaked inward.
+:::
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Protocol-indifference test"
-  prompt="This controller and its dependencies: [CODE]. Identify any place where the code knows HTTP/1.1 or HTTP/2 details (transport headers, framing, connection limits) and propose the refactor that makes the domain completely indifferent to the protocol version (card: primary/http2)."
+  prompt="This controller and its dependencies: [CODE]. Identify any place where Application or Domain knows details of HTTP/1.1 or HTTP/2 (transport headers, framing, connection limits) and propose the refactor to isolate it strictly inside the Primary adapter (card: primary/http2)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [HTTP/1.1](/reference/cards/primary/http1/) — the earlier transport sharing the same high-level semantics.
+- [HTTP message](/reference/cards/primary/http-message/) — the envelope carried by both protocols.
+- [Primary adapters](/reference/cards/territory/primary-adapters/) — the territory that shields the core from any protocol change.
+
+### Recommended reading
+
+- **IETF — RFC 9113** — [HTTP/2](https://httpwg.org/specs/rfc9113.html) (the current HTTP/2 specification, obsoleting RFC 7540).

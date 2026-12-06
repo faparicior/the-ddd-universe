@@ -1,30 +1,55 @@
 ---
 title: "HTTP message"
-description: "Soy el mensaje del usuario: Headers y Body. Antes de que ningún protocolo lo toque, ya es un mensaje con intención."
+description: "El envoltorio de la petición: método, ruta, Headers y Body. Antes de llegar al Domain, el Primary adapter lo traduce a un Command o una Query."
 cards:
   - primary/http-message
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Añadido CardSpread ES/EN, precisión sobre anatomía del mensaje HTTP (headers de contexto vs payload) y frontera con Command/Query, más lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="El mapa del tablero con la posición de HTTP message" title="HTTP message" description="Soy el mensaje del usuario: Headers y Body. Antes de que ningún protocolo lo toque, ya es un mensaje con intención." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="El mapa del tablero con la posición de HTTP message" title="HTTP message" description="El envoltorio de la petición: método, ruta, Headers y Body. Antes de llegar al Domain, el Primary adapter lo traduce a un Command o una Query." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
-Es la forma más pura de la petición: un mensaje con **Headers** (metadatos, autenticación, contenido) y **Body** (la carga). El *User* o el *External system* lo emiten; los protocolos ([HTTP/1.1](/es/reference/cards/primary/http1/) y [HTTP/2](/es/reference/cards/primary/http2/)) solo deciden cómo viaja.
+<CardSpread front="/img/cards/primary/http-message/primary-http-message.png" reverse="/img/cards/primary/http-message/primary-http-message-reverse.png" alt="HTTP message" />
 
-Su **complejidad es 1**: no contiene lógica de negocio — es el envoltorio del mensaje, no el mensaje que entiende el dominio.
+Es la forma más pura de la petición HTTP: una **línea de inicio** (método y ruta), unos **Headers** (autenticación, `Content-Type`, `Idempotency-Key`, `X-Correlation-Id`, `Accept-Language`) y un **Body** (la carga JSON o formulario). El [User](/es/reference/cards/primary/user/) o el [External system](/es/reference/cards/primary/external-system/) lo emiten; los protocolos ([HTTP/1.1](/es/reference/cards/primary/http1/) y [HTTP/2](/es/reference/cards/primary/http2/)) solo deciden cómo viaja por la red.
 
-Se **relaciona** con *User*, *External system* (quienes lo emiten) y las capas de transporte que lo canalizan hacia el *Command controller* / *Query controller*.
+Su **complejidad es 0**: no es código de negocio ni contiene lógica — es el envoltorio de transporte, no el mensaje que entiende el dominio.
 
-La lección de esta carta es la dirección del flujo: primero existe la **intención** (el mensaje), después el **transporte** (el protocolo), y muy al final el **dominio** (Command/Query). Confundir el orden es la raíz de buena parte del acoplamiento accidental.
+Se **relaciona** con:
 
-## Practice with AI
+- **User / External system**: quienes construyen y envían la petición.
+- **HTTP/1.1 / HTTP/2**: el protocolo por el que viaja.
+- **Command controller / Query controller**: los adaptadores primarios que abren el envoltorio, validan el formato y lo convierten en un *Command* o una *Query*.
+
+:::caution[No pases el `Request` HTTP a tu *Application layer*]
+La lección central de esta carta es el orden del flujo: primero existe el **envoltorio de transporte** (`HTTP message`), después la **traducción en la frontera** (*Controller*), y solo entonces el **mensaje del dominio** (*Command* / *Query*). Pasar un objeto `Request` del framework a un *Use case* acopla tu aplicación a HTTP y te impide reutilizarla desde CLI o colas.
+:::
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Separa mensaje de transporte"
-  prompt={`Esta petición HTTP de ejemplo: [PETICIÓN]. Descompón qué pertenece al mensaje (headers de intención, body con datos), qué pertenece al transporte (protocolo, versionado, compresión) y qué debería convertirse en Command/Query al llegar al controller (carta: primary/http-message).`}
+  prompt={`Esta petición HTTP de ejemplo: [PETICIÓN]. Descompón qué pertenece al envoltorio HTTP (headers de autenticación, idempotencia, trazabilidad y formato), qué pertenece al transporte y qué debería traducirse a un Command o una Query al llegar al controller (carta: primary/http-message).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [HTTP/1.1](/es/reference/cards/primary/http1/) y [HTTP/2](/es/reference/cards/primary/http2/) — los protocolos que transportan el mensaje.
+- [Command controller](/es/reference/cards/primary/command-controller/) y [Query controller](/es/reference/cards/primary/query-controller/) — donde el *HTTP message* se traduce a *Command* / *Query*.
+- [Seguridad, LoggedUser, ACL, impersonación y multi-tenancy](/es/06-advanced/security-and-domain-users/) — cómo traducir los headers de seguridad (`Authorization`, `X-Tenant-Id`) en la frontera.
+
+### Lecturas recomendadas
+
+- **IETF — RFC 9110** — [HTTP Semantics](https://httpwg.org/specs/rfc9110.html) (la especificación moderna que separa la semántica de los mensajes HTTP del protocolo de transporte).

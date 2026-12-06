@@ -1,30 +1,55 @@
 ---
 title: "HTTP/1.1"
-description: "Soy la capa de transporte: la definición del protocolo y sus métodos — GET, PUT, PATCH, POST..."
+description: "Capa de transporte clásica: semántica de métodos (GET, POST, PUT, PATCH, DELETE) y formato textual sobre TCP."
 cards:
   - primary/http1
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Añadido CardSpread ES/EN, precisión sobre semántica HTTP vs intención de dominio (GET->Query, POST/PUT/PATCH/DELETE->Command) y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http1/primary-http-header.png" alt="El mapa del tablero con la posición de HTTP/1.1" title="HTTP/1.1" description="Soy la capa de transporte: la definición del protocolo y sus métodos — GET, PUT, PATCH, POST..." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http1/primary-http-header.png" alt="El mapa del tablero con la posición de HTTP/1.1" title="HTTP/1.1" description="Capa de transporte clásica: semántica de métodos (GET, POST, PUT, PATCH, DELETE) y formato textual sobre TCP." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
-Es la **capa de transporte**: la definición de un protocolo de comunicación y sus métodos — GET, POST, PUT, PATCH, DELETE... Un puerto con una especificación clara que cualquier adaptador (webserver, framework, cliente) debe cumplir.
+<CardSpread front="/img/cards/primary/http1/primary-http1.png" reverse="/img/cards/primary/http1/primary-http1-reverse.png" alt="HTTP/1.1" />
 
-Su **complejidad es 0** en nuestro tablero: no es código nuestro, es un estándar externo que habitamos. Existe para que sepamos nombrarlo cuando toque depurar entre mensaje, protocolo y dominio.
+Es la **capa de transporte clásica** de la web: formato textual sobre TCP con conexiones persistentes y la semántica universal de métodos (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) y códigos de estado (`200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`, `422`, `500`).
 
-Se **relaciona** con *HTTP message* (lo que transporta) y con las convenciones que se apoyan sobre él, como REST o GraphQL — y, más adentro, con los *Controllers* donde todo aterriza.
+Su **complejidad es 0** en nuestro tablero: no es código de negocio, es un estándar externo que habitamos. Nombrarlo explícitamente ayuda a ubicar con claridad dónde termina el protocolo y dónde empieza nuestra arquitectura.
 
-La virtud de tener esta carta en la mano: cuando algo falla entre "el usuario envió X" y "el dominio recibió X", sabes exactamente en qué eslabón de la cadena buscar — y a quién pertenece cada eslabón.
+Se **relaciona** con:
 
-## Practice with AI
+- **HTTP message**: el contenido que transporta.
+- **Query controller / Command controller**: los adaptadores primarios donde aterrizan las peticiones (`GET` seguro e idempotente hacia *Query controller*; `POST`/`PUT`/`PATCH`/`DELETE` hacia *Command controller*).
+
+:::tip[Semántica HTTP vs. Lenguaje ubicuo]
+Los verbos HTTP expresan **semántica de transporte** (si la operación es segura, cacheable o idempotente), no lenguaje de negocio. No intentes forzar todo tu dominio en un CRUD genérico `PUT /orders/{id}`: usa el método HTTP que mejor encaje en la frontera y traduce la intención real a un *Command* explícito (`ConfirmOrderCommand`, `CancelOrderCommand`).
+:::
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="¿Método o intención?"
-  prompt={`Estos endpoints: [ENDPOINTS]. Señala los usos donde el método HTTP (PUT vs PATCH vs POST) se está usando para expresar intención de negocio en lugar de semántica de transporte, y sugiere dónde debería moverse esa intención (Command/Query) para que cambiar de protocolo no duela (carta: primary/http1).`}
+  prompt={`Estos endpoints: [ENDPOINTS]. Señala dónde el método HTTP (PUT vs PATCH vs POST) se está forzando para expresar intención de negocio en lugar de semántica de transporte, y sugiere qué Command o Query explícito debería traducir cada controller (carta: primary/http1).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [HTTP message](/es/reference/cards/primary/http-message/) — el envoltorio que viaja sobre el protocolo.
+- [HTTP/2](/es/reference/cards/primary/http2/) — la evolución del transporte sin cambiar la semántica ni tocar el *Domain*.
+- [Command controller](/es/reference/cards/primary/command-controller/) y [Query controller](/es/reference/cards/primary/query-controller/) — cómo mapear métodos y códigos de estado HTTP en los *Primary adapters*.
+
+### Lecturas recomendadas
+
+- **IETF — RFC 9112** — [HTTP/1.1](https://httpwg.org/specs/rfc9112.html) (especificación del formato de mensajería y transporte HTTP/1.1).
+- **MDN Web Docs** — [HTTP request methods](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods) (propiedades de seguridad, idempotencia y cacheabilidad).

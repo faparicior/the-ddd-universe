@@ -1,30 +1,55 @@
 ---
 title: "HTTP/1.1"
-description: "I am the transport layer: the protocol definition and its methods — GET, PUT, PATCH, POST..."
+description: "Classic transport layer: method semantics (GET, POST, PUT, PATCH, DELETE) and text-based framing over TCP."
 cards:
   - primary/http1
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Added CardSpread ES/EN, precision on HTTP semantics vs domain intent (GET->Query, POST/PUT/PATCH/DELETE->Command), and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http1/primary-http-header.png" alt="The board map highlighting where HTTP/1.1 lives" title="HTTP/1.1" description="I am the transport layer: the protocol definition and its methods — GET, PUT, PATCH, POST..." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http1/primary-http-header.png" alt="The board map highlighting where HTTP/1.1 lives" title="HTTP/1.1" description="Classic transport layer: method semantics (GET, POST, PUT, PATCH, DELETE) and text-based framing over TCP." level="middle" tag="primary-cards" />
 
 ## Specifications
 
-It is the **transport layer**: the definition of a communication protocol and its methods — GET, POST, PUT, PATCH, DELETE... A port with a clear specification any adapter (webserver, framework, client) must honor.
+<CardSpread front="/img/cards/primary/http1/primary-http1.png" reverse="/img/cards/primary/http1/primary-http1-reverse.png" alt="HTTP/1.1" />
 
-Its **complexity is 0** on our board: it is not our code, it is an external standard we inhabit. It exists so we know how to name it when it is time to debug between message, protocol, and domain.
+It is the web's **classic transport layer**: text-based framing over persistent TCP connections, paired with the universal semantics of HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) and status codes (`200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`, `422`, `500`).
 
-It is **related to** *HTTP message* (what it carries) and to the conventions that lean on it, like REST or GraphQL — and, further in, to the *Controllers* where everything lands.
+Its **complexity is 0** on our board: it is not our business code, it is an external standard we inhabit. Naming it explicitly makes clear where the protocol ends and our architecture begins.
 
-The virtue of holding this card in your hand: when something breaks between "the user sent X" and "the domain received X", you know exactly which link in the chain to inspect — and who owns each link.
+It is **related to**:
+
+- **HTTP message**: the payload and headers it carries.
+- **Query controller / Command controller**: the primary adapters where requests land (safe, idempotent `GET` into *Query controller*; `POST`/`PUT`/`PATCH`/`DELETE` into *Command controller*).
+
+:::tip[HTTP semantics vs. Ubiquitous Language]
+HTTP verbs express **transport semantics** (safety, cacheability, idempotency), not business language. Do not cram your entire domain into generic `PUT /orders/{id}` CRUD updates: pick the right HTTP method at the boundary and translate the real business intent into an explicit *Command* (`ConfirmOrderCommand`, `CancelOrderCommand`).
+:::
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Method or intent?"
-  prompt="These endpoints: [ENDPOINTS]. Flag uses where the HTTP method (PUT vs PATCH vs POST) is carrying business intent instead of transport semantics, and suggest where that intent should move (Command/Query) so changing protocol does not hurt (card: primary/http1)."
+  prompt="These endpoints: [ENDPOINTS]. Flag where the HTTP method (PUT vs PATCH vs POST) is being stretched to express business intent instead of transport semantics, and suggest the explicit Command or Query each controller should translate it into (card: primary/http1)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [HTTP message](/reference/cards/primary/http-message/) — the envelope traveling over the protocol.
+- [HTTP/2](/reference/cards/primary/http2/) — evolving the wire transport without changing semantics or touching the *Domain*.
+- [Command controller](/reference/cards/primary/command-controller/) and [Query controller](/reference/cards/primary/query-controller/) — mapping HTTP methods and status codes inside *Primary adapters*.
+
+### Recommended reading
+
+- **IETF — RFC 9112** — [HTTP/1.1](https://httpwg.org/specs/rfc9112.html) (HTTP/1.1 wire messaging and connection management specification).
+- **MDN Web Docs** — [HTTP request methods](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods) (safety, idempotency, and cacheability properties).

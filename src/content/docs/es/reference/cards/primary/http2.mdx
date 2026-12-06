@@ -1,30 +1,54 @@
 ---
 title: "HTTP/2"
-description: "La otra cara del transporte: mismo mensaje, mejor viaje — multiplexación, binario, server push."
+description: "Mismo mensaje, mejor transporte: framing binario, multiplexación sobre una sola conexión y compresión de headers."
 cards:
   - primary/http2
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Añadido CardSpread ES/EN, precisión técnica moderna (framing binario, multiplexación, HPACK, evolución a HTTP/3/gRPC sin tocar Domain) y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http2/primary-http-header.png" alt="El mapa del tablero con la posición de HTTP/2" title="HTTP/2" description="La otra cara del transporte: mismo mensaje, mejor viaje — multiplexación, binario, server push." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http2/primary-http-header.png" alt="El mapa del tablero con la posición de HTTP/2" title="HTTP/2" description="Mismo mensaje, mejor transporte: framing binario, multiplexación sobre una sola conexión y compresión de headers." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
-Como su hermana [HTTP/1.1](/es/reference/cards/primary/http1/), es **capa de transporte**: misma intención de mensaje, distinto viaje — formato binario, multiplexación sobre una sola conexión, compresión de headers y push.
+<CardSpread front="/img/cards/primary/http2/primary-http2.png" reverse="/img/cards/primary/http2/primary-http2-reverse.png" alt="HTTP/2" />
 
-**Complejidad 0**: tampoco es código nuestro, es un estándar que habita esta parcela del tablero. Su presencia aquí tiene la misma lección: el dominio no debe notar nunca en qué versión del protocolo llegó la petición.
+Como su hermana [HTTP/1.1](/es/reference/cards/primary/http1/), es **capa de transporte**: conserva exactamente la misma semántica de mensajes HTTP, pero mejora cómo viajan por la red — **framing binario**, **multiplexación** de múltiples peticiones simultáneas sobre una sola conexión TCP y **compresión de cabeceras** (HPACK). Además sirve de base de transporte para protocolos como **gRPC**.
 
-Se **relaciona** con *HTTP message* y con las capas de transporte y *Controllers* por donde circula.
+**Complejidad 0**: tampoco es código nuestro, es un estándar externo que habita la frontera del tablero.
 
-El test definitivo del diseño: una petición que entra por HTTP/1.1 hoy debe poder entrar mañana por HTTP/2 (o gRPC, o una cola de mensajes) sin que ninguna línea del *Domain* se inmute. Si duele, el transporte se filtró.
+Se **relaciona** con:
 
-## Practice with AI
+- **HTTP message**: el mensaje cuya semántica permanece intacta.
+- **Command controller / Query controller**: los adaptadores primarios que reciben la petición ya decodificada por el servidor web o proxy.
+
+:::tip[La prueba de indiferencia al protocolo]
+Los protocolos evolucionan (HTTP/1.1 → HTTP/2 → HTTP/3 sobre QUIC, o incluso gRPC y colas de mensajes), mientras que las reglas de negocio perduran. Una petición que hoy entra por HTTP/1.1 debe poder entrar mañana por HTTP/2 o HTTP/3 **sin cambiar una sola línea de tu *Application* ni de tu *Domain***. Si migrar de protocolo duele, el transporte se filtró hacia adentro.
+:::
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Prueba de indiferencia al protocolo"
-  prompt={`Este controlador y sus dependencias: [CÓDIGO]. Identifica cualquier punto donde el código conozca detalles de HTTP/1.1 o HTTP/2 (headers de transporte, framing, límites de conexión) y propón el refactor para que el dominio sea completamente indiferente a la versión del protocolo (carta: primary/http2).`}
+  prompt={`Este controlador y sus dependencias: [CÓDIGO]. Identifica cualquier punto donde la capa de Application o Domain conozca detalles de HTTP/1.1 o HTTP/2 (cabeceras de transporte, framing, límites de conexión) y propón el refactor para aislarlo completamente en el Primary adapter (carta: primary/http2).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [HTTP/1.1](/es/reference/cards/primary/http1/) — la versión anterior del transporte con la misma semántica de alto nivel.
+- [HTTP message](/es/reference/cards/primary/http-message/) — el envoltorio que ambos protocolos transportan.
+- [Primary adapters](/es/reference/cards/territory/primary-adapters/) — el territorio que aísla al núcleo de cualquier cambio de protocolo.
+
+### Lecturas recomendadas
+
+- **IETF — RFC 9113** — [HTTP/2](https://httpwg.org/specs/rfc9113.html) (especificación actual de HTTP/2, que reemplaza a RFC 7540).

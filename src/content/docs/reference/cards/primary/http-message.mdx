@@ -1,30 +1,55 @@
 ---
 title: "HTTP message"
-description: "I am the user's message: Headers and Body. Before any protocol touches it, it is already a message with intent."
+description: "The request envelope: method, path, Headers, and Body. Before reaching the Domain, the Primary adapter translates it into a Command or Query."
 cards:
   - primary/http-message
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Added CardSpread ES/EN, precision on HTTP message anatomy (context headers vs payload) and boundary with Command/Query, plus separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="The board map highlighting where HTTP message lives" title="HTTP message" description="I am the user's message: Headers and Body. Before any protocol touches it, it is already a message with intent." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="The board map highlighting where HTTP message lives" title="HTTP message" description="The request envelope: method, path, Headers, and Body. Before reaching the Domain, the Primary adapter translates it into a Command or Query." level="middle" tag="primary-cards" />
 
 ## Specifications
 
-It is the purest shape of the request: a message with **Headers** (metadata, authentication, content hints) and a **Body** (the payload). The *User* or the *External system* emits it; the protocols ([HTTP/1.1](/reference/cards/primary/http1/) and [HTTP/2](/reference/cards/primary/http2/)) only decide how it travels.
+<CardSpread front="/img/cards/primary/http-message/primary-http-message.png" reverse="/img/cards/primary/http-message/primary-http-message-reverse.png" alt="HTTP message" />
 
-Its **complexity is 1**: it contains no business logic — it is the envelope of the message, not the message the domain understands.
+It is the purest form of an HTTP request: a **start line** (method and target URI), **Headers** (authentication, `Content-Type`, `Idempotency-Key`, `X-Correlation-Id`, `Accept-Language`), and a **Body** (the JSON or form payload). The [User](/reference/cards/primary/user/) or [External system](/reference/cards/primary/external-system/) emits it; the transport protocols ([HTTP/1.1](/reference/cards/primary/http1/) and [HTTP/2](/reference/cards/primary/http2/)) only decide how it travels over the wire.
 
-It is **related to** *User* and *External system* (who emit it) and the transport layers that channel it toward the *Command controller* / *Query controller*.
+Its **complexity is 0**: it is not business code and carries zero logic — it is the transport envelope, not the message the domain understands.
 
-The lesson of this card is the direction of the flow: first the **intent** exists (the message), then the **transport** (the protocol), and very late the **domain** (Command/Query). Confusing that order is the root of much accidental coupling.
+It is **related to**:
+
+- **User / External system**: whoever builds and sends the request.
+- **HTTP/1.1 / HTTP/2**: the protocol carrying it across the network.
+- **Command controller / Query controller**: the primary adapters that unwrap the envelope, validate its shape, and turn it into a *Command* or a *Query*.
+
+:::caution[Never pass the HTTP `Request` into your *Application layer*]
+The core lesson of this card is flow direction: first comes the **transport envelope** (`HTTP message`), then **boundary translation** (*Controller*), and only then the **domain message** (*Command* / *Query*). Passing a framework `Request` object into a *Use case* couples your application to HTTP and prevents reusing it from CLI or queues.
+:::
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
   title="Separate message from transport"
-  prompt="This sample HTTP request: [REQUEST]. Break down what belongs to the message (intent headers, data-carrying body), what belongs to transport (protocol, versioning, compression), and what should become a Command/Query once it reaches the controller (card: primary/http-message)."
+  prompt="This sample HTTP request: [REQUEST]. Break down what belongs to the HTTP envelope (auth, idempotency, tracing, and content-type headers), what belongs to transport, and what should be translated into a Command or Query at the controller (card: primary/http-message)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [HTTP/1.1](/reference/cards/primary/http1/) and [HTTP/2](/reference/cards/primary/http2/) — the protocols transporting the message.
+- [Command controller](/reference/cards/primary/command-controller/) and [Query controller](/reference/cards/primary/query-controller/) — where the *HTTP message* becomes a *Command* or *Query*.
+- [Security, LoggedUser, ACL, Impersonation & Multi-tenancy](/06-advanced/security-and-domain-users/) — translating security headers (`Authorization`, `X-Tenant-Id`) at the boundary.
+
+### Recommended reading
+
+- **IETF — RFC 9110** — [HTTP Semantics](https://httpwg.org/specs/rfc9110.html) (the modern specification separating HTTP message semantics from wire transport).
