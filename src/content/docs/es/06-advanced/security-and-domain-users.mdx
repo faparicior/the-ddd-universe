@@ -1,0 +1,298 @@
+---
+title: "Seguridad, LoggedUser, ACL, impersonación y multi-tenancy"
+description: "Cómo separar el usuario de seguridad del usuario del dominio, dónde colocar el Anti-Corruption Layer y cómo modelar impersonación y multi-tenancy sin acoplar tu núcleo al framework."
+level: advanced
+order: 10
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: na
+reviewNotes: "Nueva guía Advanced sobre autenticación vs autorización de negocio, ACL de LoggedUser (explícito vs CurrentActorProvider), impersonación auditable, multi-tenancy (puerto + RLS) y CodeExamples PHP 8.3/Kotlin/TS EN/ES"
+sidebar:
+  label: "Seguridad y usuarios de dominio"
+  order: 10
+---
+
+import CodeExamples from '../../../../components/CodeExamples.astro';
+
+Uno de los puntos donde más rápido se degrada una arquitectura DDD real es la **seguridad**. Todos los frameworks (Symfony Security, Spring Security, NestJS Guards, Auth0/Keycloak) te ofrecen un objeto `User` global y un `SecurityContext` inyectable en cualquier sitio. Si cedes a la tentación de usarlo dentro de tus casos de uso o agregados, el modelo de seguridad acaba devorando tu dominio.
+
+Esta guía explica cómo separar ambos mundos con un **Anti-Corruption Layer (ACL)** limpio, cuándo pasar el actor de forma explícita vs. usar un servicio de aplicación (`CurrentActorProvider`), y cómo resolver dos retos reales en producción: **impersonación** y **multi-tenancy**.
+
+---
+
+## 1. El antipatrón: el `SecurityUser` omnipresente
+
+Cuando inyectas `Security` / `SecurityContextHolder` / `Request.user` dentro de un *Command use case* o pasas la entidad `SecurityUser` a un *Aggregate root*:
+
+- **Contaminas el lenguaje ubicuo**: tu dominio empieza a hablar de `ROLE_SUPER_ADMIN`, `JWTClaim` o `passwordHash` en lugar de `Customer`, `Author` o `Approver`.
+- **Rompes los *Console commands* y consumidores de eventos**: en un cron job o en un *Event handler* **no existe sesión HTTP**; cualquier servicio que dependa del `SecurityContext` falla o te obliga a inventar usuarios falsos.
+- **Complicas los tests unitarios**: probar una regla de negocio sencilla pasa a requerir mocks del framework de seguridad.
+
+---
+
+## 2. Separar los tres niveles de seguridad
+
+No toda la seguridad pertenece a la misma capa. Distinguir estos tres niveles resuelve el 90 % de las dudas:
+
+| Nivel | Pregunta | Dónde vive | Qué devuelve si falla |
+| :--- | :--- | :--- | :--- |
+| **Autenticación** | *¿Quién eres?* (JWT, sesión, API key, firma HMAC) | Middleware / **Primary adapter** | HTTP `401 Unauthorized` |
+| **Autorización gruesa** (*RBAC / scopes*) | *¿Tienes permiso general para este endpoint?* (`orders:write`, `ROLE_SUPPORT`) | Middleware / **Primary adapter** | HTTP `403 Forbidden` |
+| **Autorización de negocio** (*ABAC / ownership / invariantes*) | *¿Puede este cliente cancelar **este** pedido concreto antes de enviarse?* | **Application / Domain** (*Aggregate root* o *Policy*) | *Domain exception* (que el controller mapea a `403` o `409`) |
+
+:::tip[Regla práctica]
+Si la decisión solo depende del **token/rol** (`¿es admin?`), resuélvela en la frontera (*Primary adapter*). Si la decisión necesita **cargar el agregado y leer su estado** (`¿es el dueño del pedido y aún está en estado PENDING?`), es una **regla de negocio** y vive en el *Domain* (o en una [Policy](/es/06-advanced/policy-specification-factory/)).
+:::
+
+---
+
+## 3. Dónde vive el ACL y cómo pasar el `LoggedUser`
+
+El **Anti-Corruption Layer (ACL)** entre el framework de seguridad y tu *Bounded context* vive en la frontera de **Primary adapters** (un traductor o *argument resolver* que transforma el `SecurityUser` / JWT en un tipo propio). A partir de ahí, existen dos patrones válidos:
+
+### Opción A — Actor explícito en el `Command` / `Query` *(recomendada por defecto)*
+
+El *Controller* (o un pequeño `ActorTranslator` en *Primary adapters*) extrae del token/sesión los primitivos o *Value objects* que el contexto necesita y los mete **explícitamente** en el *Command* o en la *Query*:
+
+- **Ventaja principal**: el *Use case* es 100 % explícito y predecible. Funciona igual desde un *Controller* HTTP, un *Console command* o un test unitario sin ninguna magia de estado global ni *thread-locals*.
+- **Cuándo usarla**: siempre que el actor participe en una regla de negocio o de propiedad (`actingCustomerId`, `authorId`, `approverId`).
+
+### Opción B — Puerto `CurrentActorProvider` *(servicio de aplicación)*
+
+Cuando necesitas el actor para **preocupaciones transversales** que aparecen en todos los casos de uso — por ejemplo, auditoría automática (`createdBy`, `updatedBy`), trazabilidad en middlewares del *Command bus* o propagación de contexto — puedes definir un **puerto** en `application/`:
+
+- El puerto devuelve un **tipo propio** (`ActingActor`), nunca el `User` del framework.
+- En HTTP, el adaptador lee el `SecurityContext` / `AsyncLocalStorage` / `RequestContext`.
+- En CLI o workers asíncronos, el adaptador devuelve un `SystemActor` explícito (por ejemplo, `system:order-expirer`), **nunca `null` silencioso**.
+
+:::caution[No abuses de `CurrentActorProvider`]
+Si un caso de uso necesita saber quién llama para aplicar una **regla de negocio**, pásalo en el `Command` (Opción A). Reservar `CurrentActorProvider` para auditoría y middlewares mantiene las firmas de tus casos de uso honestas.
+:::
+
+---
+
+## 4. Impersonación (*Impersonation*) sin perder auditoría
+
+En plataformas SaaS es muy habitual que un agente de soporte entre *"como si fuera"* un cliente para ayudarle a resolver un problema. El error típico es sustituir directamente `userId` en la sesión: pierdes quién pulsó realmente el botón y permites que el agente ejecute acciones que no debería.
+
+La solución limpia en DDD es modelar **dos identidades** en el objeto `Actor` (o en los metadatos del `Command`):
+
+- **`effectiveActorId`**: el usuario *en cuyo nombre* se ejecuta la operación (quién ve sus pedidos, cuyas reglas de propiedad aplican).
+- **`impersonatedBy`** *(opcional)*: el identificador real del operador de soporte que está impersonando.
+
+Esto te da dos superpoderes inmediatos:
+
+1. **Auditoría impecable**: los *Domain events* y logs registran ambos (`actorId: cust-42`, `impersonatedBy: support-7`). Nunca queda duda de si una cancelación la hizo el cliente o soporte.
+2. **Restricciones de negocio explícitas**: tu dominio puede prohibir operaciones críticas bajo impersonación con una línea clara (`if ($actor->isImpersonated()) throw new ActionForbiddenWhileImpersonating();` — por ejemplo, cambiar la contraseña, activar 2FA o rotar claves API).
+
+---
+
+## 5. Multi-tenancy sin fugas entre clientes
+
+En sistemas *multi-tenant* (donde varias organizaciones comparten aplicación y base de datos), el mayor riesgo es **olvidar un `WHERE tenant_id = ?`** y filtrar datos de un cliente a otro.
+
+Combina estas tres medidas (defensa en profundidad):
+
+1. **Resuelve `TenantId` una sola vez en la frontera**: extráelo del subdominio, de un claim firmado del JWT (`tenant_id`) o de una cabecera `X-Tenant-Id` verificada contra los permisos del usuario. **Nunca** confíes en un `tenant_id` enviado libremente en el body JSON sin validar que el usuario pertenece a ese tenant.
+2. **Haz `TenantId` explícito en el puerto de persistencia y en el `Command`/`Query`**:
+   - `OrderRepository::findById(TenantId $tenantId, OrderId $orderId): ?Order`
+   - Así el compilador y los tests te impiden olvidar el ámbito de tenant en el lado de escritura.
+3. **Refuerza con *Row-Level Security* (RLS) en base de datos** *(ej. PostgreSQL)*:
+   - Un middleware o adaptador de transacción ejecuta `SET LOCAL app.current_tenant = '<tenant_id>'` al abrir la transacción.
+   - Si alguien escribe una consulta SQL manual en un *Read model* y olvida el `WHERE tenant_id = ...`, la propia base de datos bloquea cualquier fila de otro tenant.
+
+---
+
+## 6. Cuando otro *Bounded context* necesita datos del usuario
+
+*Identity & Access* es dueño de credenciales y perfiles de cuenta, pero otros contextos (*Sales*, *Billing*, *Editorial*) a menudo necesitan datos como el nombre, el email o el nivel de suscripción. Evita hacer `JOIN` directo contra la tabla `users` de otro contexto; elige según tu acoplamiento:
+
+| Estrategia | Cómo funciona | Cuándo conviene |
+| :--- | :--- | :--- |
+| **Claims en el token (ACL en frontera)** | El JWT incluye `sub`, `tenant_id` y roles/scopes; el *Primary adapter* los traduce a `Actor`. | Datos pequeños que cambian poco (ID, tenant, roles). Latencia cero. |
+| **Proyección local por eventos** | *Identity & Access* publica un [Integration event](/es/reference/cards/flow/integration-event/) (`UserRegistered`, `UserEmailChanged`) y *Sales* mantiene su propia tabla `customers`. | Necesitas filtrar, listar o mostrar datos del cliente en *Read models* sin depender de la disponibilidad de *Identity*. |
+| **Puerto ACL síncrono** | Un puerto en `domain/` o `application/` (`CustomerDirectory::findById(...)`) implementado en `secondary-adapters/` contra la API de *Identity*. | Lecturas puntuales donde necesitas el dato 100 % actualizado al instante. |
+
+---
+
+## 7. Ejemplo completo: ACL + Actor + Impersonación + Multi-tenancy
+
+Fíjate en cómo el *Controller* (ACL) traduce el usuario autenticado del framework a un `Actor` propio, construye un `CancelOrderCommand` explícito con `tenantId`, `actorId` e `impersonatedBy`, y el *Aggregate root* aplica tanto la regla de propiedad como el bloqueo de impersonación sin importar nada del framework de seguridad:
+
+<CodeExamples
+  badge="ACL + Actor + Impersonación + Multi-tenancy"
+  syncGroup="security-domain"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// 1. Primary adapter (ACL): traduce el SecurityUser del framework a tipos propios
+final readonly class CancelOrderController
+{
+    public function __construct(
+        private Security $security,
+        private CommandBus $commandBus,
+    ) {}
+
+    public function __invoke(string $orderId): Response
+    {
+        /** @var FrameworkSecurityUser $secUser */
+        $secUser = $this->security->getUser();
+
+        $this->commandBus->dispatch(new CancelOrderCommand(
+            tenantId: $secUser->tenantId(),
+            orderId: $orderId,
+            actingCustomerId: $secUser->effectiveUserId(),
+            impersonatedBy: $secUser->impersonatorId(), // null si no hay impersonación
+            isSupervisor: $secUser->hasRole('ROLE_ORDER_SUPERVISOR'),
+        ));
+
+        return new Response(status: 204);
+    }
+}
+
+// 2. Domain: reglas de negocio puras, cero dependencias de seguridad del framework
+final class Order
+{
+    public function cancelBy(
+        CustomerId $actingCustomerId,
+        bool $isSupervisor,
+        ?OperatorId $impersonatedBy,
+    ): void {
+        if ($impersonatedBy !== null && $this->total->cents() >= 500_000) {
+            throw HighValueCancellationForbiddenWhileImpersonating::forOrder($this->id);
+        }
+
+        if (!$isSupervisor && !$this->customerId->equals($actingCustomerId)) {
+            throw OrderCancellationNotAllowed::forActor($this->id, $actingCustomerId);
+        }
+
+        $this->status = OrderStatus::CANCELLED;
+        $this->record(new OrderCancelled(
+            tenantId: $this->tenantId,
+            orderId: $this->id,
+            cancelledBy: $actingCustomerId,
+            impersonatedBy: $impersonatedBy,
+        ));
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// 1. Primary adapter (ACL): translates framework Principal to domain-safe primitives
+class CancelOrderController(
+    private val commandBus: CommandBus,
+) {
+    fun cancel(orderId: String, principal: FrameworkPrincipal): ResponseEntity<Unit> {
+        commandBus.dispatch(
+            CancelOrderCommand(
+                tenantId = principal.tenantId,
+                orderId = orderId,
+                actingCustomerId = principal.effectiveUserId,
+                impersonatedBy = principal.impersonatorId,
+                isSupervisor = principal.hasRole("ROLE_ORDER_SUPERVISOR"),
+            ),
+        )
+        return ResponseEntity.noContent().build()
+    }
+}
+
+// 2. Domain: pure business rules, zero framework security imports
+class Order(
+    val tenantId: TenantId,
+    val id: OrderId,
+    private val customerId: CustomerId,
+    private val total: Money,
+    private var status: OrderStatus,
+) {
+    fun cancelBy(
+        actingCustomerId: CustomerId,
+        isSupervisor: Boolean,
+        impersonatedBy: OperatorId?,
+    ) {
+        if (impersonatedBy != null && total.cents >= 500_000) {
+            throw HighValueCancellationForbiddenWhileImpersonating(id)
+        }
+        if (!isSupervisor && customerId != actingCustomerId) {
+            throw OrderCancellationNotAllowed(id, actingCustomerId)
+        }
+
+        status = OrderStatus.CANCELLED
+        record(
+            OrderCancelled(
+                tenantId = tenantId,
+                orderId = id,
+                cancelledBy = actingCustomerId,
+                impersonatedBy = impersonatedBy,
+            ),
+        )
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// 1. Primary adapter (ACL): translates JWT/auth middleware user to a Command
+export class CancelOrderController {
+  constructor(private readonly commandBus: CommandBus) {}
+
+  async handle(req: AuthenticatedHttpRequest): Promise<HttpResponse> {
+    await this.commandBus.dispatch(
+      new CancelOrderCommand({
+        tenantId: req.auth.tenantId,
+        orderId: req.params.orderId,
+        actingCustomerId: req.auth.effectiveUserId,
+        impersonatedBy: req.auth.impersonatorId ?? null,
+        isSupervisor: req.auth.roles.includes('ROLE_ORDER_SUPERVISOR'),
+      }),
+    );
+
+    return { status: 204 };
+  }
+}
+
+// 2. Domain: pure business rules, zero auth framework imports
+export class Order {
+  cancelBy(
+    actingCustomerId: CustomerId,
+    isSupervisor: boolean,
+    impersonatedBy: OperatorId | null,
+  ): void {
+    if (impersonatedBy !== null && this.total.cents >= 500_000) {
+      throw new HighValueCancellationForbiddenWhileImpersonating(this.id);
+    }
+
+    if (!isSupervisor && !this.customerId.equals(actingCustomerId)) {
+      throw new OrderCancellationNotAllowed(this.id, actingCustomerId);
+    }
+
+    this.status = OrderStatus.Cancelled;
+    this.record(
+      new OrderCancelled(this.tenantId, this.id, actingCustomerId, impersonatedBy),
+    );
+  }
+}`,
+    },
+  ]}
+/>
+
+---
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [User](/es/reference/cards/primary/user/) — la carta del actor humano y la dualidad *Identity & Access* vs. rol de negocio.
+- [System process / User](/es/reference/cards/primary/system-process/) — cómo modelar actores técnicos cuando no existe sesión HTTP.
+- [External system](/es/reference/cards/primary/external-system/) — autenticación máquina a máquina y ACL en integraciones externas.
+- [Policy, Specification y Factory](/es/06-advanced/policy-specification-factory/) — cuando la autorización de negocio es demasiado compleja para vivir en un solo método del agregado.
+- [Domain Events vs. Integration Events](/es/06-advanced/domain-vs-integration-events/) — cómo sincronizar proyecciones locales de usuarios entre *Bounded contexts*.
+
+### Lecturas recomendadas
+
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulo *Bounded Contexts*: separación de *Identity & Access* y uso de *Anti-Corruption Layers*).
+- **PostgreSQL Documentation** — [Row Security Policies (RLS)](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) (aislamiento de datos multi-tenant como defensa en profundidad en base de datos).
