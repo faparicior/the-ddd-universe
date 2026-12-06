@@ -1,34 +1,211 @@
 ---
 title: "Console command"
-description: "Punto de entrada para el Privileged user: reparaciones, sincronizaciones y acciones agendadas por un scheduler."
+description: "Punto de entrada por terminal para operadores privilegiados o procesos agendados: reparaciones, sincronizaciones y tareas por lotes."
 cards:
   - primary/console-command
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "CardSpread ES/EN, precisión como Primary adapter (exit codes, batch orchestration sin lógica de negocio, idempotencia/--dry-run), CodeExamples PHP 8.3/Kotlin/TS, ConsoleCommandActivity y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import ConsoleCommandActivity from '../../../../../../components/ConsoleCommandActivity.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-console-command-header.png" alt="El mapa del tablero con la posición de Console command" title="Console command" description="Punto de entrada para el Privileged user: reparaciones, sincronizaciones y acciones agendadas por un scheduler." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/controller/primary-console-command-header.png" alt="El mapa del tablero con la posición de Console command" title="Console command" description="Punto de entrada por terminal para operadores privilegiados o procesos agendados: reparaciones, sincronizaciones y tareas por lotes." level="middle" tag="primary-cards" />
 
-El *Console command* es una carta algo especial. Agrupa todas esas cosas que se lanzan manualmente como *Privileged user* o desde un scheduler: arreglar información, sincronizar con otros sistemas, disparar una acción en una fecha definida.
+El *Console command* es el hermano de terminal del *Command controller* y del *Query controller*. Vive en los **Primary adapters** y agrupa todas las operaciones que se lanzan manualmente por un usuario con privilegios o automáticamente desde un scheduler (cron, Kubernetes CronJob, systemd timer): reparar datos, recalcular proyecciones, sincronizar con terceros o disparar acciones en una fecha concreta.
 
 ## Especificaciones
 
-Tiene una **complejidad de 2**, o inclusive algo más alta que un elemento de *User interface* normal: los comandos de consola suelen necesitar algo más de cariño en esa capa (parámetros, reintentos, salidas legibles por humanos).
+<CardSpread front="/img/cards/primary/controller/primary-console-command.png" reverse="/img/cards/primary/controller/primary-console-command-reverse.png" alt="Console command" />
 
-Su **principal característica**: ejecutar acciones de *Privileged user* o agendadas por un scheduler.
+Tiene una **complejidad de 2**: aunque conceptualmente es un adaptador primario fino igual que un controller HTTP, la consola suele exigir algo más de cuidado operativo (parseo de argumentos y flags, salida legible por humanos, control de memoria en lotes, manejo de señales y códigos de salida).
 
-Para especificarlo más: se ejecuta a través de la consola, suele modificar información y lo lanzan *Users* con acceso privilegiado al servidor.
+Su **principal cometido** es servir de puerta de entrada CLI hacia la *Application layer*, traduciendo argumentos de terminal en *Commands* (o *Queries*) y el resultado en salida de consola + **exit code**.
 
-Sus **relaciones** están claras: *User*, *System process / User*, *Command* y — en menor medida, porque aquí se viene a alterar el *Domain* — *Query*.
+Sus **características** más definidas:
 
-La regla de oro es la misma que en los controllers HTTP: el comando **solo orquesta la entrada**; el negocio vive en los casos de uso. Un `bin/console app:repair-data` que contiene reglas de negocio es un segundo sistema paralelo disfrazado de script.
+- **Orientado a mutación u operación**: su intención habitual es modificar información, lanzar procesos periódicos o ejecutar tareas de mantenimiento, aunque también puede usar una *Query* (por ejemplo, para listar qué IDs procesar en un lote o inspeccionar estado).
+- **Lanzado por un actor privilegiado o un scheduler**: no suele exponerse al usuario final; lo invoca un operador con acceso al entorno o un *System process* programado.
+- **Sin reglas de negocio**: la regla de oro es idéntica a la de los controllers HTTP. El comando **solo adapta la entrada y la salida**; el negocio vive en el [Command use case](/es/reference/cards/primary/command-use-case/).
+- **Códigos de salida honestos**: devuelve `0` solo cuando la ejecución ha ido bien y un código distinto de cero cuando falla, para que cron, CI o la plataforma de contenedores puedan alertar o reintentar.
 
-## Practice with AI
+Se **relaciona** con:
+
+- **User / System process / External system**: quien dispara la ejecución desde la terminal o desde un planificador.
+- **Command** *(y opcionalmente Command bus)*: la intención que construye y despacha para modificar el estado del sistema.
+- **Query / Response** *(en menor medida)*: para consultar listas de trabajo en procesos por lotes o mostrar resultados formateados en terminal.
+
+:::caution[Cuidado con el «segundo sistema paralelo»]
+Un `bin/console app:repair-orders` que inyecta repositorios, comprueba reglas de negocio a mano y guarda cambios saltándose el *Command use case* acaba creando un segundo sistema paralelo disfrazado de script: no valida invariantes, no dispara *Domain events* y deja tus proyecciones desincronizadas. Si un lote necesita tocar 500 pedidos, consulta los IDs y despacha un *Command* por cada uno.
+:::
+
+## ¿Qué valor me aporta diseñar bien un *Console command*?
+
+- **Mismas garantías que la API HTTP**: al pasar por los mismos *Commands* y casos de uso, cualquier operación manual o agendada respeta los mismos invariantes, transacciones y eventos de dominio.
+- **Operación segura en producción**: añadir flags como `--dry-run` o `--limit` y respetar los códigos de salida (`stdout` / `stderr` / exit code) convierte las tareas de mantenimiento en herramientas predecibles y auditables.
+- **Fácil de testear**: el negocio ya está cubierto en los tests del caso de uso; en el *Console command* solo verificas el parseo de argumentos, el despacho del *Command* y el código de salida.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Como indica el icono de la esquina superior izquierda, es una **clase** en *Primary adapters*. Fíjate en cómo un comando por lotes puede consultar IDs mediante una *Query*, soportar `--dry-run`, despachar un *Command* independiente por cada elemento y devolver un código de salida fiel al resultado:
+
+<CodeExamples
+  badge="ExpirePendingOrdersConsoleCommand"
+  syncGroup="console-command"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final class ExpirePendingOrdersConsoleCommand extends Command
+{
+    public function __construct(
+        private readonly QueryBus $queryBus,
+        private readonly CommandBus $commandBus,
+    ) {
+        parent::__construct('app:orders:expire-pending');
+    }
+
+    protected function configure(): void
+    {
+        $this
+            ->addOption('older-than-hours', null, InputOption::VALUE_REQUIRED, 'Age threshold in hours', '24')
+            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'List matching orders without expiring them');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $hours = (int) $input->getOption('older-than-hours');
+        $dryRun = (bool) $input->getOption('dry-run');
+
+        $orderIds = $this->queryBus->ask(new ListStalePendingOrderIdsQuery($hours));
+
+        if ($dryRun) {
+            $output->writeln(sprintf('Dry-run: %d orders would be expired.', count($orderIds)));
+            return Command::SUCCESS;
+        }
+
+        $failures = 0;
+        foreach ($orderIds as $orderId) {
+            try {
+                $this->commandBus->dispatch(new ExpireOrderCommand($orderId));
+            } catch (DomainException $e) {
+                $failures++;
+                $output->writeln("<error>{$orderId}: {$e->getMessage()}</error>");
+            }
+        }
+
+        $output->writeln(sprintf('Expired %d/%d orders.', count($orderIds) - $failures, count($orderIds)));
+        return $failures === 0 ? Command::SUCCESS : Command::FAILURE;
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class ExpirePendingOrdersConsoleCommand(
+    private val queryBus: QueryBus,
+    private val commandBus: CommandBus,
+) {
+    fun run(olderThanHours: Int = 24, dryRun: Boolean = false): Int {
+        val orderIds = queryBus.ask(ListStalePendingOrderIdsQuery(olderThanHours))
+
+        if (dryRun) {
+            println("Dry-run: \${orderIds.size} orders would be expired.")
+            return 0
+        }
+
+        var failures = 0
+        for (orderId in orderIds) {
+            try {
+                commandBus.dispatch(ExpireOrderCommand(orderId))
+            } catch (e: DomainException) {
+                failures++
+                System.err.println("$orderId: \${e.message}")
+            }
+        }
+
+        println("Expired \${orderIds.size - failures}/\${orderIds.size} orders.")
+        return if (failures == 0) 0 else 1
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface ExpirePendingOrdersOptions {
+  olderThanHours?: number;
+  dryRun?: boolean;
+}
+
+export class ExpirePendingOrdersConsoleCommand {
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly commandBus: CommandBus,
+  ) {}
+
+  async run({ olderThanHours = 24, dryRun = false }: ExpirePendingOrdersOptions = {}): Promise<number> {
+    const orderIds = await this.queryBus.ask(
+      new ListStalePendingOrderIdsQuery(olderThanHours),
+    );
+
+    if (dryRun) {
+      console.log(\`Dry-run: \${orderIds.length} orders would be expired.\`);
+      return 0;
+    }
+
+    let failures = 0;
+    for (const orderId of orderIds) {
+      try {
+        await this.commandBus.dispatch(new ExpireOrderCommand(orderId));
+      } catch (error) {
+        if (error instanceof DomainException) {
+          failures++;
+          console.error(\`\${orderId}: \${error.message}\`);
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    console.log(\`Expired \${orderIds.length - failures}/\${orderIds.length} orders.\`);
+    return failures === 0 ? 0 : 1;
+  }
+}`,
+    },
+  ]}
+/>
+
+## Ponte a prueba
+
+<ConsoleCommandActivity lang="es" syncGroup="console-command" />
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Scripts sin reglas de negocio"
-  prompt={`Estos comandos de consola y scripts: [SCRIPTS]. Señala los que contienen reglas de negocio o acceso directo a repositorios, y rediseña su camino correcto: parámetros → Command → Command use case (carta: primary/console-command).`}
+  prompt={`Estos comandos de consola y scripts: [SCRIPTS]. Señala los que contienen reglas de negocio, acceso directo a repositorios de escritura o códigos de salida engañosos, y rediseña su camino correcto: argumentos CLI → Command → Command use case (carta: primary/console-command).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Command controller](/es/reference/cards/primary/command-controller/) — el adaptador primario equivalente cuando la entrada llega por HTTP.
+- [Command](/es/reference/cards/primary/command/) — la intención que el *Console command* construye y despacha.
+- [Command use case](/es/reference/cards/primary/command-use-case/) — donde viven las transacciones, los invariantes y la publicación de eventos.
+- [Primary adapters](/es/reference/cards/territory/primary-adapters/) — el territorio donde conviven HTTP, CLI y consumidores de entrada.
+
+### Lecturas recomendadas
+
+- **Alistair Cockburn** — [Hexagonal Architecture (Ports and Adapters)](https://alistair.cockburn.us/hexagonal-architecture/) (por qué la CLI, HTTP y los tests son todos *driving adapters* intercambiables sobre el mismo puerto de aplicación).
+- **The Twelve-Factor App** — [XII. Admin processes](https://12factor.net/admin-processes) (ejecutar tareas administrativas y de mantenimiento con el mismo código y configuración que la aplicación).

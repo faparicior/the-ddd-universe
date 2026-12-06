@@ -1,0 +1,488 @@
+---
+/**
+ * ConsoleCommandActivity — interactive "Good Console command or not?" code exercise
+ * for the primary/console-command card (EN & ES).
+ */
+import CodeQuizActivity, {
+	type QuizCase,
+	type QuizCopy,
+	type QuizLanguage,
+} from './CodeQuizActivity.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+	syncGroup?: string;
+}
+
+const { lang = 'en', idPrefix = 'cca', syncGroup } = Astro.props;
+const isEs = lang === 'es';
+
+const languages: QuizLanguage[] = [
+	{ key: 'php', label: 'PHP 8.3', shikiLang: 'php' },
+	{ key: 'kotlin', label: 'Kotlin', shikiLang: 'kotlin' },
+	{ key: 'ts', label: 'TypeScript', shikiLang: 'ts' },
+];
+
+const copy: QuizCopy = isEs
+	? {
+			badge: 'Actividad interactiva',
+			title: '¿Buen Console command o necesita cambios?',
+			intro:
+				'Elige tu lenguaje, revisa cada comando de consola y decide si actúa como un buen adaptador primario.',
+			reset: 'Reiniciar',
+			yesBtn: 'Sí, está bien diseñado',
+			noBtn: 'No, necesita cambios',
+			hintBtn: 'Ver pista',
+			nextHintBtn: 'Otra pista',
+			hintLabel: 'Pistas',
+			revealBtn: 'Ver solución',
+			hideBtn: 'Ocultar solución',
+			twistBtn: 'Ver explicación',
+			hideTwistBtn: 'Ocultar explicación',
+			prevBtn: '← Anterior',
+			nextBtn: 'Siguiente →',
+			correctPrefix: 'Correcto',
+			incorrectPrefix: 'Casi',
+			scoreLabel: 'Puntuación',
+			answeredLabel: 'respondidos',
+			allDone: '¡Actividad completada!',
+		}
+	: {
+			badge: 'Interactive activity',
+			title: 'Good Console command or needs changes?',
+			intro:
+				'Pick your language, inspect each console command, and decide whether it behaves as a clean primary adapter.',
+			reset: 'Reset',
+			yesBtn: 'Yes, well designed',
+			noBtn: 'No, needs changes',
+			hintBtn: 'Show hint',
+			nextHintBtn: 'Next hint',
+			hintLabel: 'Hints',
+			revealBtn: 'Reveal solution',
+			hideBtn: 'Hide solution',
+			twistBtn: 'Show explanation',
+			hideTwistBtn: 'Hide explanation',
+			prevBtn: '← Previous',
+			nextBtn: 'Next →',
+			correctPrefix: 'Correct',
+			incorrectPrefix: 'Not quite',
+			scoreLabel: 'Score',
+			answeredLabel: 'answered',
+			allDone: 'Activity complete!',
+		};
+
+const casePrompt = isEs
+	? '¿Este comando de consola respeta el rol de un adaptador primario en Arquitectura Hexagonal?'
+	: 'Does this console command respect the role of a primary adapter in Hexagonal Architecture?';
+
+const interestingTitle = isEs ? 'Aspectos interesantes' : 'Interesting aspects';
+
+const sameSolution = (
+	es: { verdict?: string; points: string[]; interesting?: string[] },
+	en: { verdict?: string; points: string[]; interesting?: string[] },
+) => {
+	const data = isEs ? es : en;
+	const sol = {
+		verdict: data.verdict,
+		points: data.points,
+		interestingTitle: data.interesting ? interestingTitle : undefined,
+		interesting: data.interesting,
+	};
+	return { php: sol, kotlin: sol, ts: sol };
+};
+
+const cases: QuizCase[] = [
+	// ---------------------------------------------------------------------------
+	// Case 1: Thin CLI adapter dispatching a Command with proper exit codes -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-1',
+		tabLabel: isEs ? 'Caso 1' : 'Case 1',
+		title: isEs ? 'CancelOrderConsoleCommand' : 'CancelOrderConsoleCommand',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Mira qué responsabilidades asume el comando: parseo de argumentos, construcción del Command, salida por consola y código de salida.',
+					'¿Contiene alguna regla de negocio o accede directamente a repositorios?',
+				]
+			: [
+					'Look at what responsibilities the command takes on: parsing arguments, building the Command, terminal output, and exit codes.',
+					'Does it hold any business rules or touch repositories directly?',
+				],
+		code: {
+			php: `final class CancelOrderConsoleCommand extends Command
+{
+    public function __construct(private readonly CommandBus $commandBus)
+    {
+        parent::__construct('app:orders:cancel');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        try {
+            $this->commandBus->dispatch(new CancelOrderCommand(
+                orderId: (string) $input->getArgument('order-id'),
+                reason: (string) $input->getOption('reason'),
+            ));
+            $output->writeln('<info>Order cancelled.</info>');
+            return Command::SUCCESS;
+        } catch (DomainException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
+    }
+}`,
+			kotlin: `class CancelOrderConsoleCommand(
+    private val commandBus: CommandBus,
+) {
+    fun run(orderId: String, reason: String): Int =
+        try {
+            commandBus.dispatch(CancelOrderCommand(orderId, reason))
+            println("Order cancelled.")
+            0
+        } catch (e: DomainException) {
+            System.err.println(e.message)
+            1
+        }
+}`,
+			ts: `export class CancelOrderConsoleCommand {
+  constructor(private readonly commandBus: CommandBus) {}
+
+  async run(orderId: string, reason: string): Promise<number> {
+    try {
+      await this.commandBus.dispatch(new CancelOrderCommand(orderId, reason));
+      console.log('Order cancelled.');
+      return 0;
+    } catch (error) {
+      if (error instanceof DomainException) {
+        console.error(error.message);
+        return 1;
+      }
+      throw error;
+    }
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, está bien diseñado.',
+				points: [
+					'Actúa como un **adaptador primario fino**: lee argumentos de CLI, construye un *Command* y lo despacha al *Command bus* sin lógica de negocio.',
+					'Traduce el resultado al protocolo de consola: mensaje claro y **código de salida** (`0` / `1`) para que tanto un operador como un scheduler detecten el fallo.',
+				],
+			},
+			{
+				verdict: 'Yes, well designed.',
+				points: [
+					'Acts as a **thin primary adapter**: reads CLI arguments, builds a *Command*, and dispatches it to the *Command bus* with zero business logic.',
+					'Translates the outcome to the CLI protocol: clear output and proper **exit code** (`0` / `1`) so both operators and schedulers detect failures.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 2: Business rules + direct repository access in CLI script -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-2',
+		tabLabel: isEs ? 'Caso 2' : 'Case 2',
+		title: isEs ? 'ExpireOrdersConsoleCommand' : 'ExpireOrdersConsoleCommand',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en las dependencias que inyecta el comando y en qué hace dentro del bucle `foreach`.',
+					'Si caducar un pedido dispara un evento de dominio o libera stock en el Command use case, ¿qué ocurre al hacerlo directamente aquí?',
+				]
+			: [
+					'Look at the dependencies injected into the command and what happens inside the loop.',
+					'If expiring an order emits a domain event or releases stock inside the Command use case, what happens when this script bypasses it?',
+				],
+		code: {
+			php: `final class ExpireOrdersConsoleCommand extends Command
+{
+    public function __construct(private readonly OrderRepository $orders)
+    {
+        parent::__construct('app:orders:expire');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $cutoff = new \\DateTimeImmutable('-24 hours');
+
+        foreach ($this->orders->findPendingBefore($cutoff) as $order) {
+            if ($order->total()->cents() < 100_000) {
+                $order->setStatus('expired');
+                $this->orders->save($order);
+            }
+        }
+
+        return Command::SUCCESS;
+    }
+}`,
+			kotlin: `class ExpireOrdersConsoleCommand(
+    private val orders: OrderRepository,
+) {
+    fun run(): Int {
+        val cutoff = Instant.now().minus(24, ChronoUnit.HOURS)
+
+        for (order in orders.findPendingBefore(cutoff)) {
+            if (order.total.cents < 100_000) {
+                order.status = OrderStatus.EXPIRED
+                orders.save(order)
+            }
+        }
+        return 0
+    }
+}`,
+			ts: `export class ExpireOrdersConsoleCommand {
+  constructor(private readonly orders: OrderRepository) {}
+
+  async run(): Promise<number> {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    for (const order of await this.orders.findPendingBefore(cutoff)) {
+      if (order.total.cents < 100_000) {
+        order.status = 'expired';
+        await this.orders.save(order);
+      }
+    }
+    return 0;
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'Accede directamente al repositorio de escritura e incrusta **reglas de negocio** (el umbral de `100_000` céntimos y el cambio de estado) dentro de un adaptador primario.',
+					'Se salta el *Command use case*: no valida invariantes, no abre una transacción consistente por agregado y **no publica Domain events** (el stock o las proyecciones quedan desincronizados).',
+					'Es el clásico antipatrón del "segundo sistema paralelo disfrazado de script".',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'Touches the write repository directly and embeds **business rules** (the `100_000` cents threshold and state mutation) inside a primary adapter.',
+					'Bypasses the *Command use case*: skips invariants, loses per-aggregate transaction boundaries, and **never publishes Domain events** (leaving inventory or read projections out of sync).',
+					'Classic antipattern: a "second parallel system disguised as a script."',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 3: Swallowing errors and returning exit code 0 -> NO
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-3',
+		tabLabel: isEs ? 'Caso 3' : 'Case 3',
+		title: isEs ? 'SyncCatalogConsoleCommand' : 'SyncCatalogConsoleCommand',
+		expected: false,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Observa el bloque `catch` y el valor que devuelve el comando cuando falla la sincronización.',
+					'Si este comando se ejecuta desde un CronJob en producción, ¿cómo sabrá el scheduler que ha fallado?',
+				]
+			: [
+					'Look at the `catch` block and the return value when synchronization fails.',
+					'If this command runs inside a production CronJob, how will the scheduler know it failed?',
+				],
+		code: {
+			php: `final class SyncCatalogConsoleCommand extends Command
+{
+    public function __construct(private readonly CommandBus $commandBus)
+    {
+        parent::__construct('app:catalog:sync');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        try {
+            $this->commandBus->dispatch(new SyncCatalogCommand());
+        } catch (\\Throwable $e) {
+            $output->writeln('Something went wrong: ' . $e->getMessage());
+        }
+
+        return Command::SUCCESS;
+    }
+}`,
+			kotlin: `class SyncCatalogConsoleCommand(
+    private val commandBus: CommandBus,
+) {
+    fun run(): Int {
+        try {
+            commandBus.dispatch(SyncCatalogCommand())
+        } catch (e: Throwable) {
+            println("Something went wrong: \${e.message}")
+        }
+        return 0
+    }
+}`,
+			ts: `export class SyncCatalogConsoleCommand {
+  constructor(private readonly commandBus: CommandBus) {}
+
+  async run(): Promise<number> {
+    try {
+      await this.commandBus.dispatch(new SyncCatalogCommand());
+    } catch (error) {
+      console.log('Something went wrong:', (error as Error).message);
+    }
+    return 0;
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'No, necesita cambios.',
+				points: [
+					'Traga cualquier error y devuelve **código de salida `0` (`SUCCESS`)**: para cron, Kubernetes CronJob o un pipeline CI, el proceso terminó bien y nunca saltarán alertas ni reintentos.',
+					'Además escribe el error en `stdout` en vez de `stderr` y no registra la traza en logs.',
+					'En un *Console command*, devolver el **exit code correcto** equivale a devolver un HTTP `500`/`422` en un *Controller*.',
+				],
+			},
+			{
+				verdict: 'No, needs changes.',
+				points: [
+					'Swallows every error and returns **exit code `0` (`SUCCESS`)**: cron, Kubernetes CronJob, or CI pipelines will mark the run green and never trigger alerts or retries.',
+					'It also prints the error to `stdout` instead of `stderr` and drops the stack trace.',
+					'In a *Console command*, returning the proper **exit code** is the CLI equivalent of returning HTTP `500`/`422` in a *Controller*.',
+				],
+			},
+		),
+	},
+
+	// ---------------------------------------------------------------------------
+	// Case 4: Batch CLI adapter orchestrating Query + per-item Command -> YES
+	// ---------------------------------------------------------------------------
+	{
+		id: 'case-4',
+		tabLabel: isEs ? 'Caso 4' : 'Case 4',
+		title: isEs ? 'SendOverdueRemindersConsoleCommand' : 'SendOverdueRemindersConsoleCommand',
+		expected: true,
+		prompt: casePrompt,
+		hints: isEs
+			? [
+					'Fíjate en cómo combina una consulta inicial de IDs con el despacho de un Command por cada factura.',
+					'¿Dónde viven las reglas de negocio y qué ocurre si una sola factura falla dentro del lote?',
+				]
+			: [
+					'Notice how it combines an initial ID query with dispatching one Command per invoice.',
+					'Where do the business rules live, and what happens if a single invoice fails in the batch?',
+				],
+		code: {
+			php: `final class SendOverdueRemindersConsoleCommand extends Command
+{
+    public function __construct(
+        private readonly QueryBus $queryBus,
+        private readonly CommandBus $commandBus,
+    ) {
+        parent::__construct('app:invoices:send-overdue-reminders');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $invoiceIds = $this->queryBus->ask(new ListOverdueInvoiceIdsQuery());
+        $failures = 0;
+
+        foreach ($invoiceIds as $invoiceId) {
+            try {
+                $this->commandBus->dispatch(new SendOverdueReminderCommand($invoiceId));
+            } catch (DomainException $e) {
+                $failures++;
+                $output->writeln("<error>{$invoiceId}: {$e->getMessage()}</error>");
+            }
+        }
+
+        $output->writeln(sprintf('Processed %d invoices (%d failed).', count($invoiceIds), $failures));
+        return $failures === 0 ? Command::SUCCESS : Command::FAILURE;
+    }
+}`,
+			kotlin: `class SendOverdueRemindersConsoleCommand(
+    private val queryBus: QueryBus,
+    private val commandBus: CommandBus,
+) {
+    fun run(): Int {
+        val invoiceIds = queryBus.ask(ListOverdueInvoiceIdsQuery())
+        var failures = 0
+
+        for (invoiceId in invoiceIds) {
+            try {
+                commandBus.dispatch(SendOverdueReminderCommand(invoiceId))
+            } catch (e: DomainException) {
+                failures++
+                System.err.println("$invoiceId: \${e.message}")
+            }
+        }
+
+        println("Processed \${invoiceIds.size} invoices ($failures failed).")
+        return if (failures == 0) 0 else 1
+    }
+}`,
+			ts: `export class SendOverdueRemindersConsoleCommand {
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly commandBus: CommandBus,
+  ) {}
+
+  async run(): Promise<number> {
+    const invoiceIds = await this.queryBus.ask(new ListOverdueInvoiceIdsQuery());
+    let failures = 0;
+
+    for (const invoiceId of invoiceIds) {
+      try {
+        await this.commandBus.dispatch(new SendOverdueReminderCommand(invoiceId));
+      } catch (error) {
+        if (error instanceof DomainException) {
+          failures++;
+          console.error(\`\${invoiceId}: \${error.message}\`);
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    console.log(\`Processed \${invoiceIds.length} invoices (\${failures} failed).\`);
+    return failures === 0 ? 0 : 1;
+  }
+}`,
+		},
+		solution: sameSolution(
+			{
+				verdict: 'Sí, está bien diseñado.',
+				points: [
+					'Es el patrón limpio para **procesos por lotes** en CLI: consulta qué IDs procesar mediante una *Query* y despacha un *Command* independiente por cada elemento.',
+					'Toda la lógica de negocio, las transacciones y los eventos siguen viviendo en `SendOverdueReminderUseCase` — no en el script.',
+					'Aísla fallos de dominio por elemento, informa un resumen legible y devuelve **exit code `1`** si hubo algún fallo para que el scheduler lo detecte.',
+				],
+				interesting: [
+					'En lotes grandes, conviene añadir opciones como `--limit`, `--dry-run` o paginación por cursor para evitar cargar demasiados IDs en memoria.',
+				],
+			},
+			{
+				verdict: 'Yes, well designed.',
+				points: [
+					'This is the clean pattern for **batch CLI jobs**: fetch the target IDs through a *Query* and dispatch an independent *Command* per item.',
+					'All business rules, transaction boundaries, and domain events stay inside `SendOverdueReminderUseCase` — never inside the script.',
+					'It isolates per-item domain failures, prints a clear summary, and returns **exit code `1`** when any item fails so schedulers notice.',
+				],
+				interesting: [
+					'For large batches, adding flags like `--limit`, `--dry-run`, or cursor pagination prevents loading too many IDs into memory at once.',
+				],
+			},
+		),
+	},
+];
+---
+
+<CodeQuizActivity
+	idPrefix={idPrefix}
+	syncGroup={syncGroup}
+	languages={languages}
+	copy={copy}
+	cases={cases}
+/>
