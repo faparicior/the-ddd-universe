@@ -1,0 +1,182 @@
+---
+title: "Event consumer"
+description: "Adaptador primario para mensajería asíncrona: escucha eventos en colas o streams, garantiza idempotencia y dispara un Command o proyector."
+cards:
+  - primary/event-consumer
+level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-06
+questionnaire: pending
+reviewNotes: "Nueva carta Primary para adaptador primario de consumo de eventos (complejidad 2), idempotencia, ACL para Integration events, ACK/retry/DLQ, CodeExamples PHP 8.3/Kotlin/TS, imágenes ES/EN cableadas y lecturas separadas EN/ES"
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+
+<CardHero src="/img/cards/primary/event-consumer/primary-event-consumer-header.png" srcEn="/img/cards/primary/event-consumer/primary-event-consumer-header-en.png" alt="El mapa del tablero con la posición de Event consumer" title="Event consumer" description="Adaptador primario para mensajería asíncrona: escucha eventos en colas o streams, garantiza idempotencia y dispara un Command o proyector." level="middle" tag="primary-cards" />
+
+El **Event consumer** (también llamado *Event listener* o *Message consumer*) completa el cuarteto de adaptadores primarios junto a *Command controller*, *Query controller* y *Console command*. Mientras los controllers escuchan peticiones HTTP y el *Console command* escucha la terminal, el *Event consumer* **escucha mensajes que llegan desde una cola o un stream** (RabbitMQ, Kafka, SQS, Redis Streams…) y los conduce hacia la *Application layer*.
+
+## Especificaciones
+
+<CardSpread front="/img/cards/primary/event-consumer/primary-event-consumer.png" frontEn="/img/cards/primary/event-consumer/primary-event-consumer.en.png" reverse="/img/cards/primary/event-consumer/primary-event-consumer-reverse.png" reverseEn="/img/cards/primary/event-consumer/primary-event-consumer-reverse.en.png" alt="Event consumer" />
+
+Tiene una **complejidad de 2** (idéntica a los controllers y al *Console command*): es un adaptador primario fino, pero exige cuidado operativo con la deserialización, la idempotencia y la gestión de fallos en mensajería asíncrona.
+
+Su **principal cometido** es recibir un evento externo o interno desde el broker, traducirlo al lenguaje ubicuo del módulo y despachar el *Command* (o actualizar la proyección del *Read model*) correspondiente.
+
+Sus **características** más definidas:
+
+- **Sin reglas de negocio**: igual que un *Command controller*, el *Event consumer* **no** modifica agregados ni llama a repositorios de escritura; construye un [Command](/es/reference/cards/primary/command/) y lo delega en el [Command use case](/es/reference/cards/primary/command-use-case/) (o en el *Projector* si alimenta un [Read model](/es/reference/cards/primary/read-model/)).
+- **Idempotencia obligatoria (*at-least-once*)**: los brokers garantizan entrega *al menos una vez*, lo que significa que un mismo evento puede llegar duplicado o desordenado. El consumer (o el caso de uso/proyector) debe deduplicar por `eventId` o apoyarse en operaciones idempotentes.
+- **Anti-Corruption Layer (ACL) en frontera**: cuando consume un [Integration event](/es/reference/cards/flow/integration-event/) de otro *Bounded context*, traduce el payload ajeno a los términos de su propio contexto antes de entrar en *Application*.
+- **Gestión honesta de `ACK`, reintentos y `DLQ`**: distingue entre errores transitorios de infraestructura (*retry* con *backoff*) y mensajes venenosos o reglas de dominio irrecuperables (enviar a *Dead-Letter Queue* para inspección sin bloquear la cola).
+
+Se **relaciona** con:
+
+- **Domain event / Integration event** *(vía [Event bus](/es/reference/cards/ability/event-bus/))*: los mensajes que consume.
+- **Command** *(y opcionalmente Command bus)*: la intención que construye y despacha para reaccionar al evento.
+- **Read model + Projector**: cuando el evento alimenta directamente una tabla de lectura denormalizada.
+
+:::caution[No metas lógica de negocio en el consumer]
+Un consumer que abre transacciones a mano, consulta varias tablas y muta entidades directamente duplica reglas del dominio y rompe la trazabilidad. Si el evento `PaymentCaptured` debe confirmar un pedido, el consumer se limita a traducirlo en `ConfirmOrderCommand` y despacharlo.
+:::
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Fíjate en cómo el consumer deserializa el mensaje, controla la idempotencia con `eventId`, traduce el payload externo (*ACL*) a un `Command` propio y delega la ejecución en el `CommandBus`:
+
+<CodeExamples
+  badge="PaymentCapturedEventConsumer (Primary adapter)"
+  syncGroup="event-consumer"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class PaymentCapturedEventConsumer
+{
+    public function __construct(
+        private ProcessedEventStore $processedEvents,
+        private CommandBus $commandBus,
+    ) {}
+
+    public function consume(BrokerMessage $message): void
+    {
+        $payload = json_decode($message->body(), true, 512, JSON_THROW_ON_ERROR);
+        $eventId = (string) $payload['event_id'];
+
+        if ($this->processedEvents->hasBeenProcessed($eventId)) {
+            $message->ack();
+            return;
+        }
+
+        try {
+            $this->commandBus->dispatch(new ConfirmOrderCommand(
+                orderId: (string) $payload['data']['order_reference'],
+                paymentReference: (string) $payload['data']['transaction_id'],
+            ));
+            $this->processedEvents->markProcessed($eventId);
+            $message->ack();
+        } catch (DomainException $e) {
+            // Error de negocio no recuperable: enviar a DLQ para revisión
+            $message->rejectToDeadLetter($e->getMessage());
+        }
+        // InfrastructureException sube para que el broker reintente con backoff
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class PaymentCapturedEventConsumer(
+    private val processedEvents: ProcessedEventStore,
+    private val commandBus: CommandBus,
+) {
+    fun consume(message: BrokerMessage) {
+        val payload = message.decodeAs<PaymentCapturedPayload>()
+
+        if (processedEvents.hasBeenProcessed(payload.eventId)) {
+            message.ack()
+            return
+        }
+
+        try {
+            commandBus.dispatch(
+                ConfirmOrderCommand(
+                    orderId = payload.data.orderReference,
+                    paymentReference = payload.data.transactionId,
+                ),
+            )
+            processedEvents.markProcessed(payload.eventId)
+            message.ack()
+        } catch (e: DomainException) {
+            message.rejectToDeadLetter(e.message ?: "Domain rejection")
+        }
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class PaymentCapturedEventConsumer {
+  constructor(
+    private readonly processedEvents: ProcessedEventStore,
+    private readonly commandBus: CommandBus,
+  ) {}
+
+  async consume(message: BrokerMessage): Promise<void> {
+    const payload = JSON.parse(message.body) as PaymentCapturedPayload;
+
+    if (await this.processedEvents.hasBeenProcessed(payload.event_id)) {
+      await message.ack();
+      return;
+    }
+
+    try {
+      await this.commandBus.dispatch(
+        new ConfirmOrderCommand({
+          orderId: payload.data.order_reference,
+          paymentReference: payload.data.transaction_id,
+        }),
+      );
+      await this.processedEvents.markProcessed(payload.event_id);
+      await message.ack();
+    } catch (error) {
+      if (error instanceof DomainException) {
+        await message.rejectToDeadLetter(error.message);
+        return;
+      }
+      throw error; // Transient infrastructure failure -> broker retry
+    }
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Audita tus consumers de eventos"
+  prompt={`Estos consumers/listeners de colas o streams: [CÓDIGO]. Revisa: 1) si contienen lógica de negocio o acceso directo a repositorios de escritura, 2) si son idempotentes ante mensajes duplicados (at-least-once), 3) si distinguen fallos transitorios (retry) de errores irrecuperables (DLQ), y 4) si traducen eventos externos con un ACL hacia un Command propio (carta: primary/event-consumer).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Event bus](/es/reference/cards/ability/event-bus/) — el puerto de publicación del otro extremo del flujo asíncrono.
+- [Domain event](/es/reference/cards/flow/domain-event/) e [Integration event](/es/reference/cards/flow/integration-event/) — los eventos que consume este adaptador.
+- [Read Models y Proyecciones en CQRS](/es/06-advanced/read-models-and-projections/) — cómo diseñar consumidores idempotentes y resistentes a mensajes desordenados.
+- [Command controller](/es/reference/cards/primary/command-controller/) y [Console command](/es/reference/cards/primary/console-command/) — los otros adaptadores primarios del tablero.
+
+### Lecturas recomendadas
+
+- **Gregor Hohpe & Bobby Woolf** — *Enterprise Integration Patterns* (*Event-Driven Consumer*, *Idempotent Receiver* y *Dead Letter Channel*).
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (capítulo 11: *Stream Processing*).
