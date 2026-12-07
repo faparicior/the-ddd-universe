@@ -1,36 +1,59 @@
 ---
 title: "Secondary adapters"
-description: "Like the Primary adapters card, a conceptual layer. Here lives everything the Domain uses to reach its goals on the Infrastructure layer side."
+description: "The right (driven) side of the hexagon: the entire technological chain serving the domain behind Ability ports."
 cards:
   - territory/secondary-adapters
 sidebar:
   order: 8
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Added frontEn/reverseEn, Hexagonal precision (Driven/Secondary adapters enclosing Infrastructure layer, drivers, brokers, and engines), and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-secondary-adapters-header.png" alt="The board map highlighting where Secondary adapters lives" title="Secondary adapters" description="Like the Primary adapters card, a conceptual layer. Here lives everything the Domain uses to reach its goals on the Infrastructure layer side." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-secondary-adapters-header.png" alt="The board map highlighting where Secondary adapters lives" title="Secondary adapters" description="The right (driven) side of the hexagon: the entire technological chain serving the domain behind Ability ports." level="middle" tag="territory-cards" />
+
+**Secondary adapters** (or *Driven adapters* in Hexagonal Architecture) is the conceptual counterpart to [Primary adapters](/reference/cards/territory/primary-adapters/). While the left side *drives* the application from outside, the right side holds **everything the application relies on** to fulfill its job: databases, message brokers, search engines, email providers, and third-party APIs.
 
 ## Specifications
 
-<CardSpread front="/img/cards/territory/territory-secondary-adapters.png" reverse="/img/cards/territory/territory-secondary-adapters-reverse.png" alt="Secondary adapters" />
-Being a *Territory card*, its **complexity is 0**.
+<CardSpread front="/img/cards/territory/territory-secondary-adapters.png" frontEn="/img/cards/territory/territory-secondary-adapters.en.png" reverse="/img/cards/territory/territory-secondary-adapters-reverse.png" reverseEn="/img/cards/territory/territory-secondary-adapters-reverse.en.png" alt="Secondary adapters" />
 
-Just like *Primary adapters*, its **main mission** is somewhat complex to explain, since it is a little-used concept — very far from what we are used to developing — but it is important to know it exists and to be able to tell it apart.
+As a conceptual *Territory card*, its **complexity is 0**.
 
-In the context of "Clean Architecture", the term "Secondary adapters" relates to the outer layers destined to serve the domain. In this territory lives the whole chain of "Ports and Adapters" that occurs until the level of the concrete technology we use to handle information and outward communications. Once we reach our infrastructure object, such as a repository, we do not wonder what lies beyond... and that is precisely where the broader concept of *Secondary adapters* lives.
+This territory covers the full chain of ports and adapters extending beyond your [Infrastructure layer](/reference/cards/territory/infrastructure-layer/) all the way to the physical engine:
 
 ![Secondary adapters explanation](/img/cards/territory/territory-secondary-adapters-explanation.png)
 
-In this example, we usually stop at "Infrastructure", but it is supported by more elements like the ORM or the connection to our specific database engine.
+We usually only write the first link (for instance, `SqlOrderRepository` in *Infrastructure layer*), yet behind it sit the ORM or query builder, the network driver (`PDO` / JDBC / `pg`), the connection pooler, and finally the database or broker engine (PostgreSQL, MySQL, MongoDB, Redis, RabbitMQ, Elasticsearch…).
+
+### What lives in *Secondary adapters*
+- **[Infrastructure layer](/reference/cards/territory/infrastructure-layer/)**: our adapter code implementing [Ability](/reference/cards/ability/) ports.
+- **Technological strategies ([Strategy](/reference/cards/strategy/))**: direct SQL, ORM, NoSQL, Key-Value, ODM, event strategies.
+- **External engines and services ([Implementation](/reference/cards/implementation/))**: PostgreSQL, Redis, RabbitMQ, Kafka, Elasticsearch, Stripe, SES…
 
 ## Practice with AI
 
 <PromptBox
-  label="Try with AI"
+  label="Try it with AI"
   title="Beyond the repository"
-  prompt={`Given this domain repository: [REPOSITORY]. Enumerate what hides behind it (ORM, database driver, HTTP clients, queues) and propose the port that should cover that whole chain and where its adapter should live (card: territory/secondary-adapters).`}
+  prompt="Given this adapter or repository: [CODE]. Trace the full technical chain behind it (ORM/driver, connection pool, database engine, broker, or external API), verify zero technical details leak into the Ability port, and flag failure modes that must be wrapped in InfrastructureException (card: territory/secondary-adapters)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Infrastructure layer](/reference/cards/territory/infrastructure-layer/) — the folder inside *Secondary adapters* where your adapter code lives.
+- [Primary adapters](/reference/cards/territory/primary-adapters/) — the opposite (*driving*) side of the hexagon.
+- [Ability cards](/reference/cards/ability/) — the ports this territory implements.
+
+### Recommended reading
+
+- **Alistair Cockburn** — [Hexagonal Architecture (Driven Adapters)](https://alistair.cockburn.us/hexagonal-architecture/).
+- **Herberto Graça** — [Explicit Architecture](https://herbertograca.com/2017/11/16/explicit-architecture-01-ddd-hexagonal-onion-clean-cqrs-how-i-put-it-all-together/).

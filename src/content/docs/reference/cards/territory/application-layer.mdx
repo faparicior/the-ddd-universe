@@ -1,34 +1,60 @@
 ---
 title: "Application layer"
-description: "Here we are on our own ground. From here on, we should be framework-agnostic and self-sufficient with our language and our objects."
+description: "Home of flow orchestrators: framework-agnostic, thin, and responsible for coordinating use cases, transactions, and ports."
 cards:
   - territory/application-layer
 sidebar:
   order: 4
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Added frontEn/reverseEn, inventory of cards in Application layer (Commands, Queries, Use cases, Responses, Read model ports), dependency rule, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="The board map highlighting where Application layer lives" title="Application layer" description="Here we are on our own ground. From here on, we should be framework-agnostic and self-sufficient with our language and our objects." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="The board map highlighting where Application layer lives" title="Application layer" description="Home of flow orchestrators: framework-agnostic, thin, and responsible for coordinating use cases, transactions, and ports." level="middle" tag="territory-cards" />
+
+Once you cross into **Application layer**, you are on your own turf: code that is **agnostic of frameworks** and delivery protocols (HTTP, CLI, or message queues). This is the layer of **flow orchestrators**: it defines *what the system can do* without absorbing business rules that belong in the domain.
 
 ## Specifications
 
-<CardSpread front="/img/cards/territory/territory-application-layer.png" reverse="/img/cards/territory/territory-application-layer-reverse.png" alt="Application layer" />
-Being a *Territory card*, its **complexity is 0**.
+<CardSpread front="/img/cards/territory/territory-application-layer.png" frontEn="/img/cards/territory/territory-application-layer.en.png" reverse="/img/cards/territory/territory-application-layer-reverse.png" reverseEn="/img/cards/territory/territory-application-layer-reverse.en.png" alt="Application layer" />
 
-Its **main function** is to be the zone of the flow orchestrators.
+As a *Territory card*, its **complexity is 0**.
 
-The application layer itself must stay thin, with most of the logic residing in the domain layer. Its main responsibility is to host the use cases, also known as orchestrators or *Handlers*.
+### Which cards live in *Application layer*
+- **Write side**: [Command](/reference/cards/primary/command/) and [Command use case](/reference/cards/primary/command-use-case/) (load aggregate → invoke domain behavior → persist → publish events).
+- **Read side**: [Query](/reference/cards/primary/query/), [Query use case](/reference/cards/primary/query-use-case/), [Response](/reference/cards/primary/response/), and [Read model](/reference/cards/primary/read-model/) ports.
+- **Application ports**: interfaces such as [Command / Query bus](/reference/cards/ability/command-query-bus/), [Event bus](/reference/cards/ability/event-bus/), or [Notifications](/reference/cards/ability/notifications/).
 
-It **relates to** *User interface* and *Domain layer*.
+### Dependency rule
+- **May depend on**: [Domain layer](/reference/cards/territory/domain-layer/) and ports (interfaces).
+- **Must never depend on**: [User interface](/reference/cards/territory/user-interface/) (`Request`/`JsonResponse`), nor concrete implementations in [Infrastructure layer](/reference/cards/territory/infrastructure-layer/) (SQL, ORM, RabbitMQ).
+- **Stay thin**: when a *Use case* grows complex business `if`/`else` branches, those rules belong down in the *Aggregate root* or a *Domain service*.
+
+It is **related to** [User interface](/reference/cards/territory/user-interface/) (which calls it) and [Domain layer](/reference/cards/territory/domain-layer/) (where business rules live).
 
 ## Practice with AI
 
 <PromptBox
-  label="Try with AI"
+  label="Try it with AI"
   title="Place the orchestrators"
-  prompt={`Given this repository: [REPO]. Classify each class as application layer or domain layer. Flag business rules living outside the domain layer and propose where each one should live (card: territory/application-layer).`}
+  prompt="Given this repository: [REPO]. Classify every class into Application layer or Domain layer. Flag business rules living inside use cases that should move down into the domain, plus any HTTP, CLI, or ORM dependency leaking into application/ (card: territory/application-layer)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Command use case](/reference/cards/primary/command-use-case/) and [Query use case](/reference/cards/primary/query-use-case/) — the two main orchestrators in this layer.
+- [Domain layer](/reference/cards/territory/domain-layer/) — where the business rules invoked by use cases live.
+- [User interface](/reference/cards/territory/user-interface/) — the primary adapters calling *Application layer*.
+
+### Recommended reading
+
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (Chapter 14: *Application*).
+- **Robert C. Martin** — *Clean Architecture* (*Application Business Rules / Use Cases*).

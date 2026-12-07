@@ -1,36 +1,59 @@
 ---
 title: "Secondary adapters"
-description: "Como la carta Primary adapters, es una capa conceptual. Aquí existe todo lo que usa el Domain para conseguir sus objetivos en la parte de Infrastructure layer."
+description: "El lado derecho (driven) del hexágono: toda la cadena tecnológica que sirve al dominio detrás de los puertos de Ability."
 cards:
   - territory/secondary-adapters
 sidebar:
   order: 8
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Añadidos frontEn/reverseEn, precisión Hexagonal (Driven/Secondary adapters envolviendo Infrastructure layer, drivers, brokers y motores) y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-secondary-adapters-header.png" alt="El mapa del tablero con la posición de Secondary adapters" title="Secondary adapters" description="Como la carta Primary adapters, es una capa conceptual. Aquí existe todo lo que usa el Domain para conseguir sus objetivos en la parte de Infrastructure layer." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-secondary-adapters-header.png" alt="El mapa del tablero con la posición de Secondary adapters" title="Secondary adapters" description="El lado derecho (driven) del hexágono: toda la cadena tecnológica que sirve al dominio detrás de los puertos de Ability." level="middle" tag="territory-cards" />
+
+**Secondary adapters** (o *Driven adapters* en Arquitectura Hexagonal) es el territorio conceptual opuesto a [Primary adapters](/es/reference/cards/territory/primary-adapters/). Mientras el lado izquierdo *empuja* a la aplicación desde fuera, el lado derecho agrupa **todo aquello de lo que la aplicación se sirve** para cumplir su cometido: bases de datos, brokers de mensajes, buscadores, proveedores de correo y APIs externas.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/territory/territory-secondary-adapters.png" reverse="/img/cards/territory/territory-secondary-adapters-reverse.png" alt="Secondary adapters" />
-Al ser una *Territory card*, su **complejidad es 0**.
+<CardSpread front="/img/cards/territory/territory-secondary-adapters.png" frontEn="/img/cards/territory/territory-secondary-adapters.en.png" reverse="/img/cards/territory/territory-secondary-adapters-reverse.png" reverseEn="/img/cards/territory/territory-secondary-adapters-reverse.en.png" alt="Secondary adapters" />
 
-De la misma forma que *Primary adapters*, su **misión principal** es algo compleja de explicar, ya que es un concepto poco utilizado al estar muy alejado de lo que estamos acostumbrados a desarrollar, pero es importante saber que existe y poder diferenciarlo.
+Al ser una *Territory card* conceptual, su **complejidad es 0**.
 
-En el contexto de "Clean Architecture", el término "Secondary adapters" está relacionado con las capas exteriores destinadas a servir al dominio. En este territorio se ubica toda la cadena de "Ports and Adapters" que se suceden hasta llegar al nivel de la tecnología concreta que usamos para manejar la información y las comunicaciones al exterior. Una vez llegados a nuestro objeto de infraestructura, como un repositorio, no nos planteamos qué hay más allá... y es justamente donde se ubica el concepto más amplio de *Secondary adapters*.
+En este territorio se ubica toda la cadena de puertos y adaptadores que existe más allá de tu [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) hasta llegar al motor físico:
 
 ![Secondary adapters explanation](/img/cards/territory/territory-secondary-adapters-explanation.png)
 
-En este ejemplo, habitualmente nos quedamos en "Infrastructure", pero está soportado por más elementos como el ORM o la conexión a nuestro motor específico de base de datos.
+Normalmente solo escribimos la primera pieza (por ejemplo, `SqlOrderRepository` en *Infrastructure layer*), pero por detrás se encadenan el ORM/query builder, el driver de red (`PDO` / JDBC / `pg`), el *connection pooler* y finalmente el motor de base de datos (PostgreSQL, MySQL, MongoDB, Redis, RabbitMQ, Elasticsearch…).
 
-## Practice with AI
+### Qué vive en *Secondary adapters*
+- **[Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/)**: nuestro código de adaptadores que implementa los puertos de [Ability](/es/reference/cards/ability/).
+- **Estrategias tecnológicas ([Strategy](/es/reference/cards/strategy/))**: SQL directo, ORM, NoSQL, Key-Value, ODM, estrategias de eventos.
+- **Motores y servicios externos ([Implementation](/es/reference/cards/implementation/))**: PostgreSQL, Redis, RabbitMQ, Kafka, Elasticsearch, Stripe, SES…
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Más allá del repositorio"
-  prompt={`Dado este repositorio de dominio: [REPOSITORIO]. Enumera qué se esconde detrás de él (ORM, driver de base de datos, clientes HTTP, colas) y propón el puerto que debería cubrir toda esa cadena y dónde debería vivir su adaptador (carta: territory/secondary-adapters).`}
+  prompt={`Dado este adaptador o repositorio: [CÓDIGO]. Traza toda la cadena tecnológica que se esconde detrás (ORM/driver, pool de conexiones, motor de base de datos, broker o API externa), verifica que ningún detalle se filtre al puerto de Ability y señala posibles cuellos de botella o fallos técnicos que deban envolverse en InfrastructureException (carta: territory/secondary-adapters).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) — la carpeta dentro de *Secondary adapters* donde vive tu código de adaptadores.
+- [Primary adapters](/es/reference/cards/territory/primary-adapters/) — el lado opuesto (*driving*) del hexágono.
+- [Cartas Ability](/es/reference/cards/ability/) — los puertos que este territorio implementa.
+
+### Lecturas recomendadas
+
+- **Alistair Cockburn** — [Hexagonal Architecture (Driven Adapters)](https://alistair.cockburn.us/hexagonal-architecture/).
+- **Herberto Graça** — [Explicit Architecture](https://herbertograca.com/2017/11/16/explicit-architecture-01-ddd-hexagonal-onion-clean-cqrs-how-i-put-it-all-together/).

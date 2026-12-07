@@ -1,36 +1,58 @@
 ---
 title: "Domain model"
-description: "Domain model es una Territory card que existe dentro de Domain layer. Acoge los objetos que representan la realidad del negocio."
+description: "El núcleo más interno dentro de Domain layer: los objetos que expresan el estado, el comportamiento y los invariantes del negocio."
 cards:
   - territory/domain-model
 sidebar:
   order: 6
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Añadidos frontEn/reverseEn, contraste claro entre Domain model y Domain layer (modelo rico vs modelo anémico), inventario de cartas y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-domain-model-header.png" alt="El mapa del tablero con la posición de Domain model" title="Domain model" description="Domain model es una Territory card que existe dentro de Domain layer. Acoge los objetos que representan la realidad del negocio." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-domain-model-header.png" alt="El mapa del tablero con la posición de Domain model" title="Domain model" description="El núcleo más interno dentro de Domain layer: los objetos que expresan el estado, el comportamiento y los invariantes del negocio." level="middle" tag="territory-cards" />
+
+El **Domain model** es el territorio más interno dentro de [Domain layer](/es/reference/cards/territory/domain-layer/). Representa la realidad del negocio en código mediante objetos ricos en comportamiento e invariantes — no simples estructuras de datos con *getters* y *setters*.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/territory/territory-domain-model.png" reverse="/img/cards/territory/territory-domain-model-reverse.png" alt="Domain model" />
-Al ser una *Territory card*, tiene una **complejidad de 0**.
+<CardSpread front="/img/cards/territory/territory-domain-model.png" frontEn="/img/cards/territory/territory-domain-model.en.png" reverse="/img/cards/territory/territory-domain-model-reverse.png" reverseEn="/img/cards/territory/territory-domain-model-reverse.en.png" alt="Domain model" />
 
-Como **función principal**, acoge los objetos que representan la realidad del negocio.
+Al ser una *Territory card*, tiene **complejidad 0**.
 
-Como **características** más comunes que se le atribuyen: promover el lenguaje ubicuo, ya que contiene los elementos primordiales de información del dominio como *Aggregate roots*, *Value objects* y *Domain events*.
+### Qué cartas viven en *Domain model*
+- **[Aggregate root](/es/reference/cards/primary/aggregate-root/)**: la frontera de consistencia transaccional.
+- **[Entity](/es/reference/cards/primary/entity/)**: objetos con identidad y ciclo de vida propios.
+- **[Value object](/es/reference/cards/primary/value-object/)**: conceptos inmutables definidos por sus valores y autovalidados.
+- **[Domain event](/es/reference/cards/flow/domain-event/)** y **[Domain exception](/es/reference/cards/flow/domain-exception/)**: hechos relevantes ocurridos y rupturas de invariantes.
 
-Se **relaciona** con *Domain layer*, ya que es un territorio del mismo.
+### *Domain model* vs. *Domain layer*
+En el árbol de carpetas a menudo no existe una subcarpeta `model/` separada de `domain/`, y eso es perfectamente normal. La distinción es conceptual: *Domain model* engloba los **objetos con estado y reglas** (agregados, entidades, VOs), mientras que *Domain layer* añade a su alrededor los [Domain services](/es/reference/cards/primary/domain-service/) y los **puertos** (`OrderRepository`) que el dominio necesita.
 
-Como **observaciones**: a veces el concepto de modelo no se ve reflejado en la estructura de carpetas que vayamos a construir. Pero hay que tener en mente que existe.
+Se **relaciona** directamente con [Domain layer](/es/reference/cards/territory/domain-layer/), territorio que lo contiene.
 
-## Practice with AI
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Mapa del modelo de dominio"
-  prompt={`A partir de este código: [CÓDIGO]. Enumera los Aggregate roots, Value objects y Domain events presentes, y señala las piezas de negocio que no tienen hogar en el modelo (carta: territory/domain-model).`}
+  prompt={`A partir de este código: [CÓDIGO]. Enumera los Aggregate roots, Entities, Value objects, Domain events y Domain exceptions presentes, detecta señales de Anemic Domain Model (getters/setters sin comportamiento) y señala las piezas de negocio que todavía no tienen hogar en el modelo (carta: territory/domain-model).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain layer](/es/reference/cards/territory/domain-layer/) — la capa completa que envuelve al modelo de dominio.
+- [Aggregate root](/es/reference/cards/primary/aggregate-root/), [Entity](/es/reference/cards/primary/entity/) y [Value object](/es/reference/cards/primary/value-object/) — los tres bloques constructivos principales del modelo.
+
+### Lecturas recomendadas
+
+- **Martin Fowler** — [Anemic Domain Model](https://martinfowler.com/bliki/AnemicDomainModel.html) (por qué un *Domain model* sin comportamiento pierde el valor de DDD).
+- **Eric Evans** — *Domain-Driven Design* (Parte II: *The Building Blocks of a Model-Driven Design*).

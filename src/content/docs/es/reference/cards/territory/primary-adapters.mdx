@@ -1,45 +1,64 @@
 ---
 title: "Primary adapters"
-description: "El Primary adapter es una capa conceptual. La idea es segmentar lo que se le pide al Domain de lo que el Domain se sirve para cumplir su función."
+description: "El lado izquierdo (driving) del hexágono: todo lo que impulsa la aplicación desde fuera, desde los actores y protocolos hasta los adaptadores de User interface."
 cards:
   - territory/primary-adapters
 sidebar:
   order: 2
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Añadidos frontEn/reverseEn, precisión Hexagonal (Driving/Primary adapters: actores, protocolos, webserver y User interface incluyendo Event consumer) y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-primary-adapters-header.png" alt="El mapa del tablero con la posición de Primary adapters" title="Primary adapters" description="El Primary adapter es una capa conceptual. La idea es segmentar lo que se le pide al Domain de lo que el Domain se sirve para cumplir su función." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-primary-adapters-header.png" alt="El mapa del tablero con la posición de Primary adapters" title="Primary adapters" description="El lado izquierdo (driving) del hexágono: todo lo que impulsa la aplicación desde fuera, desde los actores y protocolos hasta los adaptadores de User interface." level="middle" tag="territory-cards" />
+
+**Primary adapters** (o *Driving adapters* en Arquitectura Hexagonal) es el territorio conceptual que agrupa **todo lo que impulsa la aplicación desde fuera**: los actores que inician la petición, los protocolos de transporte que la llevan y los adaptadores concretos de [User interface](/es/reference/cards/territory/user-interface/) que la traducen en un *Command* o una *Query*.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/territory/territory-primary-adapters.png" reverse="/img/cards/territory/territory-primary-adapters-reverse.png" alt="Primary adapters" />
-Fíjate que tiene una **complejidad de 0**. Las *Territory card* no tienen código, con lo que su complejidad es nula.
+<CardSpread front="/img/cards/territory/territory-primary-adapters.png" frontEn="/img/cards/territory/territory-primary-adapters.en.png" reverse="/img/cards/territory/territory-primary-adapters-reverse.png" reverseEn="/img/cards/territory/territory-primary-adapters-reverse.en.png" alt="Primary adapters" />
 
-Su **misión principal** es algo compleja de explicar, ya que es un concepto poco utilizado al estar muy alejado de lo que estamos acostumbrados a desarrollar, pero es importante saber que existe y poder diferenciarlo.
+Al ser una *Territory card* puramente conceptual, su **complejidad es 0**.
 
-En el contexto de "Clean Architecture", el término "Primary adapters" está relacionado con las capas primarias u exteriores. En este territorio se ubica toda la cadena de "Ports and Adapters" que se suceden hasta llegar al "Controller", que es donde estamos acostumbrados a empezar a desarrollar.
-
-Por poner un ejemplo, en el caso de un usuario peticionando algo a través de un navegador web, la cadena sería algo similar a esto:
+En este territorio se ubica toda la cadena de puertos y adaptadores que sucede antes incluso de llegar a tu primer *Controller* o *Console command*:
 
 ![Primary adapters explanation](/img/cards/territory/territory-primary-adapters-explanation.png)
 
-A excepción del user, cada elemento descrito es un puerto cuya especificación es cubierta por un adaptador.
+A excepción del *User*, cada eslabón es un puerto cubierto por un adaptador:
 
-- "Http message" necesita tener Headers y Body
-- "HTTP1" es la definición de un protocolo de comunicación y unos métodos como PUT, PATCH, GET...
-- "REST" es una convención preestablecida de nomenclatura de URLs
-- El Webserver y el Framework aceptan el protocolo HTTP1, interpretan el HTTP Message y usan la URL con el método para buscar un controller al que pasarle la petición
+- **[HTTP message](/es/reference/cards/primary/http-message/)**: define la estructura del envoltorio (línea de inicio, *Headers* y *Body*).
+- **[HTTP/1.1](/es/reference/cards/primary/http1/) / [HTTP/2](/es/reference/cards/primary/http2/)**: definen el protocolo de transporte y la semántica de métodos (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`).
+- **REST / GraphQL / gRPC**: convenciones de diseño de API sobre el transporte.
+- **Webserver y Framework**: aceptan el protocolo, decodifican el mensaje y enrutan la petición hasta el adaptador concreto dentro de [User interface](/es/reference/cards/territory/user-interface/).
 
-Toda esa cadena de acontecimientos la damos por sentada, pero es necesario saber que ocurre y que se ha de ubicar en algún lugar. Ese es el territorio de "Primary adapters", la capa más alejada del dominio de la "Clean architecture".
+### Qué cartas viven en *Primary adapters*
+- **Actores**: [User](/es/reference/cards/primary/user/), [System process / User](/es/reference/cards/primary/system-process/), [External system](/es/reference/cards/primary/external-system/).
+- **Transporte**: [HTTP message](/es/reference/cards/primary/http-message/), [HTTP/1.1](/es/reference/cards/primary/http1/), [HTTP/2](/es/reference/cards/primary/http2/).
+- **Puertas de entrada ([User interface](/es/reference/cards/territory/user-interface/))**: [Command controller](/es/reference/cards/primary/command-controller/), [Query controller](/es/reference/cards/primary/query-controller/), [Console command](/es/reference/cards/primary/console-command/) y [Event consumer](/es/reference/cards/primary/event-consumer/).
 
-## Practice with AI
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Traza el camino de la petición"
-  prompt={`Para este endpoint: [CÓDIGO]. Enumera la cadena completa de puertos y adaptadores desde el navegador hasta el controller (mensajes, protocolo, convención, webserver, framework) e indica para cada eslabón qué puerto lo define y qué adaptador lo implementa (carta: territory/primary-adapters).`}
+  prompt={`Para este endpoint o consumer: [CÓDIGO]. Traza la cadena completa de puertos y adaptadores desde el actor hasta la entrada en Application layer (mensaje, protocolo, webserver/broker, framework, adaptador primario) y señala si algún detalle de transporte está cruzando la frontera hacia los casos de uso (carta: territory/primary-adapters).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [User interface](/es/reference/cards/territory/user-interface/) — la carpeta concreta dentro de *Primary adapters* donde escribes tus controllers, comandos CLI y consumers.
+- [Secondary adapters](/es/reference/cards/territory/secondary-adapters/) — el lado opuesto (*driven*) del hexágono.
+- [Arquitectura Hexagonal](/es/04-architecture/hexagonal-architecture/) — visión global de puertos y adaptadores.
+
+### Lecturas recomendadas
+
+- **Alistair Cockburn** — [Hexagonal Architecture (Driving vs. Driven Adapters)](https://alistair.cockburn.us/hexagonal-architecture/).
+- **Herberto Graça** — [Explicit Architecture](https://herbertograca.com/2017/11/16/explicit-architecture-01-ddd-hexagonal-onion-clean-cqrs-how-i-put-it-all-together/).

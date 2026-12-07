@@ -1,36 +1,59 @@
 ---
 title: "Domain layer"
-description: "The domain layer is where the most nuclear part of your application should live. It is where Aggregates and the business rules of the game take shape."
+description: "The heart of the business: zero frameworks, pure Ubiquitous Language, invariants, and the ports the domain requires from the outside world."
 cards:
   - territory/domain-layer
 sidebar:
   order: 5
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Added frontEn/reverseEn, exact inventory of cards inhabiting Domain layer, strict dependency rule (zero external dependencies), and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="The board map highlighting where Domain layer lives" title="Domain layer" description="The domain layer is where the most nuclear part of your application should live. It is where Aggregates and the business rules of the game take shape." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="The board map highlighting where Domain layer lives" title="Domain layer" description="The heart of the business: zero frameworks, pure Ubiquitous Language, invariants, and the ports the domain requires from the outside world." level="middle" tag="territory-cards" />
+
+The **Domain layer** is the protected core of every [Module](/reference/cards/transversal/module/). It holds the business rules expressed in **Ubiquitous Language** and plain language constructs — zero frameworks, zero SQL, zero HTTP.
 
 ## Specifications
 
-<CardSpread front="/img/cards/territory/territory-domain-layer.png" reverse="/img/cards/territory/territory-domain-layer-reverse.png" alt="Domain layer" />
-Being a *Territory card*, its **complexity is 0**.
+<CardSpread front="/img/cards/territory/territory-domain-layer.png" frontEn="/img/cards/territory/territory-domain-layer.en.png" reverse="/img/cards/territory/territory-domain-layer-reverse.png" reverseEn="/img/cards/territory/territory-domain-layer-reverse.en.png" alt="Domain layer" />
 
-Its **mission** is to represent and contain the business.
+As a *Territory card* (an architectural boundary, not a class), it has **complexity 0**.
 
-The domain layer is designed to incorporate the ubiquitous language — a vocabulary shared between the technical team and the domain experts — through the components it hosts, such as *Value objects*, *Aggregates*, and domain services.
+### Which cards live in *Domain layer*
+- **[Domain model](/reference/cards/territory/domain-model/)**: [Aggregate root](/reference/cards/primary/aggregate-root/), [Entity](/reference/cards/primary/entity/), [Value object](/reference/cards/primary/value-object/), [Domain event](/reference/cards/flow/domain-event/), and [Domain exception](/reference/cards/flow/domain-exception/).
+- **[Domain service](/reference/cards/primary/domain-service/)**: stateless business operations that do not belong on a single entity (including *Policies*, *Specifications*, and *Factories*).
+- **Domain ports (interfaces)**: contracts such as [Persistence](/reference/cards/ability/persistence/) (`OrderRepository`) owned by the domain and implemented in *Infrastructure layer* via Dependency Inversion.
 
-Separating the domain layer from other layers, like application and infrastructure, is a key principle in DDD. This separation allows a more modular and maintainable system, where changes to business logic can be made without affecting other parts of the application. The domain layer is typically technology-independent and focuses solely on expressing the business domain in code.
+### Dependency rule
+- **May depend on**: only the language's standard library and other elements inside the same *Domain layer*.
+- **Must never depend on**: *Application layer*, *User interface*, *Infrastructure layer*, ORMs, web frameworks, or HTTP clients.
 
-It **relates to** *Application layer* and *Domain model*.
+It is **related to** [Application layer](/reference/cards/territory/application-layer/) (which drives it) and encloses the [Domain model](/reference/cards/territory/domain-model/).
 
 ## Practice with AI
 
 <PromptBox
-  label="Try with AI"
-  title="Audit domain leakage"
-  prompt={`Analyze this code: [CODE]. List the business rules living outside the domain layer (controllers, application services, utilities) and propose the move of each one to its correct layer (card: territory/domain-layer).`}
+  label="Try it with AI"
+  title="Audit domain leaks"
+  prompt="Analyze this code: [CODE]. List business rules living outside the Domain layer (controllers, use cases, repositories, helpers) and flag any framework, ORM, or HTTP import that leaked into domain/ (card: territory/domain-layer)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain model](/reference/cards/territory/domain-model/) — the core business objects inside this layer.
+- [Application layer](/reference/cards/territory/application-layer/) — the layer orchestrating use cases around the domain.
+- [Module](/reference/cards/transversal/module/) — how `domain/` maps to your folder structure.
+
+### Recommended reading
+
+- **Eric Evans** — *Domain-Driven Design* (Chapter 4: *Isolating the Domain*).
+- **Alistair Cockburn** — [Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture/).

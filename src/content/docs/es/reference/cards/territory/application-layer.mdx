@@ -1,34 +1,60 @@
 ---
 title: "Application layer"
-description: "Aquí ya estamos en nuestro terreno. A partir de aquí, deberíamos ser agnósticos del framework y autosuficientes con el lenguaje y nuestros objetos."
+description: "Zona de los orquestadores de flujo: agnóstica del framework, fina y responsable de coordinar casos de uso, transacciones y puertos."
 cards:
   - territory/application-layer
 sidebar:
   order: 4
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Añadidos frontEn/reverseEn, inventario de cartas en Application layer (Commands, Queries, Use cases, Responses, puertos de Read model), regla de dependencias y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="El mapa del tablero con la posición de Application layer" title="Application layer" description="Aquí ya estamos en nuestro terreno. A partir de aquí, deberíamos ser agnósticos del framework y autosuficientes con el lenguaje y nuestros objetos." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-application-layer-header.png" alt="El mapa del tablero con la posición de Application layer" title="Application layer" description="Zona de los orquestadores de flujo: agnóstica del framework, fina y responsable de coordinar casos de uso, transacciones y puertos." level="middle" tag="territory-cards" />
+
+A partir de la **Application layer** entramos en terreno propio: código **agnóstico del framework** y del protocolo de entrada (HTTP, CLI o cola). Es la capa de los **orquestadores de flujo**: define *qué puede hacer el sistema* sin incrustar las reglas de negocio que pertenecen al dominio.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/territory/territory-application-layer.png" reverse="/img/cards/territory/territory-application-layer-reverse.png" alt="Application layer" />
+<CardSpread front="/img/cards/territory/territory-application-layer.png" frontEn="/img/cards/territory/territory-application-layer.en.png" reverse="/img/cards/territory/territory-application-layer-reverse.png" reverseEn="/img/cards/territory/territory-application-layer-reverse.en.png" alt="Application layer" />
+
 Al ser una *Territory card*, su **complejidad es 0**.
 
-Como **función principal**, es la zona de los orquestadores de flujo.
+### Qué cartas viven en *Application layer*
+- **Lado de escritura**: [Command](/es/reference/cards/primary/command/) y [Command use case](/es/reference/cards/primary/command-use-case/) (cargar agregado → invocar comportamiento de dominio → persistir → publicar eventos).
+- **Lado de lectura**: [Query](/es/reference/cards/primary/query/), [Query use case](/es/reference/cards/primary/query-use-case/), [Response](/es/reference/cards/primary/response/) y los puertos de [Read model](/es/reference/cards/primary/read-model/).
+- **Puertos de aplicación**: interfaces como [Command / Query bus](/es/reference/cards/ability/command-query-bus/), [Event bus](/es/reference/cards/ability/event-bus/) o [Notifications](/es/reference/cards/ability/notifications/).
 
-La capa de aplicación en sí debe mantenerse delgada, con la mayor parte de la lógica residiendo en la capa de dominio. La principal responsabilidad de la capa de aplicación es albergar los casos de uso, también conocidos como orquestadores o *Handlers*.
+### Regla de dependencias
+- **Puede depender de**: [Domain layer](/es/reference/cards/territory/domain-layer/) y puertos (interfaces).
+- **Nunca depende de**: [User interface](/es/reference/cards/territory/user-interface/) (`Request`/`JsonResponse`), ni de implementaciones concretas en [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) (SQL, ORM, RabbitMQ).
+- **Debe mantenerse delgada**: si un *Use case* tiene `if`/`else` complejos de negocio, esa regla pide a gritos bajar al *Aggregate root* o a un *Domain service*.
 
-Se **relaciona** con *User interface* y *Domain layer*.
+Se **relaciona** con [User interface](/es/reference/cards/territory/user-interface/) (que la invoca) y con [Domain layer](/es/reference/cards/territory/domain-layer/) (a quien delega las reglas de negocio).
 
-## Practice with AI
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Sitúa los orquestadores"
-  prompt={`Dado este repositorio: [REPO]. Clasifica cada clase en capa de aplicación o capa de dominio. Señala las reglas de negocio que viven fuera de la capa de dominio y propón dónde deberían vivir (carta: territory/application-layer).`}
+  prompt={`Dado este repositorio: [REPO]. Clasifica cada clase entre Application layer y Domain layer. Señala las reglas de negocio que viven en los use cases y deberían bajar al dominio, así como cualquier dependencia de HTTP, CLI o ORM que se haya filtrado en application/ (carta: territory/application-layer).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Command use case](/es/reference/cards/primary/command-use-case/) y [Query use case](/es/reference/cards/primary/query-use-case/) — los dos orquestadores principales de esta capa.
+- [Domain layer](/es/reference/cards/territory/domain-layer/) — donde viven las reglas de negocio que los casos de uso invocan.
+- [User interface](/es/reference/cards/territory/user-interface/) — los adaptadores primarios que llaman a *Application layer*.
+
+### Lecturas recomendadas
+
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulo 14: *Application*).
+- **Robert C. Martin** — *Clean Architecture* (*Application Business Rules / Use Cases*).

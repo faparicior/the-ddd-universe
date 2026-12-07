@@ -1,36 +1,60 @@
 ---
 title: "User interface"
-description: "Esta ya es una carta que podemos articular en forma de carpeta en nuestro desarrollo. Alberga todos los puntos de acceso para interactuar con el dominio."
+description: "La carpeta de entrada dentro de Primary adapters: alberga controllers HTTP, Console commands y Event consumers que traducen el mundo exterior a Commands y Queries."
 cards:
   - territory/user-interface
 sidebar:
   order: 3
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Añadidos frontEn/reverseEn, corregida precisión Hexagonal (UI es donde SÍ vive el framework web/CLI/broker para aislar Application y Domain), incluido Event consumer y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="El mapa del tablero con la posición de User interface" title="User interface" description="Esta ya es una carta que podemos articular en forma de carpeta en nuestro desarrollo. Alberga todos los puntos de acceso para interactuar con el dominio." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="El mapa del tablero con la posición de User interface" title="User interface" description="La carpeta de entrada dentro de Primary adapters: alberga controllers HTTP, Console commands y Event consumers que traducen el mundo exterior a Commands y Queries." level="middle" tag="territory-cards" />
 
-Fíjate que la línea discontinua demarca otra zona más pequeña dentro del área de *User interface*. Estaría al mismo nivel que *Application layer*, *Domain layer* e *Infrastructure layer* dentro de nuestra carpeta de [*Module*](/es/reference/cards/transversal/module/) (carta especial que vimos anteriormente).
+**User interface** (a menudo llamada `ui/` o `primary-adapters/` en tu árbol de carpetas) es la zona concreta dentro de [Primary adapters](/es/reference/cards/territory/primary-adapters/) que sí se articula como carpeta dentro de cada [Module](/es/reference/cards/transversal/module/), al mismo nivel que `application/`, `domain/` e `infrastructure/`.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/territory/territory-user-interface.png" reverse="/img/cards/territory/territory-user-interface-reverse.png" alt="User interface" />
-Es una *Territory card*. Pertenece a *Primary adapters*, con lo que tiene una **complejidad de 0**.
+<CardSpread front="/img/cards/territory/territory-user-interface.png" frontEn="/img/cards/territory/territory-user-interface.en.png" reverse="/img/cards/territory/territory-user-interface-reverse.png" reverseEn="/img/cards/territory/territory-user-interface-reverse.en.png" alt="User interface" />
 
-Idealmente, la capa de UI debería ser independiente de tecnologías y frameworks, permitiendo flexibilidad y una adaptación más sencilla a cambios.
+Al ser una *Territory card*, tiene **complejidad 0**.
 
-DDD fomenta una clara separación de responsabilidades entre la capa de UI y el modelo de dominio. Los elementos de la capa de UI son responsables de manejar las interacciones del usuario y presentar información de manera comprensible, mientras que el modelo de dominio se centra en capturar la lógica de negocios esencial y las reglas.
+Su **cometido principal** es absorber el acoplamiento con los **frameworks y protocolos de entrada** (Symfony, Spring MVC, Express/NestJS, Symfony Console, consumidores de RabbitMQ/Kafka) para que [Application layer](/es/reference/cards/territory/application-layer/) y [Domain layer](/es/reference/cards/territory/domain-layer/) permanezcan 100 % libres de ellos.
 
-En resumen, su **principal cometido** es albergar todos los puntos de acceso que se usan para interactuar con nuestro dominio, que en este caso son *Controllers* y *Console commands*.
+### Qué cartas viven en *User interface*
+- **[Command controller](/es/reference/cards/primary/command-controller/)** y **[Query controller](/es/reference/cards/primary/query-controller/)**: entradas HTTP/REST/GraphQL.
+- **[Console command](/es/reference/cards/primary/console-command/)**: entradas por terminal y tareas planificadas.
+- **[Event consumer](/es/reference/cards/primary/event-consumer/)**: entradas asíncronas desde colas o streams de eventos.
+- **Traductores / ACL de entrada**: validación de formato, autenticación/traducción de `SecurityUser` a `Actor` (ver [Seguridad y usuarios de dominio](/es/06-advanced/security-and-domain-users/)) y serialización de la [Response](/es/reference/cards/primary/response/) a JSON/HTTP o salida CLI.
 
-## Practice with AI
+### Regla de dependencias
+- **Puede depender de**: frameworks de entrada (HTTP, CLI, broker) y de [Application layer](/es/reference/cards/territory/application-layer/) (*Commands*, *Queries*, *Use cases*, *Responses*, buses).
+- **Evita**: lógica de negocio, acceso directo a repositorios de escritura o invocar métodos mutadores del *Aggregate root* saltándose un *Command use case*.
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Inventario de puntos de acceso"
-  prompt={`Lista todos los puntos de acceso (controllers, comandos de consola, jobs) de esta aplicación: [REPOSITORIO]. Detecta entradas duplicadas que hacen lo mismo y controllers con demasiadas responsabilidades que deberían delegarse en casos de uso (carta: territory/user-interface).`}
+  prompt={`Lista todos los puntos de acceso (controllers HTTP, comandos de consola, consumers de eventos) de esta aplicación: [REPOSITORIO]. Detecta entradas duplicadas, reglas de negocio incrustadas en UI y controllers que acceden directamente a repositorios en lugar de pasar por Application layer (carta: territory/user-interface).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Primary adapters](/es/reference/cards/territory/primary-adapters/) — el territorio conceptual que envuelve a *User interface*.
+- [Command controller](/es/reference/cards/primary/command-controller/), [Query controller](/es/reference/cards/primary/query-controller/), [Console command](/es/reference/cards/primary/console-command/) y [Event consumer](/es/reference/cards/primary/event-consumer/) — las cuatro puertas de entrada que viven aquí.
+- [Module](/es/reference/cards/transversal/module/) — cómo encaja `ui/` junto a `application/`, `domain/` e `infrastructure/`.
+
+### Lecturas recomendadas
+
+- **Alistair Cockburn** — [Hexagonal Architecture (Primary / Driving Adapters)](https://alistair.cockburn.us/hexagonal-architecture/).
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulo 4: *Architecture — User Interface*).

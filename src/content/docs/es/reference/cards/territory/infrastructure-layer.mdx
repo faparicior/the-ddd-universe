@@ -1,34 +1,59 @@
 ---
 title: "Infrastructure layer"
-description: "Infrastructure layer es otra Territory card que existe dentro de Secondary adapters. Alberga todos los adaptadores de infraestructura del Bounded context."
+description: "El hogar técnico dentro de Secondary adapters: implementa los puertos del dominio y de aplicación con bases de datos, brokers, APIs y frameworks."
 cards:
   - territory/infrastructure-layer
 sidebar:
   order: 7
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Añadido CardSpread ES/EN (faltaba), precisión sobre Inversión de Dependencias (Infrastructure depende de Domain/Application, nunca al revés), inventario de adaptadores secundarios y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-infrastructure-layer-header.png" alt="El mapa del tablero con la posición de Infrastructure layer" title="Infrastructure layer" description="Infrastructure layer es otra Territory card que existe dentro de Secondary adapters. Alberga todos los adaptadores de infraestructura del Bounded context." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-infrastructure-layer-header.png" alt="El mapa del tablero con la posición de Infrastructure layer" title="Infrastructure layer" description="El hogar técnico dentro de Secondary adapters: implementa los puertos del dominio y de aplicación con bases de datos, brokers, APIs y frameworks." level="middle" tag="territory-cards" />
+
+La **Infrastructure layer** vive dentro de [Secondary adapters](/es/reference/cards/territory/secondary-adapters/) y alberga las **implementaciones concretas** de todos los puertos que necesitan *Domain* y *Application*: repositorios SQL/ORM/NoSQL, proyectores de *Read models*, clientes HTTP, adaptadores de correo, *Event bus* y *Transactional Outbox*.
 
 ## Especificaciones
 
-Al ser una *Territory card*, tiene una **complejidad de 0**.
+<CardSpread front="/img/cards/territory/territory-infrastructure-layer.png" frontEn="/img/cards/territory/territory-infrastructure-layer.en.png" reverse="/img/cards/territory/territory-infrastructure-layer-reverse.png" reverseEn="/img/cards/territory/territory-infrastructure-layer-reverse.en.png" alt="Infrastructure layer" />
 
-Su **función principal** es albergar todos los adaptadores de infraestructura que tenga el *Bounded context*.
+Al ser una *Territory card*, tiene **complejidad 0**.
 
-La capa de infraestructura es una de las capas que desempeña un papel crucial al respaldar y habilitar la capa del dominio.
+### Qué cartas viven en *Infrastructure layer*
+- **Implementaciones de [Ability](/es/reference/cards/ability/)**: adaptadores concretos para [Persistence](/es/reference/cards/ability/persistence/), [Event bus](/es/reference/cards/ability/event-bus/), [Command / Query bus](/es/reference/cards/ability/command-query-bus/), [API connection](/es/reference/cards/ability/api-connection/), [Notifications](/es/reference/cards/ability/notifications/) y [Search](/es/reference/cards/ability/search/).
+- **Estrategias concretas ([Strategy](/es/reference/cards/strategy/))**: [SQL](/es/reference/cards/strategy/persistence-sql/), [ORM](/es/reference/cards/strategy/persistence-orm/), [NoSQL](/es/reference/cards/strategy/persistence-nosql/), [Key](/es/reference/cards/strategy/persistence-key/), [ODM](/es/reference/cards/strategy/persistence-odm/).
+- **Proyectores y lectura física**: adaptadores SQL/documentales de [Read model + Projector](/es/reference/cards/primary/read-model/) y traducción de errores técnicos a [Infrastructure exception](/es/reference/cards/flow/infrastructure-exception/).
 
-Como **características** a destacar: generalmente incluye componentes y servicios responsables de manejar aspectos técnicos como el almacenamiento de datos, la comunicación con sistemas externos y otras integraciones técnicas. Esta capa no se preocupa por la lógica de dominio, sino que se enfoca en proporcionar una base sólida y confiable para que la aplicación funcione.
+### Regla de dependencias (Inversión de Dependencias)
+- **Puede depender de**: [Domain layer](/es/reference/cards/territory/domain-layer/) y [Application layer](/es/reference/cards/territory/application-layer/) (para implementar sus interfaces), además de drivers, ORMs, SDKs y librerías externas.
+- **Nunca ocurre al revés**: *Domain* y *Application* **jamás** importan clases de *Infrastructure layer*. El contenedor de inyección de dependencias (*Composition Root*) conecta cada puerto con su adaptador al arrancar.
 
-Se **relaciona** con *Domain layer* y *Application layer*, que es donde se suelen usar.
+Se **relaciona** con [Secondary adapters](/es/reference/cards/territory/secondary-adapters/) (territorio que la contiene) e implementa los puertos definidos en *Domain* y *Application*.
 
-## Practice with AI
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Vigila las dependencias"
-  prompt={`Revisa este código de capa de dominio: [CÓDIGO]. Señala cualquier acceso directo a base de datos, HTTP, filesystem o librerías de terceros, y propón el puerto y adaptador que debería sustituirlo (carta: territory/infrastructure-layer).`}
+  prompt={`Revisa este código de Domain y Application: [CÓDIGO]. Señala cualquier acceso directo a base de datos, ORM, HTTP, filesystem o librerías externas que debería vivir en Infrastructure layer, y propón el puerto (Ability) y el adaptador secundario que lo sustituye (carta: territory/infrastructure-layer).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Secondary adapters](/es/reference/cards/territory/secondary-adapters/) — el territorio completo de salida que envuelve a *Infrastructure layer*.
+- [Persistence](/es/reference/cards/ability/persistence/) y [Estrategias de persistencia](/es/reference/cards/strategy/) — el ejemplo más frecuente de puerto en dominio + adaptador en infraestructura.
+- [Infrastructure exception](/es/reference/cards/flow/infrastructure-exception/) — cómo traducir fallos técnicos antes de salir de esta capa.
+
+### Lecturas recomendadas
+
+- **Robert C. Martin** — *Clean Architecture* (*Dependency Inversion Principle* y *The Dependency Rule*).
+- **Mark Seemann** — *Dependency Injection Principles, Practices, and Patterns* (*Composition Root*).

@@ -1,36 +1,58 @@
 ---
 title: "Domain model"
-description: "Domain model is a Territory card that lives inside Domain layer. It hosts the objects that represent the reality of the business."
+description: "The innermost core inside Domain layer: the objects expressing business state, behavior, and invariants."
 cards:
   - territory/domain-model
 sidebar:
   order: 6
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Added frontEn/reverseEn, clear contrast between Domain model and Domain layer (rich vs anemic model), card inventory, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-domain-model-header.png" alt="The board map highlighting where Domain model lives" title="Domain model" description="Domain model is a Territory card that lives inside Domain layer. It hosts the objects that represent the reality of the business." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-domain-model-header.png" alt="The board map highlighting where Domain model lives" title="Domain model" description="The innermost core inside Domain layer: the objects expressing business state, behavior, and invariants." level="middle" tag="territory-cards" />
+
+The **Domain model** is the innermost territory inside [Domain layer](/reference/cards/territory/domain-layer/). It expresses business reality in code through objects rich in behavior and invariants — not plain data bags full of getters and setters.
 
 ## Specifications
 
-<CardSpread front="/img/cards/territory/territory-domain-model.png" reverse="/img/cards/territory/territory-domain-model-reverse.png" alt="Domain model" />
-Being a *Territory card*, its **complexity is 0**.
+<CardSpread front="/img/cards/territory/territory-domain-model.png" frontEn="/img/cards/territory/territory-domain-model.en.png" reverse="/img/cards/territory/territory-domain-model-reverse.png" reverseEn="/img/cards/territory/territory-domain-model-reverse.en.png" alt="Domain model" />
 
-Its **main function** is to host the objects that represent the reality of the business.
+As a *Territory card*, it has **complexity 0**.
 
-Its most common **characteristic**: promoting the ubiquitous language, since it contains the primordial elements of domain information such as *Aggregate roots*, *Value objects*, and *Domain events*.
+### Which cards live in *Domain model*
+- **[Aggregate root](/reference/cards/primary/aggregate-root/)**: the transactional consistency boundary.
+- **[Entity](/reference/cards/primary/entity/)**: objects with identity and lifecycle.
+- **[Value object](/reference/cards/primary/value-object/)**: immutable, self-validating concepts defined by their values.
+- **[Domain event](/reference/cards/flow/domain-event/)** and **[Domain exception](/reference/cards/flow/domain-exception/)**: meaningful business facts and invariant violations.
 
-It **relates to** *Domain layer*, since it is a territory of it.
+### *Domain model* vs. *Domain layer*
+In your folder tree, you often will not have a separate `model/` folder inside `domain/`, and that is completely fine. The distinction is conceptual: *Domain model* covers the **stateful business objects** (aggregates, entities, VOs), whereas *Domain layer* surrounds them with [Domain services](/reference/cards/primary/domain-service/) and the **ports** (`OrderRepository`) the domain needs.
 
-**Worth noting**: sometimes the notion of a model is not reflected in the folder structure you build. But keep in mind that it exists.
+It is directly **related to** [Domain layer](/reference/cards/territory/domain-layer/), which encloses it.
 
 ## Practice with AI
 
 <PromptBox
-  label="Try with AI"
+  label="Try it with AI"
   title="Map the domain model"
-  prompt={`From this code: [CODE]. Enumerate the Aggregate roots, Value objects, and Domain events present, and point out the business pieces that have no home in the model (card: territory/domain-model).`}
+  prompt="From this code: [CODE]. List the Aggregate roots, Entities, Value objects, Domain events, and Domain exceptions present, flag signs of an Anemic Domain Model (getters/setters with no behavior), and point out business concepts still missing a home in the model (card: territory/domain-model)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain layer](/reference/cards/territory/domain-layer/) — the enclosing layer around the domain model.
+- [Aggregate root](/reference/cards/primary/aggregate-root/), [Entity](/reference/cards/primary/entity/), and [Value object](/reference/cards/primary/value-object/) — the three primary building blocks of the model.
+
+### Recommended reading
+
+- **Martin Fowler** — [Anemic Domain Model](https://martinfowler.com/bliki/AnemicDomainModel.html) (why a behavior-free *Domain model* forfeits the value of DDD).
+- **Eric Evans** — *Domain-Driven Design* (Part II: *The Building Blocks of a Model-Driven Design*).

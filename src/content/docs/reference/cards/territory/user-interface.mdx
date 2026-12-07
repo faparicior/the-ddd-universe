@@ -1,36 +1,60 @@
 ---
 title: "User interface"
-description: "This one is already a card you can articulate as a folder in your development. It hosts every entry point to interact with the domain."
+description: "The inbound folder inside Primary adapters: hosts HTTP controllers, Console commands, and Event consumers translating external input into Commands and Queries."
 cards:
   - territory/user-interface
 sidebar:
   order: 3
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Added frontEn/reverseEn, fixed Hexagonal precision (UI is where web/CLI/broker frameworks DO live to shield Application and Domain), added Event consumer, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="The board map highlighting where User interface lives" title="User interface" description="This one is already a card you can articulate as a folder in your development. It hosts every entry point to interact with the domain." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-user-interface-header.png" alt="The board map highlighting where User interface lives" title="User interface" description="The inbound folder inside Primary adapters: hosts HTTP controllers, Console commands, and Event consumers translating external input into Commands and Queries." level="middle" tag="territory-cards" />
 
-Notice the dashed line demarcates another, smaller zone inside the *User interface* area. It would sit at the same level as *Application layer*, *Domain layer*, and *Infrastructure layer* inside our [*Module*](/reference/cards/transversal/module/) folder (a special card we saw before).
+**User interface** (often named `ui/` or `primary-adapters/` in your codebase) is the concrete folder inside [Primary adapters](/reference/cards/territory/primary-adapters/) sitting at the same level as `application/`, `domain/`, and `infrastructure/` inside every [Module](/reference/cards/transversal/module/).
 
 ## Specifications
 
-<CardSpread front="/img/cards/territory/territory-user-interface.png" reverse="/img/cards/territory/territory-user-interface-reverse.png" alt="User interface" />
-It is a *Territory card*. It belongs to *Primary adapters*, so it has a **complexity of 0**.
+<CardSpread front="/img/cards/territory/territory-user-interface.png" frontEn="/img/cards/territory/territory-user-interface.en.png" reverse="/img/cards/territory/territory-user-interface-reverse.png" reverseEn="/img/cards/territory/territory-user-interface-reverse.en.png" alt="User interface" />
 
-Ideally, the UI layer should be independent of technologies and frameworks, allowing flexibility and easier adaptation to change.
+As a *Territory card*, it has **complexity 0**.
 
-DDD encourages a clear separation of responsibilities between the UI layer and the domain model. UI-layer elements are responsible for handling user interactions and presenting information in an understandable way, while the domain model focuses on capturing the essential business logic and rules.
+Its **main purpose** is absorbing coupling to **inbound frameworks and protocols** (Symfony, Spring MVC, Express/NestJS, Symfony Console, RabbitMQ/Kafka consumers) so that [Application layer](/reference/cards/territory/application-layer/) and [Domain layer](/reference/cards/territory/domain-layer/) remain 100% free of them.
 
-In summary, its **main purpose** is to host all the entry points used to interact with our domain, which in this case are *Controllers* and *Console commands*.
+### Which cards live in *User interface*
+- **[Command controller](/reference/cards/primary/command-controller/)** and **[Query controller](/reference/cards/primary/query-controller/)**: HTTP/REST/GraphQL entry points.
+- **[Console command](/reference/cards/primary/console-command/)**: CLI and scheduled entry points.
+- **[Event consumer](/reference/cards/primary/event-consumer/)**: asynchronous entry points from queues or event streams.
+- **Inbound translators / ACLs**: payload validation, auth translation from `SecurityUser` to `Actor` (see [Security & Domain Users](/06-advanced/security-and-domain-users/)), and serializing the [Response](/reference/cards/primary/response/) to JSON/HTTP or CLI output.
+
+### Dependency rule
+- **May depend on**: inbound frameworks (HTTP, CLI, broker) and [Application layer](/reference/cards/territory/application-layer/) (*Commands*, *Queries*, *Use cases*, *Responses*, buses).
+- **Avoid**: business rules, direct access to write repositories, or mutating an *Aggregate root* directly while bypassing a *Command use case*.
 
 ## Practice with AI
 
 <PromptBox
-  label="Try with AI"
-  title="Entry-point inventory"
-  prompt={`List every entry point (controllers, console commands, jobs) of this application: [REPO]. Detect duplicated entries doing the same thing and controllers with too many responsibilities that should delegate to use cases (card: territory/user-interface).`}
+  label="Try it with AI"
+  title="Inventory your entry points"
+  prompt="List every entry point (HTTP controllers, console commands, event consumers) in this application: [REPOSITORY]. Flag duplicated entry points, business rules embedded in UI, and controllers talking directly to repositories instead of going through Application layer (card: territory/user-interface)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Primary adapters](/reference/cards/territory/primary-adapters/) — the conceptual territory enclosing *User interface*.
+- [Command controller](/reference/cards/primary/command-controller/), [Query controller](/reference/cards/primary/query-controller/), [Console command](/reference/cards/primary/console-command/), and [Event consumer](/reference/cards/primary/event-consumer/) — the four entry points living here.
+- [Module](/reference/cards/transversal/module/) — how `ui/` sits alongside `application/`, `domain/`, and `infrastructure/`.
+
+### Recommended reading
+
+- **Alistair Cockburn** — [Hexagonal Architecture (Primary / Driving Adapters)](https://alistair.cockburn.us/hexagonal-architecture/).
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (Chapter 4: *Architecture — User Interface*).

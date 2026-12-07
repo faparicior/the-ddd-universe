@@ -1,34 +1,59 @@
 ---
 title: "Infrastructure layer"
-description: "Infrastructure layer is another Territory card living inside Secondary adapters. It hosts every infrastructure adapter of the Bounded context."
+description: "The technical home inside Secondary adapters: implements domain and application ports with databases, brokers, APIs, and frameworks."
 cards:
   - territory/infrastructure-layer
 sidebar:
   order: 7
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Added missing CardSpread ES/EN, Dependency Inversion precision (Infrastructure depends on Domain/Application, never the reverse), secondary adapter inventory, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-infrastructure-layer-header.png" alt="The board map highlighting where Infrastructure layer lives" title="Infrastructure layer" description="Infrastructure layer is another Territory card living inside Secondary adapters. It hosts every infrastructure adapter of the Bounded context." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-infrastructure-layer-header.png" alt="The board map highlighting where Infrastructure layer lives" title="Infrastructure layer" description="The technical home inside Secondary adapters: implements domain and application ports with databases, brokers, APIs, and frameworks." level="middle" tag="territory-cards" />
+
+The **Infrastructure layer** lives inside [Secondary adapters](/reference/cards/territory/secondary-adapters/) and holds the **concrete implementations** of every port required by *Domain* and *Application*: SQL/ORM/NoSQL repositories, *Read model* projectors, HTTP clients, email adapters, *Event bus*, and *Transactional Outbox*.
 
 ## Specifications
 
-Being a *Territory card*, its **complexity is 0**.
+<CardSpread front="/img/cards/territory/territory-infrastructure-layer.png" frontEn="/img/cards/territory/territory-infrastructure-layer.en.png" reverse="/img/cards/territory/territory-infrastructure-layer-reverse.png" reverseEn="/img/cards/territory/territory-infrastructure-layer-reverse.en.png" alt="Infrastructure layer" />
 
-Its **main function** is to host all the infrastructure adapters the *Bounded context* has.
+As a *Territory card*, it has **complexity 0**.
 
-The infrastructure layer plays a crucial role in backing and enabling the domain layer.
+### Which cards live in *Infrastructure layer*
+- **[Ability](/reference/cards/ability/) implementations**: concrete adapters for [Persistence](/reference/cards/ability/persistence/), [Event bus](/reference/cards/ability/event-bus/), [Command / Query bus](/reference/cards/ability/command-query-bus/), [API connection](/reference/cards/ability/api-connection/), [Notifications](/reference/cards/ability/notifications/), and [Search](/reference/cards/ability/search/).
+- **Concrete strategies ([Strategy](/reference/cards/strategy/))**: [SQL](/reference/cards/strategy/persistence-sql/), [ORM](/reference/cards/strategy/persistence-orm/), [NoSQL](/reference/cards/strategy/persistence-nosql/), [Key](/reference/cards/strategy/persistence-key/), [ODM](/reference/cards/strategy/persistence-odm/).
+- **Projectors & physical read adapters**: SQL/document implementations of [Read model + Projector](/reference/cards/primary/read-model/) and translating technical failures into [Infrastructure exceptions](/reference/cards/flow/infrastructure-exception/).
 
-Its standout **characteristics**: it generally includes components and services responsible for technical concerns such as data storage, communication with external systems, and other technical integrations. This layer does not care about domain logic; it focuses on providing a solid, reliable foundation for the application to run.
+### Dependency rule (Dependency Inversion)
+- **May depend on**: [Domain layer](/reference/cards/territory/domain-layer/) and [Application layer](/reference/cards/territory/application-layer/) (to implement their interfaces), plus drivers, ORMs, SDKs, and external libraries.
+- **Never the reverse**: *Domain* and *Application* **never** import classes from *Infrastructure layer*. The DI container (*Composition Root*) wires each port to its adapter at boot time.
 
-It **relates to** *Domain layer* and *Application layer*, where it is usually used.
+It is **related to** [Secondary adapters](/reference/cards/territory/secondary-adapters/) (which encloses it) and implements the ports declared in *Domain* and *Application*.
 
 ## Practice with AI
 
 <PromptBox
-  label="Try with AI"
+  label="Try it with AI"
   title="Watch the dependencies"
-  prompt={`Review this domain-layer code: [CODE]. Flag any direct access to databases, HTTP, filesystem, or third-party libraries, and propose the port and adapter that should replace each one (card: territory/infrastructure-layer).`}
+  prompt="Review this Domain and Application code: [CODE]. Flag any direct database, ORM, HTTP, filesystem, or external library usage that belongs in Infrastructure layer, and propose the Ability port and secondary adapter to replace it (card: territory/infrastructure-layer)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Secondary adapters](/reference/cards/territory/secondary-adapters/) — the outer driven territory enclosing *Infrastructure layer*.
+- [Persistence](/reference/cards/ability/persistence/) and [Persistence strategies](/reference/cards/strategy/) — the canonical example of a domain port implemented in infrastructure.
+- [Infrastructure exception](/reference/cards/flow/infrastructure-exception/) — wrapping technical errors before crossing back inward.
+
+### Recommended reading
+
+- **Robert C. Martin** — *Clean Architecture* (*Dependency Inversion Principle* and *The Dependency Rule*).
+- **Mark Seemann** — *Dependency Injection Principles, Practices, and Patterns* (*Composition Root*).

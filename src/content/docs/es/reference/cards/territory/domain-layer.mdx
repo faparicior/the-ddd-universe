@@ -1,36 +1,59 @@
 ---
 title: "Domain layer"
-description: "La capa de dominio es donde debe residir la parte más nuclear de nuestra aplicación. Es donde se conforman los Aggregates y las reglas del juego de nuestro negocio."
+description: "El corazón del negocio: cero frameworks, lenguaje ubicuo puro, invariantes y los puertos que el dominio necesita del mundo exterior."
 cards:
   - territory/domain-layer
 sidebar:
   order: 5
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Añadidos frontEn/reverseEn, inventario exacto de cartas que habitan Domain layer, regla de dependencias estricta (cero dependencias externas) y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="El mapa del tablero con la posición de Domain layer" title="Domain layer" description="La capa de dominio es donde debe residir la parte más nuclear de nuestra aplicación. Es donde se conforman los Aggregates y las reglas del juego de nuestro negocio." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-domain-layer-header.png" alt="El mapa del tablero con la posición de Domain layer" title="Domain layer" description="El corazón del negocio: cero frameworks, lenguaje ubicuo puro, invariantes y los puertos que el dominio necesita del mundo exterior." level="middle" tag="territory-cards" />
+
+La **Domain layer** es el núcleo protegido de cada [Module](/es/reference/cards/transversal/module/). Aquí viven las reglas del juego del negocio expresadas en **lenguaje ubicuo** y código puro del lenguaje, sin frameworks, sin SQL y sin HTTP.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/territory/territory-domain-layer.png" reverse="/img/cards/territory/territory-domain-layer-reverse.png" alt="Domain layer" />
-Al ser una *Territory card*, tiene una **complejidad de 0**.
+<CardSpread front="/img/cards/territory/territory-domain-layer.png" frontEn="/img/cards/territory/territory-domain-layer.en.png" reverse="/img/cards/territory/territory-domain-layer-reverse.png" reverseEn="/img/cards/territory/territory-domain-layer-reverse.en.png" alt="Domain layer" />
 
-Su **misión** es representar y contener el negocio.
+Al ser una *Territory card* (una frontera arquitectónica, no una clase), tiene **complejidad 0**.
 
-La capa de dominio está diseñada para incorporar el lenguaje ubicuo —un vocabulario compartido entre el equipo técnico y los expertos en el dominio— a través de los componentes que alberga, como *Value objects*, *Aggregates* y servicios de dominio.
+### Qué cartas viven en *Domain layer*
+- **[Domain model](/es/reference/cards/territory/domain-model/)**: [Aggregate root](/es/reference/cards/primary/aggregate-root/), [Entity](/es/reference/cards/primary/entity/), [Value object](/es/reference/cards/primary/value-object/), [Domain event](/es/reference/cards/flow/domain-event/) y [Domain exception](/es/reference/cards/flow/domain-exception/).
+- **[Domain service](/es/reference/cards/primary/domain-service/)**: operaciones de negocio *stateless* que no encajan en una sola entidad (incluidas *Policies*, *Specifications* y *Factories*).
+- **Puertos de dominio (interfaces)**: contratos como [Persistence](/es/reference/cards/ability/persistence/) (`OrderRepository`) que el dominio define y que *Infrastructure layer* implementa mediante inversión de dependencias.
 
-La separación de la capa de dominio de otras capas, como la capa de aplicación e infraestructura, es un principio clave en DDD. Esta separación permite un sistema más modular y mantenible, donde los cambios en la lógica comercial se pueden realizar sin afectar a otras partes de la aplicación. La capa de dominio es típicamente independiente de la tecnología y se centra únicamente en expresar el dominio empresarial en código.
+### Regla de dependencias
+- **Puede depender de**: únicamente la biblioteca estándar del lenguaje y otros elementos dentro del mismo *Domain layer*.
+- **Nunca depende de**: *Application layer*, *User interface*, *Infrastructure layer*, ORMs, frameworks web ni clientes HTTP.
 
-Se **relaciona** con *Application layer* y *Domain model*.
+Se **relaciona** con [Application layer](/es/reference/cards/territory/application-layer/) (que la invoca) y contiene el [Domain model](/es/reference/cards/territory/domain-model/).
 
-## Practice with AI
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Audita filtraciones al dominio"
-  prompt={`Analiza este código: [CÓDIGO]. Lista las reglas de negocio que viven fuera de la capa de dominio (controladores, servicios de aplicación, utilidades) y propón el movimiento de cada una a su capa correcta (carta: territory/domain-layer).`}
+  prompt={`Analiza este código: [CÓDIGO]. Lista las reglas de negocio que viven fuera de Domain layer (controllers, use cases, repositorios, utilidades) y señala cualquier import de framework, ORM o HTTP que se haya colado dentro de domain/ (carta: territory/domain-layer).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain model](/es/reference/cards/territory/domain-model/) — el núcleo de objetos de negocio dentro de esta capa.
+- [Application layer](/es/reference/cards/territory/application-layer/) — la capa que orquesta casos de uso sobre el dominio.
+- [Module](/es/reference/cards/transversal/module/) — cómo se refleja `domain/` en la estructura de carpetas.
+
+### Lecturas recomendadas
+
+- **Eric Evans** — *Domain-Driven Design* (capítulo 4: *Isolating the Domain*).
+- **Alistair Cockburn** — [Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture/).

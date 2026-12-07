@@ -1,45 +1,64 @@
 ---
 title: "Primary adapters"
-description: "The Primary adapter is a conceptual layer. The idea is to segment what is asked of the Domain from what the Domain uses to fulfil its purpose."
+description: "The left (driving) side of the hexagon: everything that drives the application from the outside, from actors and protocols to User interface adapters."
 cards:
   - territory/primary-adapters
 sidebar:
   order: 2
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "Added frontEn/reverseEn, Hexagonal precision (Driving/Primary adapters: actors, protocols, webserver, and User interface including Event consumer), and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-primary-adapters-header.png" alt="The board map highlighting where Primary adapters lives" title="Primary adapters" description="The Primary adapter is a conceptual layer. The idea is to segment what is asked of the Domain from what the Domain uses to fulfil its purpose." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-primary-adapters-header.png" alt="The board map highlighting where Primary adapters lives" title="Primary adapters" description="The left (driving) side of the hexagon: everything that drives the application from the outside, from actors and protocols to User interface adapters." level="middle" tag="territory-cards" />
+
+**Primary adapters** (or *Driving adapters* in Hexagonal Architecture) is the conceptual territory covering **everything that drives the application from outside**: the actors initiating requests, the transport protocols carrying them, and the concrete [User interface](/reference/cards/territory/user-interface/) adapters translating them into a *Command* or *Query*.
 
 ## Specifications
 
-<CardSpread front="/img/cards/territory/territory-primary-adapters.png" reverse="/img/cards/territory/territory-primary-adapters-reverse.png" alt="Primary adapters" />
-Notice it has a **complexity of 0**. *Territory cards* have no code, so their complexity is nil.
+<CardSpread front="/img/cards/territory/territory-primary-adapters.png" frontEn="/img/cards/territory/territory-primary-adapters.en.png" reverse="/img/cards/territory/territory-primary-adapters-reverse.png" reverseEn="/img/cards/territory/territory-primary-adapters-reverse.en.png" alt="Primary adapters" />
 
-Its **main mission** is somewhat complex to explain, since it is a little-used concept — very far from what we are used to developing — but it is important to know it exists and to be able to tell it apart.
+As a purely conceptual *Territory card*, its **complexity is 0**.
 
-In the context of "Clean Architecture", the term "Primary adapters" relates to the primary, outer layers. In this territory lives the whole chain of "Ports and Adapters" that occurs until reaching the "Controller", which is where we are used to starting development.
-
-For example, in the case of a user requesting something through a web browser, the chain would be something like this:
+This territory holds the full chain of ports and adapters that happens even before your first *Controller* or *Console command* runs:
 
 ![Primary adapters explanation](/img/cards/territory/territory-primary-adapters-explanation.png)
 
-Except for the user, every element described is a port whose specification is covered by an adapter.
+Except for the *User*, every link is a port satisfied by an adapter:
 
-- "Http message" needs to have Headers and Body
-- "HTTP1" is the definition of a communication protocol and methods like PUT, PATCH, GET...
-- "REST" is a preset naming convention for URLs
-- The Webserver and Framework accept the HTTP1 protocol, interpret the HTTP Message, and use the URL with the method to find a controller to hand the request to
+- **[HTTP message](/reference/cards/primary/http-message/)**: defines the envelope structure (start line, *Headers*, and *Body*).
+- **[HTTP/1.1](/reference/cards/primary/http1/) / [HTTP/2](/reference/cards/primary/http2/)**: define the wire transport and method semantics (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`).
+- **REST / GraphQL / gRPC**: API conventions layered over the transport.
+- **Webserver and Framework**: accept the protocol, decode the message, and route the request into the concrete adapter inside [User interface](/reference/cards/territory/user-interface/).
 
-We take that whole chain of events for granted, but it is necessary to know they happen and that they must live somewhere. That is the "Primary adapters" territory — the layer farthest from the domain in "Clean architecture".
+### Which cards live in *Primary adapters*
+- **Actors**: [User](/reference/cards/primary/user/), [System process / User](/reference/cards/primary/system-process/), [External system](/reference/cards/primary/external-system/).
+- **Transport**: [HTTP message](/reference/cards/primary/http-message/), [HTTP/1.1](/reference/cards/primary/http1/), [HTTP/2](/reference/cards/primary/http2/).
+- **Entry points ([User interface](/reference/cards/territory/user-interface/))**: [Command controller](/reference/cards/primary/command-controller/), [Query controller](/reference/cards/primary/query-controller/), [Console command](/reference/cards/primary/console-command/), and [Event consumer](/reference/cards/primary/event-consumer/).
 
 ## Practice with AI
 
 <PromptBox
-  label="Try with AI"
+  label="Try it with AI"
   title="Trace the request path"
-  prompt={`For this endpoint: [CODE]. Enumerate the full chain of ports and adapters from the browser to the controller (messages, protocol, convention, webserver, framework) and state for each link which port defines it and which adapter implements it (card: territory/primary-adapters).`}
+  prompt="For this endpoint or consumer: [CODE]. Trace the complete chain of ports and adapters from the actor to Application layer entry (message, protocol, webserver/broker, framework, primary adapter) and flag any transport detail leaking into use cases (card: territory/primary-adapters)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [User interface](/reference/cards/territory/user-interface/) — the concrete folder inside *Primary adapters* where your controllers, CLI commands, and consumers live.
+- [Secondary adapters](/reference/cards/territory/secondary-adapters/) — the opposite (*driven*) side of the hexagon.
+- [Hexagonal Architecture](/04-architecture/hexagonal-architecture/) — big-picture view of ports and adapters.
+
+### Recommended reading
+
+- **Alistair Cockburn** — [Hexagonal Architecture (Driving vs. Driven Adapters)](https://alistair.cockburn.us/hexagonal-architecture/).
+- **Herberto Graça** — [Explicit Architecture](https://herbertograca.com/2017/11/16/explicit-architecture-01-ddd-hexagonal-onion-clean-cqrs-how-i-put-it-all-together/).
