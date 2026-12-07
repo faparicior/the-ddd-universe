@@ -14,13 +14,13 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="The board map highlighting where External system lives" title="External system" description="An actor that is actually another machine: webhooks, B2B integrators, or other Bounded contexts calling your API." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-external-system-header.webp" alt="The board map highlighting where External system lives" title="External system" description="An actor that is actually another machine: webhooks, B2B integrators, or other Bounded contexts calling your API." level="middle" tag="primary-cards" />
 
 This type of *User* represents an automated request coming from **another machine**: a third-party provider sending a webhook (payment gateway, shipping carrier), a B2B integrator calling your public API, or even another *Bounded context* communicating synchronously.
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/user/primary-external-system.png" reverse="/img/cards/primary/user/primary-external-system-reverse.png" alt="External system" />
+<CardSpread front="/img/cards/primary/user/primary-external-system.webp" reverse="/img/cards/primary/user/primary-external-system-reverse.webp" alt="External system" />
 
 Even without a person on the other end, the flow into the domain is identical: it enters through your *Primary adapters* ([Command controller](/reference/cards/primary/command-controller/) or [Query controller](/reference/cards/primary/query-controller/)) and translates into a *Command* or a *Query*. What changes are the guarantees required at the boundary.
 

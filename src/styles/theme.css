@@ -661,7 +661,8 @@ html:not([lang^='es']) .dddu-i18n-img img.lang-es {
 	min-width: 300px;
 	display: grid;
 	align-items: start;
-	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	justify-content: center;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 300px));
 	gap: 1.1rem;
 }
 .dddu-card-gallery > * {

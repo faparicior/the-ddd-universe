@@ -15,13 +15,13 @@ import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/command-query-bus/ability-command-query-bus-header.png" alt="The board map highlighting where Command / Query bus lives" title="Command / Query bus" description="The user's messenger: routing each Command or Query to its single exclusive Use case, wrapped in middlewares." level="advanced" tag="ability-cards" />
+<CardHero src="/img/cards/ability/command-query-bus/ability-command-query-bus-header.webp" alt="The board map highlighting where Command / Query bus lives" title="Command / Query bus" description="The user's messenger: routing each Command or Query to its single exclusive Use case, wrapped in middlewares." level="advanced" tag="ability-cards" />
 
 The *Command controller* built a *Command*; the *Query controller* built a *Query*. The **Command / Query bus** is the port that delivers each message to its **single exclusive *Use case***, offering a central seam to plug in middlewares (transactions, logging, metrics, async queues).
 
 ## Specifications
 
-<CardSpread front="/img/cards/ability/command-query-bus/ability-command-query-bus.png" reverse="/img/cards/ability/command-query-bus/ability-command-query-bus-reverse.png" alt="Command / Query bus" />
+<CardSpread front="/img/cards/ability/command-query-bus/ability-command-query-bus.webp" reverse="/img/cards/ability/command-query-bus/ability-command-query-bus-reverse.webp" alt="Command / Query bus" />
 
 As an ability card with the `I` icon, it is an **interface with complexity 0**; the *C/Q Bus Adapter* (Symfony Messenger, Tactician, Axon, MediatR, a custom bus, or a worker queue) decides how handlers are resolved and which middlewares wrap execution.
 

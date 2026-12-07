@@ -15,13 +15,13 @@ import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="The board map highlighting where Event bus lives" title="Event bus" description="The link for events: the port that publishes Domain events (1-to-N) to any current or future subscriber." level="advanced" tag="ability-cards" />
+<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.webp" alt="The board map highlighting where Event bus lives" title="Event bus" description="The link for events: the port that publishes Domain events (1-to-N) to any current or future subscriber." level="advanced" tag="ability-cards" />
 
 The *Aggregate root* decided something happened and recorded a *Domain event*. The **Event bus** is the port that publishes it to every interested subscriber — current or future — without the emitter knowing who is listening or which broker carries the message.
 
 ## Specifications
 
-<CardSpread front="/img/cards/ability/event-bus/ability-event-bus.png" reverse="/img/cards/ability/event-bus/ability-event-bus-reverse.png" alt="Event bus" />
+<CardSpread front="/img/cards/ability/event-bus/ability-event-bus.webp" reverse="/img/cards/ability/event-bus/ability-event-bus-reverse.webp" alt="Event bus" />
 
 As an ability card with the `I` icon, it is an **interface with complexity 0**; the *Event Bus Adapter* (in-process, RabbitMQ, Kafka, SQS, *Transactional Outbox*…) owns transport, ordering, retries, and durability.
 

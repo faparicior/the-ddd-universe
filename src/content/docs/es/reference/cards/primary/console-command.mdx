@@ -16,13 +16,13 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import ConsoleCommandActivity from '../../../../../../components/ConsoleCommandActivity.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-console-command-header.png" alt="El mapa del tablero con la posición de Console command" title="Console command" description="Punto de entrada por terminal para operadores privilegiados o procesos agendados: reparaciones, sincronizaciones y tareas por lotes." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/controller/primary-console-command-header.webp" alt="El mapa del tablero con la posición de Console command" title="Console command" description="Punto de entrada por terminal para operadores privilegiados o procesos agendados: reparaciones, sincronizaciones y tareas por lotes." level="middle" tag="primary-cards" />
 
 El *Console command* es el hermano de terminal del *Command controller* y del *Query controller*. Vive en los **Primary adapters** y agrupa todas las operaciones que se lanzan manualmente por un usuario con privilegios o automáticamente desde un scheduler (cron, Kubernetes CronJob, systemd timer): reparar datos, recalcular proyecciones, sincronizar con terceros o disparar acciones en una fecha concreta.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/primary/controller/primary-console-command.png" reverse="/img/cards/primary/controller/primary-console-command-reverse.png" alt="Console command" />
+<CardSpread front="/img/cards/primary/controller/primary-console-command.webp" reverse="/img/cards/primary/controller/primary-console-command-reverse.webp" alt="Console command" />
 
 Tiene una **complejidad de 2**: aunque conceptualmente es un adaptador primario fino igual que un controller HTTP, la consola suele exigir algo más de cuidado operativo (parseo de argumentos y flags, salida legible por humanos, control de memoria en lotes, manejo de señales y códigos de salida).
 

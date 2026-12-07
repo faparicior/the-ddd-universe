@@ -15,13 +15,13 @@ import CardHero from '../../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/primary/event-consumer/primary-event-consumer-header.png" srcEn="/img/cards/primary/event-consumer/primary-event-consumer-header-en.png" alt="El mapa del tablero con la posición de Event consumer" title="Event consumer" description="Adaptador primario para mensajería asíncrona: escucha eventos en colas o streams, garantiza idempotencia y dispara un Command o proyector." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/event-consumer/primary-event-consumer-header.webp" srcEn="/img/cards/primary/event-consumer/primary-event-consumer-header-en.webp" alt="El mapa del tablero con la posición de Event consumer" title="Event consumer" description="Adaptador primario para mensajería asíncrona: escucha eventos en colas o streams, garantiza idempotencia y dispara un Command o proyector." level="middle" tag="primary-cards" />
 
 El **Event consumer** (también llamado *Event listener* o *Message consumer*) completa el cuarteto de adaptadores primarios junto a *Command controller*, *Query controller* y *Console command*. Mientras los controllers escuchan peticiones HTTP y el *Console command* escucha la terminal, el *Event consumer* **escucha mensajes que llegan desde una cola o un stream** (RabbitMQ, Kafka, SQS, Redis Streams…) y los conduce hacia la *Application layer*.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/primary/event-consumer/primary-event-consumer.png" frontEn="/img/cards/primary/event-consumer/primary-event-consumer.en.png" reverse="/img/cards/primary/event-consumer/primary-event-consumer-reverse.png" reverseEn="/img/cards/primary/event-consumer/primary-event-consumer-reverse.en.png" alt="Event consumer" />
+<CardSpread front="/img/cards/primary/event-consumer/primary-event-consumer.webp" frontEn="/img/cards/primary/event-consumer/primary-event-consumer.en.webp" reverse="/img/cards/primary/event-consumer/primary-event-consumer-reverse.webp" reverseEn="/img/cards/primary/event-consumer/primary-event-consumer-reverse.en.webp" alt="Event consumer" />
 
 Tiene una **complejidad de 2** (idéntica a los controllers y al *Console command*): es un adaptador primario fino, pero exige cuidado operativo con la deserialización, la idempotencia y la gestión de fallos en mensajería asíncrona.
 

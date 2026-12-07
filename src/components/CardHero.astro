@@ -22,8 +22,8 @@ const levelLabel = level ? `level/${level}` : '';
 
 function resolveHeaderEn(baseSrc: string, explicitEn?: string): string | undefined {
 	if (explicitEn) return explicitEn;
-	if (baseSrc.endsWith('-header.png')) {
-		const candidate = baseSrc.replace(/-header\.png$/, '-header-en.png');
+	if (/-header\.(png|webp)$/.test(baseSrc)) {
+		const candidate = baseSrc.replace(/-header\.(png|webp)$/, '-header-en.$1');
 		const diskPath = path.join(process.cwd(), 'public', candidate.replace(/^\/+/, ''));
 		if (fs.existsSync(diskPath)) return candidate;
 	}

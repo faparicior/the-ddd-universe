@@ -16,13 +16,13 @@ import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import ConsoleCommandActivity from '../../../../../components/ConsoleCommandActivity.astro';
 
-<CardHero src="/img/cards/primary/controller/primary-console-command-header.png" alt="The board map highlighting where Console command lives" title="Console command" description="CLI entry point for privileged operators or scheduled processes: data repairs, synchronizations, and batch jobs." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/controller/primary-console-command-header.webp" alt="The board map highlighting where Console command lives" title="Console command" description="CLI entry point for privileged operators or scheduled processes: data repairs, synchronizations, and batch jobs." level="middle" tag="primary-cards" />
 
 The *Console command* is the terminal sibling of the *Command controller* and the *Query controller*. It lives in **Primary adapters** and groups every operation triggered manually by a privileged operator or automatically by a scheduler (cron, Kubernetes CronJob, systemd timer): repairing data, rebuilding projections, syncing with external systems, or firing time-based actions.
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/controller/primary-console-command.png" reverse="/img/cards/primary/controller/primary-console-command-reverse.png" alt="Console command" />
+<CardSpread front="/img/cards/primary/controller/primary-console-command.webp" reverse="/img/cards/primary/controller/primary-console-command-reverse.webp" alt="Console command" />
 
 It carries a **complexity of 2**: while conceptually a thin primary adapter just like an HTTP controller, the CLI surface typically requires extra operational care (argument and flag parsing, human-readable output, batch memory control, signal handling, and exit codes).
 

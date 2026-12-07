@@ -16,13 +16,13 @@ import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import ResponseActivity from '../../../../../components/ResponseActivity.astro';
 
-<CardHero src="/img/cards/primary/response/primary-response-header.png" srcEn="/img/cards/primary/response/primary-response-header-en.png" alt="The board map highlighting where Response lives" title="Response" description="The Domain is one thing, and what the User needs to see is not always the same." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/response/primary-response-header.webp" srcEn="/img/cards/primary/response/primary-response-header-en.webp" alt="The board map highlighting where Response lives" title="Response" description="The Domain is one thing, and what the User needs to see is not always the same." level="middle" tag="primary-cards" />
 
 If everything went well, our *Application layer* returns a **Response** carrying the result of the use case. The *Controller* (or *Console command*) then translates that *Response* into whatever format the *User* needs (JSON, HTML, CLI table…).
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/response/primary-response.png" reverse="/img/cards/primary/response/primary-response-reverse.png" alt="Response" />
+<CardSpread front="/img/cards/primary/response/primary-response.webp" reverse="/img/cards/primary/response/primary-response-reverse.webp" alt="Response" />
 
 A *Response* should stay very simple: its sole job is to **project and translate** data leaving the *Domain* (or a *Read model*) into a clean structure the caller can consume. That is why it carries a **complexity of 1**.
 

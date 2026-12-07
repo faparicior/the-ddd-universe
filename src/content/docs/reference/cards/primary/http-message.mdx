@@ -14,11 +14,11 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="The board map highlighting where HTTP message lives" title="HTTP message" description="The request envelope: method, path, Headers, and Body. Before reaching the Domain, the Primary adapter translates it into a Command or Query." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http-message/primary-http-message-header.webp" alt="The board map highlighting where HTTP message lives" title="HTTP message" description="The request envelope: method, path, Headers, and Body. Before reaching the Domain, the Primary adapter translates it into a Command or Query." level="middle" tag="primary-cards" />
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/http-message/primary-http-message.png" reverse="/img/cards/primary/http-message/primary-http-message-reverse.png" alt="HTTP message" />
+<CardSpread front="/img/cards/primary/http-message/primary-http-message.webp" reverse="/img/cards/primary/http-message/primary-http-message-reverse.webp" alt="HTTP message" />
 
 It is the purest form of an HTTP request: a **start line** (method and target URI), **Headers** (authentication, `Content-Type`, `Idempotency-Key`, `X-Correlation-Id`, `Accept-Language`), and a **Body** (the JSON or form payload). The [User](/reference/cards/primary/user/) or [External system](/reference/cards/primary/external-system/) emits it; the transport protocols ([HTTP/1.1](/reference/cards/primary/http1/) and [HTTP/2](/reference/cards/primary/http2/)) only decide how it travels over the wire.
 

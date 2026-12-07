@@ -14,11 +14,11 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/http-message/primary-http-message-header.png" alt="El mapa del tablero con la posición de HTTP message" title="HTTP message" description="El envoltorio de la petición: método, ruta, Headers y Body. Antes de llegar al Domain, el Primary adapter lo traduce a un Command o una Query." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/http-message/primary-http-message-header.webp" alt="El mapa del tablero con la posición de HTTP message" title="HTTP message" description="El envoltorio de la petición: método, ruta, Headers y Body. Antes de llegar al Domain, el Primary adapter lo traduce a un Command o una Query." level="middle" tag="primary-cards" />
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/primary/http-message/primary-http-message.png" reverse="/img/cards/primary/http-message/primary-http-message-reverse.png" alt="HTTP message" />
+<CardSpread front="/img/cards/primary/http-message/primary-http-message.webp" reverse="/img/cards/primary/http-message/primary-http-message-reverse.webp" alt="HTTP message" />
 
 Es la forma más pura de la petición HTTP: una **línea de inicio** (método y ruta), unos **Headers** (autenticación, `Content-Type`, `Idempotency-Key`, `X-Correlation-Id`, `Accept-Language`) y un **Body** (la carga JSON o formulario). El [User](/es/reference/cards/primary/user/) o el [External system](/es/reference/cards/primary/external-system/) lo emiten; los protocolos ([HTTP/1.1](/es/reference/cards/primary/http1/) y [HTTP/2](/es/reference/cards/primary/http2/)) solo deciden cómo viaja por la red.
 

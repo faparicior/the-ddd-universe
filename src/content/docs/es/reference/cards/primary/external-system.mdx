@@ -14,13 +14,13 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-external-system-header.png" alt="El mapa del tablero con la posición de External system" title="External system" description="Un actor que en realidad es otra máquina: webhooks, integradores B2B u otros Bounded contexts llamando a tu API." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-external-system-header.webp" alt="El mapa del tablero con la posición de External system" title="External system" description="Un actor que en realidad es otra máquina: webhooks, integradores B2B u otros Bounded contexts llamando a tu API." level="middle" tag="primary-cards" />
 
 Este tipo de *User* representa una petición automatizada procedente de **otra máquina**: un proveedor externo enviando un webhook (pasarela de pagos, transportista), un integrador B2B llamando a tu API pública o incluso otro *Bounded context* que se comunica de forma síncrona.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/primary/user/primary-external-system.png" reverse="/img/cards/primary/user/primary-external-system-reverse.png" alt="External system" />
+<CardSpread front="/img/cards/primary/user/primary-external-system.webp" reverse="/img/cards/primary/user/primary-external-system-reverse.webp" alt="External system" />
 
 Aunque no haya una persona al otro lado, el flujo hacia el dominio es idéntico: entra por tus *Primary adapters* ([Command controller](/es/reference/cards/primary/command-controller/) o [Query controller](/es/reference/cards/primary/query-controller/)) y se traduce a un *Command* o una *Query*. Lo que cambia son las garantías que exige la frontera.
 

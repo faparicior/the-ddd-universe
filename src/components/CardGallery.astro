@@ -34,8 +34,8 @@ const { items = [], hero, heroAlt = 'Category banner', compact = false } = Astro
 
 function resolveSrcEn(src: string, explicitEn?: string): string | undefined {
 	if (explicitEn) return explicitEn;
-	if (src.endsWith('.png') && !src.endsWith('.en.png')) {
-		const candidate = src.replace(/\.png$/, '.en.png');
+	if (/\.(png|webp)$/.test(src) && !/\.en\.(png|webp)$/.test(src)) {
+		const candidate = src.replace(/\.(png|webp)$/, '.en.$1');
 		const diskPath = path.join(process.cwd(), 'public', candidate.replace(/^\/+/, ''));
 		if (fs.existsSync(diskPath)) return candidate;
 	}

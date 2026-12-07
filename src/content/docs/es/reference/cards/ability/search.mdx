@@ -15,13 +15,13 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/search/ability-search-header.png" alt="El mapa del tablero con la posición de Search" title="Search" description="Soy el más rápido buscando: el puerto asociado al Read model para texto completo, facetas y consultas complejas sobre motores de búsqueda." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/search/ability-search-header.webp" alt="El mapa del tablero con la posición de Search" title="Search" description="Soy el más rápido buscando: el puerto asociado al Read model para texto completo, facetas y consultas complejas sobre motores de búsqueda." level="middle" tag="ability-cards" />
 
 A veces el puerto de [Persistence](/es/reference/cards/ability/persistence/) se queda corto o lento para leer: búsquedas de texto completo (*full-text*), tolerancia a erratas, facetas, ordenaciones por relevancia o agregaciones sobre millones de registros. Ahí entra en juego la habilidad **Search**.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/ability/search/ability-search.png" frontEn="/img/cards/ability/search/ability-search.en.png" reverse="/img/cards/ability/search/ability-search-reverse.png" reverseEn="/img/cards/ability/search/ability-search-reverse.en.png" alt="Search" />
+<CardSpread front="/img/cards/ability/search/ability-search.webp" frontEn="/img/cards/ability/search/ability-search.en.webp" reverse="/img/cards/ability/search/ability-search-reverse.webp" reverseEn="/img/cards/ability/search/ability-search-reverse.en.webp" alt="Search" />
 
 Como el resto de habilidades con icono `I`, es una **interfaz con complejidad 0**. El *Search Adapter* (Elasticsearch, OpenSearch, Meilisearch, Typesense, Algolia o índices GIN/FTS en PostgreSQL) vive en *Secondary adapters*, de modo que la aplicación nunca acopla sus consultas a la sintaxis DSL del motor.
 

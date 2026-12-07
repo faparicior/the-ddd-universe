@@ -16,19 +16,19 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-secondary-adapters-header.png" alt="El mapa del tablero con la posición de Secondary adapters" title="Secondary adapters" description="El lado derecho (driven) del hexágono: toda la cadena tecnológica que sirve al dominio detrás de los puertos de Ability." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-secondary-adapters-header.webp" alt="El mapa del tablero con la posición de Secondary adapters" title="Secondary adapters" description="El lado derecho (driven) del hexágono: toda la cadena tecnológica que sirve al dominio detrás de los puertos de Ability." level="middle" tag="territory-cards" />
 
 **Secondary adapters** (o *Driven adapters* en Arquitectura Hexagonal) es el territorio conceptual opuesto a [Primary adapters](/es/reference/cards/territory/primary-adapters/). Mientras el lado izquierdo *empuja* a la aplicación desde fuera, el lado derecho agrupa **todo aquello de lo que la aplicación se sirve** para cumplir su cometido: bases de datos, brokers de mensajes, buscadores, proveedores de correo y APIs externas.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/territory/territory-secondary-adapters.png" frontEn="/img/cards/territory/territory-secondary-adapters.en.png" reverse="/img/cards/territory/territory-secondary-adapters-reverse.png" reverseEn="/img/cards/territory/territory-secondary-adapters-reverse.en.png" alt="Secondary adapters" />
+<CardSpread front="/img/cards/territory/territory-secondary-adapters.webp" frontEn="/img/cards/territory/territory-secondary-adapters.en.webp" reverse="/img/cards/territory/territory-secondary-adapters-reverse.webp" reverseEn="/img/cards/territory/territory-secondary-adapters-reverse.en.webp" alt="Secondary adapters" />
 
 Al ser una *Territory card* conceptual, su **complejidad es 0**.
 
 En este territorio se ubica toda la cadena de puertos y adaptadores que existe más allá de tu [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) hasta llegar al motor físico:
 
-![Secondary adapters explanation](/img/cards/territory/territory-secondary-adapters-explanation.png)
+![Secondary adapters explanation](/img/cards/territory/territory-secondary-adapters-explanation.webp)
 
 Normalmente solo escribimos la primera pieza (por ejemplo, `SqlOrderRepository` en *Infrastructure layer*), pero por detrás se encadenan el ORM/query builder, el driver de red (`PDO` / JDBC / `pg`), el *connection pooler* y finalmente el motor de base de datos (PostgreSQL, MySQL, MongoDB, Redis, RabbitMQ, Elasticsearch…).
 

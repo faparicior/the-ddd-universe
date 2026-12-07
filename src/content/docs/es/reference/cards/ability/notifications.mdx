@@ -15,13 +15,13 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/notifications/ability-notifications-header.png" alt="El mapa del tablero con la posición de Notifications" title="Notifications" description="Envío mensajes al usuario: el puerto asíncrono que desacopla la intención de notificar del canal (email, SMS, push) y de las plantillas." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/notifications/ability-notifications-header.webp" alt="El mapa del tablero con la posición de Notifications" title="Notifications" description="Envío mensajes al usuario: el puerto asíncrono que desacopla la intención de notificar del canal (email, SMS, push) y de las plantillas." level="middle" tag="ability-cards" />
 
 **Notifications** es el mensajero saliente hacia los usuarios: emails transaccionales, SMS, notificaciones *push*, mensajes en Slack o alertas in-app. El dominio expresa **qué hecho merece comunicarse**; el adaptador decide **por qué canal y con qué plantilla**.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/ability/notifications/ability-notifications.png" frontEn="/img/cards/ability/notifications/ability-notifications.en.png" reverse="/img/cards/ability/notifications/ability-notifications-reverse.png" reverseEn="/img/cards/ability/notifications/ability-notifications-reverse.en.png" alt="Notifications" />
+<CardSpread front="/img/cards/ability/notifications/ability-notifications.webp" frontEn="/img/cards/ability/notifications/ability-notifications.en.webp" reverse="/img/cards/ability/notifications/ability-notifications-reverse.webp" reverseEn="/img/cards/ability/notifications/ability-notifications-reverse.en.webp" alt="Notifications" />
 
 Como carta de habilidad con icono `I`, el puerto es una **interfaz con complejidad 0**. Toda la complejidad de renderizar plantillas HTML, localizar idiomas, respetar preferencias del usuario y conectar con proveedores (SES, SendGrid, Twilio, Firebase…) vive en el *Notification adapter*.
 

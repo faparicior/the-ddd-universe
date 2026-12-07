@@ -15,13 +15,13 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/primary/event-consumer/primary-event-consumer-header.png" srcEn="/img/cards/primary/event-consumer/primary-event-consumer-header-en.png" alt="The board map highlighting where Event consumer lives" title="Event consumer" description="Primary adapter for asynchronous messaging: listens to events on queues or streams, ensures idempotency, and dispatches a Command or projector." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/event-consumer/primary-event-consumer-header.webp" srcEn="/img/cards/primary/event-consumer/primary-event-consumer-header-en.webp" alt="The board map highlighting where Event consumer lives" title="Event consumer" description="Primary adapter for asynchronous messaging: listens to events on queues or streams, ensures idempotency, and dispatches a Command or projector." level="middle" tag="primary-cards" />
 
 The **Event consumer** (also known as *Event listener* or *Message consumer*) completes the quartet of primary adapters alongside *Command controller*, *Query controller*, and *Console command*. While controllers listen to HTTP requests and *Console command* listens to the terminal, the *Event consumer* **listens to messages arriving from a queue or stream** (RabbitMQ, Kafka, SQS, Redis Streams…) and drives them into the *Application layer*.
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/event-consumer/primary-event-consumer.png" frontEn="/img/cards/primary/event-consumer/primary-event-consumer.en.png" reverse="/img/cards/primary/event-consumer/primary-event-consumer-reverse.png" reverseEn="/img/cards/primary/event-consumer/primary-event-consumer-reverse.en.png" alt="Event consumer" />
+<CardSpread front="/img/cards/primary/event-consumer/primary-event-consumer.webp" frontEn="/img/cards/primary/event-consumer/primary-event-consumer.en.webp" reverse="/img/cards/primary/event-consumer/primary-event-consumer-reverse.webp" reverseEn="/img/cards/primary/event-consumer/primary-event-consumer-reverse.en.webp" alt="Event consumer" />
 
 It carries a **complexity of 2** (matching controllers and *Console command*): it is a thin primary adapter, yet requires operational care around deserialization, idempotency, and failure handling in asynchronous messaging.
 

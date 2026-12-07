@@ -16,19 +16,19 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/territory/territory-primary-adapters-header.png" alt="The board map highlighting where Primary adapters lives" title="Primary adapters" description="The left (driving) side of the hexagon: everything that drives the application from the outside, from actors and protocols to User interface adapters." level="middle" tag="territory-cards" />
+<CardHero src="/img/cards/territory/territory-primary-adapters-header.webp" alt="The board map highlighting where Primary adapters lives" title="Primary adapters" description="The left (driving) side of the hexagon: everything that drives the application from the outside, from actors and protocols to User interface adapters." level="middle" tag="territory-cards" />
 
 **Primary adapters** (or *Driving adapters* in Hexagonal Architecture) is the conceptual territory covering **everything that drives the application from outside**: the actors initiating requests, the transport protocols carrying them, and the concrete [User interface](/reference/cards/territory/user-interface/) adapters translating them into a *Command* or *Query*.
 
 ## Specifications
 
-<CardSpread front="/img/cards/territory/territory-primary-adapters.png" frontEn="/img/cards/territory/territory-primary-adapters.en.png" reverse="/img/cards/territory/territory-primary-adapters-reverse.png" reverseEn="/img/cards/territory/territory-primary-adapters-reverse.en.png" alt="Primary adapters" />
+<CardSpread front="/img/cards/territory/territory-primary-adapters.webp" frontEn="/img/cards/territory/territory-primary-adapters.en.webp" reverse="/img/cards/territory/territory-primary-adapters-reverse.webp" reverseEn="/img/cards/territory/territory-primary-adapters-reverse.en.webp" alt="Primary adapters" />
 
 As a purely conceptual *Territory card*, its **complexity is 0**.
 
 This territory holds the full chain of ports and adapters that happens even before your first *Controller* or *Console command* runs:
 
-![Primary adapters explanation](/img/cards/territory/territory-primary-adapters-explanation.png)
+![Primary adapters explanation](/img/cards/territory/territory-primary-adapters-explanation.webp)
 
 Except for the *User*, every link is a port satisfied by an adapter:
 

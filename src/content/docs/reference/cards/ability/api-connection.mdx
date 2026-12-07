@@ -15,13 +15,13 @@ import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/api-connection/ability-api-connection-header.png" alt="The board map highlighting where API connection lives" title="API connection" description="A channel to external services: the port that talks to third-party APIs behind an ACL without leaking HTTP into the domain." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/api-connection/ability-api-connection-header.webp" alt="The board map highlighting where API connection lives" title="API connection" description="A channel to external services: the port that talks to third-party APIs behind an ACL without leaking HTTP into the domain." level="middle" tag="ability-cards" />
 
 When a use case needs to authorize a payment, fetch carrier shipping rates, or validate a tax ID against an external agency, it never instantiates an HTTP client directly: it talks to the **API connection** ability, a port expressed in the domain's Ubiquitous Language.
 
 ## Specifications
 
-<CardSpread front="/img/cards/ability/api-connection/ability-api-connection.png" frontEn="/img/cards/ability/api-connection/ability-api-connection.en.png" reverse="/img/cards/ability/api-connection/ability-api-connection-reverse.png" reverseEn="/img/cards/ability/api-connection/ability-api-connection-reverse.en.png" alt="API connection" />
+<CardSpread front="/img/cards/ability/api-connection/ability-api-connection.webp" frontEn="/img/cards/ability/api-connection/ability-api-connection.en.webp" reverse="/img/cards/ability/api-connection/ability-api-connection-reverse.webp" reverseEn="/img/cards/ability/api-connection/ability-api-connection-reverse.en.webp" alt="API connection" />
 
 As an ability card with the `I` icon, it is an **interface with complexity 0**. All technical complexity — URLs, auth tokens, headers, timeouts, retries, circuit breakers, and JSON/gRPC serialization — lives inside the *API Adapter* in *Secondary adapters*.
 

@@ -14,13 +14,13 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
-<CardHero src="/img/cards/primary/user/primary-system-process-header.png" alt="The board map highlighting where System process / User lives" title="System process / User" description="A technical actor living on the server that triggers scheduled operations: the clock is a user too." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/user/primary-system-process-header.webp" alt="The board map highlighting where System process / User lives" title="System process / User" description="A technical actor living on the server that triggers scheduled operations: the clock is a user too." level="middle" tag="primary-cards" />
 
 This type of *User* lives on the server and triggers operations with no human in the loop: cron jobs, Kubernetes CronJobs, schedulers, SLA expiration timers, or background processes. **The clock is a user of your system too.**
 
 ## Specifications
 
-<CardSpread front="/img/cards/primary/user/primary-system-process.png" reverse="/img/cards/primary/user/primary-system-process-reverse.png" alt="System process / User" />
+<CardSpread front="/img/cards/primary/user/primary-system-process.webp" reverse="/img/cards/primary/user/primary-system-process-reverse.webp" alt="System process / User" />
 
 It is a **technical actor**: even without a person clicking a button, its interaction with the *Domain* follows the exact same shape as any other user — it dispatches *Commands* through a [Console command](/reference/cards/primary/console-command/) (or a background worker).
 

@@ -15,13 +15,13 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.png" alt="El mapa del tablero con la posición de Event bus" title="Event bus" description="Soy el enlace de los eventos: el puerto que publica los Domain events (1-a-N) para cualquier suscriptor presente o futuro." level="advanced" tag="ability-cards" />
+<CardHero src="/img/cards/ability/event-bus/ability-event-bus-header.webp" alt="El mapa del tablero con la posición de Event bus" title="Event bus" description="Soy el enlace de los eventos: el puerto que publica los Domain events (1-a-N) para cualquier suscriptor presente o futuro." level="advanced" tag="ability-cards" />
 
 El *Aggregate root* decidió que algo ocurrió y registró un *Domain event*. El **Event bus** es el puerto que se encarga de publicarlo hacia todos los suscriptores interesados — actuales o futuros — sin que el emisor sepa quién escucha ni qué tecnología transporta el mensaje.
 
 ## Especificaciones
 
-<CardSpread front="/img/cards/ability/event-bus/ability-event-bus.png" reverse="/img/cards/ability/event-bus/ability-event-bus-reverse.png" alt="Event bus" />
+<CardSpread front="/img/cards/ability/event-bus/ability-event-bus.webp" reverse="/img/cards/ability/event-bus/ability-event-bus-reverse.webp" alt="Event bus" />
 
 Como carta de habilidad con icono `I`, es una **interfaz con complejidad 0**; el *Event Bus Adapter* (in-process, RabbitMQ, Kafka, SQS, *Transactional Outbox*…) decide el transporte, el orden, los reintentos y la durabilidad.
 
