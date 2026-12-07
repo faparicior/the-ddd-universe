@@ -1,32 +1,94 @@
 ---
 title: "Search"
-description: "Soy el más rápido buscando. Cuando persistencia es lenta o pesada para leer, esta habilidad entra en acción."
+description: "Soy el más rápido buscando: el puerto asociado al Read model para texto completo, facetas y consultas complejas sobre motores de búsqueda."
 cards:
   - ability/search
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: pending
+reviewNotes: "Añadido CardSpread ES/EN, precisión sobre relación con Read model y consistencia eventual del índice, diferencia con Persistence, CodeExamples PHP 8.3/Kotlin/TS y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/search/ability-search-header.png" alt="El mapa del tablero con la posición de Search" title="Search" description="Soy el más rápido buscando. Cuando persistencia es lenta o pesada para leer, esta habilidad entra en acción." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/search/ability-search-header.png" alt="El mapa del tablero con la posición de Search" title="Search" description="Soy el más rápido buscando: el puerto asociado al Read model para texto completo, facetas y consultas complejas sobre motores de búsqueda." level="middle" tag="ability-cards" />
+
+A veces el puerto de [Persistence](/es/reference/cards/ability/persistence/) se queda corto o lento para leer: búsquedas de texto completo (*full-text*), tolerancia a erratas, facetas, ordenaciones por relevancia o agregaciones sobre millones de registros. Ahí entra en juego la habilidad **Search**.
 
 ## Especificaciones
 
-A veces la carta de *Persistence* puede ser lenta o pesada para recuperar información: consultas con filtros complejos, texto completo, agregaciones. Para eso está la habilidad *Search*.
+<CardSpread front="/img/cards/ability/search/ability-search.png" frontEn="/img/cards/ability/search/ability-search.en.png" reverse="/img/cards/ability/search/ability-search-reverse.png" reverseEn="/img/cards/ability/search/ability-search-reverse.en.png" alt="Search" />
 
-Como todas las cartas de habilidad, es una **interfaz**: un *Port* con **complejidad 0**. Su implementación — el *Search Adapter* — vive fuera del tablero (Elasticsearch, OpenSearch, un índice propio...), y esa libertad es justo su ventaja: aquí la estrategia de persistencia manda.
+Como el resto de habilidades con icono `I`, es una **interfaz con complejidad 0**. El *Search Adapter* (Elasticsearch, OpenSearch, Meilisearch, Typesense, Algolia o índices GIN/FTS en PostgreSQL) vive en *Secondary adapters*, de modo que la aplicación nunca acopla sus consultas a la sintaxis DSL del motor.
 
-Su uso típico corre a cargo de *Query use case* y *Domain services*: ellos preguntan al puerto, y el adaptador responde rápido aunque no sea la fuente de verdad.
+Sus **características** clave:
 
-Se **relaciona** con *Command use case / Query use case* y *Domain services*, y se apoya en las estrategias de persistencia.
+- **Asociada al [Read model](/es/reference/cards/primary/read-model/)**: devuelve vistas planas orientadas a consulta (`ProductSearchHit`, facetas, total de resultados), nunca *Aggregate roots* hidratados.
+- **Velocidad a cambio de consistencia eventual**: el índice de búsqueda **no es la fuente de verdad**; suele alimentarse de forma asíncrona mediante un proyector que escucha *Domain events* (`ProductPublished`, `PriceChanged`). Acepta explícitamente un margen de frescura (*lag* de indexación).
+- **No la uses para validar invariantes de escritura**: igual que un *Read model* proyectado, nunca decidas reglas críticas (como stock disponible o unicidad) consultando un índice de búsqueda eventualmente consistente.
 
-La distinción clave con *Persistence*: aquella custodia la **coherencia** del *Aggregate*; esta sirve **velocidad de lectura**, a cambio de aceptación explícita de frescura (¿cuánto retraso del índice es aceptable?). Si tu búsqueda lee del mismo sitio y con las mismas garantías que el repositorio, no necesitas esta carta — solo estás repitiendo *Persistence* con otro nombre.
+Se **relaciona** con:
 
-## Practice with AI
+- **Query use case**: su consumidor natural para pantallas de catálogo, filtros avanzados y buscadores.
+- **Event consumer / Projector**: quien mantiene el índice actualizado a partir de *Domain events*.
+- **Persistence strategies**: las tecnologías especializadas de indexación y consulta detrás del adaptador.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+El puerto expresa criterios de búsqueda en lenguaje del negocio y oculta por completo el DSL de Elasticsearch/Meilisearch:
+
+<CodeExamples
+  badge="ProductCatalogSearch (Port)"
+  syncGroup="search"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface ProductCatalogSearch
+{
+    public function search(ProductSearchCriteria $criteria): ProductSearchResult;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface ProductCatalogSearch {
+    fun search(criteria: ProductSearchCriteria): ProductSearchResult
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface ProductCatalogSearch {
+  search(criteria: ProductSearchCriteria): Promise<ProductSearchResult>;
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="¿Búsqueda de verdad o repositorio disfrazado?"
-  prompt="Estas consultas de búsqueda de mi aplicación: [CONSULTAS]. Evalúa si justifican la habilidad Search como port propio con su adaptador (índice, frescura aceptable, estrategia de refresco) o si son Persistence con otro nombre. Propón el contrato del puerto sin filtrar el buscador usado (carta: ability/search)."
+  prompt={`Estas consultas de búsqueda de mi aplicación: [CONSULTAS]. Evalúa si justifican la habilidad Search como puerto propio con motor dedicado (índice, facetas, frescura aceptable y estrategia de indexación por eventos) o si bastan índices en el Read model SQL. Propón el contrato del puerto sin filtrar el DSL del motor (carta: ability/search).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Read model](/es/reference/cards/primary/read-model/) — la carta hermana de lectura optimizada.
+- [Read Models y Proyecciones en CQRS](/es/06-advanced/read-models-and-projections/) — cómo mantener índices secundarios sincronizados y reconstruibles (*Blue/Green reindex*).
+- [Persistence](/es/reference/cards/ability/persistence/) — la diferencia entre custodiar invariantes de escritura y servir búsquedas rápidas.
+
+### Lecturas recomendadas
+
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (capítulo 3: *Full-Text Search and Fuzzy Indexes* y capítulo 11: *Derived Data*).

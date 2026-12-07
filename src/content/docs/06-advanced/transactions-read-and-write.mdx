@@ -1,0 +1,185 @@
+---
+title: "Read & Write Transactions"
+description: "Why writes always require a transaction, why a single SELECT does not, and the 3 concrete cases where a READ ONLY transaction genuinely pays off."
+level: advanced
+order: 11
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: na
+reviewNotes: "New Advanced guide on write vs read transactions: MVCC/autocommit, the 3 READ ONLY cases (REPEATABLE READ multi-query, ORM/replicas, SET LOCAL/RLS), decision table, and CodeExamples PHP 8.3/Kotlin/TS EN/ES"
+sidebar:
+  label: "Read & Write Transactions"
+  order: 11
+---
+
+import CodeExamples from '../../../components/CodeExamples.astro';
+
+On the [Persistence](/reference/cards/ability/persistence/) card we state a crisp rule: **"I need transactionality when I alter the domain."** Sooner or later, someone on the team asks: *"Shouldn't we open a transaction for reads too?"*
+
+The short answer: **for writes, a transaction is mandatory; for reads, you do not need one by default — except in 3 concrete production scenarios where a `READ ONLY` transaction prevents subtle bugs or improves performance.**
+
+---
+
+## 1. Writes: always transactional
+
+Whenever a [Command use case](/reference/cards/primary/command-use-case/) mutates an *Aggregate root*, the transaction guards three indivisible guarantees:
+
+1. **Aggregate atomicity**: if an `Order` spans two tables (`orders` + `order_lines`), it can never be half-written.
+2. **Event atomicity ([Transactional Outbox](/06-advanced/transactional-outbox/))**: the aggregate mutation and inserting its *Domain events* into the `outbox` table commit or roll back together.
+3. **Concurrency**: optimistic locking (`WHERE version = :expected`) or pessimistic locking (`SELECT ... FOR UPDATE`) only works reliably inside an explicit transaction boundary.
+
+---
+
+## 2. Single-query reads: why NOT to open a transaction by default
+
+When a [Query use case](/reference/cards/primary/query-use-case/) runs a **single `SELECT`** (90% of CQRS queries and *Read models*):
+
+- Modern MVCC engines (PostgreSQL, MySQL InnoDB) already run each standalone statement in an implicit transaction (*autocommit*) with its own **atomic snapshot**.
+- Wrapping a single `SELECT` in an explicit `BEGIN` / `COMMIT` adds network round-trips, holds pool connections longer, and — if a transaction is left open across slow HTTP calls or computation — blocks old-version cleanup (*VACUUM* in PostgreSQL).
+
+---
+
+## 3. The 3 cases where a `READ ONLY` transaction DOES pay off
+
+There are three real-world situations where opening a **read-only transaction** (`BEGIN TRANSACTION READ ONLY`) is the right engineering call:
+
+### Case 1 · Consistent multi-query snapshots (`REPEATABLE READ`)
+
+Imagine a financial statement or end-of-day report that runs **two or more separate `SELECT` statements**:
+
+1. `SELECT SUM(amount_cents) FROM ledger_entries WHERE account_id = :id`
+2. `SELECT id, amount_cents, created_at FROM ledger_entries WHERE account_id = :id ORDER BY created_at DESC LIMIT 50`
+
+Without a `REPEATABLE READ READ ONLY` transaction, a concurrent payment arriving between query 1 and query 2 causes **the total balance and the listed entries to disagree** (*non-repeatable read* / *phantom read*).
+
+Wrapping both queries in `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` pins a **single point-in-time snapshot** on the first query: every read in that transaction sees the exact same consistent view without blocking writers.
+
+### Case 2 · ORM optimizations & read-replica routing (`@Transactional(readOnly = true)`)
+
+In ecosystems such as Spring/Hibernate or *Unit of Work* frameworks, marking a *Query use case* with an explicit **read-only** transaction unlocks three concrete benefits:
+
+- **Disables dirty checking**: the ORM skips keeping in-memory snapshots of loaded entities and never triggers an accidental `flush()` on exit.
+- **Automatic read-replica routing**: many *DataSource routers* inspect the transaction's `readOnly` flag to direct traffic to a read replica instead of the primary node.
+- **Lower engine overhead**: in PostgreSQL, a `READ ONLY` transaction does not allocate a real transaction ID (*xid*), reducing engine pressure.
+
+### Case 3 · Per-request session variables (`SET LOCAL` + *Row-Level Security*)
+
+In *multi-tenant* systems using PostgreSQL **Row-Level Security (RLS)** (covered in [Security & Domain Users](/06-advanced/security-and-domain-users/)) behind a connection pooler like **PgBouncer** in *transaction pooling* mode:
+
+- Running plain `SET app.current_tenant = '...'` outside a transaction sticks to the pooled connection and **can leak into the next request from another tenant**.
+- Running `SET LOCAL app.current_tenant = '...'` inside a short `READ ONLY` transaction guarantees PostgreSQL **automatically clears the variable on `COMMIT` or `ROLLBACK`**, keeping tenant isolation airtight under high concurrency.
+
+---
+
+## 4. Quick decision table
+
+| Scenario | Open an explicit transaction? | Mode / Isolation |
+| :--- | :---: | :--- |
+| **`Command use case`** (mutates domain) | **Yes, always** | Read-write (`READ COMMITTED` + optimistic lock) |
+| **Single-`SELECT` `Query`** (no RLS) | **No** | Engine *autocommit* |
+| **Multi-`SELECT` `Query` that must reconcile** | **Yes** | `READ ONLY` + `REPEATABLE READ` |
+| **`Query` with ORM / read-replica routing** | **Yes** | `READ ONLY` (skips dirty checking, routes to replica) |
+| **`Query` with PostgreSQL RLS + `SET LOCAL`** | **Yes** | Short `READ ONLY` (auto-clears `SET LOCAL` on close) |
+
+---
+
+## 5. Example: consistent statement with `REPEATABLE READ READ ONLY`
+
+Notice how a read adapter wraps two independent queries in a single read-only snapshot without blocking concurrent writes:
+
+<CodeExamples
+  badge="Read-only snapshot transaction"
+  syncGroup="tx-read-write"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class SqlAccountStatementReadModel implements AccountStatementReadModel
+{
+    public function __construct(private \\PDO $pdo) {}
+
+    public function forAccount(string $accountId): AccountStatementView
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+
+            $totalCents = $this->fetchTotalCents($accountId);
+            $entries = $this->fetchRecentEntries($accountId);
+
+            $this->pdo->commit();
+
+            return new AccountStatementView($accountId, $totalCents, $entries);
+        } catch (\\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class SqlAccountStatementReadModel(
+    private val txTemplate: TransactionTemplate,
+    private val jdbc: NamedParameterJdbcTemplate,
+) : AccountStatementReadModel {
+
+    override fun forAccount(accountId: String): AccountStatementView {
+        txTemplate.isReadOnly = true
+        txTemplate.isolationLevel = TransactionDefinition.ISOLATION_REPEATABLE_READ
+
+        return txTemplate.execute {
+            val totalCents = fetchTotalCents(accountId)
+            val entries = fetchRecentEntries(accountId)
+            AccountStatementView(accountId, totalCents, entries)
+        }!!
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class SqlAccountStatementReadModel implements AccountStatementReadModel {
+  constructor(private readonly pool: PgPool) {}
+
+  async forAccount(accountId: string): Promise<AccountStatementView> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+
+      const totalCents = await this.fetchTotalCents(client, accountId);
+      const entries = await this.fetchRecentEntries(client, accountId);
+
+      await client.query('COMMIT');
+      return { accountId, totalCents, entries };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}`,
+    },
+  ]}
+/>
+
+---
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Persistence](/reference/cards/ability/persistence/) — the write port and its transactionality rule.
+- [Read Models & Projections in CQRS](/06-advanced/read-models-and-projections/) — designing the read side without blocking writes.
+- [Security, LoggedUser, ACL, Impersonation & Multi-tenancy](/06-advanced/security-and-domain-users/) — using `SET LOCAL` and PostgreSQL *Row-Level Security*.
+- [Transactional Outbox](/06-advanced/transactional-outbox/) — keeping aggregate writes and event publishing atomic.
+
+### Recommended reading
+
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (Chapter 7: *Transactions — Snapshot Isolation and Repeatable Read*).
+- **PostgreSQL Documentation** — [Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html) (`READ ONLY`, `REPEATABLE READ`, and `SET LOCAL`).

@@ -41,6 +41,10 @@ It is **related to**:
 - **Domain service**: for occasional domain checks that require querying existence or uniqueness.
 - **Persistence strategies**: the strategy cards (such as [Persistence — SQL](/reference/cards/strategy/persistence-sql/)) implementing this port in *Secondary adapters*.
 
+:::tip[Should you open transactions for reads too?]
+By default, **no**: a single `SELECT` already runs with its own atomic snapshot in autocommit, and opening read-write transactions on every *Query* adds latency and connection-pool pressure. Still, there are **3 concrete cases** where a **`READ ONLY`** transaction genuinely pays off: consistent multi-query snapshots (`REPEATABLE READ`), ORM/replica optimizations (`@Transactional(readOnly = true)`), and multi-tenant `SET LOCAL` / RLS scoping. We cover all three in [Read & Write Transactions](/06-advanced/transactions-read-and-write/).
+:::
+
 ## How is this card expressed in the real world?
 
 It lives in the **Domain** layer as a minimal, *Aggregate root*-oriented interface completely blind to SQL, ORMs, or NoSQL:

@@ -1,30 +1,107 @@
 ---
 title: "API connection"
-description: "Soy un canal a servicios externos: el port que habla con el mundo sin que el dominio se entere de HTTP."
+description: "Soy un canal a servicios externos: el puerto que habla con APIs de terceros mediante un ACL sin filtrar HTTP al dominio."
 cards:
   - ability/api-connection
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: pending
+reviewNotes: "Añadido CardSpread ES/EN, precisión ACL saliente (timeouts/retries/circuit-breaker en adaptador, InfrastructureException, evitar RPC entre Bounded contexts), CodeExamples PHP 8.3/Kotlin/TS y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/api-connection/ability-api-connection-header.png" alt="El mapa del tablero con la posición de API connection" title="API connection" description="Soy un canal a servicios externos: el port que habla con el mundo sin que el dominio se entere de HTTP." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/api-connection/ability-api-connection-header.png" alt="El mapa del tablero con la posición de API connection" title="API connection" description="Soy un canal a servicios externos: el puerto que habla con APIs de terceros mediante un ACL sin filtrar HTTP al dominio." level="middle" tag="ability-cards" />
+
+Cuando un caso de uso necesita autorizar un pago, calcular tarifas con un transportista o validar un NIF contra un organismo externo, no instancia un cliente HTTP: habla con la habilidad **API connection**, un puerto expresado en el lenguaje del dominio.
 
 ## Especificaciones
 
-*Soy un canal a servicios externos.* Cuando el caso de uso necesita confirmar un pago, validar un CIF contra la Agencia Tributaria o subir un fichero a un servicio externo, no abre un HTTP client a mano: pregunta a este *Port*.
+<CardSpread front="/img/cards/ability/api-connection/ability-api-connection.png" frontEn="/img/cards/ability/api-connection/ability-api-connection.en.png" reverse="/img/cards/ability/api-connection/ability-api-connection-reverse.png" reverseEn="/img/cards/ability/api-connection/ability-api-connection-reverse.en.png" alt="API connection" />
 
-Como el resto de habilidades, es una **interfaz con complejidad 0**. Su implementación — el *API Adapter* — es la única pieza que conoce URLs, reintentos, timeouts, cabeceras y formatos del proveedor.
+Como carta de habilidad con icono `I`, es una **interfaz con complejidad 0**. Toda la complejidad técnica — URLs, autenticación, cabeceras, *timeouts*, reintentos, *circuit breaker* y serialización JSON/gRPC — vive encapsulada en el *API Adapter* dentro de *Secondary adapters*.
 
-Se **relaciona** con *Command use case / Query use case* y *Domain services*, que son quienes la invocan a través del contrato del puerto.
+Sus **características** clave:
 
-La prueba de fuego de esta carta: si mañana el proveedor cambia de REST a gRPC o te facturan distinto, ¿cuántas líneas dentro de tu aplicación cambian? Con la carta bien jugada, solo el adaptador. Si `Http\Client` aparece en un *Domain service*, el mundo exterior ya vive dentro de tu casa.
+- **Anti-Corruption Layer (ACL) saliente**: el adaptador traduce entre los objetos de tu dominio (`Money`, `OrderId`, `PaymentAuthorization`) y el esquema ajeno del proveedor (Stripe, FedEx, AEAT…), impidiendo que nombres o estados externos contaminen tu modelo.
+- **No es el canal por defecto entre tus propios *Bounded contexts***: para comunicar contextos propios, prefiere la publicación asíncrona mediante [Integration events](/es/reference/cards/flow/integration-event/) (evitas acoplamiento temporal y caídas en cascada). Reserva las llamadas síncronas para terceros o lecturas estrictamente inmediatas.
+- **Errores traducidos**: un `503` o un *timeout* del proveedor se traduce en una [Infrastructure exception](/es/reference/cards/flow/infrastructure-exception/) (y un rechazo de negocio como "tarjeta sin fondos", en una *Domain exception* o *Result*).
 
-## Practice with AI
+Se **relaciona** con:
+
+- **Command use case / Query use case**: quienes invocan el puerto.
+- **Domain service**: en validaciones o cálculos de dominio que requieren consultar un servicio externo a través de una interfaz.
+- **API connection strategies**: los adaptadores secundarios (REST, gRPC, GraphQL, SOAP…) que implementan el contrato.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Fíjate en que el puerto habla de negocio (`PaymentGateway::authorize`), sin mencionar HTTP, URLs ni el nombre del proveedor:
+
+<CodeExamples
+  badge="PaymentGateway (Port)"
+  syncGroup="api-connection"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface PaymentGateway
+{
+    /**
+     * @throws PaymentDeclined
+     * @throws PaymentGatewayUnavailable
+     */
+    public function authorize(OrderId $orderId, Money $amount, PaymentToken $token): PaymentReference;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface PaymentGateway {
+    fun authorize(
+        orderId: OrderId,
+        amount: Money,
+        token: PaymentToken,
+    ): PaymentReference
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface PaymentGateway {
+  authorize(
+    orderId: OrderId,
+    amount: Money,
+    token: PaymentToken,
+  ): Promise<PaymentReference>;
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="El mundo exterior no entra en casa"
-  prompt="Este código que consume APIs externas: [CÓDIGO]. Audita la habilidad API connection: ¿todo HTTP (URLs, reintentos, timeouts, serialización) está confinado a un adaptador secundario detrás de un port? Señala clientes HTTP usados directamente por use cases o domain services y propón el contrato del port (carta: ability/api-connection)."
+  prompt={`Este código que consume APIs externas: [CÓDIGO]. Audita la habilidad API connection: ¿todo HTTP (URLs, timeouts, reintentos, serialización y esquemas del tercero) está confinado en un adaptador secundario detrás de un puerto con lenguaje ubicuo? Señala fugas de clientes HTTP en use cases o domain services y propón el puerto ACL (carta: ability/api-connection).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Infrastructure exception](/es/reference/cards/flow/infrastructure-exception/) — cómo envolver *timeouts* y errores HTTP del proveedor sin filtrarlos al dominio.
+- [Integration event](/es/reference/cards/flow/integration-event/) — la alternativa asíncrona preferida para comunicar dos *Bounded contexts* propios.
+- [External system](/es/reference/cards/primary/external-system/) — la cara opuesta del tablero: cuando el tercero es quien nos llama a nosotros.
+
+### Lecturas recomendadas
+
+- **Eric Evans** — *Domain-Driven Design* (*Anti-Corruption Layer* en *Strategic Design*).
+- **Michael T. Nygard** — *Release It!* (*Timeouts*, *Circuit Breaker* y *Bulkheads* en integraciones externas).

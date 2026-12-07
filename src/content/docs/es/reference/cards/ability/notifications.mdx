@@ -1,35 +1,106 @@
 ---
 title: "Notifications"
-description: "La manera asíncrona que tiene el Domain de relacionarse con los Users: emails, SMS, y todo lo que informe."
+description: "Envío mensajes al usuario: el puerto asíncrono que desacopla la intención de notificar del canal (email, SMS, push) y de las plantillas."
 cards:
   - ability/notifications
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: pending
+reviewNotes: "Añadido CardSpread ES/EN, corregida complejidad a 0 (interfaz Port como indica la carta), envío asíncrono vía Domain event -> Event consumer, CodeExamples PHP 8.3/Kotlin/TS y lecturas separadas EN/ES"
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/notifications/ability-notifications-header.png" alt="El mapa del tablero con la posición de Notifications" title="Notifications" description="La manera asíncrona que tiene el Domain de relacionarse con los Users: emails, SMS, y todo lo que informe." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/notifications/ability-notifications-header.png" alt="El mapa del tablero con la posición de Notifications" title="Notifications" description="Envío mensajes al usuario: el puerto asíncrono que desacopla la intención de notificar del canal (email, SMS, push) y de las plantillas." level="middle" tag="ability-cards" />
+
+**Notifications** es el mensajero saliente hacia los usuarios: emails transaccionales, SMS, notificaciones *push*, mensajes en Slack o alertas in-app. El dominio expresa **qué hecho merece comunicarse**; el adaptador decide **por qué canal y con qué plantilla**.
 
 ## Especificaciones
 
-En sí no son muy complejas. Todo depende de si necesitas algo muy elaborado a nivel de templates. En circunstancias normales le podríamos dar una **complejidad de 2**.
+<CardSpread front="/img/cards/ability/notifications/ability-notifications.png" frontEn="/img/cards/ability/notifications/ability-notifications.en.png" reverse="/img/cards/ability/notifications/ability-notifications-reverse.png" reverseEn="/img/cards/ability/notifications/ability-notifications-reverse.en.png" alt="Notifications" />
 
-Su **cometido principal** es enviar mensajes al exterior. Normalmente al *User*.
+Como carta de habilidad con icono `I`, el puerto es una **interfaz con complejidad 0**. Toda la complejidad de renderizar plantillas HTML, localizar idiomas, respetar preferencias del usuario y conectar con proveedores (SES, SendGrid, Twilio, Firebase…) vive en el *Notification adapter*.
 
-Englobaría emails, SMS... cualquier cosa que tuviera como destino informar a un *User* de algo.
+Sus **características** clave:
 
-Se suele **relacionar** con el *Command use case* (o listeners de *Domain events*) — que suelen ser los iniciadores de la notificación — y el *User*, que es el receptor de la misma.
+- **No bloquea el flujo de escritura**: enviar un email o SMS de forma síncrona dentro de un *Command use case* acopla tu latencia (y tu transacción) a la disponibilidad del proveedor de correo. Lo habitual es disparar la notificación **asíncronamente** desde un [Event consumer](/es/reference/cards/primary/event-consumer/) que reacciona a un [Domain event](/es/reference/cards/flow/domain-event/) (`OrderConfirmed` → enviar recibo).
+- **El «qué» es del dominio; el «cómo» es del adaptador**: el puerto dice *"notifica la confirmación del pedido X al cliente Y"*; el asunto, la plantilla HTML, el idioma y el canal pertenecen al adaptador secundario.
+- **Tolerancia a reintentos**: si el envío falla, el *Event consumer* puede reintentar en segundo plano sin revertir la compra ya confirmada.
 
-Dos observaciones para jugarla bien:
+Se **relaciona** con:
 
-- **Nada bloquea al usuario**: notificar es trabajo diferido. Si un email síncrono está dentro del caso de uso, tu tiempo de respuesta es el del proveedor de correo.
-- **El "qué" es del dominio; el "cómo" es del adaptador**: el puerto dice "confirma el alta de Ana"; la plantilla, el idioma y el canal (email, SMS, push) pertenecen al adaptador secundario, no al *Domain*.
+- **Command use case / Event consumer**: quien invoca el puerto (preferiblemente un *Event consumer* asíncrono).
+- **Domain service**: en casos puntuales donde una política dispara un aviso.
+- **Notification strategy**: los adaptadores concretos (Email, SMS, Push, Slack…) en *Secondary adapters*.
 
-## Practice with AI
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Fíjate en que el contrato no menciona SMTP, HTML, ni direcciones de correo en crudo si el adaptador puede resolver preferencias del cliente:
+
+<CodeExamples
+  badge="OrderNotifier (Port)"
+  syncGroup="notifications"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface OrderNotifier
+{
+    public function sendOrderConfirmed(
+        CustomerId $customerId,
+        OrderId $orderId,
+        Money $total,
+    ): void;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface OrderNotifier {
+    fun sendOrderConfirmed(
+        customerId: CustomerId,
+        orderId: OrderId,
+        total: Money,
+    )
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface OrderNotifier {
+  sendOrderConfirmed(
+    customerId: CustomerId,
+    orderId: OrderId,
+    total: Money,
+  ): Promise<void>;
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
 
 <PromptBox
   label="Pruébalo con IA"
   title="Notificaciones sin bloqueos"
-  prompt="Estos casos de uso que envían emails o SMS: [CÓDIGO]. Revisa la carta Notifications: ¿el envío es diferido/async, el contrato del puerto no menciona canal ni plantilla, y el dominio solo dice qué mensaje merece la pena? Señala bloqueos síncronos y lógica de templates filtrada a las capas internas (carta: ability/notifications)."
+  prompt={`Estos casos de uso que envían emails o SMS: [CÓDIGO]. Revisa la carta Notifications: ¿el envío es asíncrono (vía Domain event + Event consumer), el contrato del puerto está libre de detalles de canal/plantillas y no bloquea la transacción principal? Señala mejoras concretas (carta: ability/notifications).`}
 />
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain event](/es/reference/cards/flow/domain-event/) y [Event consumer](/es/reference/cards/primary/event-consumer/) — el patrón ideal para desacoplar las notificaciones del flujo de escritura.
+- [Transactional Outbox](/es/06-advanced/transactional-outbox/) — garantiza que si el pedido se confirma, el evento que dispara el email nunca se pierde.
+- [API connection](/es/reference/cards/ability/api-connection/) — cómo encapsular proveedores externos detrás de un puerto limpio.
+
+### Lecturas recomendadas
+
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulo *Domain Events*: efectos secundarios eventuales fuera de la transacción del agregado).

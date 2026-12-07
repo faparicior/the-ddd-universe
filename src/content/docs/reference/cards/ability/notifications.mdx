@@ -1,35 +1,106 @@
 ---
 title: "Notifications"
-description: "The asynchronous way for the Domain to talk to Users: emails, SMS, and anything meant to inform."
+description: "Sending messages to users: the asynchronous port decoupling notification intent from delivery channels (email, SMS, push) and templates."
 cards:
   - ability/notifications
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: pending
+reviewNotes: "Added CardSpread ES/EN, fixed complexity to 0 (Port interface matching physical card), async dispatch via Domain event -> Event consumer, CodeExamples PHP 8.3/Kotlin/TS, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/notifications/ability-notifications-header.png" alt="The board map highlighting where Notifications lives" title="Notifications" description="The asynchronous way for the Domain to talk to Users: emails, SMS, and anything meant to inform." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/notifications/ability-notifications-header.png" alt="The board map highlighting where Notifications lives" title="Notifications" description="Sending messages to users: the asynchronous port decoupling notification intent from delivery channels (email, SMS, push) and templates." level="middle" tag="ability-cards" />
+
+**Notifications** is the outbound messenger toward users: transactional emails, SMS, push notifications, Slack messages, or in-app alerts. The domain states **what fact is worth communicating**; the adapter decides **which channel and template to use**.
 
 ## Specifications
 
-They are not very complex per se. Everything depends on whether you need something very elaborate at template level. Under normal circumstances we would give it a **complexity of 2**.
+<CardSpread front="/img/cards/ability/notifications/ability-notifications.png" frontEn="/img/cards/ability/notifications/ability-notifications.en.png" reverse="/img/cards/ability/notifications/ability-notifications-reverse.png" reverseEn="/img/cards/ability/notifications/ability-notifications-reverse.en.png" alt="Notifications" />
 
-Its **main purpose** is sending messages to the outside. Usually to the *User*.
+As an ability card with the `I` icon, the port is an **interface with complexity 0**. All complexity around rendering HTML templates, localization, user channel preferences, and talking to providers (SES, SendGrid, Twilio, Firebase…) lives inside the *Notification adapter*.
 
-It covers emails, SMS... anything destined to inform a *User* about something.
+Its key **characteristics**:
 
-It is usually **related to** the *Command use case* (or *Domain event* listeners) — who usually initiate the notification — and the *User*, who receives it.
+- **Never blocks the write flow**: sending an email or SMS synchronously inside a *Command use case* ties your response latency (and transaction) to the email provider's uptime. The standard pattern is triggering notifications **asynchronously** from an [Event consumer](/reference/cards/primary/event-consumer/) reacting to a [Domain event](/reference/cards/flow/domain-event/) (`OrderConfirmed` → send receipt).
+- **The "what" belongs to the domain; the "how" belongs to the adapter**: the port says *"notify customer Y that order X was confirmed"*; subject lines, HTML templates, locale, and channel belong to the secondary adapter.
+- **Retry-friendly**: if delivery fails, the *Event consumer* retries in the background without rolling back the already-confirmed purchase.
 
-Two observations for playing it right:
+It is **related to**:
 
-- **Nothing blocks the user**: notifying is deferred work. If a synchronous email sits inside the use case, your response time is the email provider's response time.
-- **The what belongs to the domain; the how belongs to the adapter**: the port says "confirm Ana's sign-up"; the template, the language, and the channel (email, SMS, push) belong to the secondary adapter, not to the *Domain*.
+- **Command use case / Event consumer**: whoever invokes the port (ideally an async *Event consumer*).
+- **Domain service**: in occasional policies that trigger an alert.
+- **Notification strategy**: concrete adapters (Email, SMS, Push, Slack…) in *Secondary adapters*.
+
+## How is this card expressed in the real world?
+
+Notice that the contract mentions neither SMTP nor HTML templates, keeping channel mechanics completely inside the adapter:
+
+<CodeExamples
+  badge="OrderNotifier (Port)"
+  syncGroup="notifications"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface OrderNotifier
+{
+    public function sendOrderConfirmed(
+        CustomerId $customerId,
+        OrderId $orderId,
+        Money $total,
+    ): void;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface OrderNotifier {
+    fun sendOrderConfirmed(
+        customerId: CustomerId,
+        orderId: OrderId,
+        total: Money,
+    )
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface OrderNotifier {
+  sendOrderConfirmed(
+    customerId: CustomerId,
+    orderId: OrderId,
+    total: Money,
+  ): Promise<void>;
+}`,
+    },
+  ]}
+/>
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
-  title="Notifications without blocking"
-  prompt="These use cases that send emails or SMS: [CODE]. Review the Notifications card: is delivery deferred/async, does the port contract mention neither channel nor template, and does the domain only decide which message is worth sending? Flag synchronous blocking and template logic leaking into inner layers (card: ability/notifications)."
+  title="Non-blocking notifications"
+  prompt="These use cases sending emails or SMS: [CODE]. Review the Notifications card: is delivery asynchronous (via Domain event + Event consumer), is the port contract free of channel/template details, and does it stay outside the main write transaction? Point out concrete improvements (card: ability/notifications)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Domain event](/reference/cards/flow/domain-event/) and [Event consumer](/reference/cards/primary/event-consumer/) — the go-to pattern for decoupling notifications from the write flow.
+- [Transactional Outbox](/06-advanced/transactional-outbox/) — ensures that once an order is confirmed, the event triggering the email is never lost.
+- [API connection](/reference/cards/ability/api-connection/) — encapsulating external providers behind a clean port.
+
+### Recommended reading
+
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (*Domain Events* chapter: eventual side effects outside the aggregate transaction).

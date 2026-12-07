@@ -1,32 +1,94 @@
 ---
 title: "Search"
-description: "I am the fastest at searching. When persistence is slow or heavy for reads, this ability steps in."
+description: "The fastest at finding data: the port paired with Read models for full-text search, facets, and complex queries over search engines."
 cards:
   - ability/search
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: pending
+reviewNotes: "Added CardSpread ES/EN, precision on Read model pairing and eventual index freshness, contrast with Persistence, CodeExamples PHP 8.3/Kotlin/TS, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/search/ability-search-header.png" alt="The board map highlighting where Search lives" title="Search" description="I am the fastest at searching. When persistence is slow or heavy for reads, this ability steps in." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/search/ability-search-header.png" alt="The board map highlighting where Search lives" title="Search" description="The fastest at finding data: the port paired with Read models for full-text search, facets, and complex queries over search engines." level="middle" tag="ability-cards" />
+
+Sometimes the [Persistence](/reference/cards/ability/persistence/) port is too slow or awkward for reading: full-text search, typo tolerance, faceted filtering, relevance ranking, or aggregations over millions of records. That is where the **Search** ability steps in.
 
 ## Specifications
 
-Sometimes the *Persistence* card is slow or heavy for retrieving information: queries with complex filters, full text, aggregations. That is what the *Search* ability is for.
+<CardSpread front="/img/cards/ability/search/ability-search.png" frontEn="/img/cards/ability/search/ability-search.en.png" reverse="/img/cards/ability/search/ability-search-reverse.png" reverseEn="/img/cards/ability/search/ability-search-reverse.en.png" alt="Search" />
 
-Like every ability card, it is an **interface**: a *Port* with **complexity 0**. Its implementation — the *Search Adapter* — lives off the board (Elasticsearch, OpenSearch, a homegrown index...), and that freedom is precisely its advantage: here persistence strategy rules.
+Like every ability card with the `I` icon, it is an **interface with complexity 0**. The *Search Adapter* (Elasticsearch, OpenSearch, Meilisearch, Typesense, Algolia, or PostgreSQL GIN/FTS indexes) lives in *Secondary adapters*, so your application never couples to a search engine's query DSL.
 
-Its typical use belongs to *Query use cases* and *Domain services*: they ask the port, and the adapter answers fast even though it is not the source of truth.
+Its key **characteristics**:
 
-It is **related to** *Command use case / Query use case* and *Domain services*, and it leans on persistence strategies.
+- **Paired with [Read model](/reference/cards/primary/read-model/)**: returns flat query-shaped views (`ProductSearchHit`, facets, total count), never hydrated *Aggregate roots*.
+- **Speed in exchange for eventual consistency**: the search index is **not the source of truth**; it is typically updated asynchronously by a projector listening to *Domain events* (`ProductPublished`, `PriceChanged`). Make your freshness budget (*indexing lag*) explicit.
+- **Never enforce write invariants against it**: just like any projected *Read model*, never decide critical rules (such as available stock or uniqueness) by querying an eventually consistent search index.
 
-The key distinction from *Persistence*: that one guards the **consistency** of the *Aggregate*; this one serves **read speed**, in exchange for an explicitly accepted staleness budget (how much index lag is acceptable?). If your search reads from the same place with the same guarantees as the repository, you do not need this card — you are just repeating *Persistence* under another name.
+It is **related to**:
+
+- **Query use case**: its natural consumer for catalog screens, faceted filters, and search bars.
+- **Event consumer / Projector**: keeps the search index up to date from *Domain events*.
+- **Persistence strategies**: the specialized indexing and query engines behind the adapter.
+
+## How is this card expressed in the real world?
+
+The port expresses search criteria in business terms and completely hides the Elasticsearch/Meilisearch DSL:
+
+<CodeExamples
+  badge="ProductCatalogSearch (Port)"
+  syncGroup="search"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface ProductCatalogSearch
+{
+    public function search(ProductSearchCriteria $criteria): ProductSearchResult;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface ProductCatalogSearch {
+    fun search(criteria: ProductSearchCriteria): ProductSearchResult
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface ProductCatalogSearch {
+  search(criteria: ProductSearchCriteria): Promise<ProductSearchResult>;
+}`,
+    },
+  ]}
+/>
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
-  title="Real search or repository in disguise?"
-  prompt="These search queries from my application: [QUERIES]. Judge whether they justify the Search ability as its own port with a dedicated adapter (index, accepted staleness, refresh strategy) or whether they are Persistence under another name. Propose the port contract without leaking the search engine used (card: ability/search)."
+  title="Real search or a disguised repository?"
+  prompt="These search queries from my application: [QUERIES]. Evaluate whether they justify the Search ability as its own port backed by a dedicated engine (index, facets, acceptable freshness lag, event-driven indexing) or whether SQL Read model indexes suffice. Propose the port contract without leaking the engine's DSL (card: ability/search)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Read model](/reference/cards/primary/read-model/) — the sibling card for read-optimized views.
+- [Read Models & Projections in CQRS](/06-advanced/read-models-and-projections/) — keeping secondary indexes in sync and rebuildable (*Blue/Green reindex*).
+- [Persistence](/reference/cards/ability/persistence/) — contrasting write-side consistency with fast search reads.
+
+### Recommended reading
+
+- **Martin Kleppmann** — *Designing Data-Intensive Applications* (Chapter 3: *Full-Text Search and Fuzzy Indexes* and Chapter 11: *Derived Data*).

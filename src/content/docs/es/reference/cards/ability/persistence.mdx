@@ -41,6 +41,10 @@ Se **relaciona** con:
 - **Domain service**: en validaciones puntuales que requieren consultar existencia o unicidad.
 - **Persistence strategies**: las cartas de estrategia (como [Persistence — SQL](/es/reference/cards/strategy/persistence-sql/)) que implementan este puerto en *Secondary adapters*.
 
+:::tip[¿Y abrir transacciones también al leer?]
+Por defecto, **no**: un único `SELECT` ya corre con su propio *snapshot* atómico en *autocommit*, y abrir transacciones de escritura en cada *Query* añade latencia y presión al pool de conexiones. Aun así, existen **3 casos concretos** donde una transacción **`READ ONLY`** sí tiene sentido: lecturas consistentes de múltiples `SELECT` (`REPEATABLE READ`), optimización de ORM/réplicas (`@Transactional(readOnly = true)`) y aislamiento multi-tenant con `SET LOCAL` / RLS. Lo desarrollamos en detalle en [Transacciones en lectura y escritura](/es/06-advanced/transactions-read-and-write/).
+:::
+
 ## ¿Cómo se expresa esta carta en el mundo real?
 
 Vive en la capa de **Domain** como una interfaz mínima orientada al *Aggregate root*, completamente ciega a SQL, ORM o NoSQL:

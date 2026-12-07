@@ -1,30 +1,107 @@
 ---
 title: "API connection"
-description: "I am a channel to external services: the port that talks to the world without the domain knowing about HTTP."
+description: "A channel to external services: the port that talks to third-party APIs behind an ACL without leaking HTTP into the domain."
 cards:
   - ability/api-connection
 level: middle
+reviewStatus: reviewed
+reviewedAt: 2026-12-07
+questionnaire: pending
+reviewNotes: "Added CardSpread ES/EN, outbound ACL precision (timeouts/retries/circuit-breaker in adapter, InfrastructureException, avoiding sync RPC between Bounded contexts), CodeExamples PHP 8.3/Kotlin/TS, and separated further reading EN/ES"
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
 
-<CardHero src="/img/cards/ability/api-connection/ability-api-connection-header.png" alt="The board map highlighting where API connection lives" title="API connection" description="I am a channel to external services: the port that talks to the world without the domain knowing about HTTP." level="middle" tag="ability-cards" />
+<CardHero src="/img/cards/ability/api-connection/ability-api-connection-header.png" alt="The board map highlighting where API connection lives" title="API connection" description="A channel to external services: the port that talks to third-party APIs behind an ACL without leaking HTTP into the domain." level="middle" tag="ability-cards" />
+
+When a use case needs to authorize a payment, fetch carrier shipping rates, or validate a tax ID against an external agency, it never instantiates an HTTP client directly: it talks to the **API connection** ability, a port expressed in the domain's Ubiquitous Language.
 
 ## Specifications
 
-*I am a channel to external services.* When the use case needs to confirm a payment, validate a tax ID against a government service, or upload a file to an external service, it does not open an HTTP client by hand: it asks this *Port*.
+<CardSpread front="/img/cards/ability/api-connection/ability-api-connection.png" frontEn="/img/cards/ability/api-connection/ability-api-connection.en.png" reverse="/img/cards/ability/api-connection/ability-api-connection-reverse.png" reverseEn="/img/cards/ability/api-connection/ability-api-connection-reverse.en.png" alt="API connection" />
 
-Like the other abilities, it is an **interface with complexity 0**. Its implementation — the *API Adapter* — is the only piece that knows the vendor's URLs, retries, timeouts, headers, and payload formats.
+As an ability card with the `I` icon, it is an **interface with complexity 0**. All technical complexity — URLs, auth tokens, headers, timeouts, retries, circuit breakers, and JSON/gRPC serialization — lives inside the *API Adapter* in *Secondary adapters*.
 
-It is **related to** *Command use case / Query use case* and *Domain services*, who invoke it through the port contract.
+Its key **characteristics**:
 
-The acid test for this card: if tomorrow the vendor switches from REST to gRPC or changes how they bill you, how many lines inside your application change? With the card played well, only the adapter. If `Http\Client` shows up in a *Domain service*, the outside world already lives inside your house.
+- **Outbound Anti-Corruption Layer (ACL)**: the adapter translates between your domain types (`Money`, `OrderId`, `PaymentAuthorization`) and the vendor's foreign schema (Stripe, FedEx, tax APIs…), keeping external names and states out of your model.
+- **Not the default channel between your own *Bounded contexts***: for internal context-to-context communication, prefer asynchronous [Integration events](/reference/cards/flow/integration-event/) to avoid temporal coupling and cascading failures. Reserve synchronous calls for third parties or strictly immediate lookups.
+- **Translated errors**: a vendor `503` or timeout becomes an [Infrastructure exception](/reference/cards/flow/infrastructure-exception/) (while a business rejection like "insufficient funds" becomes a *Domain exception* or *Result*).
+
+It is **related to**:
+
+- **Command use case / Query use case**: whoever invokes the port.
+- **Domain service**: for domain rules or calculations that need an external lookup through an interface.
+- **API connection strategies**: the secondary adapters (REST, gRPC, GraphQL, SOAP…) implementing the contract.
+
+## How is this card expressed in the real world?
+
+Notice that the port speaks pure business (`PaymentGateway::authorize`), with zero mention of HTTP, URLs, or the vendor's name:
+
+<CodeExamples
+  badge="PaymentGateway (Port)"
+  syncGroup="api-connection"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface PaymentGateway
+{
+    /**
+     * @throws PaymentDeclined
+     * @throws PaymentGatewayUnavailable
+     */
+    public function authorize(OrderId $orderId, Money $amount, PaymentToken $token): PaymentReference;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface PaymentGateway {
+    fun authorize(
+        orderId: OrderId,
+        amount: Money,
+        token: PaymentToken,
+    ): PaymentReference
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface PaymentGateway {
+  authorize(
+    orderId: OrderId,
+    amount: Money,
+    token: PaymentToken,
+  ): Promise<PaymentReference>;
+}`,
+    },
+  ]}
+/>
 
 ## Practice with AI
 
 <PromptBox
   label="Try it with AI"
-  title="The outside world does not move in"
-  prompt="This code consuming external APIs: [CODE]. Audit the API connection ability: is all HTTP (URLs, retries, timeouts, serialization) confined to a secondary adapter behind a port? Flag HTTP clients used directly by use cases or domain services and propose the port contract (card: ability/api-connection)."
+  title="Keep the outside world outside"
+  prompt="This code consuming external APIs: [CODE]. Audit the API connection ability: is all HTTP (URLs, timeouts, retries, serialization, and third-party schemas) confined to a secondary adapter behind a Ubiquitous Language port? Flag HTTP clients leaking into use cases or domain services and propose the ACL port (card: ability/api-connection)."
 />
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Infrastructure exception](/reference/cards/flow/infrastructure-exception/) — wrapping vendor timeouts and HTTP errors without leaking them into the domain.
+- [Integration event](/reference/cards/flow/integration-event/) — the preferred asynchronous alternative for communicating between your own *Bounded contexts*.
+- [External system](/reference/cards/primary/external-system/) — the opposite side of the board: when a third party calls your API.
+
+### Recommended reading
+
+- **Eric Evans** — *Domain-Driven Design* (*Anti-Corruption Layer* in *Strategic Design*).
+- **Michael T. Nygard** — *Release It!* (*Timeouts*, *Circuit Breaker*, and *Bulkheads* for external integrations).
