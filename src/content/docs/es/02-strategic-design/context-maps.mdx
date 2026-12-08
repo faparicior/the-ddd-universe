@@ -1,6 +1,6 @@
 ---
 title: "Mapas de contexto"
-description: "Mapas de contexto"
+description: "Mapea las relaciones técnicas y organizativas entre Bounded Contexts — dinámicas Upstream/Downstream, Partnership, Customer-Supplier, Conformist, ACL, OHS y Separate Ways."
 level: middle
 module: "02-strategic-design"
 order: 5
@@ -9,11 +9,69 @@ prerequisites:
   - "es/02-strategic-design/bounded-context"
 sidebar:
   order: 5
+aiPractice: true
 ---
-Relaciones entre contextos: cliente/suministrador, conformista, capa anticorrupción, open host service…
+import PromptBox from '../../../../components/PromptBox.astro';
 
-:::caution[Borrador]
-Boceto del scaffold — contenido por migrar del sitio antiguo: `contenido nuevo (extiende la carta domain)`.
-Ver `docs/MIGRATION-PLAN.md` §6.
+Los Bounded Contexts rara vez viven aislados. Un **Mapa de Contexto (Context Map)** hace explícitas todas las relaciones técnicas y organizativas entre ellos, para que las dependencias dejen de descubrirse por sorpresa en producción.
+
+:::note[No es un diagrama de red]
+Un Context Map no dibuja servidores, colas ni VPCs. Dibuja **quién depende de quién**, **qué equipo controla el contrato** y **cómo se traducen los modelos al cruzar una frontera**.
 :::
 
+## Upstream (U) frente a Downstream (D)
+
+Antes de memorizar nombres de patrones, identifica el sentido de la influencia en cada integración:
+
+- **Upstream (U):** el contexto que define los datos, la API o los eventos. Sus cambios pueden romper a quienes lo consumen.
+- **Downstream (D):** el contexto que consume ese contrato y tiene que adaptarse cuando upstream evoluciona.
+
+## Los patrones de relación (en 3 familias)
+
+### 1. Cooperación (dependencia mutua)
+
+| Patrón | Cómo funciona | Cuándo usarlo |
+| :--- | :--- | :--- |
+| **Partnership** | Dos equipos tienen éxito o fracasan juntos y coordinan despliegues y cambios estrechamente. | Dos capacidades Core muy acopladas que evolucionan al mismo ritmo. |
+| **Shared Kernel** | Dos contextos comparten explícitamente un pequeño subconjunto de código o esquema. | Solo si duplicar es realmente más caro que coordinar cambios — mantenlo diminuto y muy vigilado. |
+
+### 2. Cliente–Proveedor (Upstream / Downstream)
+
+| Patrón | Cómo funciona | Cuándo usarlo |
+| :--- | :--- | :--- |
+| **Customer–Supplier** | Downstream (Cliente) negocia prioridades y tests de contrato con Upstream (Proveedor). | Ambos equipos están en la misma organización y colaboran bien. |
+| **Conformist** | Downstream adopta el modelo de Upstream tal cual, sin traducirlo. | Upstream no negocia (p. ej. un organismo regulador o un legado gigante) y traducir aporta menos valor que conformarse. |
+| **Anti-Corruption Layer (ACL)** | Downstream construye una capa traductora en su frontera para que el modelo de Upstream nunca contamine su dominio. | Al integrar sistemas legados, SaaS externos o modelos upstream desordenados que ensuciarían un dominio Core. |
+| **Open Host Service (OHS) + Published Language** | Upstream expone un contrato público limpio y versionado (API REST/gRPC o Integration Events) para múltiples consumidores. | Varios contextos downstream necesitan datos o capacidades del mismo contexto upstream. |
+
+### 3. Independencia
+
+| Patrón | Cómo funciona | Cuándo usarlo |
+| :--- | :--- | :--- |
+| **Separate Ways** | Dos contextos deciden conscientemente **no** integrarse y cada uno resuelve su pequeña necesidad por separado. | El coste de integrarse supera al coste de una duplicación controlada. |
+
+## Ejemplo: Context Map de un e-commerce
+
+```text
+  [ Catálogo ] ──(U: OHS/PL)─────────────────► (D: Conformist) [ Pedidos ]
+                                                                    │
+  [ Pagos (Stripe SaaS) ] ◄──(D: ACL)───────────────────────────────┤
+                                                                    │
+  [ Envíos ] ◄──(D: Customer–Supplier vía Integration Events)───────┘
+```
+
+- **Catálogo → Pedidos:** Catálogo sirve a múltiples consumidores mediante un **Open Host Service**; Pedidos consume los snapshots de producto sin fricción.
+- **Pedidos → Pagos (SaaS):** Pedidos protege su dominio Core de las peculiaridades de webhooks y SDKs externos mediante una **Capa Anticorrupción (ACL)**.
+- **Pedidos → Envíos:** Dos equipos internos colaboran en modo **Customer–Supplier** intercambiando Integration Events explícitos como `OrderPlaced`.
+
+## Regla de oro: dibuja primero el mapa *as-is*, no el *to-be*
+
+Empieza siempre por el Context Map que **existe hoy**, incluyendo bases de datos compartidas incómodas, acoplamientos implícitos y equipos upstream que no responden. Un Context Map es una herramienta de diagnóstico: solo cuando la fricción real es visible en la pared puedes diseñar el mapa *to-be*.
+
+:::tip[Lleva estas fronteras al código]
+Cuando sepas qué frontera necesita una **Capa Anticorrupción (ACL)** o un **Open Host Service**, revisa cómo se implementan en [Adaptadores y arquitectura hexagonal](/es/04-architecture/adapters/) y [Eventos de dominio vs. integración](/es/06-advanced/domain-vs-integration-events/).
+:::
+
+## Practica con IA
+
+<PromptBox label="Pruébalo con IA" title={"Mapea las relaciones de mis contextos"} prompt={"Aquí están mis Bounded Contexts, qué equipo posee cada uno y cómo intercambian datos hoy: [LISTA CONTEXTOS E INTEGRACIONES]. Dibuja un Context Map as-is identificando Upstream (U) y Downstream (D), clasifica cada relación (Partnership, Shared Kernel, Customer-Supplier, Conformist, ACL, OHS/PL, Separate Ways) y señala los 3 mayores riesgos de frontera donde falta una Capa Anticorrupción o un contrato explícito."} />

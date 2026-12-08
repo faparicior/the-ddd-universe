@@ -1,6 +1,6 @@
 ---
 title: "Contexto delimitado"
-description: "Contexto delimitado"
+description: "Una frontera explícita dentro de la cual un lenguaje ubicuo y un modelo de dominio son válidos — por qué fracasa el modelo único y cómo descubrir fronteras reales."
 level: beginner
 module: "02-strategic-design"
 order: 2
@@ -15,14 +15,42 @@ aiPractice: true
 ---
 import PromptBox from '../../../../components/PromptBox.astro';
 
-Una frontera explícita dentro de la cual un lenguaje y un modelo son válidos — el patrón estratégico más importante.
+Una frontera explícita dentro de la cual un **Lenguaje Ubicuo** y un modelo de dominio son válidos — el patrón estratégico más importante de Domain-Driven Design.
 
-:::caution[Borrador]
-Boceto del scaffold — contenido por migrar del sitio antiguo: `/game-cards/cards/transversal/territory/bounded-context/`.
-Ver `docs/MIGRATION-PLAN.md` §6.
+## Por qué colapsa el modelo único
+
+Cuando un equipo intenta diseñar un único modelo canónico para toda la empresa, la misma palabra acaba arrastrando significados incompatibles. Fíjate en **`Product`** dentro de un e-commerce:
+
+| Área del negocio | Qué significa `Product` | Qué necesita realmente |
+| :--- | :--- | :--- |
+| **Catálogo** | Ficha comercial | Título, fotos, categorías, slug SEO, descripciones |
+| **Inventario** | Unidad física en almacén | SKU, ubicación, stock reservado, punto de reposición |
+| **Pricing** | Oferta comercial | Precio base, divisa, impuestos, descuentos activos |
+| **Envíos** | Bulto transportable | Peso, dimensiones, frágil, código aduanero |
+
+Si las cuatro áreas comparten una misma clase `Product` y una misma tabla, cada cambio se convierte en una negociación, las invariantes chocan entre sí y nadie es dueño real del modelo.
+
+Un **Contexto delimitado (Bounded Context)** traza una frontera lingüística y técnica explícita: dentro de **Catálogo**, `Product` es una ficha comercial; dentro de **Envíos**, es un `ParcelItem` con peso y dimensiones. Cada modelo se mantiene pequeño, coherente y libre de acoplamiento accidental.
+
+## Cuatro señales prácticas para descubrir fronteras
+
+Los Bounded Contexts no se inventan en abstracto: se descubren observando la fricción del negocio:
+
+1. **Un término cambia de significado:** cuando dos personas dicen *Cliente*, *Pedido* o *Cuenta* y hablan de cosas distintas, estás pisando una frontera.
+2. **Eventos pivote en un EventStorming:** eventos como `OrderPlaced`, `PaymentCaptured` o `ShipmentDispatched` marcan traspasos de responsabilidad entre fases del negocio.
+3. **Propiedad de equipo (Ley de Conway):** un Bounded Context debería pertenecer a un único equipo autónomo. Dos equipos tocando el mismo modelo cada sprint generan fricción conceptual y de despliegue constante.
+4. **Distintos ritmos de cambio o requisitos no funcionales:** un catálogo con miles de lecturas por segundo y una facturación estrictamente transaccional evolucionan y escalan de forma distinta.
+
+## Heurísticas de tamaño y trampas clásicas
+
+- **No es un microservicio por tabla:** partir `Customer`, `Address` y `Order` en contextos separados cuando comparten invariantes solo fabrica un monolito distribuido. Mantén juntas las invariantes que deben ser consistentes entre sí.
+- **Tampoco un único contexto gigante:** obliga a todos los equipos a compartir esquema, ciclo de despliegue y un vocabulario diluido.
+- **Nunca compartas base de datos entre contextos:** la integración ocurre mediante contratos explícitos (APIs o Integration Events), nunca consultando las tablas internas de otro contexto.
+- **Bounded Context ≠ Subdomain:** los subdominios viven en el *espacio del problema* (qué hace el negocio); los Bounded Contexts viven en el *espacio de la solución* (las fronteras de software que diseñas). Alinearlos 1:1 es un buen punto de partida, no una ley rígida.
+
+:::tip[Carta de referencia y cuestionario interactivo]
+¿Listo para documentar un contexto concreto? Abre la [carta de Bounded context](/es/reference/cards/transversal/bounded-context/) para ver su anatomía completa, antipatrones y el **cuestionario interactivo de Bounded Context Canvas**.
 :::
-
-
 
 ## Practica con IA
 

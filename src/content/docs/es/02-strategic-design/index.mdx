@@ -1,6 +1,6 @@
 ---
 title: "Diseño estratégico"
-description: "Primero las fronteras: contextos, mapas y alineación."
+description: "Primero las fronteras: Bounded Contexts, Modules, alineación de subdominios y Context Maps."
 level: beginner
 module: "02-strategic-design"
 order: 1
@@ -8,7 +8,21 @@ estMinutes: 3
 sidebar:
   order: 1
 ---
-Estrategia antes que táctica: dónde es válido un modelo y cómo se relacionan los modelos entre sí.
+**Estrategia antes que táctica.** Puedes escribir Value Objects, Entities y Aggregates de manual y acabar igualmente con una *Big Ball of Mud* si las fronteras de tu modelo están mal trazadas.
 
-**Lecciones:** Contexto delimitado → Módulo → Dominio → Mapas de contexto.
+El Diseño Estratégico responde primero a las preguntas de mayor impacto: *¿dónde es válido un lenguaje?*, *¿cómo organizamos el código dentro de una frontera?*, *¿dónde merece la pena invertir esfuerzo de modelado?* y *¿cómo se integran equipos y modelos sin corromperse entre sí?*
 
+## Lecciones de este módulo
+
+| Lección | Pregunta clave que responde | Tiempo |
+| :--- | :--- | :--- |
+| [Contexto delimitado](/es/02-strategic-design/bounded-context/) | ¿Por qué colapsa un modelo único y cómo detectamos fronteras reales? | 12 min |
+| [Módulo](/es/02-strategic-design/module/) | ¿Cuándo basta un Module en vez de un Bounded Context nuevo y cómo organizamos las carpetas? | 8 min |
+| [Subdominios ↔ Contextos](/es/02-strategic-design/domain-card/) | ¿Cómo se mapea el Espacio del Problema (Core, Supporting, Generic) al Espacio de la Solución? | 10 min |
+| [Mapas de contexto](/es/02-strategic-design/context-maps/) | ¿Cómo se integran de forma segura los contextos y equipos Upstream y Downstream? | 14 min |
+
+## Qué te llevarás al terminar este módulo
+
+1. **Heurísticas claras de frontera** para partir modelos apoyándote en el Lenguaje Ubicuo, eventos pivote y propiedad de equipo.
+2. **Una estructura interna limpia** basada en Modules y *Screaming Architecture*, evitando que `shared/` se convierta en un vertedero.
+3. **Vocabulario de integración** (`ACL`, `OHS`, `Customer–Supplier`, `Conformist`) para negociar contratos entre equipos y sistemas externos.

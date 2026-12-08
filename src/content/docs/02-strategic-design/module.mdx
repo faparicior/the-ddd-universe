@@ -1,6 +1,6 @@
 ---
 title: "Module"
-description: "Module"
+description: "Cohesive namespaces inside a Bounded Context — how Modules differ from Bounded Contexts, why Screaming Architecture matters, and how to keep shared/ clean."
 level: beginner
 module: "02-strategic-design"
 order: 3
@@ -12,10 +12,46 @@ cards:
 sidebar:
   order: 3
 ---
-Namespaces that group concepts of one responsibility; how modules differ from bounded contexts.
+Cohesive namespaces that organize domain concepts inside a Bounded Context — keeping the codebase navigable as the model grows.
 
-:::caution[Draft]
-Scaffold stub — content to migrate from the old site: `/game-cards/cards/transversal/territory/module/`.
-See `docs/MIGRATION-PLAN.md` §6.
+## Bounded Context vs. Module
+
+This is one of the most common questions when teams start applying DDD: *should this be a new Bounded Context or just a Module inside the same one?*
+
+| Dimension | Bounded Context | Module |
+| :--- | :--- | :--- |
+| **Ubiquitous Language** | Own language; terms may mean different things outside | Shares the same Ubiquitous Language of its parent context |
+| **Ownership & deployment** | Independent team ownership and release cadence | Same team and same deployment unit |
+| **Communication** | Explicit integration contracts (APIs, Integration Events, ACL) | In-process Domain Events or published module interfaces |
+| **Goal** | Linguistic & organizational autonomy | Cognitive load reduction & internal cohesion |
+
+Rule of thumb: **same language + same team + same deployment → start with a Module**. Split into a separate Bounded Context only when the language, lifecycle, or team ownership genuinely diverges.
+
+## Why folder structure matters (*Screaming Architecture*)
+
+When you open a repository, the top-level folders should tell you what the business does — not which framework you installed.
+
+```text
+# Technical-first (hides the domain)         # Domain-first (Modules inside a context)
+src/                                         ordering/
+├── controllers/                             ├── order/
+├── services/                                │   ├── application/
+├── models/                                  │   ├── domain/
+└── repositories/                            │   └── infrastructure/
+                                             ├── pricing/
+                                             ├── inventory/
+                                             └── shared/
+```
+
+Grouping by technical layer at the root forces every feature change to scatter across four unrelated directories. Grouping by **Module** (around an Aggregate Root or business capability) keeps high cohesion inside each slice and low coupling between siblings.
+
+## Three hygiene rules for healthy Modules
+
+1. **The glossary navigation test:** Ask a domain-literate teammate *"where do the pricing rules live?"*. If they find it immediately by folder name, the domain won; if they have to grep inside `services/`, the framework won.
+2. **Never import another Module's internals:** Sibling modules communicate via Domain Events or a thin published contract — never by importing each other's internal entities or repositories. Enforce this with architecture tests in CI.
+3. **Guard `shared/` aggressively:** `shared/` should only hold technical primitives or truly generic value types (`Money`, `AggregateId`, `EventBus`, `Clock`). The moment an entity or use case lands in `shared/`, your module boundaries have collapsed.
+
+:::tip[Design your real folder tree]
+- Open the [Module reference card](/reference/cards/transversal/module/) for packaging strategies (`Package by Feature`, `Package by Component`, hexagonal build modules) and its interactive questionnaire.
+- Or jump straight to [01 · Module & Folders](/07-ai-ddd/executable-specs/01-module-structure/) in the **Executable Specs Studio** so your folder choices automatically feed into your Value Object architecture tests and AI prompts.
 :::
-

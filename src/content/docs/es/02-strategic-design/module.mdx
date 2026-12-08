@@ -1,6 +1,6 @@
 ---
 title: "Módulo"
-description: "Módulo"
+description: "Espacios de nombres cohesivos dentro de un Bounded Context — en qué se diferencia un Module de un Bounded Context, por qué importa Screaming Architecture y cómo proteger shared/."
 level: beginner
 module: "02-strategic-design"
 order: 3
@@ -12,10 +12,46 @@ cards:
 sidebar:
   order: 3
 ---
-Espacios de nombres que agrupan conceptos de una responsabilidad; en qué se diferencia un módulo de un contexto delimitado.
+Espacios de nombres cohesivos que organizan los conceptos de dominio dentro de un Bounded Context — manteniendo el código navegable a medida que el modelo crece.
 
-:::caution[Borrador]
-Boceto del scaffold — contenido por migrar del sitio antiguo: `/game-cards/cards/transversal/territory/module/`.
-Ver `docs/MIGRATION-PLAN.md` §6.
+## Bounded Context frente a Module
+
+Es una de las dudas más frecuentes al empezar con DDD: *¿esto debería ser un Bounded Context nuevo o basta con un Module dentro del mismo?*
+
+| Dimensión | Bounded Context | Module |
+| :--- | :--- | :--- |
+| **Lenguaje Ubicuo** | Lenguaje propio; un término puede significar otra cosa fuera | Comparte el mismo Lenguaje Ubicuo de su contexto padre |
+| **Propiedad y despliegue** | Equipo autónomo y ritmo de despliegue independiente | Mismo equipo y misma unidad de despliegue |
+| **Comunicación** | Contratos de integración explícitos (APIs, Integration Events, ACL) | Domain Events en proceso o interfaces publicadas del módulo |
+| **Objetivo** | Autonomía lingüística y organizativa | Reducir carga cognitiva y mantener cohesión interna |
+
+Regla práctica: **mismo lenguaje + mismo equipo + mismo despliegue → empieza por un Module**. Separa en otro Bounded Context solo cuando el lenguaje, el ciclo de vida o la propiedad de equipo divergen de verdad.
+
+## Por qué importan las carpetas (*Screaming Architecture*)
+
+Al abrir un repositorio, las carpetas de primer nivel deberían gritar a qué se dedica el negocio, no qué framework has instalado.
+
+```text
+# Técnico primero (esconde el dominio)       # Dominio primero (Modules en un contexto)
+src/                                         ordering/
+├── controllers/                             ├── order/
+├── services/                                │   ├── application/
+├── models/                                  │   ├── domain/
+└── repositories/                            │   └── infrastructure/
+                                             ├── pricing/
+                                             ├── inventory/
+                                             └── shared/
+```
+
+Agrupar por capa técnica en la raíz obliga a que cada cambio de negocio salte por cuatro directorios inconexos. Agrupar por **Module** (alrededor de un Aggregate Root o capacidad de negocio) concentra los cambios dentro de un mismo corte vertical y mantiene bajo acoplamiento entre hermanos.
+
+## Tres reglas de higiene para Modules sanos
+
+1. **El test de navegación del glosario:** pregunta a alguien que conozca el dominio *«¿dónde viven las reglas de precio?»*. Si llega directo por el nombre de carpeta, ganó el dominio; si tiene que hacer grep en `services/`, ganó el framework.
+2. **Nunca importes los internos de otro Module:** los módulos hermanos se comunican mediante Domain Events o una interfaz publicada fina, nunca importando entidades o repositorios internos del vecino. Imponlo con tests de arquitectura en CI.
+3. **Vigila `shared/` sin piedad:** en `shared/` solo deberían vivir primitivas técnicas o tipos de valor genéricos (`Money`, `AggregateId`, `EventBus`, `Clock`). En cuanto entra una entidad o un caso de uso en `shared/`, las fronteras entre módulos han dejado de existir.
+
+:::tip[Diseña el árbol de carpetas de tu proyecto]
+- Abre la [carta de Module](/es/reference/cards/transversal/module/) para explorar las estrategias de empaquetado (`Package by Feature`, `Package by Component`, módulos hexagonales) y su cuestionario interactivo.
+- O entra directo a [01 · Modules y carpetas](/es/07-ai-ddd/executable-specs/01-module-structure/) en el **Estudio de Specs Ejecutables** para que tus decisiones de carpetas alimenten automáticamente tus tests de arquitectura de Value Objects y prompts de IA.
 :::
-

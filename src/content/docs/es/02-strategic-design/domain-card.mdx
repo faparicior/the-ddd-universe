@@ -1,19 +1,43 @@
 ---
-title: "Dominio (la carta)"
-description: "Dominio (la carta)"
+title: "Alinear subdominios y contextos delimitados"
+description: "Cómo el Espacio del Problema (subdominios Core, Supporting y Generic) se mapea al Espacio de la Solución (Bounded Contexts) — 1:1, N:1, 1:N y dónde invertir esfuerzo de modelado."
 level: beginner
 module: "02-strategic-design"
 order: 4
-estMinutes: 6
+estMinutes: 10
+prerequisites:
+  - "es/02-strategic-design/bounded-context"
+  - "es/02-strategic-design/module"
 cards:
   - "transversal/domain"
+  - "transversal/bounded-context"
 sidebar:
+  label: "Subdominios ↔ Contextos"
   order: 4
 ---
-Inmersión en la carta Dominio: las metáforas de sistema/terreno que se usan en todo el universo.
+Una trampa muy habitual en Diseño Estratégico es asumir que **Subdominio** y **Bounded Context** son sinónimos. No lo son: uno vive en el **Espacio del Problema** (qué hace el negocio) y el otro en el **Espacio de la Solución** (las fronteras de software que diseñas).
 
-:::caution[Borrador]
-Boceto del scaffold — contenido por migrar del sitio antiguo: `/game-cards/cards/transversal/territory/domain/`.
-Ver `docs/MIGRATION-PLAN.md` §6.
+## Espacio del Problema frente a Espacio de la Solución
+
+- Los **Subdominios** existen aunque no escribas ni una línea de código. Un e-commerce tiene *Catálogo*, *Pricing*, *Logística* y *Facturación* incluso si funcionara con hojas de cálculo.
+- Los **Bounded Contexts** son decisiones deliberadas de ingeniería: dónde trazas las fronteras del modelo, cómo empaquetas módulos o servicios y qué equipo es dueño de cada parte.
+
+## Las tres formas de mapeo
+
+| Forma | Cuándo ocurre | Riesgo a vigilar |
+| :--- | :--- | :--- |
+| **1 Subdominio → 1 Bounded Context** | El punto de partida sano en proyectos *greenfield* sobre dominios Core. | Alineación más limpia entre lenguaje de negocio, código y propiedad de equipo. |
+| **N Subdominios → 1 Bounded Context** | Monolitos heredados, startups tempranas o capacidades de soporte muy acopladas. | Rápido al inicio, pero vigila la dilución del lenguaje: usa [Modules](/es/02-strategic-design/module/) dentro para mantener costuras limpias y poder separar más adelante. |
+| **1 Subdominio → N Bounded Contexts** | Un subdominio Core complejo con cargas incompatibles (ej. *Pricing*: motor de cálculo en tiempo real vs. back-office de campañas). | Aísla escalado y consistencia, a cambio de integración explícita entre ambos contextos. |
+
+## Dónde invertir esfuerzo de modelado (Core Domain Chart)
+
+No todos los Bounded Contexts merecen el mismo nivel de DDD táctico (Aggregates, Domain Events, Value Objects, Arquitectura Hexagonal):
+
+1. **Subdominios Core:** tu ventaja competitiva. Invierte a fondo en Lenguaje Ubicuo, modelos ricos, TDD y propiedad dedicada de equipo.
+2. **Subdominios Supporting:** necesarios para operar, pero no diferenciales. Mantén el diseño limpio y pragmático (flujos simples o CRUD ligero suelen bastar).
+3. **Subdominios Generic:** problemas ya resueltos (autenticación, pagos, envío de emails, facturación). **Compra o adopta SaaS/librerías** tras una [Capa Anticorrupción](/es/04-architecture/adapters/) fina en lugar de construirlos desde cero.
+
+:::tip[Explora la carta de Domain y su cuestionario]
+Abre la [carta de Domain](/es/reference/cards/transversal/domain/) para clasificar tus propios subdominios (Core, Supporting, Generic) con su **cuestionario interactivo** y las metáforas de sistema y terreno del universo.
 :::
-

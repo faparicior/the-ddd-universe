@@ -1,6 +1,6 @@
 ---
 title: "Context maps"
-description: "Context maps"
+description: "Map technical and team relationships between Bounded Contexts — Upstream/Downstream dynamics, Partnership, Customer-Supplier, Conformist, ACL, OHS, and Separate Ways."
 level: middle
 module: "02-strategic-design"
 order: 5
@@ -9,11 +9,69 @@ prerequisites:
   - "02-strategic-design/bounded-context"
 sidebar:
   order: 5
+aiPractice: true
 ---
-Relationships between contexts: customer/supplier, conformist, anti-corruption layer, open host service…
+import PromptBox from '../../../components/PromptBox.astro';
 
-:::caution[Draft]
-Scaffold stub — content to migrate from the old site: `new content (extends old domain card content)`.
-See `docs/MIGRATION-PLAN.md` §6.
+Bounded Contexts rarely live in isolation. A **Context Map** makes every technical and organizational relationship between them explicit — so dependencies stop being surprises discovered in production.
+
+:::note[Not a network diagram]
+A Context Map does not show servers, queues, or VPCs. It shows **who depends on whom**, **which team controls the contract**, and **how models translate across boundaries**.
 :::
 
+## Upstream (U) vs. Downstream (D)
+
+Before memorizing pattern names, identify the direction of influence on every integration:
+
+- **Upstream (U):** The context that defines the data, API, or events. Changes here can break consumers.
+- **Downstream (D):** The context that consumes the upstream contract and must adapt when upstream evolves.
+
+## The relationship patterns (in 3 families)
+
+### 1. Cooperation (mutual dependency)
+
+| Pattern | How it works | When to use |
+| :--- | :--- | :--- |
+| **Partnership** | Two teams succeed or fail together and coordinate releases tightly. | Two closely coupled Core capabilities evolving in lockstep. |
+| **Shared Kernel** | Two contexts explicitly share a small subset of code or schema. | Only when duplication is genuinely more expensive than coordinated changes — keep it tiny and strictly guarded. |
+
+### 2. Customer–Supplier (Upstream / Downstream)
+
+| Pattern | How it works | When to use |
+| :--- | :--- | :--- |
+| **Customer–Supplier** | Downstream (Customer) negotiates priorities and contract tests with Upstream (Supplier). | Both teams are in the same organization and collaborate well. |
+| **Conformist** | Downstream adopts Upstream's model as-is with no translation. | Upstream won't negotiate (e.g. a regulator or massive legacy system) and translating brings less value than conforming. |
+| **Anti-Corruption Layer (ACL)** | Downstream builds a translation layer at its boundary so Upstream's model never leaks into its domain. | Integrating with legacy systems, external SaaS, or messy upstream models that would pollute a Core domain. |
+| **Open Host Service (OHS) + Published Language** | Upstream exposes a clean, versioned public contract (REST/gRPC API or Integration Events) for many consumers. | Multiple downstream contexts need data or capabilities from the same upstream context. |
+
+### 3. Independence
+
+| Pattern | How it works | When to use |
+| :--- | :--- | :--- |
+| **Separate Ways** | Two contexts intentionally do **not** integrate; each solves its own small need independently. | Integration cost outweighs the cost of modest duplication. |
+
+## Example: an e-commerce Context Map
+
+```text
+  [ Catalog ] ──(U: OHS/PL)──────────────────► (D: Conformist) [ Ordering ]
+                                                                    │
+  [ Payments (Stripe SaaS) ] ◄──(D: ACL)────────────────────────────┤
+                                                                    │
+  [ Shipping ] ◄──(D: Customer–Supplier via Integration Events)─────┘
+```
+
+- **Catalog → Ordering:** Catalog serves many consumers via an **Open Host Service**; Ordering consumes product snapshots cleanly.
+- **Ordering → Payments (SaaS):** Ordering protects its Core domain from third-party webhook and SDK quirks using an **Anti-Corruption Layer (ACL)**.
+- **Ordering → Shipping:** Two internal teams collaborate as **Customer–Supplier**, exchanging explicit `OrderPlaced` Integration Events.
+
+## Golden rule: map *as-is* first, not *to-be*
+
+Always draw the Context Map that **exists today**, including awkward shared databases, implicit couplings, and unresponsive upstream teams. A Context Map is a diagnostic tool — only once the real friction is visible on the wall can you design the *to-be* map.
+
+:::tip[Connect your contexts to tactical architecture]
+Once you know which boundary needs an **Anti-Corruption Layer** or **Open Host Service**, see how those boundaries translate into code in [Adapters & Hexagonal Architecture](/04-architecture/adapters/) and [Domain vs. Integration Events](/06-advanced/domain-vs-integration-events/).
+:::
+
+## Practice with AI
+
+<PromptBox label="Try with AI" title={"Map my context relationships"} prompt={"Here are my Bounded Contexts, who owns each team, and how they exchange data today: [LIST CONTEXTS & INTEGRATIONS]. Draw an as-is Context Map identifying Upstream (U) and Downstream (D), classify each relationship (Partnership, Shared Kernel, Customer-Supplier, Conformist, ACL, OHS/PL, Separate Ways), and flag the top 3 boundary risks where an Anti-Corruption Layer or explicit contract is missing."} />

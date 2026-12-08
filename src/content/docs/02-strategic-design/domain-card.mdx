@@ -1,19 +1,43 @@
 ---
-title: "Domain (the card)"
-description: "Domain (the card)"
+title: "Aligning subdomains & bounded contexts"
+description: "How the Problem Space (Core, Supporting, Generic subdomains) maps to the Solution Space (Bounded Contexts) — 1:1 vs N:1 vs 1:N, investment strategy, and Core Domain Charts."
 level: beginner
 module: "02-strategic-design"
 order: 4
-estMinutes: 6
+estMinutes: 10
+prerequisites:
+  - "02-strategic-design/bounded-context"
+  - "02-strategic-design/module"
 cards:
   - "transversal/domain"
+  - "transversal/bounded-context"
 sidebar:
+  label: "Subdomains ↔ Contexts"
   order: 4
 ---
-Deep dive on the Domain card: system/terrain metaphors used throughout the universe.
+A frequent trap in Strategic Design is assuming that **Subdomain** and **Bounded Context** are synonyms. They are not — one lives in the **Problem Space** (what the business does) and the other in the **Solution Space** (the software boundaries you build).
 
-:::caution[Draft]
-Scaffold stub — content to migrate from the old site: `/game-cards/cards/transversal/territory/domain/`.
-See `docs/MIGRATION-PLAN.md` §6.
+## Problem Space vs. Solution Space
+
+- **Subdomains** exist whether you write software or not. An e-commerce company has *Catalog*, *Pricing*, *Fulfillment*, and *Invoicing* even if it runs on spreadsheets.
+- **Bounded Contexts** are deliberate engineering decisions: where you draw model boundaries, deploy services or modular monolith packages, and assign team ownership.
+
+## The three mapping shapes
+
+| Shape | When it happens | Trade-off to watch |
+| :--- | :--- | :--- |
+| **1 Subdomain → 1 Bounded Context** | The healthy default for greenfield Core domains. | Cleanest alignment between business language, code, and team ownership. |
+| **N Subdomains → 1 Bounded Context** | Legacy monoliths, early-stage startups, or tightly coupled supporting capabilities. | Fast to start, but watch for language dilution — use [Modules](/02-strategic-design/module/) inside to keep seams visible so you can split later. |
+| **1 Subdomain → N Bounded Contexts** | A complex Core subdomain with conflicting workloads (e.g. *Pricing*: real-time quote engine vs. back-office campaign rules). | Isolates scaling and consistency needs, at the cost of explicit integration between the two contexts. |
+
+## Where to invest modeling effort (Core Domain Chart)
+
+Not every Bounded Context deserves rich tactical DDD (Aggregates, Domain Events, Value Objects, Hexagonal Architecture):
+
+1. **Core subdomains:** Your competitive advantage. Invest heavily in Ubiquitous Language, rich domain models, TDD, and dedicated team ownership.
+2. **Supporting subdomains:** Necessary for the business, but not a differentiator. Keep the design clean and pragmatic (simple transaction scripts or lightweight CRUD are often enough).
+3. **Generic subdomains:** Solved problems (authentication, payments, email delivery, billing). **Buy or adopt SaaS/libraries** behind a thin [Anti-Corruption Layer](/04-architecture/adapters/) rather than building them from scratch.
+
+:::tip[Explore the Domain card & questionnaire]
+Open the [Domain reference card](/reference/cards/transversal/domain/) to classify your own subdomains (Core, Supporting, Generic) with its interactive **Domain Questionnaire** and system/terrain metaphors.
 :::
-

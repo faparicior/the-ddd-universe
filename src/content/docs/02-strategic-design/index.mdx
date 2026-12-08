@@ -1,6 +1,6 @@
 ---
 title: "Strategic Design"
-description: "Boundaries first: contexts, maps, and alignment."
+description: "Boundaries first: Bounded Contexts, Modules, Subdomain alignment, and Context Maps."
 level: beginner
 module: "02-strategic-design"
 order: 1
@@ -8,7 +8,21 @@ estMinutes: 3
 sidebar:
   order: 1
 ---
-Strategy before tactics: where a model is valid, and how models relate to each other.
+**Strategy before tactics.** You can write textbook Value Objects, Entities, and Aggregates — and still end up with a Big Ball of Mud if your model boundaries are drawn in the wrong place.
 
-**Lessons:** Bounded context → Module → Domain → Context maps.
+Strategic Design answers the high-leverage questions first: *where is a language valid?*, *how do we organize code inside a boundary?*, *where should we invest modeling effort?*, and *how do teams and models integrate without corrupting each other?*
 
+## Lessons in this module
+
+| Lesson | Core question answered | Time |
+| :--- | :--- | :--- |
+| [Bounded context](/02-strategic-design/bounded-context/) | Why does a single unified model collapse, and how do we spot real boundaries? | 12 min |
+| [Module](/02-strategic-design/module/) | When do I need a Module instead of a new Bounded Context, and how should folders scream the domain? | 8 min |
+| [Subdomains ↔ Contexts](/02-strategic-design/domain-card/) | How does the Problem Space (Core, Supporting, Generic) map to the Solution Space? | 10 min |
+| [Context maps](/02-strategic-design/context-maps/) | How do Upstream and Downstream contexts and teams integrate safely? | 14 min |
+
+## What you will walk away with
+
+1. **Clear boundary heuristics** to split models using Ubiquitous Language, pivotal events, and team ownership instead of guessing.
+2. **A clean internal structure** using Modules and *Screaming Architecture* without letting `shared/` turn into a dumping ground.
+3. **An integration vocabulary** (`ACL`, `OHS`, `Customer–Supplier`, `Conformist`) to negotiate contracts between teams and external systems.

@@ -1,6 +1,6 @@
 ---
 title: "Bounded context"
-description: "Bounded context"
+description: "An explicit boundary inside which a ubiquitous language and domain model are valid — why single unified models collapse and how to find real boundaries."
 level: beginner
 module: "02-strategic-design"
 order: 2
@@ -15,14 +15,42 @@ aiPractice: true
 ---
 import PromptBox from '../../../components/PromptBox.astro';
 
-An explicit boundary inside which a language and model are valid — the single most important strategic pattern.
+An explicit boundary inside which a **Ubiquitous Language** and a domain model are valid — the single most important strategic pattern in Domain-Driven Design.
 
-:::caution[Draft]
-Scaffold stub — content to migrate from the old site: `/game-cards/cards/transversal/territory/bounded-context/`.
-See `docs/MIGRATION-PLAN.md` §6.
+## Why a single unified model collapses
+
+When teams try to build one canonical model for the entire company, the same word ends up carrying incompatible meanings. Take **`Product`** in an e-commerce platform:
+
+| Area of the business | What `Product` means | What it actually needs |
+| :--- | :--- | :--- |
+| **Catalog** | Merchandising item | Title, photos, categories, SEO slug, descriptions |
+| **Inventory** | Physical stock unit | SKU, warehouse bin, reserved count, reorder threshold |
+| **Pricing** | Commercial offer | Base price, currency, tax class, active discounts |
+| **Shipping** | Parcel item | Weight, dimensions, fragile flag, customs code |
+
+If all four areas share one `Product` class and one database table, every change becomes a negotiation, invariants collide, and nobody owns the model.
+
+A **Bounded Context** draws an explicit linguistic and technical border: inside **Catalog**, `Product` means merchandising; inside **Shipping**, it is a `ParcelItem` with weight and dimensions. Each model stays small, coherent, and free of accidental coupling.
+
+## Four practical signals to find real boundaries
+
+You do not invent Bounded Contexts in a vacuum — you discover them from friction in the business:
+
+1. **A term changes meaning:** When two stakeholders say *Customer*, *Order*, or *Account* and start talking past each other, you are standing on a boundary.
+2. **Pivotal events in EventStorming:** Events like `OrderPlaced`, `PaymentCaptured`, or `ShipmentDispatched` mark moments where responsibility hands off from one business phase to another.
+3. **Team ownership (Conway's Law):** A Bounded Context should be owned by a single autonomous team. Two teams editing the same model every sprint will create constant merge and conceptual friction.
+4. **Different rates of change or non-functional needs:** High-read catalog browsing and strict transactional billing evolve at different speeds and have different consistency requirements.
+
+## Sizing heuristics & classic traps
+
+- **Not a microservice per table:** Splitting `Customer`, `Address`, and `Order` into separate contexts when they enforce invariants together creates a distributed monolith. Keep tightly coupled invariants inside the same boundary.
+- **Not one giant context for the whole company:** A single context forces every team to share one schema, one deployment rhythm, and one diluted vocabulary.
+- **Never share a database between contexts:** Integration happens through explicit contracts (APIs or Integration Events), never by querying another context's internal tables.
+- **Bounded Context ≠ Subdomain:** Subdomains live in the *problem space* (what the business does); Bounded Contexts live in the *solution space* (the software boundaries you design). A 1:1 alignment is a great starting point, not a rigid law.
+
+:::tip[Reference card & interactive canvas]
+Ready to document a specific context? Open the [Bounded context reference card](/reference/cards/transversal/bounded-context/) for its full anatomy, antipatterns, and interactive **Bounded Context Canvas questionnaire**.
 :::
-
-
 
 ## Practice with AI
 
