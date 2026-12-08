@@ -1,0 +1,1516 @@
+---
+/**
+ * ValueObjectSpecBuilder — interactive Value Object contract, dataset prompt,
+ * and TypeScript architecture test generator (EN & ES).
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens.
+ * Syncs with the shared Architecture Blueprint (dddu.blueprint.v1) so choices
+ * made in ModuleQuestionnaire flow into Value Object defaults automatically.
+ */
+import {
+	DEFAULT_VO_SPEC,
+	generateArchTestTsArchUnit,
+	generateDatasetFilterScript,
+	generateDatasetPrompt,
+	generateSignaturePreview,
+	sampleFilePath,
+} from '../utils/valueObjectSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'vosb' } = Astro.props;
+const isEs = lang === 'es';
+const moduleHref = isEs
+	? '/es/07-ai-ddd/executable-specs/01-module-structure/'
+	: '/07-ai-ddd/executable-specs/01-module-structure/';
+
+const copy = isEs
+	? {
+			badge: 'Generador de contrato + dataset',
+			heading: 'Define tu Value Object ideal en TypeScript',
+			intro:
+				'Configura dónde viven tus Value Objects, sus colaboradores y su firma interna. Obtendrás en vivo un ejemplo de firma, un prompt JSONL para un modelo grande y el test de arquitectura reutilizable en CI y en el filtrado del dataset.',
+			resetLabel: 'Restablecer',
+			jumpLabel: 'Ver salidas ↓',
+			syncBannerEmpty: '¿Ya configuraste la estructura de carpetas en Module? Sus decisiones se heredan aquí automáticamente.',
+			syncBannerLink: 'Configurar Module →',
+			syncBannerInheritedPrefix: 'Heredado de Module:',
+			syncBannerCustomSuffix: '(ruta personalizada)',
+			block1Title: '1. Ubicación y colaboradores',
+			folderLabel: 'Carpeta / glob de Value Objects',
+			folderHint: 'Define en qué carpetas se aplica el test de arquitectura.',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Estándar',
+			presetMonorepo: 'Monorepo',
+			presetFlat: 'domain/ plano',
+			namingLegend: 'Naming de archivos',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'conference-name.ts' },
+				{ value: 'kebab-vo', title: 'kebab-case + sufijo', desc: 'conference-name.vo.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'ConferenceName.ts' },
+			],
+			boundariesLegend: 'Fronteras de imports y excepciones colaboradoras',
+			blockEntitiesLabel: 'Bloquear imports a domain/entities y domain/repositories',
+			blockEntitiesDesc: 'Además de infrastructure/, application/ e interfaces/ (siempre bloqueados).',
+			enforceErrorSuffixLabel: 'Exigir sufijo *Error en excepciones de dominio',
+			enforceErrorSuffixDesc: 'Ej. ConferenceNameTooShortError, CfpDatesInvalidError.',
+			exceptionsLabel: 'Carpeta relativa de excepciones colaboradoras',
+			block2Title: '2. Firma interna de la clase (verificada por AST)',
+			constructionLegend: 'Construcción e instanciación',
+			constructionOpts: [
+				{
+					value: 'private-factory',
+					title: 'private constructor + static factory',
+					desc: 'Impide herencia y fuerza validación en factorías con nombre.',
+				},
+				{
+					value: 'public-ctor',
+					title: 'public constructor',
+					desc: 'Instanciación directa con validación en el propio constructor.',
+				},
+			],
+			factoriesLegend: 'Factorías estáticas permitidas',
+			immLegend: 'Inmutabilidad y acceso al estado',
+			freezeLabel: 'Exigir Object.freeze(this) en el constructor',
+			freezeDesc: 'Añade inmutabilidad en runtime además de private readonly y 0 setters.',
+			equalsLabel: 'Exigir método de instancia equals(other): boolean',
+			equalsDesc: 'Compara igualdad estructural por valor.',
+			stateLegend: 'Exposición del valor',
+			stateOpts: [
+				{
+					value: 'value-or-semantic',
+					title: 'get value() / getters semánticos',
+					desc: 'get value() en VOs simples; getters propios (get amount()) en compuestos.',
+				},
+				{
+					value: 'primitives-too',
+					title: 'Getters + toPrimitives()',
+					desc: 'Exige además método toPrimitives() para serialización.',
+				},
+			],
+			errorLegend: 'Gestión de invariantes inválidas',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza una excepción específica del dominio.' },
+				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin lanzar throw.' },
+			],
+			inheritanceLegend: 'Herencia / contrato base',
+			inheritanceOpts: [
+				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria y prohíbe implements Self.' },
+				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Exige extender una clase base compartida.' },
+			],
+			block3Title: '3. Cobertura del dataset (Fine-tuning)',
+			primitivesLegend: 'Tipos primitivos y formas a cubrir en el dataset',
+			primitiveItems: [
+				{ value: 'string', label: 'string' },
+				{ value: 'number', label: 'number' },
+				{ value: 'boolean', label: 'boolean' },
+				{ value: 'date', label: 'Date' },
+				{ value: 'enum', label: 'enum / union' },
+				{ value: 'uuid', label: 'UUID / ID' },
+				{ value: 'composite', label: 'VOs compuestos' },
+				{ value: 'collection', label: 'Colecciones readonly' },
+			],
+			promptStylesLegend: 'Variedad de prompts de entrada',
+			promptStyleItems: [
+				{ value: 'direct', label: 'Petición directa corta' },
+				{ value: 'spec', label: 'Especificación BR / ADR' },
+				{ value: 'refactor', label: 'Refactor desde primitive obsession' },
+			],
+			unitTestsLabel: 'Pedir al modelo grande tests unitarios Vitest junto a cada VO',
+			unitTestsDesc: 'Permite una 3ª capa de verificación (compilación + AST + comportamiento).',
+			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
+			tabsAriaLabel: 'Salidas generadas',
+			tabPreview: 'Firma (Preview)',
+			tabPrompt: 'Prompt Dataset (JSONL)',
+			tabArch: 'Test de Arquitectura (.ts)',
+			testModeLabel: 'Formato del script:',
+			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
+			testModeFilter: 'Filtro de Dataset (TS Compiler API standalone)',
+			copyLabel: 'Copiar',
+			downloadLabel: 'Descargar',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+		}
+	: {
+			badge: 'Contract + dataset builder',
+			heading: 'Define your ideal TypeScript Value Object',
+			intro:
+				'Configure where Value Objects live, their collaborators, and their internal class signature. Preview the contract live and export both a JSONL teacher-model prompt and an AST architecture test reusable in CI and dataset filtering.',
+			resetLabel: 'Reset',
+			jumpLabel: 'Jump to outputs ↓',
+			syncBannerEmpty: 'Already configured folder conventions in Module? Your decisions flow in here automatically.',
+			syncBannerLink: 'Configure Module →',
+			syncBannerInheritedPrefix: 'Inherited from Module:',
+			syncBannerCustomSuffix: '(custom path)',
+			block1Title: '1. File placement & collaborators',
+			folderLabel: 'Value Object folder glob',
+			folderHint: 'Scope where the architecture test enforces Value Object rules.',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Standard',
+			presetMonorepo: 'Monorepo',
+			presetFlat: 'Flat domain/',
+			namingLegend: 'File naming convention',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'conference-name.ts' },
+				{ value: 'kebab-vo', title: 'kebab-case + suffix', desc: 'conference-name.vo.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'ConferenceName.ts' },
+			],
+			boundariesLegend: 'Import boundaries & collaborating exceptions',
+			blockEntitiesLabel: 'Block imports from domain/entities and domain/repositories',
+			blockEntitiesDesc: 'In addition to infrastructure/, application/, and interfaces/ (always blocked).',
+			enforceErrorSuffixLabel: 'Require *Error suffix on thrown domain exceptions',
+			enforceErrorSuffixDesc: 'E.g. ConferenceNameTooShortError, CfpDatesInvalidError.',
+			exceptionsLabel: 'Relative folder for collaborating domain exceptions',
+			block2Title: '2. Internal class signature (AST-verified)',
+			constructionLegend: 'Construction & instantiation',
+			constructionOpts: [
+				{
+					value: 'private-factory',
+					title: 'private constructor + static factory',
+					desc: 'Prevents subclassing and enforces named factory validation.',
+				},
+				{
+					value: 'public-ctor',
+					title: 'public constructor',
+					desc: 'Direct instantiation validating invariants in the constructor.',
+				},
+			],
+			factoriesLegend: 'Allowed static factories',
+			immLegend: 'Immutability & equality',
+			freezeLabel: 'Require Object.freeze(this) in constructor',
+			freezeDesc: 'Adds runtime immutability on top of private readonly and zero setters.',
+			equalsLabel: 'Require instance method equals(other): boolean',
+			equalsDesc: 'Enforces structural value equality.',
+			stateLegend: 'State exposure',
+			stateOpts: [
+				{
+					value: 'value-or-semantic',
+					title: 'get value() / semantic getters',
+					desc: 'get value() on single-property VOs; semantic getters (get amount()) on composites.',
+				},
+				{
+					value: 'primitives-too',
+					title: 'Getters + toPrimitives()',
+					desc: 'Also requires a public toPrimitives() serialization method.',
+				},
+			],
+			errorLegend: 'Invalid invariant handling',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws a specific domain error class.' },
+				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing.' },
+			],
+			inheritanceLegend: 'Inheritance / base contract',
+			inheritanceOpts: [
+				{ value: 'standalone', title: 'Standalone class', desc: 'No base class required; forbids redundant implements Self.' },
+				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Requires extending a shared base class.' },
+			],
+			block3Title: '3. Fine-tuning dataset coverage',
+			primitivesLegend: 'Primitive types & shapes to cover',
+			primitiveItems: [
+				{ value: 'string', label: 'string' },
+				{ value: 'number', label: 'number' },
+				{ value: 'boolean', label: 'boolean' },
+				{ value: 'date', label: 'Date' },
+				{ value: 'enum', label: 'enum / union' },
+				{ value: 'uuid', label: 'UUID / ID' },
+				{ value: 'composite', label: 'Composite VOs' },
+				{ value: 'collection', label: 'Readonly collections' },
+			],
+			promptStylesLegend: 'Input prompt diversity',
+			promptStyleItems: [
+				{ value: 'direct', label: 'Short direct request' },
+				{ value: 'spec', label: 'BR / ADR specification' },
+				{ value: 'refactor', label: 'Primitive-obsession refactor' },
+			],
+			unitTestsLabel: 'Ask teacher model to generate Vitest unit tests per VO',
+			unitTestsDesc: 'Enables a 3rd verification layer (compile + AST + behavior).',
+			datasetSizeLabel: 'Target examples in prompt',
+			tabsAriaLabel: 'Generated outputs',
+			tabPreview: 'Signature (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Architecture Test (.ts)',
+			testModeLabel: 'Script flavor:',
+			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
+			testModeFilter: 'Dataset Filter (Standalone TS Compiler API)',
+			copyLabel: 'Copy',
+			downloadLabel: 'Download',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+		};
+
+const defaultPreview = generateSignaturePreview(DEFAULT_VO_SPEC, lang);
+const defaultPrompt = generateDatasetPrompt(DEFAULT_VO_SPEC, lang);
+const defaultArchTest = generateArchTestTsArchUnit(DEFAULT_VO_SPEC);
+const defaultSamplePath = sampleFilePath(DEFAULT_VO_SPEC);
+
+const headingId = `${idPrefix}-heading`;
+const outputId = `${idPrefix}-output`;
+const tabPreviewId = `${idPrefix}-tab-preview`;
+const tabPromptId = `${idPrefix}-tab-prompt`;
+const tabArchId = `${idPrefix}-tab-arch`;
+const previewCodeId = `${idPrefix}-code-preview`;
+const promptCodeId = `${idPrefix}-code-prompt`;
+const archCodeId = `${idPrefix}-code-arch`;
+---
+
+<section
+	class="dddu-vosb not-content"
+	data-vosb-root
+	data-lang={lang}
+	data-copied-msg={copy.copiedMsg}
+	data-failed-msg={copy.failedMsg}
+	data-inherited-prefix={copy.syncBannerInheritedPrefix}
+	data-custom-suffix={copy.syncBannerCustomSuffix}
+	aria-labelledby={headingId}
+>
+	<div class="dddu-vosb__head">
+		<span class="dddu-vosb__badge">❖ {copy.badge}</span>
+		<button type="button" class="dddu-vosb__reset" data-vosb-reset>{copy.resetLabel}</button>
+	</div>
+
+	<div class="dddu-vosb__sticky">
+		<div class="dddu-vosb__sticky-row">
+			<div class="dddu-vosb__sticky-id">
+				<strong class="dddu-vosb__sticky-path" data-vosb-live-path>{defaultSamplePath}</strong>
+				<span class="dddu-vosb__pill" data-vosb-live-pill>TypeScript · AST</span>
+			</div>
+			<a class="dddu-vosb__sticky-jump" href={`#${outputId}`}>{copy.jumpLabel}</a>
+		</div>
+		<div class="dddu-vosb__sync" data-vosb-sync-banner>
+			<span data-vosb-sync-text>{copy.syncBannerEmpty}</span>
+			<a href={moduleHref} class="dddu-vosb__sync-link">{copy.syncBannerLink}</a>
+		</div>
+	</div>
+
+	<div class="dddu-vosb__body">
+		<h3 id={headingId} class="dddu-vosb__title">{copy.heading}</h3>
+		<p class="dddu-vosb__intro">{copy.intro}</p>
+
+		<form class="dddu-vosb__form" data-vosb-form aria-labelledby={headingId}>
+			{/* BLOCK 1: LOCATION & COLLABORATORS */}
+			<div class="dddu-vosb__section">
+				<h4 class="dddu-vosb__section-title">{copy.block1Title}</h4>
+
+				<div class="dddu-vosb__field">
+					<label for={`${idPrefix}-folder`} class="dddu-vosb__label">{copy.folderLabel}</label>
+					<input
+						type="text"
+						id={`${idPrefix}-folder`}
+						name="folderGlob"
+						value={DEFAULT_VO_SPEC.folderGlob}
+						autocomplete="off"
+						spellcheck="false"
+						class="dddu-vosb__input"
+					/>
+					<div class="dddu-vosb__presets">
+						<span class="dddu-vosb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-vosb__chip" data-vosb-preset="**/domain/value-objects/**">
+							{copy.presetStandard}
+						</button>
+						<button type="button" class="dddu-vosb__chip" data-vosb-preset="packages/modules/*/src/domain/value-objects/**">
+							{copy.presetMonorepo}
+						</button>
+						<button type="button" class="dddu-vosb__chip" data-vosb-preset="**/domain/**">
+							{copy.presetFlat}
+						</button>
+					</div>
+				</div>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.namingLegend}</legend>
+					<div class="dddu-vosb__options dddu-vosb__options--3">
+						{copy.namingOpts.map((opt) => (
+							<label class="dddu-vosb__option" for={`${idPrefix}-naming-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-naming-${opt.value}`}
+									name="fileNaming"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.fileNaming}
+								/>
+								<span class="dddu-vosb__opt-text">
+									<strong>{opt.title}</strong>
+									<code>{opt.desc}</code>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.boundariesLegend}</legend>
+					<div class="dddu-vosb__options">
+						<label class="dddu-vosb__option" for={`${idPrefix}-block-er`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-block-er`}
+								name="blockEntitiesRepos"
+								value="1"
+								checked={DEFAULT_VO_SPEC.blockEntitiesRepos}
+							/>
+							<span class="dddu-vosb__opt-text">
+								<strong>{copy.blockEntitiesLabel}</strong>
+								<span>{copy.blockEntitiesDesc}</span>
+							</span>
+						</label>
+						<label class="dddu-vosb__option" for={`${idPrefix}-err-suffix`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-err-suffix`}
+								name="enforceErrorSuffix"
+								value="1"
+								checked={DEFAULT_VO_SPEC.enforceErrorSuffix}
+							/>
+							<span class="dddu-vosb__opt-text">
+								<strong>{copy.enforceErrorSuffixLabel}</strong>
+								<span>{copy.enforceErrorSuffixDesc}</span>
+							</span>
+						</label>
+					</div>
+					<div class="dddu-vosb__field dddu-vosb__field--inline">
+						<label for={`${idPrefix}-exc-folder`} class="dddu-vosb__label">{copy.exceptionsLabel}</label>
+						<input
+							type="text"
+							id={`${idPrefix}-exc-folder`}
+							name="exceptionsFolder"
+							value={DEFAULT_VO_SPEC.exceptionsFolder}
+							autocomplete="off"
+							spellcheck="false"
+							class="dddu-vosb__input dddu-vosb__input--sm"
+						/>
+					</div>
+				</fieldset>
+			</div>
+
+			{/* BLOCK 2: INTERNAL CLASS SIGNATURE */}
+			<div class="dddu-vosb__section">
+				<h4 class="dddu-vosb__section-title">{copy.block2Title}</h4>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.constructionLegend}</legend>
+					<div class="dddu-vosb__options dddu-vosb__options--2">
+						{copy.constructionOpts.map((opt) => (
+							<label class="dddu-vosb__option" for={`${idPrefix}-ctor-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-ctor-${opt.value}`}
+									name="construction"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.construction}
+								/>
+								<span class="dddu-vosb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vosb__group" data-vosb-factories-group>
+					<legend class="dddu-vosb__legend">{copy.factoriesLegend}</legend>
+					<div class="dddu-vosb__chips-row">
+						{['create', 'fromData', 'fromString', 'of'].map((fn) => (
+							<label class="dddu-vosb__check-chip" for={`${idPrefix}-fn-${fn}`}>
+								<input
+									type="checkbox"
+									id={`${idPrefix}-fn-${fn}`}
+									name="factories"
+									value={fn}
+									checked={DEFAULT_VO_SPEC.factories.includes(fn)}
+								/>
+								<code>{fn}()</code>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.immLegend}</legend>
+					<div class="dddu-vosb__options dddu-vosb__options--2">
+						<label class="dddu-vosb__option" for={`${idPrefix}-freeze`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-freeze`}
+								name="objectFreeze"
+								value="1"
+								checked={DEFAULT_VO_SPEC.objectFreeze}
+							/>
+							<span class="dddu-vosb__opt-text">
+								<strong>{copy.freezeLabel}</strong>
+								<span>{copy.freezeDesc}</span>
+							</span>
+						</label>
+						<label class="dddu-vosb__option" for={`${idPrefix}-equals`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-equals`}
+								name="requireEquals"
+								value="1"
+								checked={DEFAULT_VO_SPEC.requireEquals}
+							/>
+							<span class="dddu-vosb__opt-text">
+								<strong>{copy.equalsLabel}</strong>
+								<span>{copy.equalsDesc}</span>
+							</span>
+						</label>
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.stateLegend}</legend>
+					<div class="dddu-vosb__options dddu-vosb__options--2">
+						{copy.stateOpts.map((opt) => (
+							<label class="dddu-vosb__option" for={`${idPrefix}-state-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-state-${opt.value}`}
+									name="stateAccess"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.stateAccess}
+								/>
+								<span class="dddu-vosb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.errorLegend}</legend>
+					<div class="dddu-vosb__options dddu-vosb__options--2">
+						{copy.errorOpts.map((opt) => (
+							<label class="dddu-vosb__option" for={`${idPrefix}-err-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-err-${opt.value}`}
+									name="errorHandling"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.errorHandling}
+								/>
+								<span class="dddu-vosb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.inheritanceLegend}</legend>
+					<div class="dddu-vosb__options dddu-vosb__options--2">
+						{copy.inheritanceOpts.map((opt) => (
+							<label class="dddu-vosb__option" for={`${idPrefix}-inh-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-inh-${opt.value}`}
+									name="inheritance"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.inheritance}
+								/>
+								<span class="dddu-vosb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			{/* BLOCK 3: DATASET COVERAGE */}
+			<div class="dddu-vosb__section">
+				<h4 class="dddu-vosb__section-title">{copy.block3Title}</h4>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.primitivesLegend}</legend>
+					<div class="dddu-vosb__chips-row">
+						{copy.primitiveItems.map((item) => (
+							<label class="dddu-vosb__check-chip" for={`${idPrefix}-prim-${item.value}`}>
+								<input
+									type="checkbox"
+									id={`${idPrefix}-prim-${item.value}`}
+									name="primitives"
+									value={item.value}
+									checked={DEFAULT_VO_SPEC.primitives.includes(item.value)}
+								/>
+								<span>{item.label}</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vosb__group">
+					<legend class="dddu-vosb__legend">{copy.promptStylesLegend}</legend>
+					<div class="dddu-vosb__chips-row">
+						{copy.promptStyleItems.map((item) => (
+							<label class="dddu-vosb__check-chip" for={`${idPrefix}-style-${item.value}`}>
+								<input
+									type="checkbox"
+									id={`${idPrefix}-style-${item.value}`}
+									name="promptStyles"
+									value={item.value}
+									checked={DEFAULT_VO_SPEC.promptStyles.includes(item.value)}
+								/>
+								<span>{item.label}</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<div class="dddu-vosb__options dddu-vosb__options--2">
+					<label class="dddu-vosb__option" for={`${idPrefix}-unit-tests`}>
+						<input
+							type="checkbox"
+							id={`${idPrefix}-unit-tests`}
+							name="includeUnitTests"
+							value="1"
+							checked={DEFAULT_VO_SPEC.includeUnitTests}
+						/>
+						<span class="dddu-vosb__opt-text">
+							<strong>{copy.unitTestsLabel}</strong>
+							<span>{copy.unitTestsDesc}</span>
+						</span>
+					</label>
+
+					<div class="dddu-vosb__field dddu-vosb__field--box">
+						<label for={`${idPrefix}-size`} class="dddu-vosb__label">{copy.datasetSizeLabel}</label>
+						<select id={`${idPrefix}-size`} name="datasetSize" class="dddu-vosb__select">
+							<option value="200">200</option>
+							<option value="500" selected>500</option>
+							<option value="1000">1000</option>
+							<option value="2000">2000</option>
+						</select>
+					</div>
+				</div>
+			</div>
+		</form>
+
+		{/* LIVE OUTPUTS (ACCESSIBLE TABLIST) */}
+		<div id={outputId} class="dddu-vosb__outputs">
+			<div
+				class="dddu-vosb__tablist"
+				role="tablist"
+				focusgroup="tablist nomemory"
+				aria-label={copy.tabsAriaLabel}
+				data-vosb-tablist
+			>
+				<button
+					type="button"
+					role="tab"
+					id={tabPreviewId}
+					aria-selected="true"
+					tabindex="0"
+					focusgroupstart=""
+					data-vosb-tab="preview"
+				>
+					{copy.tabPreview}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					id={tabPromptId}
+					aria-selected="false"
+					tabindex="-1"
+					data-vosb-tab="prompt"
+				>
+					{copy.tabPrompt}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					id={tabArchId}
+					aria-selected="false"
+					tabindex="-1"
+					data-vosb-tab="arch"
+				>
+					{copy.tabArch}
+				</button>
+			</div>
+
+			<div class="dddu-vosb__panels">
+				{/* PANEL 1: SIGNATURE PREVIEW */}
+				<div role="tabpanel" aria-labelledby={tabPreviewId} data-vosb-panel="preview">
+					<div class="dddu-vosb__panel-inner">
+						<div class="dddu-vosb__panel-bar">
+							<span class="dddu-vosb__panel-meta" data-vosb-preview-path>{defaultSamplePath}</span>
+							<div class="dddu-vosb__panel-actions">
+								<button type="button" class="dddu-vosb__btn" data-vosb-copy={previewCodeId}>
+									{copy.copyLabel}
+								</button>
+								<span class="dddu-vosb__copy-tip" role="status"></span>
+							</div>
+						</div>
+						<pre class="dddu-vosb__code"><code id={previewCodeId} data-vosb-code-preview>{defaultPreview}</code></pre>
+					</div>
+				</div>
+
+				{/* PANEL 2: DATASET PROMPT */}
+				<div role="tabpanel" aria-labelledby={tabPromptId} hidden="until-found" data-vosb-panel="prompt">
+					<div class="dddu-vosb__panel-inner">
+						<div class="dddu-vosb__panel-bar">
+							<span class="dddu-vosb__panel-meta">value-object-dataset-prompt.txt</span>
+							<div class="dddu-vosb__panel-actions">
+								<button type="button" class="dddu-vosb__btn" data-vosb-copy={promptCodeId}>
+									{copy.copyLabel}
+								</button>
+								<button
+									type="button"
+									class="dddu-vosb__btn"
+									data-vosb-download={promptCodeId}
+									data-vosb-filename="value-object-dataset-prompt.txt"
+								>
+									{copy.downloadLabel}
+								</button>
+								<span class="dddu-vosb__copy-tip" role="status"></span>
+							</div>
+						</div>
+						<pre class="dddu-vosb__code dddu-vosb__code--wrap"><code id={promptCodeId} data-vosb-code-prompt>{defaultPrompt}</code></pre>
+					</div>
+				</div>
+
+				{/* PANEL 3: ARCHITECTURE TEST */}
+				<div role="tabpanel" aria-labelledby={tabArchId} hidden="until-found" data-vosb-panel="arch">
+					<div class="dddu-vosb__panel-inner">
+						<div class="dddu-vosb__panel-bar dddu-vosb__panel-bar--wrap">
+							<div class="dddu-vosb__mode-switch" role="group" aria-label={copy.testModeLabel}>
+								<button
+									type="button"
+									class="dddu-vosb__mode-btn"
+									data-vosb-test-mode="ts-archunit"
+									aria-pressed="true"
+								>
+									{copy.testModeArchUnit}
+								</button>
+								<button
+									type="button"
+									class="dddu-vosb__mode-btn"
+									data-vosb-test-mode="dataset-filter"
+									aria-pressed="false"
+								>
+									{copy.testModeFilter}
+								</button>
+							</div>
+							<div class="dddu-vosb__panel-actions">
+								<button type="button" class="dddu-vosb__btn" data-vosb-copy={archCodeId}>
+									{copy.copyLabel}
+								</button>
+								<button
+									type="button"
+									class="dddu-vosb__btn"
+									data-vosb-download={archCodeId}
+									data-vosb-arch-download
+									data-vosb-filename="value-object.arch.test.ts"
+								>
+									{copy.downloadLabel}
+								</button>
+								<span class="dddu-vosb__copy-tip" role="status"></span>
+							</div>
+						</div>
+						<pre class="dddu-vosb__code"><code id={archCodeId} data-vosb-code-arch>{defaultArchTest}</code></pre>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		readBlueprint,
+		updateBlueprintSlice,
+		clearBlueprintSlice,
+		deriveValueObjectContext,
+	} from '../utils/architectureBlueprint';
+	import {
+		DEFAULT_VO_SPEC,
+		generateArchTestTsArchUnit,
+		generateDatasetFilterScript,
+		generateDatasetPrompt,
+		generateSignaturePreview,
+		sampleFilePath,
+		type ValueObjectSpecConfig,
+	} from '../utils/valueObjectSpecGenerator';
+
+	function initValueObjectSpecBuilders() {
+		document.querySelectorAll<HTMLElement>('[data-vosb-root]').forEach((root) => {
+			if (root.dataset.vosbReady === '1') return;
+			root.dataset.vosbReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-vosb-form]');
+			const resetBtn = root.querySelector<HTMLButtonElement>('[data-vosb-reset]');
+			const livePathEl = root.querySelector<HTMLElement>('[data-vosb-live-path]');
+			const previewPathEl = root.querySelector<HTMLElement>('[data-vosb-preview-path]');
+			const syncTextEl = root.querySelector<HTMLElement>('[data-vosb-sync-text]');
+			const factoriesGroup = root.querySelector<HTMLElement>('[data-vosb-factories-group]');
+			const previewEl = root.querySelector<HTMLElement>('[data-vosb-code-preview]');
+			const promptEl = root.querySelector<HTMLElement>('[data-vosb-code-prompt]');
+			const archEl = root.querySelector<HTMLElement>('[data-vosb-code-arch]');
+			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-vosb-arch-download]');
+			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vosb-test-mode]'));
+			const lang = root.dataset.lang || 'en';
+
+			if (!form || !previewEl || !promptEl || !archEl) return;
+
+			let folderCustom = false;
+			let testMode: ValueObjectSpecConfig['testMode'] = 'ts-archunit';
+
+			const readConfigFromForm = (): ValueObjectSpecConfig => {
+				const data = new FormData(form);
+				const factories = data.getAll('factories').map(String);
+				const primitives = data.getAll('primitives').map(String);
+				const promptStyles = data.getAll('promptStyles').map(String);
+
+				return {
+					folderGlob: String(data.get('folderGlob') || DEFAULT_VO_SPEC.folderGlob).trim() || DEFAULT_VO_SPEC.folderGlob,
+					folderCustom,
+					fileNaming: (String(data.get('fileNaming') || 'kebab') as ValueObjectSpecConfig['fileNaming']),
+					blockEntitiesRepos: data.get('blockEntitiesRepos') === '1',
+					enforceErrorSuffix: data.get('enforceErrorSuffix') === '1',
+					exceptionsFolder: String(data.get('exceptionsFolder') || '../exceptions/').trim() || '../exceptions/',
+					construction: (String(data.get('construction') || 'private-factory') as ValueObjectSpecConfig['construction']),
+					factories: factories.length ? factories : ['create'],
+					objectFreeze: data.get('objectFreeze') === '1',
+					stateAccess: (String(data.get('stateAccess') || 'value-or-semantic') as ValueObjectSpecConfig['stateAccess']),
+					requireEquals: data.get('requireEquals') === '1',
+					errorHandling: (String(data.get('errorHandling') || 'domain-error') as ValueObjectSpecConfig['errorHandling']),
+					inheritance: (String(data.get('inheritance') || 'standalone') as ValueObjectSpecConfig['inheritance']),
+					primitives: primitives.length ? primitives : ['string'],
+					promptStyles: promptStyles.length ? promptStyles : ['direct'],
+					includeUnitTests: data.get('includeUnitTests') === '1',
+					datasetSize: String(data.get('datasetSize') || '500'),
+					testMode,
+				};
+			};
+
+			const applyConfigToForm = (cfg: ValueObjectSpecConfig) => {
+				const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (folderInput) folderInput.value = cfg.folderGlob;
+				const excInput = form.querySelector<HTMLInputElement>('input[name="exceptionsFolder"]');
+				if (excInput) excInput.value = cfg.exceptionsFolder;
+
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				setRadio('fileNaming', cfg.fileNaming);
+				setRadio('construction', cfg.construction);
+				setRadio('stateAccess', cfg.stateAccess);
+				setRadio('errorHandling', cfg.errorHandling);
+				setRadio('inheritance', cfg.inheritance);
+
+				const setBool = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+				setBool('blockEntitiesRepos', cfg.blockEntitiesRepos);
+				setBool('enforceErrorSuffix', cfg.enforceErrorSuffix);
+				setBool('objectFreeze', cfg.objectFreeze);
+				setBool('requireEquals', cfg.requireEquals);
+				setBool('includeUnitTests', cfg.includeUnitTests);
+
+				const setMulti = (name: string, vals: string[]) => {
+					form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((el) => {
+						el.checked = vals.includes(el.value);
+					});
+				};
+				setMulti('factories', cfg.factories);
+				setMulti('primitives', cfg.primitives);
+				setMulti('promptStyles', cfg.promptStyles);
+
+				const sizeSel = form.querySelector<HTMLSelectElement>('select[name="datasetSize"]');
+				if (sizeSel) sizeSel.value = cfg.datasetSize;
+
+				testMode = cfg.testMode;
+				modeBtns.forEach((btn) => {
+					btn.setAttribute('aria-pressed', String(btn.dataset.vosbTestMode === testMode));
+				});
+			};
+
+			const updateSyncBanner = () => {
+				const derived = deriveValueObjectContext(readBlueprint());
+				if (syncTextEl && derived.inheritedFromModule) {
+					const prefix = root.dataset.inheritedPrefix || 'Inherited from Module:';
+					const suffix = folderCustom ? ` ${root.dataset.customSuffix || '(custom path)'}` : '';
+					syncTextEl.textContent = `${prefix} ${derived.summary}${suffix}`;
+				}
+			};
+
+			const render = (persist = true) => {
+				const cfg = readConfigFromForm();
+				if (factoriesGroup) {
+					factoriesGroup.hidden = cfg.construction !== 'private-factory';
+				}
+				if (persist) {
+					updateBlueprintSlice('valueObject', cfg);
+				}
+
+				const pathStr = sampleFilePath(cfg);
+				if (livePathEl) livePathEl.textContent = pathStr;
+				if (previewPathEl) previewPathEl.textContent = pathStr;
+
+				previewEl.textContent = generateSignaturePreview(cfg, lang);
+				promptEl.textContent = generateDatasetPrompt(cfg, lang);
+				archEl.textContent =
+					cfg.testMode === 'ts-archunit'
+						? generateArchTestTsArchUnit(cfg)
+						: generateDatasetFilterScript(cfg);
+
+				if (archDownloadBtn) {
+					archDownloadBtn.dataset.vosbFilename =
+						cfg.testMode === 'ts-archunit' ? 'value-object.arch.test.ts' : 'validate-vo-dataset.ts';
+				}
+
+				updateSyncBanner();
+			};
+
+			// Initial hydration: combine Module blueprint defaults + saved ValueObject slice
+			const bp = readBlueprint();
+			const derived = deriveValueObjectContext(bp);
+			const savedVo = bp.valueObject;
+
+			const initialCfg: ValueObjectSpecConfig = {
+				...DEFAULT_VO_SPEC,
+				...(savedVo ?? {}),
+			};
+			folderCustom = Boolean(savedVo?.folderCustom);
+			if (derived.inheritedFromModule && !folderCustom) {
+				initialCfg.folderGlob = derived.folderGlob;
+				initialCfg.exceptionsFolder = derived.exceptionsFolder;
+			}
+			applyConfigToForm(initialCfg);
+			render(false);
+
+			// Presets
+			root.querySelectorAll<HTMLButtonElement>('[data-vosb-preset]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+					if (folderInput && btn.dataset.vosbPreset) {
+						folderInput.value = btn.dataset.vosbPreset;
+						folderCustom = true;
+						render(true);
+					}
+				});
+			});
+
+			// Form events
+			form.addEventListener('submit', (e) => e.preventDefault());
+			form.addEventListener('change', (e) => {
+				if ((e.target as HTMLElement)?.getAttribute('name') === 'folderGlob') {
+					folderCustom = true;
+				}
+				render(true);
+			});
+			form.addEventListener('input', (e) => {
+				const name = (e.target as HTMLElement)?.getAttribute('name');
+				if (name === 'folderGlob') {
+					folderCustom = true;
+					render(true);
+				} else if (name === 'exceptionsFolder') {
+					render(true);
+				}
+			});
+
+			// Test mode switcher
+			modeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const nextMode = btn.dataset.vosbTestMode as ValueObjectSpecConfig['testMode'] | undefined;
+					if (!nextMode || nextMode === testMode) return;
+					testMode = nextMode;
+					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(true);
+				});
+			});
+
+			// Reset button
+			resetBtn?.addEventListener('click', () => {
+				clearBlueprintSlice('valueObject');
+				folderCustom = false;
+				const freshDerived = deriveValueObjectContext(readBlueprint());
+				const resetCfg: ValueObjectSpecConfig = {
+					...DEFAULT_VO_SPEC,
+					...(freshDerived.inheritedFromModule
+						? { folderGlob: freshDerived.folderGlob, exceptionsFolder: freshDerived.exceptionsFolder }
+						: {}),
+				};
+				applyConfigToForm(resetCfg);
+				render(false);
+			});
+
+			// Accessible Tabs (selection follows focus + roving tabindex fallback + beforematch)
+			const tablist = root.querySelector<HTMLElement>('[data-vosb-tablist]');
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vosb-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-vosb-panel]'));
+
+			const selectTab = (targetTab: HTMLButtonElement, moveFocus = false) => {
+				const key = targetTab.dataset.vosbTab;
+				tabs.forEach((tab) => {
+					const active = tab === targetTab;
+					tab.setAttribute('aria-selected', String(active));
+					tab.tabIndex = active ? 0 : -1;
+					tab.toggleAttribute('focusgroupstart', active);
+				});
+				panels.forEach((panel) => {
+					const active = panel.dataset.vosbPanel === key;
+					if (active) {
+						panel.removeAttribute('hidden');
+					} else {
+						panel.setAttribute('hidden', 'until-found');
+					}
+				});
+				targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+				if (moveFocus) targetTab.focus();
+			};
+
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => selectTab(tab));
+			});
+
+			tablist?.addEventListener('keydown', (e: KeyboardEvent) => {
+				const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
+				if (idx === -1) return;
+				let nextIdx = -1;
+				if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+				else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+				else if (e.key === 'Home') nextIdx = 0;
+				else if (e.key === 'End') nextIdx = tabs.length - 1;
+				if (nextIdx !== -1) {
+					e.preventDefault();
+					selectTab(tabs[nextIdx], true);
+				}
+			});
+
+			panels.forEach((panel) => {
+				panel.addEventListener('beforematch', () => {
+					const matchingTab = tabs.find((t) => t.dataset.vosbTab === panel.dataset.vosbPanel);
+					if (matchingTab) selectTab(matchingTab);
+				});
+			});
+
+			// Copy & Download actions
+			root.querySelectorAll<HTMLButtonElement>('[data-vosb-copy]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const targetId = btn.dataset.vosbCopy;
+					const el = targetId ? document.getElementById(targetId) : null;
+					const tip = btn.parentElement?.querySelector<HTMLElement>('.dddu-vosb__copy-tip');
+					if (!el) return;
+					try {
+						await navigator.clipboard.writeText(el.textContent || '');
+						if (tip) {
+							tip.textContent = root.dataset.copiedMsg || 'Copied';
+							window.setTimeout(() => {
+								tip.textContent = '';
+							}, 1800);
+						}
+					} catch {
+						if (tip) tip.textContent = root.dataset.failedMsg || 'Copy failed';
+					}
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-vosb-download]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const targetId = btn.dataset.vosbDownload;
+					const filename = btn.dataset.vosbFilename || 'output.txt';
+					const el = targetId ? document.getElementById(targetId) : null;
+					if (!el) return;
+					const blob = new Blob([el.textContent || ''], { type: 'text/plain;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = filename;
+					document.body.appendChild(a);
+					a.click();
+					a.remove();
+					URL.revokeObjectURL(url);
+				});
+			});
+		});
+	}
+
+	initValueObjectSpecBuilders();
+	document.addEventListener('astro:page-load', initValueObjectSpecBuilders);
+</script>
+
+<style is:global>
+	.dddu-vosb {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.75rem;
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.65rem 1rem;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+	}
+
+	.dddu-vosb__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__reset {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+
+	.dddu-vosb__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__sticky {
+		position: sticky;
+		top: var(--sl-nav-height, 3.5rem);
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding: 0.55rem 1rem;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-size: 0.8rem;
+	}
+
+	.dddu-vosb__sticky-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.dddu-vosb__sticky-id {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		min-inline-size: 0;
+	}
+
+	.dddu-vosb__sticky-path {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+		word-break: break-all;
+	}
+
+	.dddu-vosb__pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.14rem 0.48rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__sticky-jump {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.dddu-vosb__sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-vosb__sync-link {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.dddu-vosb__body {
+		padding: 1.25rem;
+	}
+
+	.dddu-vosb__title {
+		margin: 0 0 0.4rem !important;
+		font-size: 1.2rem;
+	}
+
+	.dddu-vosb__intro {
+		margin: 0 0 1.25rem !important;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-vosb__section {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+		background: var(--dddu-surface-strong);
+	}
+
+	.dddu-vosb__section-title {
+		margin: 0 0 0.85rem !important;
+		font-size: 0.92rem;
+		font-family: var(--dddu-font-mono);
+		color: var(--dddu-accent);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+
+	.dddu-vosb__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 0.95rem;
+	}
+
+	.dddu-vosb__group:last-child {
+		margin-bottom: 0;
+	}
+
+	.dddu-vosb__legend,
+	.dddu-vosb__label {
+		display: block;
+		font-size: 0.82rem;
+		font-weight: 700;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-vosb__field {
+		margin-bottom: 0.9rem;
+	}
+
+	.dddu-vosb__field--inline {
+		margin-top: 0.75rem;
+		margin-bottom: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.65rem;
+	}
+
+	.dddu-vosb__field--inline .dddu-vosb__label {
+		margin-bottom: 0;
+	}
+
+	.dddu-vosb__field--box {
+		margin-bottom: 0;
+		padding: 0.65rem 0.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+	}
+
+	.dddu-vosb__input,
+	.dddu-vosb__select {
+		width: 100%;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.82rem;
+	}
+
+	.dddu-vosb__input--sm {
+		width: auto;
+		min-width: 12rem;
+	}
+
+	.dddu-vosb__presets {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		margin-top: 0.45rem;
+	}
+
+	.dddu-vosb__hint {
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-vosb__chip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.18rem 0.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+
+	.dddu-vosb__chip:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.5rem;
+	}
+
+	@media (min-width: 640px) {
+		.dddu-vosb__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.dddu-vosb__options--3 {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	.dddu-vosb__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		padding: 0.6rem 0.7rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		cursor: pointer;
+		margin: 0 !important;
+	}
+
+	.dddu-vosb__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+
+	.dddu-vosb__option input {
+		margin-top: 0.2rem;
+		flex-shrink: 0;
+	}
+
+	.dddu-vosb__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.82rem;
+		line-height: 1.35;
+	}
+
+	.dddu-vosb__opt-text span {
+		font-size: 0.76rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-vosb__chips-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+	}
+
+	.dddu-vosb__check-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.32rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		font-size: 0.78rem;
+		cursor: pointer;
+		margin: 0 !important;
+	}
+
+	.dddu-vosb__check-chip:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+
+	/* Accessible Tablist (single-row horizontal scroll, underline via border on ::after) */
+	.dddu-vosb__outputs {
+		margin-top: 1.25rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		overflow: clip;
+	}
+
+	.dddu-vosb__tablist {
+		display: flex;
+		overflow-x: auto;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		scrollbar-width: none;
+	}
+
+	.dddu-vosb__tablist::-webkit-scrollbar {
+		display: none;
+	}
+
+	.dddu-vosb__tablist [role='tab'] {
+		position: relative;
+		flex: none;
+		padding: 0.7rem 1rem;
+		border: 0;
+		background: transparent;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.dddu-vosb__tablist [role='tab'][aria-selected='true'] {
+		color: var(--dddu-text);
+	}
+
+	.dddu-vosb__tablist [role='tab'][aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+
+	/* Keep [role="tabpanel"] itself unstyled so hidden="until-found" renders no empty strip */
+	.dddu-vosb__panels {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.dddu-vosb__panels > [role='tabpanel'] {
+		grid-area: 1 / 1;
+		min-inline-size: 0;
+		width: 100%;
+		position: relative;
+		z-index: 1;
+	}
+
+	.dddu-vosb__panels > [role='tabpanel'][hidden] {
+		pointer-events: none;
+		z-index: 0;
+	}
+
+	.dddu-vosb__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.dddu-vosb__panel-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
+	}
+
+	.dddu-vosb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+
+	.dddu-vosb__panel-meta {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-vosb__panel-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+
+	.dddu-vosb__btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		padding: 0.28rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+
+	.dddu-vosb__btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__copy-tip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__mode-switch {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+
+	.dddu-vosb__mode-btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.26rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+
+	.dddu-vosb__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-vosb__code {
+		margin: 0 !important;
+		padding: 0.85rem;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: auto;
+		max-height: 30rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		line-height: 1.5;
+	}
+
+	.dddu-vosb__code--wrap {
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+</style>

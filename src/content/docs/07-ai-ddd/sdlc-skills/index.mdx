@@ -1,6 +1,6 @@
 ---
 title: "SDLC Skills: AI-Powered DDD Lifecycle"
-description: "19 modular agent skills covering product discovery, flow specs, domain modeling, layered TDD delivery, ADRs, and drift auditing — plug-and-play across AI coding agents."
+description: "26 modular agent skills covering product discovery, flow specs, domain modeling, tickets, layered TDD delivery, evolution, ADRs, security/code reviews, and drift auditing — plug-and-play across AI coding agents."
 level: middle
 module: "07-ai-ddd/sdlc-skills"
 order: 1
@@ -15,7 +15,7 @@ reviewNotes: "SDLC Skills section created in EN/ES"
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) is the open-source, spec-driven skill pack built to operationalize *The DDD Universe* inside real repositories. Instead of ad-hoc prompting, it gives your AI coding agent **19 modular skills** that govern the entire lifecycle — from Problem Space discovery to layered DDD implementation, ADRs, and living-docs drift auditing.
+[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) is the open-source, spec-driven skill pack built to operationalize *The DDD Universe* inside real repositories. Instead of ad-hoc prompting, it gives your AI coding agent **26 modular skills** that govern the entire lifecycle — from Problem Space discovery to layered DDD implementation, safe evolution, ADRs, pre-PR security/code reviews, and living-docs drift auditing.
 
 :::note[Why does a DDD kit start with Lean Inception and end with ADRs?]
 Real DDD does not begin at `class Order extends AggregateRoot`. Without **Problem Space discovery** (Inception, Story Mapping, PRDs), you model the wrong domain. Without **Architecture Decisions (ADRs) and drift auditing**, the model erodes three sprints later. This kit closes the full loop.
@@ -28,9 +28,9 @@ Real DDD does not begin at `class Order extends AggregateRoot`. Without **Proble
 | **Core** | Bootstrap repo conventions & pick the right workflow | `/setup-sdlc`, `/sdlc-guide` | This page |
 | **1 · Discovery** | Explore the Problem Space, ubiquitous language & scope | `/inception-workshop`, `/user-story-mapping`, `/prd-workshop` | [Phase 1 · Discovery](/07-ai-ddd/sdlc-skills/01-discovery/) |
 | **2 · Specification** | Turn user journeys & cards into specs, rules & invariants | `/create-flow-documentation`, `/create-features`, `/create-entity-lifecycle` | [Phase 2 · Specification](/07-ai-ddd/sdlc-skills/02-specification-modeling/) |
-| **3 · Delivery** | Build `Domain → App → Infra → Interfaces` with TDD & gates | `/create-module`, `/implement-flow` | [Phase 3 · Delivery](/07-ai-ddd/sdlc-skills/03-delivery/) |
-| **4 · Evolution** | Change existing flows safely & reverse-engineer legacy code | `/modify-flow`, `/reverse-engineer-domain` | [Phase 4 · Evolution](/07-ai-ddd/sdlc-skills/04-evolution-legacy/) |
-| **Governance** | Record ADRs, validate stack choices & detect doc/code drift | `/adr-*`, `/audit-docs`, `/explore-domain`, `/agents-maintainer` | [Architecture & Auditing](/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
+| **3 · Delivery** | Generate tickets & build `Domain → App → Infra → Interfaces` with TDD & gates | `/create-tickets`, `/create-module`, `/implement-flow` | [Phase 3 · Delivery](/07-ai-ddd/sdlc-skills/03-delivery/) |
+| **4 · Evolution** | Change flows, hotfix bugs, retire features, defer items & reverse-engineer legacy | `/modify-flow`, `/fix-bug`, `/decommission`, `/defer-item`, `/reverse-engineer-domain` | [Phase 4 · Evolution](/07-ai-ddd/sdlc-skills/04-evolution-legacy/) |
+| **Governance** | Run architecture workshops, record ADRs, run pre-PR reviews & detect drift | `/architecture-workshop`, `/adr-*`, `/security-review`, `/code-review`, `/audit-docs`, `/explore-domain`, `/agents-maintainer` | [Architecture & Auditing](/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
 
 ## Quick Setup (30 seconds)
 
@@ -59,7 +59,9 @@ codex plugin add sdlc-skills@faparicior
 gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/core
 gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/discovery
 gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/specification
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/delivery
 gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/implementation
+gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/evolution
 gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/architecture
 gemini skills install https://github.com/faparicior/sdlc-skills.git --path skills/auditing
 ```

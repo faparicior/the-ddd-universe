@@ -1,0 +1,21 @@
+---
+title: "01 · Estructura de Modules y carpetas"
+description: "Configura una vez la estructura de carpetas de tus Bounded Contexts y Modules para que el resto de tests de arquitectura y prompts la hereden."
+level: middle
+module: "07-ai-ddd/executable-specs"
+order: 2
+estMinutes: 8
+aiPractice: true
+sidebar:
+  label: "01 · Modules y carpetas"
+  order: 2
+---
+import ModuleQuestionnaire from '../../../../../components/ModuleQuestionnaire.astro';
+
+Todo test de arquitectura necesita saber **dónde viven los ficheros** antes de verificar su firma interna. Configura aquí la estructura de tus Modules (es exactamente el mismo cuestionario de la [carta de Module](/es/reference/cards/transversal/module/) — cualquier cambio en cualquiera de los dos sitios se mantiene sincronizado en tu Architecture Blueprint).
+
+<ModuleQuestionnaire lang="es" idPrefix="mq-studio-es" />
+
+:::tip[Siguiente paso en el Estudio]
+Continúa en [02 · Value Objects](/es/07-ai-ddd/executable-specs/02-value-objects/) — tus convenciones de carpetas (`domain/value-objects/` vs `domain/` plano) ya se heredan automáticamente allí.
+:::

@@ -1,0 +1,22 @@
+---
+title: "Estudio de Specs Ejecutables y Fine-Tuning"
+description: "Convierte tus convenciones DDD en un Architecture Blueprint, tests de arquitectura AST y datasets JSONL verificados para fine-tuning."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 1
+estMinutes: 6
+aiPractice: true
+sidebar:
+  label: "Vista general y Blueprint"
+  order: 1
+---
+import BlueprintDashboard from '../../../../../components/BlueprintDashboard.astro';
+
+Los modelos pequeños en local suelen desviarse de las convenciones DDD de tu equipo aunque les pases un buen prompt. La **destilación sintética verificada** resuelve esto convirtiendo tus decisiones de arquitectura en un filtro ejecutable:
+
+1. **Define tu estructura de módulos y carpetas** — decide cómo organizan tus Bounded Contexts y Modules `domain/`, `application/` e `infrastructure/`.
+2. **Define el contrato de cada bloque táctico** — empezando por Value Objects (naming, colaboradores y firma AST interna).
+3. **Genera y filtra datasets sintéticos** — pasa el prompt generado a un modelo grande, filtra cada línea JSONL con el mismo test de arquitectura AST y entrena un modelo pequeño (LoRA/QLoRA) solo con ejemplos 100% válidos.
+4. **Protégelo en CI** — usa exactamente el mismo test en tu repositorio como ADR ejecutable.
+
+<BlueprintDashboard lang="es" idPrefix="bpd-es" />

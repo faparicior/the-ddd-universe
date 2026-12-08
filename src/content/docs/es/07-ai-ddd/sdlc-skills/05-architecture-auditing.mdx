@@ -19,6 +19,7 @@ Un buen modelo de dominio falla en silencio cuando las decisiones de arquitectur
 
 | Comando | Propósito |
 | :--- | :--- |
+| **`/architecture-workshop`** | Facilita un debate interactivo de arranque de arquitectura y stack tecnológico (drivers, pilares, trade-offs, AX) y genera los ADRs estructurales base. |
 | **`/adr-create`** | Redacta un nuevo ADR (*Problem-Driven* o *Structural*), incluyendo trade-offs y análisis de fricción con IA. |
 | **`/adr-amend`** | Modifica un ADR existente de forma no destructiva con enlaces recíprocos entre el original y la enmienda. |
 | **`/adr-review-alternatives`** | Evalúa tus elecciones tecnológicas frente a alternativas actuales y genera un resumen ejecutivo. |
@@ -28,10 +29,12 @@ Un buen modelo de dominio falla en silencio cuando las decisiones de arquitectur
 Las plantillas de ADR incluyen ejemplos del ecosistema TypeScript (Next.js, Zod, Drizzle, Supabase). Sustituye esas filas de muestra por tu propio stack antes de commitear tus primeros ADRs.
 :::
 
-## Auditoría y documentación viva
+## Auditoría, revisiones pre-PR y documentación viva
 
 | Comando | Propósito |
 | :--- | :--- |
+| **`/security-review`** | Auditoría de seguridad de solo lectura pre-PR sobre un `git diff` (entradas no confiables → *sinks*, PII/secretos, auth/aislamiento de tenant, TOCTOU/abuso) con traspaso a `/defer-item`. |
+| **`/code-review`** | Revisión independiente de ingeniería de solo lectura antes de abrir PR (corrección, fronteras, contratos, arquitectura DDD, calidad de tests y observabilidad). |
 | **`/audit-docs`** | Revisa afirmaciones, enlaces, diagramas Mermaid y documentación viva frente al código real para detectar *drift*. |
 | **`/explore-domain`** | Exploración de solo lectura sobre reglas de dominio, eventos y ciclos de vida — ideal para onboarding o responder *"¿qué pasa cuando ocurre X?"*. |
 | **`/agents-maintainer`** | Audita y actualiza `AGENTS.md` y las convenciones del repositorio para que cada sesión de IA arranque con guardrails exactos. |

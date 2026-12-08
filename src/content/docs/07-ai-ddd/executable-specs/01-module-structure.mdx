@@ -1,0 +1,21 @@
+---
+title: "01 · Module & Folder Structure"
+description: "Configure your Bounded Context and Module folder layout once so every downstream architecture test and dataset prompt inherits it."
+level: middle
+module: "07-ai-ddd/executable-specs"
+order: 2
+estMinutes: 8
+aiPractice: true
+sidebar:
+  label: "01 · Module & Folders"
+  order: 2
+---
+import ModuleQuestionnaire from '../../../../components/ModuleQuestionnaire.astro';
+
+Every architecture test needs to know **where files live** before checking their internal class signature. Configure your Module layout here (this is the exact same questionnaire from the [Module card](/reference/cards/transversal/module/) — any change you make in either place stays synced in your Architecture Blueprint).
+
+<ModuleQuestionnaire lang="en" idPrefix="mq-studio-en" />
+
+:::tip[Next step in the Studio]
+Continue to [02 · Value Objects](/07-ai-ddd/executable-specs/02-value-objects/) — your folder conventions (`domain/value-objects/` vs flat `domain/`) are already inherited there.
+:::

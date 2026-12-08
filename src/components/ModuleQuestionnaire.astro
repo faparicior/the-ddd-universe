@@ -510,6 +510,13 @@ const defaultLiveSummary = isEs
 </section>
 
 <script>
+	import {
+		readBlueprint,
+		updateBlueprintSlice,
+		clearBlueprintSlice,
+		type ModuleBlueprint,
+	} from '../utils/architectureBlueprint';
+
 	function sanitizeBc(raw: string): string {
 		const cleaned = raw
 			.toLowerCase()
@@ -969,16 +976,29 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				el.setAttribute('data-changed', '1');
 			};
 
-			const render = () => {
+			const render = (persist = true) => {
 				const data = new FormData(form);
 				const bc = sanitizeBc(String(data.get('bc') || 'ordering'));
-				const model = String(data.get('model') || 'aggregate');
-				const packaging = String(data.get('packaging') || 'feature');
-				const traffic = String(data.get('traffic') || 'events');
-				const enforcement = String(data.get('enforcement') || 'archtests');
+				const model = String(data.get('model') || 'aggregate') as ModuleBlueprint['model'];
+				const packaging = String(data.get('packaging') || 'feature') as ModuleBlueprint['packaging'];
+				const traffic = String(data.get('traffic') || 'events') as ModuleBlueprint['traffic'];
+				const enforcement = String(data.get('enforcement') || 'archtests') as ModuleBlueprint['enforcement'];
 				const cqrs = data.get('cqrs') === '1';
 				const useCaseFolders = data.get('useCaseFolders') === '1';
 				const domainTypes = data.get('domainTypes') === '1';
+
+				if (persist) {
+					updateBlueprintSlice('module', {
+						bc,
+						model,
+						packaging,
+						traffic,
+						enforcement,
+						cqrs,
+						useCaseFolders,
+						domainTypes,
+					});
+				}
 
 				const out = buildOutput(lang, bc, model, packaging, traffic, enforcement, cqrs, useCaseFolders, domainTypes);
 
@@ -1026,15 +1046,40 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				);
 			};
 
+			// Hydrate from shared Architecture Blueprint if previously configured.
+			const savedModule = readBlueprint().module;
+			if (savedModule) {
+				const bcInput = form.querySelector<HTMLInputElement>('input[name="bc"]');
+				if (bcInput && savedModule.bc) bcInput.value = savedModule.bc;
+				const setRadio = (name: string, val?: string) => {
+					if (!val) return;
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				setRadio('model', savedModule.model);
+				setRadio('packaging', savedModule.packaging);
+				setRadio('traffic', savedModule.traffic);
+				setRadio('enforcement', savedModule.enforcement);
+				const setCheck = (name: string, val?: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el && typeof val === 'boolean') el.checked = val;
+				};
+				setCheck('cqrs', savedModule.cqrs);
+				setCheck('useCaseFolders', savedModule.useCaseFolders);
+				setCheck('domainTypes', savedModule.domainTypes);
+				render(false);
+			}
+
 			form.addEventListener('submit', (e) => e.preventDefault());
-			form.addEventListener('change', render);
+			form.addEventListener('change', () => render(true));
 			form.addEventListener('input', (e) => {
-				if ((e.target as HTMLElement)?.getAttribute('name') === 'bc') render();
+				if ((e.target as HTMLElement)?.getAttribute('name') === 'bc') render(true);
 			});
 
 			resetBtn?.addEventListener('click', () => {
+				clearBlueprintSlice('module');
 				form.reset();
-				render();
+				render(false);
 			});
 		});
 	}

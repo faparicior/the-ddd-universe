@@ -19,7 +19,10 @@ La mayor parte de la ingeniería real no ocurre en proyectos *greenfield*, sino 
 
 | Comando | Propósito | Artefacto de salida |
 | :--- | :--- | :--- |
-| **`/modify-flow`** | Gestiona cambios sobre flujos existentes mediante triage de 3 niveles (`Light`, `Standard`, `Full`) y slices de entrega. | `docs/product/working-on/active/<change>/` + docs vivas y código actualizados |
+| **`/modify-flow`** | Gestiona cambios sobre flujos existentes mediante triage de 3 niveles (`Light`, `Standard`, `Full`) y slices de entrega con checkpoints de seguridad y revisión pre-PR. | `docs/product/working-on/active/<change>/` + docs vivas y código actualizados |
+| **`/fix-bug`** | Flujo ligero de hotfix basado en evidencia: verifica cada afirmación contra el código, reproduce con un test fallido usando datos reales, corrige la causa raíz y redacta nota de PR. | Test de regresión + fix mínimo + nota de PR |
+| **`/decommission`** | Retira con seguridad features, flujos, módulos o personas deprecados (radio de impacto *top-down*, borrado *outside-in* en 2 checkpoints, grep de restos y cierre *bottom-up* de docs). | Retirada limpia + documentación viva actualizada |
+| **`/defer-item`** | Registra, clasifica, reclasifica o resuelve ítems diferidos (`accepted-risks`, `product-decisions`, `investigations`, `scheduled-cleanups`) sin zombis resueltos. | `docs/deferred/` + `README.md` sincronizado |
 | **`/reverse-engineer-domain`** | Realiza arqueología de código *brownfield* para extraer reglas de negocio, invariantes, transiciones de estado y eventos no documentados. | Borrador de documentación de dominio y flujos |
 
 ## Niveles de triage en `/modify-flow`

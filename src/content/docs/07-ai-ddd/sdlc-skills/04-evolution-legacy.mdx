@@ -19,7 +19,10 @@ Most real-world engineering does not happen on greenfield repos — it happens o
 
 | Command | Purpose | Output Artifact |
 | :--- | :--- | :--- |
-| **`/modify-flow`** | Manages changes to existing flows using a 3-tier triage (`Light`, `Standard`, `Full`) and delivery slices. | `docs/product/working-on/active/<change>/` + updated living docs & code |
+| **`/modify-flow`** | Manages changes to existing flows using a 3-tier triage (`Light`, `Standard`, `Full`) and delivery slices with security and pre-PR review gates. | `docs/product/working-on/active/<change>/` + updated living docs & code |
+| **`/fix-bug`** | Lightweight, evidence-first hotfix flow: verifies scope claims against code, reproduces with a failing test from real data, fixes the root cause, and writes a PR change note. | Regression test + minimal fix + PR note |
+| **`/decommission`** | Safely retires deprecated features, flows, modules, or personas (top-down blast radius, outside-in deletion in 2 checkpoints, leftover grep, and bottom-up doc closure). | Clean removal + updated living docs |
+| **`/defer-item`** | Captures, classifies, reclassifies, or resolves deferred items (`accepted-risks`, `product-decisions`, `investigations`, `scheduled-cleanups`) with zero resolved zombies. | `docs/deferred/` + synced `README.md` |
 | **`/reverse-engineer-domain`** | Performs brownfield code archaeology to extract undocumented business rules, invariants, state transitions, and events from existing code. | Draft domain & flow documentation |
 
 ## Triage Tiers in `/modify-flow`

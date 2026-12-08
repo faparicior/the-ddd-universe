@@ -1,0 +1,442 @@
+---
+/**
+ * BlueprintDashboard — live overview of the shared Architecture Blueprint
+ * stored in localStorage (`dddu.blueprint.v1`).
+ * Shows configured stations, cross-card consistency checks, and JSON export/import.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'bpd' } = Astro.props;
+const isEs = lang === 'es';
+const base = isEs ? '/es/07-ai-ddd/executable-specs' : '/07-ai-ddd/executable-specs';
+
+const copy = isEs
+	? {
+			badge: 'Architecture Blueprint · v1',
+			title: 'Estado de tu Blueprint en este navegador',
+			intro:
+				'Las decisiones que tomes en las cartas (como Module) o en cada estación de este estudio se guardan juntas en localStorage para que el resto de generadores las hereden automáticamente.',
+			exportBtn: 'Exportar JSON',
+			importBtn: 'Importar JSON',
+			clearBtn: 'Borrar todo',
+			configured: 'Configurado',
+			notConfigured: 'Por defecto',
+			planned: 'Próximamente',
+			openStation: 'Abrir →',
+			station1Title: '01 · Module y estructura de carpetas',
+			station1Empty: 'Sin configurar aún (usando valores por defecto).',
+			station2Title: '02 · Value Objects (TypeScript)',
+			station2Empty: 'Sin configurar aún (heredará la ruta de Module).',
+			station3Title: '03 · Commands, Queries y Responses',
+			station3Desc: 'Heredará CQRS y subcarpetas por caso de uso desde Module.',
+			station4Title: '04 · Entities y Aggregate Roots',
+			station4Desc: 'Heredará la prohibición de primitivos crudos y tus Value Objects.',
+			warnMismatch:
+				'Incoherencia detectada: en Module desactivaste subcarpetas por tipo en domain/, pero en Value Objects tu glob personalizado apunta a value-objects/.',
+			importOk: 'Blueprint importado correctamente.',
+			importErr: 'Archivo JSON no válido (esperado version: 1).',
+			clearOk: 'Blueprint restablecido.',
+		}
+	: {
+			badge: 'Architecture Blueprint · v1',
+			title: 'Your Blueprint status in this browser',
+			intro:
+				'Decisions made in individual cards (such as Module) or in each station of this studio are stored together in localStorage so downstream generators inherit them automatically.',
+			exportBtn: 'Export JSON',
+			importBtn: 'Import JSON',
+			clearBtn: 'Clear all',
+			configured: 'Configured',
+			notConfigured: 'Default',
+			planned: 'Planned',
+			openStation: 'Open →',
+			station1Title: '01 · Module & folder structure',
+			station1Empty: 'Not configured yet (using defaults).',
+			station2Title: '02 · Value Objects (TypeScript)',
+			station2Empty: 'Not configured yet (will inherit folder path from Module).',
+			station3Title: '03 · Commands, Queries & Responses',
+			station3Desc: 'Will inherit CQRS and per-use-case subfolders from Module.',
+			station4Title: '04 · Entities & Aggregate Roots',
+			station4Desc: 'Will inherit primitive-obsession guardrails and your Value Objects.',
+			warnMismatch:
+				'Consistency warning: Module has domain/ type subfolders disabled, but Value Objects uses a custom glob pointing to value-objects/.',
+			importOk: 'Blueprint imported successfully.',
+			importErr: 'Invalid JSON file (expected version: 1).',
+			clearOk: 'Blueprint cleared.',
+		};
+---
+
+<section
+	class="dddu-bpd not-content"
+	data-bpd-root
+	data-lang={lang}
+	data-configured={copy.configured}
+	data-not-configured={copy.notConfigured}
+	data-s1-empty={copy.station1Empty}
+	data-s2-empty={copy.station2Empty}
+	data-warn-mismatch={copy.warnMismatch}
+	data-import-ok={copy.importOk}
+	data-import-err={copy.importErr}
+	data-clear-ok={copy.clearOk}
+	aria-labelledby={`${idPrefix}-title`}
+>
+	<div class="dddu-bpd__head">
+		<span class="dddu-bpd__badge">❖ {copy.badge}</span>
+		<div class="dddu-bpd__actions">
+			<button type="button" class="dddu-bpd__btn" data-bpd-export>{copy.exportBtn}</button>
+			<label class="dddu-bpd__btn dddu-bpd__btn--file">
+				{copy.importBtn}
+				<input type="file" accept="application/json,.json" hidden data-bpd-import />
+			</label>
+			<button type="button" class="dddu-bpd__btn dddu-bpd__btn--danger" data-bpd-clear>
+				{copy.clearBtn}
+			</button>
+		</div>
+	</div>
+
+	<div class="dddu-bpd__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-bpd__title">{copy.title}</h3>
+		<p class="dddu-bpd__intro">{copy.intro}</p>
+
+		<div class="dddu-bpd__status" role="status" data-bpd-feedback></div>
+		<div class="dddu-bpd__warn" hidden data-bpd-warn></div>
+
+		<div class="dddu-bpd__grid">
+			<div class="dddu-bpd__card" data-bpd-card="module">
+				<div class="dddu-bpd__card-top">
+					<strong>{copy.station1Title}</strong>
+					<span class="dddu-bpd__pill" data-bpd-pill="module">{copy.notConfigured}</span>
+				</div>
+				<p class="dddu-bpd__summary" data-bpd-summary="module">{copy.station1Empty}</p>
+				<a class="dddu-bpd__link" href={`${base}/01-module-structure/`}>{copy.openStation}</a>
+			</div>
+
+			<div class="dddu-bpd__card" data-bpd-card="valueObject">
+				<div class="dddu-bpd__card-top">
+					<strong>{copy.station2Title}</strong>
+					<span class="dddu-bpd__pill" data-bpd-pill="valueObject">{copy.notConfigured}</span>
+				</div>
+				<p class="dddu-bpd__summary" data-bpd-summary="valueObject">{copy.station2Empty}</p>
+				<a class="dddu-bpd__link" href={`${base}/02-value-objects/`}>{copy.openStation}</a>
+			</div>
+
+			<div class="dddu-bpd__card dddu-bpd__card--planned">
+				<div class="dddu-bpd__card-top">
+					<strong>{copy.station3Title}</strong>
+					<span class="dddu-bpd__pill dddu-bpd__pill--muted">{copy.planned}</span>
+				</div>
+				<p class="dddu-bpd__summary">{copy.station3Desc}</p>
+			</div>
+
+			<div class="dddu-bpd__card dddu-bpd__card--planned">
+				<div class="dddu-bpd__card-top">
+					<strong>{copy.station4Title}</strong>
+					<span class="dddu-bpd__pill dddu-bpd__pill--muted">{copy.planned}</span>
+				</div>
+				<p class="dddu-bpd__summary">{copy.station4Desc}</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		BLUEPRINT_STORAGE_KEY,
+		readBlueprint,
+		type ArchitectureBlueprint,
+	} from '../utils/architectureBlueprint';
+
+	function initBlueprintDashboards() {
+		document.querySelectorAll<HTMLElement>('[data-bpd-root]').forEach((root) => {
+			if (root.dataset.bpdReady === '1') return;
+			root.dataset.bpdReady = '1';
+
+			const modPill = root.querySelector<HTMLElement>('[data-bpd-pill="module"]');
+			const modSummary = root.querySelector<HTMLElement>('[data-bpd-summary="module"]');
+			const voPill = root.querySelector<HTMLElement>('[data-bpd-pill="valueObject"]');
+			const voSummary = root.querySelector<HTMLElement>('[data-bpd-summary="valueObject"]');
+			const warnEl = root.querySelector<HTMLElement>('[data-bpd-warn]');
+			const feedbackEl = root.querySelector<HTMLElement>('[data-bpd-feedback]');
+			const exportBtn = root.querySelector<HTMLButtonElement>('[data-bpd-export]');
+			const importInput = root.querySelector<HTMLInputElement>('[data-bpd-import]');
+			const clearBtn = root.querySelector<HTMLButtonElement>('[data-bpd-clear]');
+
+			const setFeedback = (msg: string) => {
+				if (!feedbackEl) return;
+				feedbackEl.textContent = msg;
+				window.setTimeout(() => {
+					if (feedbackEl.textContent === msg) feedbackEl.textContent = '';
+				}, 2500);
+			};
+
+			const render = () => {
+				const bp = readBlueprint();
+				const configuredLabel = root.dataset.configured || 'Configured';
+				const defaultLabel = root.dataset.notConfigured || 'Default';
+
+				if (bp.module) {
+					if (modPill) {
+						modPill.textContent = configuredLabel;
+						modPill.setAttribute('data-active', '1');
+					}
+					if (modSummary) {
+						const parts = [
+							`${bp.module.bc}/`,
+							bp.module.domainTypes ? 'domain/value-objects/' : 'domain/ (flat)',
+							bp.module.cqrs ? 'CQRS' : '',
+							bp.module.useCaseFolders ? 'Screaming' : '',
+						].filter(Boolean);
+						modSummary.textContent = parts.join(' · ');
+					}
+				} else {
+					if (modPill) {
+						modPill.textContent = defaultLabel;
+						modPill.removeAttribute('data-active');
+					}
+					if (modSummary) modSummary.textContent = root.dataset.s1Empty || '';
+				}
+
+				if (bp.valueObject) {
+					if (voPill) {
+						voPill.textContent = configuredLabel;
+						voPill.setAttribute('data-active', '1');
+					}
+					if (voSummary) {
+						voSummary.textContent = [
+							bp.valueObject.folderGlob,
+							bp.valueObject.fileNaming,
+							bp.valueObject.construction,
+							`${bp.valueObject.datasetSize} JSONL`,
+						].join(' · ');
+					}
+				} else {
+					if (voPill) {
+						voPill.textContent = defaultLabel;
+						voPill.removeAttribute('data-active');
+					}
+					if (voSummary) voSummary.textContent = root.dataset.s2Empty || '';
+				}
+
+				const hasMismatch = Boolean(
+					bp.module &&
+						!bp.module.domainTypes &&
+						bp.valueObject?.folderGlob.includes('value-objects')
+				);
+				if (warnEl) {
+					warnEl.hidden = !hasMismatch;
+					warnEl.textContent = hasMismatch ? root.dataset.warnMismatch || '' : '';
+				}
+			};
+
+			render();
+
+			exportBtn?.addEventListener('click', () => {
+				const bp = readBlueprint();
+				const blob = new Blob([JSON.stringify(bp, null, 2) + '\n'], {
+					type: 'application/json;charset=utf-8',
+				});
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = 'ddd-blueprint.json';
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+				URL.revokeObjectURL(url);
+			});
+
+			importInput?.addEventListener('change', async () => {
+				const file = importInput.files?.[0];
+				if (!file) return;
+				try {
+					const text = await file.text();
+					const parsed = JSON.parse(text) as Partial<ArchitectureBlueprint>;
+					if (!parsed || parsed.version !== 1) throw new Error('Invalid version');
+					window.localStorage.setItem(BLUEPRINT_STORAGE_KEY, JSON.stringify(parsed));
+					render();
+					setFeedback(root.dataset.importOk || 'Imported');
+				} catch {
+					setFeedback(root.dataset.importErr || 'Invalid JSON');
+				} finally {
+					importInput.value = '';
+				}
+			});
+
+			clearBtn?.addEventListener('click', () => {
+				window.localStorage.removeItem(BLUEPRINT_STORAGE_KEY);
+				render();
+				setFeedback(root.dataset.clearOk || 'Cleared');
+			});
+		});
+	}
+
+	initBlueprintDashboards();
+	document.addEventListener('astro:page-load', initBlueprintDashboards);
+</script>
+
+<style is:global>
+	.dddu-bpd {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		margin-block: 1.5rem;
+		overflow: clip;
+	}
+
+	.dddu-bpd__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding: 0.65rem 1rem;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+	}
+
+	.dddu-bpd__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bpd__actions {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	.dddu-bpd__btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+
+	.dddu-bpd__btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bpd__btn--danger:hover {
+		border-color: #d9534f;
+		color: #d9534f;
+	}
+
+	.dddu-bpd__body {
+		padding: 1.15rem;
+	}
+
+	.dddu-bpd__title {
+		margin: 0 0 0.35rem;
+		font-size: 1.1rem;
+	}
+
+	.dddu-bpd__intro {
+		margin: 0 0 1rem;
+		font-size: 0.88rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-bpd__status {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		min-height: 0;
+	}
+
+	.dddu-bpd__status:not(:empty) {
+		margin-bottom: 0.75rem;
+	}
+
+	.dddu-bpd__warn {
+		padding: 0.65rem 0.8rem;
+		margin-bottom: 0.9rem;
+		border: 1px solid var(--dddu-accent);
+		border-radius: 4px;
+		background: var(--dddu-accent-low);
+		font-size: 0.82rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-bpd__grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.75rem;
+	}
+
+	@media (min-width: 640px) {
+		.dddu-bpd__grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.dddu-bpd__card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		padding: 0.85rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+	}
+
+	.dddu-bpd__card--planned {
+		opacity: 0.68;
+	}
+
+	.dddu-bpd__card-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.86rem;
+	}
+
+	.dddu-bpd__pill {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.66rem;
+		padding: 0.14rem 0.45rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		color: var(--dddu-muted);
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	.dddu-bpd__pill[data-active='1'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
+	}
+
+	.dddu-bpd__summary {
+		margin: 0;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+		word-break: break-word;
+	}
+
+	.dddu-bpd__link {
+		margin-top: auto;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+
+	.dddu-bpd__link:hover {
+		text-decoration: underline;
+	}
+</style>

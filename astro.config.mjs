@@ -120,6 +120,13 @@ export default defineConfig({
 						{ label: 'Guardrails & review', translations: { es: 'Barreras y revisión' }, link: '/07-ai-ddd/guardrails-review/' },
 						{ label: 'The AI playbook', translations: { es: 'El playbook de IA' }, link: '/07-ai-ddd/ai-playbook/' },
 						{
+							label: 'Executable Specs',
+							translations: { es: 'Specs Ejecutables' },
+							badge: 'Studio',
+							collapsed: true,
+							items: [{ autogenerate: { directory: '07-ai-ddd/executable-specs' } }],
+						},
+						{
 							label: 'SDLC Skills',
 							translations: { es: 'SDLC Skills' },
 							badge: 'Kit',

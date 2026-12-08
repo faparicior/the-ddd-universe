@@ -19,6 +19,7 @@ Cuando los flujos, features y ciclos de vida están escritos, la IA deja de adiv
 
 | Comando | Propósito | Artefacto de salida |
 | :--- | :--- | :--- |
+| **`/create-tickets`** | Genera Epics acotadas listas para PM/EM, briefs de intención e historias BE/FE o verticales sincronizadas con `proposal.md` / `features/`. | `tickets.md` |
 | **`/create-module`** | Crea la estructura de un paquete de contexto delimitado con aislamiento estricto de capas (`domain`, `application`, `infrastructure`, `interfaces`). | `packages/<context>/` o `src/<context>/` |
 | **`/implement-flow`** | Implementa un flujo especificado paso a paso con TDD y **puertas de aprobación por capa**: `Domain → Application → Infrastructure → Interfaces → Tests de integración`. | Código de producción + tests unitarios/integración |
 
@@ -37,4 +38,4 @@ Cuando un agente genera todas las capas de golpe, la lógica de dominio se filtr
 
 Lectura relacionada: [Capas de dominio, aplicación e infraestructura](/es/04-architecture/layers/) y [Arquitectura hexagonal](/es/04-architecture/hexagonal-architecture/).
 
-Skills y plantillas originales: [`skills/implementation/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/implementation).
+Skills y plantillas originales: [`skills/delivery/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/delivery) y [`skills/implementation/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/implementation).

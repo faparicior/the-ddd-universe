@@ -19,6 +19,7 @@ Once flows, feature specs, and entity lifecycles exist, AI stops guessing and st
 
 | Command | Purpose | Output Artifact |
 | :--- | :--- | :--- |
+| **`/create-tickets`** | Generates bounded, PM/EM-ready Epics, intention briefs, and BE/FE or vertical stories synced with `proposal.md` / `features/`. | `tickets.md` |
 | **`/create-module`** | Scaffolds a clean bounded context package with strict layer isolation (`domain`, `application`, `infrastructure`, `interfaces`). | `packages/<context>/` or `src/<context>/` |
 | **`/implement-flow`** | Implements a specified flow step-by-step using TDD with **approval gates per layer**: `Domain → Application → Infrastructure → Interfaces → Integration Tests`. | Production code + unit/integration tests |
 
@@ -37,4 +38,4 @@ When an AI agent generates all layers in one shot, domain logic leaks into contr
 
 Related reading: [Architecture Layers](/04-architecture/layers/) and [Hexagonal Architecture](/04-architecture/hexagonal-architecture/).
 
-Source skills & templates: [`skills/implementation/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/implementation).
+Source skills & templates: [`skills/delivery/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/delivery) and [`skills/implementation/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/implementation).

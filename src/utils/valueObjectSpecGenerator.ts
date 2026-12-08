@@ -1,0 +1,757 @@
+import type { ValueObjectBlueprint } from './architectureBlueprint';
+
+export type ValueObjectSpecConfig = Omit<ValueObjectBlueprint, 'updatedAt'>;
+
+export const DEFAULT_VO_SPEC: ValueObjectSpecConfig = {
+	folderGlob: '**/domain/value-objects/**',
+	folderCustom: false,
+	fileNaming: 'kebab',
+	blockEntitiesRepos: true,
+	enforceErrorSuffix: true,
+	exceptionsFolder: '../exceptions/',
+	construction: 'private-factory',
+	factories: ['create', 'fromData'],
+	objectFreeze: false,
+	stateAccess: 'value-or-semantic',
+	requireEquals: true,
+	errorHandling: 'domain-error',
+	inheritance: 'standalone',
+	primitives: ['string', 'number', 'boolean', 'date', 'enum', 'uuid', 'composite', 'collection'],
+	promptStyles: ['direct', 'spec', 'refactor'],
+	includeUnitTests: true,
+	datasetSize: '500',
+	testMode: 'ts-archunit',
+};
+
+const FILE_NAMING_EXAMPLE: Record<ValueObjectSpecConfig['fileNaming'], string> = {
+	kebab: 'conference-name.ts',
+	'kebab-vo': 'conference-name.vo.ts',
+	pascal: 'ConferenceName.ts',
+};
+
+const FILE_NAMING_REGEX_SRC: Record<ValueObjectSpecConfig['fileNaming'], string> = {
+	kebab: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.ts$',
+	'kebab-vo': '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.vo\\.ts$',
+	pascal: '^[A-Z][A-Za-z0-9]*\\.ts$',
+};
+
+export function sampleFilePath(cfg: ValueObjectSpecConfig): string {
+	const dir = cfg.folderGlob
+		.replace(/^\*\*\//, 'src/')
+		.replace(/\/\*\*$/, '')
+		.replace(/\*+/g, 'conference');
+	return `${dir}/${FILE_NAMING_EXAMPLE[cfg.fileNaming]}`;
+}
+
+export function generateSignaturePreview(cfg: ValueObjectSpecConfig, lang: string): string {
+	const es = lang === 'es';
+	const pathHeader = `// ${sampleFilePath(cfg)}`;
+	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+
+	const imports: string[] = [];
+	if (cfg.inheritance === 'base-class') {
+		imports.push(`import { ValueObject } from '../value-object.js';`);
+	}
+	if (cfg.errorHandling === 'result') {
+		imports.push(`import { Result } from '../result.js';`);
+	}
+	const errClass = cfg.enforceErrorSuffix ? 'ConferenceNameTooShortError' : 'InvalidConferenceName';
+	const errFile = cfg.enforceErrorSuffix ? 'conference-name-too-short-error.js' : 'invalid-conference-name.js';
+	imports.push(`import { ${errClass} } from '${excBase}${errFile}';`);
+
+	const classDecl =
+		cfg.inheritance === 'base-class'
+			? 'export class ConferenceName extends ValueObject<string> {'
+			: 'export class ConferenceName {';
+
+	const ctorScope = cfg.construction === 'private-factory' ? 'private' : 'public';
+	const freezeLine = cfg.objectFreeze ? '\n    Object.freeze(this);' : '';
+	const superLine = cfg.inheritance === 'base-class' ? '\n    super(_value);' : '';
+
+	let ctorBlock = '';
+	if (cfg.construction === 'private-factory') {
+		ctorBlock =
+			superLine || freezeLine
+				? `  ${ctorScope} constructor(private readonly _value: string) {${superLine}${freezeLine}\n  }`
+				: `  ${ctorScope} constructor(private readonly _value: string) {}`;
+	} else {
+		const guardBody =
+			cfg.errorHandling === 'domain-error'
+				? `    if (_value.trim().length < 3) {\n      throw new ${errClass}();\n    }`
+				: `    // ${es ? 'Con constructor público se recomienda validar en una factoría Result' : 'With public constructor, prefer a static Result factory for non-throwing errors'}`;
+		ctorBlock = `  ${ctorScope} constructor(private readonly _value: string) {${superLine}\n${guardBody}${freezeLine}\n  }`;
+	}
+
+	const factoryBlocks: string[] = [];
+	if (cfg.construction === 'private-factory') {
+		if (factories.includes('create')) {
+			if (cfg.errorHandling === 'result') {
+				factoryBlocks.push(`  public static create(raw: string): Result<ConferenceName, ${errClass}> {
+    const trimmed = raw.trim();
+    if (trimmed.length < 3) {
+      return Result.fail(new ${errClass}());
+    }
+    return Result.ok(new ConferenceName(trimmed));
+  }`);
+			} else {
+				factoryBlocks.push(`  public static create(raw: string): ConferenceName {
+    const trimmed = raw.trim();
+    if (trimmed.length < 3) {
+      throw new ${errClass}();
+    }
+    return new ConferenceName(trimmed);
+  }`);
+			}
+		}
+		if (factories.includes('fromData')) {
+			factoryBlocks.push(`  public static fromData(raw: string): ConferenceName {
+    return new ConferenceName(raw);
+  }`);
+		}
+		if (factories.includes('fromString')) {
+			factoryBlocks.push(`  public static fromString(raw: string): ConferenceName {
+    return ConferenceName.create(raw)${cfg.errorHandling === 'result' ? '.getValue()' : ''};
+  }`);
+		}
+		if (factories.includes('of')) {
+			factoryBlocks.push(`  public static of(raw: string): ConferenceName {
+    return ConferenceName.create(raw)${cfg.errorHandling === 'result' ? '.getValue()' : ''};
+  }`);
+		}
+	}
+
+	const getterBlock = `  public get value(): string {
+    return this._value;
+  }`;
+
+	const primitivesBlock =
+		cfg.stateAccess === 'primitives-too'
+			? `  public toPrimitives(): string {
+    return this._value;
+  }`
+			: '';
+
+	const equalsBlock = cfg.requireEquals
+		? `  public equals(other: ConferenceName): boolean {
+    return other instanceof ConferenceName && this._value === other._value;
+  }`
+		: '';
+
+	const parts = [
+		pathHeader,
+		imports.join('\n'),
+		'',
+		classDecl,
+		ctorBlock,
+		...factoryBlocks,
+		getterBlock,
+		primitivesBlock,
+		equalsBlock,
+		'}',
+	].filter((p, idx, arr) => !(p === '' && idx > 2 && arr[idx - 1] === ''));
+
+	return parts.join('\n\n').replace(`${pathHeader}\n\n`, `${pathHeader}\n`);
+}
+
+export function generateDatasetPrompt(cfg: ValueObjectSpecConfig, lang: string): string {
+	const es = lang === 'es';
+	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
+
+	const primitiveCatalog: Record<string, { en: string; es: string }> = {
+		string: {
+			en: 'string (non-empty, min/max length, regex format like Email/IBAN/Slug, trim/lowercase normalization)',
+			es: 'string (no vacío, longitud mín/máx, formato regex tipo Email/IBAN/Slug, normalización trim/lowercase)',
+		},
+		number: {
+			en: 'number (integers, non-negative quantities, bounded ranges, percentages, decimal precision)',
+			es: 'number (enteros, cantidades no negativas, rangos acotados, porcentajes, precisión decimal)',
+		},
+		boolean: {
+			en: 'boolean (domain flags with explicit business semantics)',
+			es: 'boolean (flags de dominio con semántica de negocio explícita)',
+		},
+		date: {
+			en: 'Date (past-only, future-only, UTC calendar dates, bounded windows)',
+			es: 'Date (solo pasado, solo futuro, fechas UTC, ventanas temporales acotadas)',
+		},
+		enum: {
+			en: 'enum / string literal union (closed sets: status, currency ISO-4217, country code, role)',
+			es: 'enum / string literal union (conjuntos cerrados: estado, divisa ISO-4217, código de país, rol)',
+		},
+		uuid: {
+			en: 'UUID / typed identifier (RFC-4122 validation, strong ID wrapping)',
+			es: 'UUID / identificador tipado (validación RFC-4122, envoltorio de IDs)',
+		},
+		composite: {
+			en: 'composite Value Objects (multiple readonly properties with cross-field invariants: Money, DateRange, Coordinates, Address)',
+			es: 'Value Objects compuestos (múltiples propiedades readonly con invariantes cruzadas: Money, DateRange, Coordinates, Address)',
+		},
+		collection: {
+			en: 'immutable collections (readonly array of Value Objects, deduplication, min/max item counts)',
+			es: 'colecciones inmutables (array readonly de Value Objects, deduplicación, mínimo/máximo de elementos)',
+		},
+	};
+
+	const promptStyleCatalog: Record<string, { en: string; es: string }> = {
+		direct: {
+			en: 'Short direct request (e.g. "Create a Value Object for a Spanish postal code")',
+			es: 'Petición directa corta (ej. "Crea un Value Object para un código postal español")',
+		},
+		spec: {
+			en: 'Structured business-rule / ADR spec (with BR-XXX invariants and edge cases)',
+			es: 'Especificación estructurada tipo BR/ADR (con invariantes BR-XXX y casos límite)',
+		},
+		refactor: {
+			en: 'Refactor from primitive obsession (given a class with raw primitives, extract a compliant Value Object)',
+			es: 'Refactor desde primitive obsession (dada una clase con primitivos crudos, extraer el Value Object)',
+		},
+	};
+
+	const selectedPrimitives = (cfg.primitives.length ? cfg.primitives : ['string'])
+		.map((k) => `- ${primitiveCatalog[k]?.[es ? 'es' : 'en'] ?? k}`)
+		.join('\n');
+
+	const selectedStyles = (cfg.promptStyles.length ? cfg.promptStyles : ['direct'])
+		.map((k) => `- ${promptStyleCatalog[k]?.[es ? 'es' : 'en'] ?? k}`)
+		.join('\n');
+
+	const forbiddenLayers = [
+		'infrastructure',
+		'application',
+		'interfaces',
+		...(cfg.blockEntitiesRepos ? ['domain/entities', 'domain/repositories'] : []),
+	].join(', ');
+
+	const namingRule =
+		cfg.fileNaming === 'kebab'
+			? `kebab-case (${FILE_NAMING_EXAMPLE.kebab})`
+			: cfg.fileNaming === 'kebab-vo'
+				? `kebab-case + .vo.ts (${FILE_NAMING_EXAMPLE['kebab-vo']})`
+				: `PascalCase (${FILE_NAMING_EXAMPLE.pascal})`;
+
+	const constructionRule =
+		cfg.construction === 'private-factory'
+			? es
+				? `Constructor \`private\` + factoría estática pública (${factories.map((f) => `\`${f}()\``).join(', ')}).`
+				: `\`private\` constructor + public static factory (${factories.map((f) => `\`${f}()\``).join(', ')}).`
+			: es
+				? 'Constructor `public` que valida todas las invariantes antes de asignar.'
+				: '`public` constructor that validates all invariants before assigning.';
+
+	const errorRule =
+		cfg.errorHandling === 'result'
+			? es
+				? 'Gestión de errores con patrón `Result<T, E>` (sin lanzar `throw` en validaciones de negocio).'
+				: 'Error handling via `Result<T, E>` pattern (no `throw` for domain invariant failures).'
+			: es
+				? `Lanzar excepciones de dominio específicas desde \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' terminadas en `Error`' : ''}.`
+				: `Throw specific domain exceptions from \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}.`;
+
+	const stateRule =
+		cfg.stateAccess === 'primitives-too'
+			? es
+				? 'Exponer `get value()` en VOs de una propiedad, getters semánticos en VOs compuestos, y además `toPrimitives()`.'
+				: 'Expose `get value()` on single-property VOs, semantic getters on composite VOs, plus `toPrimitives()`.'
+			: es
+				? 'Exponer `get value()` en VOs de una sola propiedad y getters públicos semánticos en VOs compuestos.'
+				: 'Expose `get value()` on single-property VOs and semantic public getters on composite VOs.';
+
+	const inheritanceRule =
+		cfg.inheritance === 'base-class'
+			? es
+				? 'Extender de `ValueObject<T>`.'
+				: 'Extend `ValueObject<T>`.'
+			: es
+				? 'Clase independiente (*standalone*). Prohibido el antipatrón `implements Self`.'
+				: 'Standalone class. Do NOT use the redundant `implements Self` anti-pattern.';
+
+	const testsLine = cfg.includeUnitTests
+		? es
+			? '- Incluye en el campo `"tests"` tests unitarios en Vitest cubriendo: happy path, casos límite de invariantes, igualdad por valor e inmutabilidad.'
+			: '- Include Vitest unit tests in the `"tests"` field covering: happy path, boundary invariants, value equality, and immutability.'
+		: es
+			? '- Deja `"tests": ""` (solo necesitamos el código del Value Object).'
+			: '- Leave `"tests": ""` (only the Value Object implementation is needed).';
+
+	if (es) {
+		return `Actúa como un generador de datasets sintéticos de alta precisión para fine-tuning de modelos pequeños en TypeScript + DDD.
+
+Objetivo: generar ${cfg.datasetSize} ejemplos diversos y 100% conformes en formato JSONL (una línea JSON válida por ejemplo) para Value Objects en TypeScript (strict mode). Cada ejemplo será validado automáticamente contra un script de tests de arquitectura AST y \`tsc --noEmit\`; cualquier violación descarta el ejemplo.
+
+## 1. Ubicación y colaboradores (reglas de arquitectura)
+- Carpeta destino: \`${cfg.folderGlob}\`
+- Naming de archivo: ${namingRule}
+- Imports prohibidos: nunca importar desde ${forbiddenLayers}, ni librerías de infraestructura/framework.
+- Excepciones colaboradoras: ubicadas en \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' con sufijo `Error`' : ''}.
+
+## 2. Contrato interno obligatorio de la clase (AST)
+- Exportar la clase con \`export class\`.
+- Construcción: ${constructionRule}
+- Inmutabilidad: todas las propiedades (tanto de clase como *parameter properties*) deben ser \`private readonly\`. Prohibidos los \`set\` accessors y la mutación de estado.${cfg.objectFreeze ? ' Llamar a `Object.freeze(this)` en el constructor.' : ''}
+- Acceso al estado: ${stateRule}
+- Igualdad: ${cfg.requireEquals ? 'Implementar método de instancia público `equals(other: ClassName): boolean` comparando por valor.' : 'Opcional.'}
+- Invariantes inválidas: ${errorRule}
+- Herencia: ${inheritanceRule}
+- Tipado estricto: prohibido \`any\`, tipos de retorno explícitos en métodos públicos.
+
+## 3. Matriz de cobertura (repartir de forma equilibrada entre múltiples dominios: fintech, e-commerce, salud, logística, SaaS, educación)
+${selectedPrimitives}
+
+## 4. Diversidad de prompts de entrada (para evitar sobreajuste del modelo pequeño)
+${selectedStyles}
+
+## 5. Formato de salida estricto (JSONL)
+Devuelve únicamente líneas JSON válidas sin texto adicional ni bloques markdown:
+{"prompt":"<instrucción realista del desarrollador>","filePath":"<ruta cumpliendo el glob y naming>","code":"<código TypeScript completo del Value Object>","tests":"<unit tests Vitest o vacío>","metadata":{"primitiveType":"string|number|boolean|date|enum|uuid|composite|collection","promptStyle":"direct|spec|refactor","domain":"<nombre del dominio>"}}
+${testsLine}`;
+	}
+
+	return `Act as a high-precision synthetic dataset generator for fine-tuning small code models on TypeScript + DDD.
+
+Goal: generate ${cfg.datasetSize} diverse, 100% compliant examples in JSONL format (one valid JSON object per line) for TypeScript Value Objects (strict mode). Every sample will be automatically filtered by an AST architecture test suite and \`tsc --noEmit\`; any violation discards the sample.
+
+## 1. File placement & collaborators (architecture rules)
+- Target folder: \`${cfg.folderGlob}\`
+- File naming: ${namingRule}
+- Forbidden imports: never import from ${forbiddenLayers}, or infrastructure/framework libraries.
+- Collaborating domain exceptions: located in \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}.
+
+## 2. Mandatory internal class contract (AST)
+- Export the class with \`export class\`.
+- Construction: ${constructionRule}
+- Immutability: all properties (both class fields and constructor parameter properties) must be \`private readonly\`. No \`set\` accessors or state mutation.${cfg.objectFreeze ? ' Call `Object.freeze(this)` in the constructor.' : ''}
+- State access: ${stateRule}
+- Equality: ${cfg.requireEquals ? 'Implement public instance method `equals(other: ClassName): boolean` comparing by value.' : 'Optional.'}
+- Invalid invariants: ${errorRule}
+- Inheritance: ${inheritanceRule}
+- Strict typing: no \`any\`, explicit return types on public methods.
+
+## 3. Coverage matrix (distribute evenly across domains: fintech, e-commerce, healthcare, logistics, SaaS, education)
+${selectedPrimitives}
+
+## 4. Input prompt diversity (to prevent student-model overfitting)
+${selectedStyles}
+
+## 5. Strict output format (JSONL)
+Output only valid JSON lines with no extra prose or markdown fences:
+{"prompt":"<realistic developer instruction>","filePath":"<path matching glob and naming>","code":"<complete TypeScript Value Object code>","tests":"<Vitest unit tests or empty>","metadata":{"primitiveType":"string|number|boolean|date|enum|uuid|composite|collection","promptStyle":"direct|spec|refactor","domain":"<domain name>"}}
+${testsLine}`;
+}
+
+export function generateArchTestTsArchUnit(cfg: ValueObjectSpecConfig): string {
+	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
+	const factoriesLiteral = JSON.stringify(factories);
+	const fileRegexSrc = FILE_NAMING_REGEX_SRC[cfg.fileNaming];
+
+	const extraForbiddenImports = cfg.blockEntitiesRepos
+		? `\n        .and()\n        .notImportFrom('**/domain/entities/**')\n        .and()\n        .notImportFrom('**/domain/repositories/**')`
+		: '';
+
+	const ctorCheck =
+		cfg.construction === 'private-factory'
+			? `      // VO-001: Private constructor + public static factory
+      const privateCtor = cls.getConstructors().find((c: any) => c.getScope?.() === 'private');
+      if (!privateCtor) {
+        add('VO-001', \`Value Object "\${name}" must have a private constructor.\`);
+      }
+
+      const allowedFactories = ${factoriesLiteral};
+      const hasFactory = cls
+        .getMethods()
+        .some((m: any) => m.isStatic() && m.getScope?.() !== 'private' && allowedFactories.includes(m.getName()));
+      if (!hasFactory) {
+        add('VO-002', \`Value Object "\${name}" must expose a public static factory (\${allowedFactories.join(', ')}).\`);
+      }`
+			: `      // VO-001: Public constructor
+      const publicCtor = cls.getConstructors().find((c: any) => c.getScope?.() !== 'private');
+      if (!publicCtor) {
+        add('VO-001', \`Value Object "\${name}" must declare a public constructor.\`);
+      }`;
+
+	const freezeCheck = cfg.objectFreeze
+		? `\n      // VO-004b: Runtime immutability via Object.freeze(this)
+      const ctorBody = cls.getConstructors()[0]?.getBodyText?.() ?? '';
+      if (!/Object\\.freeze\\s*\\(\\s*this\\s*\\)/.test(ctorBody)) {
+        add('VO-004b', \`Value Object "\${name}" must call Object.freeze(this) in its constructor.\`);
+      }`
+		: '';
+
+	const primitivesCheck =
+		cfg.stateAccess === 'primitives-too'
+			? `\n      // VO-005b: toPrimitives() serialization method
+      const toPrimitives = cls.getMethod('toPrimitives');
+      if (!toPrimitives || toPrimitives.isStatic() || toPrimitives.getScope?.() === 'private') {
+        add('VO-005b', \`Value Object "\${name}" must expose a public toPrimitives() method.\`);
+      }`
+			: '';
+
+	const equalsCheck = cfg.requireEquals
+		? `\n      // VO-006: Value equality
+      const equalsMethod = cls.getMethod('equals');
+      if (!equalsMethod || equalsMethod.isStatic() || equalsMethod.getScope?.() === 'private') {
+        add('VO-006', \`Value Object "\${name}" must implement a public instance equals(other) method.\`);
+      }`
+		: '';
+
+	const errorCheck =
+		cfg.errorHandling === 'result'
+			? `\n      // VO-007: Result<T, E> pattern (no throw statements in class)
+      if (/\\bthrow\\s+new\\b/.test(cls.getText())) {
+        add('VO-007', \`Value Object "\${name}" must return Result<T, E> instead of throwing exceptions.\`);
+      }`
+			: cfg.enforceErrorSuffix
+				? `\n      // VO-007: Domain exception naming convention (*Error)
+      const thrownErrors = [...cls.getText().matchAll(/throw\\s+new\\s+([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+      for (const errName of thrownErrors) {
+        if (!errName.endsWith('Error')) {
+          add('VO-007', \`Thrown exception "\${errName}" in "\${name}" must end with "Error".\`);
+        }
+      }`
+				: '';
+
+	const inheritanceCheck =
+		cfg.inheritance === 'base-class'
+			? `\n      // VO-008: Base class contract
+      const baseClass = cls.getExtends()?.getText?.() ?? '';
+      if (!baseClass.startsWith('ValueObject')) {
+        add('VO-008', \`Value Object "\${name}" must extend ValueObject<T>.\`);
+      }`
+			: `\n      // VO-008: No redundant "implements Self" anti-pattern
+      const implementsSelf = cls.getImplements().some((i: any) => i.getText().trim() === name);
+      if (implementsSelf) {
+        add('VO-008', \`Value Object "\${name}" has redundant "implements \${name}".\`);
+      }`;
+
+	return `/**
+ * Executable Architecture ADR — Value Object Conventions
+ * Generated by The DDD Universe (AI + DDD Spec Builder)
+ *
+ * Uses @nielspeter/ts-archunit (ts-morph AST) + Vitest.
+ * Returns ALL violations per class via flatMap for fast CI & AI-agent feedback.
+ */
+import { describe, it } from 'vitest';
+import { project, modules, classes, defineCondition, getElementFile } from '@nielspeter/ts-archunit';
+
+const targetModule = process.env.TARGET_MODULE;
+const tsconfigPath = targetModule
+  ? \`packages/modules/\${targetModule}/tsconfig.json\`
+  : 'tsconfig.json';
+
+const p = project(tsconfigPath);
+const VO_GLOB = '${cfg.folderGlob}';
+const FILE_NAME_RE = new RegExp('${fileRegexSrc}');
+
+function valueObjectAstConventions() {
+  return defineCondition('valueObjectAstConventions', (matchedClasses: any[]) => {
+    return matchedClasses.flatMap((cls: any) => {
+      const relPath = getElementFile(cls);
+      const fileName = relPath.split('/').at(-1) ?? '';
+      const name = cls.getName() ?? '<anonymous>';
+      if (name.endsWith('Error')) return [];
+
+      const violations: any[] = [];
+      const add = (rule: string, message: string, line = cls.getStartLineNumber?.() ?? 0) =>
+        violations.push({ rule, element: name, file: relPath, line, message });
+
+      // VO-000: File naming convention
+      if (!FILE_NAME_RE.test(fileName)) {
+        add('VO-000', \`File "\${fileName}" does not match naming rule ${fileRegexSrc}.\`);
+      }
+
+${ctorCheck}
+
+      // VO-003: Immutability — no setters
+      const setters = cls.getSetAccessors();
+      if (setters.length > 0) {
+        add('VO-003', \`Value Object "\${name}" must not define setters: \${setters.map((s: any) => s.getName()).join(', ')}.\`);
+      }
+
+      // VO-004: Immutability — all class & constructor parameter properties must be readonly
+      const ctor = cls.getConstructors()[0];
+      const classProps = cls.getProperties().filter((prop: any) => !prop.isStatic());
+      const paramProps = (ctor?.getParameters() ?? []).filter((param: any) => param.isParameterProperty());
+
+      for (const prop of [...classProps, ...paramProps]) {
+        if (!prop.isReadonly()) {
+          add('VO-004', \`Property "\${prop.getName()}" in "\${name}" must be readonly.\`, prop.getStartLineNumber?.() ?? 0);
+        }
+      }${freezeCheck}
+
+      // VO-005: State access — get value() on single-property VOs, public getters on composite VOs
+      const totalProps = classProps.length + paramProps.length;
+      const publicGetters = cls.getGetAccessors().filter((g: any) => g.getScope?.() !== 'private');
+      if (totalProps <= 1) {
+        if (!publicGetters.some((g: any) => g.getName() === 'value')) {
+          add('VO-005', \`Single-property Value Object "\${name}" must expose a public "get value()" getter.\`);
+        }
+      } else if (publicGetters.length === 0) {
+        add('VO-005', \`Composite Value Object "\${name}" must expose public getters for its state.\`);
+      }${primitivesCheck}${equalsCheck}${errorCheck}${inheritanceCheck}
+
+      return violations;
+    });
+  });
+}
+
+describe('Value Object Architecture ADR', () => {
+  it('enforces Value Object internal AST contract and file naming', () => {
+    classes(p)
+      .that()
+      .resideInFolder(VO_GLOB)
+      .should()
+      .satisfy(valueObjectAstConventions())
+      .because('Value Objects must enforce immutability, valid construction, and value semantics')
+      .check();
+  });
+
+  it('keeps Value Objects isolated from outer layers and forbidden domain collaborators', () => {
+    modules(p)
+      .that()
+      .resideInFolder(VO_GLOB)
+      .should()
+      .notImportFrom('**/infrastructure/**')
+      .and()
+      .notImportFrom('**/application/**')
+      .and()
+      .notImportFrom('**/interfaces/**')${extraForbiddenImports}
+      .because('Value Objects are pure domain building blocks')
+      .check();
+  });
+});
+`;
+}
+
+export function generateDatasetFilterScript(cfg: ValueObjectSpecConfig): string {
+	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
+	const factoriesLiteral = JSON.stringify(factories);
+	const fileRegexSrc = FILE_NAMING_REGEX_SRC[cfg.fileNaming];
+	const forbiddenImportTokens = [
+		'/infrastructure/',
+		'/application/',
+		'/interfaces/',
+		...(cfg.blockEntitiesRepos ? ['/entities/', '/repositories/'] : []),
+	];
+
+	return `/**
+ * Standalone Value Object Dataset Filter (Zero extra AST dependencies — uses TypeScript Compiler API)
+ * Generated by The DDD Universe (AI + DDD Spec Builder)
+ *
+ * Usage:
+ *   npx tsx validate-vo-dataset.ts raw-dataset.jsonl verified.jsonl rejected.jsonl
+ *
+ * Also exports \`validateValueObjectSource(code, filePath)\` so you can reuse the exact same
+ * rules inside unit/architecture tests or a rejection-sampling loop.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+
+export interface Violation {
+  rule: string;
+  message: string;
+  line: number;
+}
+
+const FILE_NAME_RE = new RegExp('${fileRegexSrc}');
+const FORBIDDEN_IMPORTS = ${JSON.stringify(forbiddenImportTokens)};
+const ALLOWED_FACTORIES = ${factoriesLiteral};
+
+function hasModifier(node: ts.HasModifiers, kind: ts.SyntaxKind): boolean {
+  return Boolean(ts.getModifiers(node)?.some((m) => m.kind === kind));
+}
+
+export function validateValueObjectSource(sourceCode: string, filePath = '${sampleFilePath(cfg)}'): Violation[] {
+  const violations: Violation[] = [];
+  const sf = ts.createSourceFile(filePath, sourceCode, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+
+  const add = (rule: string, message: string, node?: ts.Node) => {
+    const line = node ? sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1 : 0;
+    violations.push({ rule, message, line });
+  };
+
+  // 1. Syntax diagnostics check
+  const parseDiagnostics = (sf as ts.SourceFile & { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? [];
+  for (const diag of parseDiagnostics) {
+    add('TS-SYNTAX', ts.flattenDiagnosticMessageText(diag.messageText, ' '));
+  }
+
+  // 2. File naming check
+  const baseName = path.basename(filePath);
+  if (!FILE_NAME_RE.test(baseName)) {
+    add('VO-000', \`File "\${baseName}" does not match naming pattern ${fileRegexSrc}.\`);
+  }
+
+  // 3. Import boundary check
+  for (const stmt of sf.statements) {
+    if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+      const spec = stmt.moduleSpecifier.text;
+      if (FORBIDDEN_IMPORTS.some((bad) => spec.includes(bad))) {
+        add('VO-BOUNDARY', \`Forbidden import "\${spec}" inside Value Object.\`, stmt);
+      }
+    }
+  }
+
+  // 4. Inspect exported Value Object class(es)
+  const classes = sf.statements.filter(
+    (s): s is ts.ClassDeclaration =>
+      ts.isClassDeclaration(s) && hasModifier(s, ts.SyntaxKind.ExportKeyword) && !(s.name?.text ?? '').endsWith('Error'),
+  );
+
+  if (classes.length === 0) {
+    add('VO-CLASS', 'No exported Value Object class found.');
+    return violations;
+  }
+
+  for (const cls of classes) {
+    const name = cls.name?.text ?? '<anonymous>';
+    const ctors = cls.members.filter(ts.isConstructorDeclaration);
+    const ctor = ctors[0];
+
+    // Construction rule
+    ${
+			cfg.construction === 'private-factory'
+				? `if (!ctor || !hasModifier(ctor, ts.SyntaxKind.PrivateKeyword)) {
+      add('VO-001', \`"\${name}" must declare a private constructor.\`, ctor ?? cls);
+    }
+    const hasFactory = cls.members.some(
+      (m) =>
+        ts.isMethodDeclaration(m) &&
+        hasModifier(m, ts.SyntaxKind.StaticKeyword) &&
+        !hasModifier(m, ts.SyntaxKind.PrivateKeyword) &&
+        ts.isIdentifier(m.name) &&
+        ALLOWED_FACTORIES.includes(m.name.text),
+    );
+    if (!hasFactory) {
+      add('VO-002', \`"\${name}" must expose a public static factory (\${ALLOWED_FACTORIES.join(', ')}).\`, cls);
+    }`
+				: `if (!ctor || hasModifier(ctor, ts.SyntaxKind.PrivateKeyword)) {
+      add('VO-001', \`"\${name}" must declare a public constructor.\`, ctor ?? cls);
+    }`
+		}
+
+    // Immutability: no setters, all class & parameter properties readonly
+    for (const member of cls.members) {
+      if (ts.isSetAccessorDeclaration(member)) {
+        add('VO-003', \`"\${name}" must not define setter "\${member.name.getText(sf)}".\`, member);
+      }
+      if (ts.isPropertyDeclaration(member) && !hasModifier(member, ts.SyntaxKind.StaticKeyword)) {
+        if (!hasModifier(member, ts.SyntaxKind.ReadonlyKeyword)) {
+          add('VO-004', \`Property "\${member.name.getText(sf)}" in "\${name}" must be readonly.\`, member);
+        }
+      }
+    }
+
+    const paramProps = (ctor?.parameters ?? []).filter(
+      (p) =>
+        hasModifier(p, ts.SyntaxKind.PrivateKeyword) ||
+        hasModifier(p, ts.SyntaxKind.PublicKeyword) ||
+        hasModifier(p, ts.SyntaxKind.ProtectedKeyword) ||
+        hasModifier(p, ts.SyntaxKind.ReadonlyKeyword),
+    );
+    for (const param of paramProps) {
+      if (!hasModifier(param, ts.SyntaxKind.ReadonlyKeyword)) {
+        add('VO-004', \`Parameter property "\${param.name.getText(sf)}" in "\${name}" must be readonly.\`, param);
+      }
+    }
+
+    ${
+			cfg.objectFreeze
+				? `if (!ctor?.body || !/Object\\.freeze\\s*\\(\\s*this\\s*\\)/.test(ctor.body.getText(sf))) {
+      add('VO-004b', \`"\${name}" must call Object.freeze(this) in its constructor.\`, ctor ?? cls);
+    }`
+				: ''
+		}
+
+    // State access: get value() on single-property VOs, public getters on composite VOs
+    const classPropsCount = cls.members.filter(
+      (m) => ts.isPropertyDeclaration(m) && !hasModifier(m, ts.SyntaxKind.StaticKeyword),
+    ).length;
+    const totalProps = classPropsCount + paramProps.length;
+    const publicGetters = cls.members.filter(
+      (m): m is ts.GetAccessorDeclaration =>
+        ts.isGetAccessorDeclaration(m) && !hasModifier(m, ts.SyntaxKind.PrivateKeyword),
+    );
+
+    if (totalProps <= 1) {
+      if (!publicGetters.some((g) => g.name.getText(sf) === 'value')) {
+        add('VO-005', \`Single-property Value Object "\${name}" must expose "get value()".\`, cls);
+      }
+    } else if (publicGetters.length === 0) {
+      add('VO-005', \`Composite Value Object "\${name}" must expose public getters.\`, cls);
+    }
+
+    ${
+			cfg.stateAccess === 'primitives-too'
+				? `const hasToPrimitives = cls.members.some(
+      (m) => ts.isMethodDeclaration(m) && !hasModifier(m, ts.SyntaxKind.StaticKeyword) && m.name.getText(sf) === 'toPrimitives',
+    );
+    if (!hasToPrimitives) {
+      add('VO-005b', \`"\${name}" must expose a public toPrimitives() method.\`, cls);
+    }`
+				: ''
+		}
+
+    ${
+			cfg.requireEquals
+				? `const hasEquals = cls.members.some(
+      (m) =>
+        ts.isMethodDeclaration(m) &&
+        !hasModifier(m, ts.SyntaxKind.StaticKeyword) &&
+        !hasModifier(m, ts.SyntaxKind.PrivateKeyword) &&
+        m.name.getText(sf) === 'equals',
+    );
+    if (!hasEquals) {
+      add('VO-006', \`"\${name}" must implement public instance equals(other).\`, cls);
+    }`
+				: ''
+		}
+
+    // Strict typing: no explicit \`any\`
+    const checkAny = (node: ts.Node) => {
+      if (node.kind === ts.SyntaxKind.AnyKeyword) {
+        add('VO-STRICT', \`Disallowed "any" type in "\${name}".\`, node);
+      }
+      ts.forEachChild(node, checkAny);
+    };
+    checkAny(cls);
+  }
+
+  return violations;
+}
+
+// CLI mode: filter a JSONL synthetic dataset
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
+  const [inputPath, verifiedPath = 'verified.jsonl', rejectedPath = 'rejected.jsonl'] = process.argv.slice(2);
+  if (!inputPath) {
+    console.error('Usage: npx tsx validate-vo-dataset.ts <input.jsonl> [verified.jsonl] [rejected.jsonl]');
+    process.exit(1);
+  }
+
+  const lines = fs.readFileSync(inputPath, 'utf8').split(/\\r?\\n/).filter(Boolean);
+  const verified: string[] = [];
+  const rejected: string[] = [];
+
+  for (const line of lines) {
+    try {
+      const row = JSON.parse(line) as { prompt: string; filePath?: string; code: string; tests?: string };
+      const violations = validateValueObjectSource(row.code, row.filePath);
+      if (violations.length === 0) {
+        verified.push(JSON.stringify(row));
+      } else {
+        rejected.push(JSON.stringify({ ...row, violations }));
+      }
+    } catch (err) {
+      rejected.push(JSON.stringify({ raw: line, error: String(err) }));
+    }
+  }
+
+  fs.writeFileSync(verifiedPath, verified.join('\\n') + (verified.length ? '\\n' : ''));
+  fs.writeFileSync(rejectedPath, rejected.join('\\n') + (rejected.length ? '\\n' : ''));
+
+  const rate = lines.length ? ((verified.length / lines.length) * 100).toFixed(1) : '0.0';
+  console.log(\`Verified: \${verified.length}/\${lines.length} (\${rate}%) → \${verifiedPath}\`);
+  console.log(\`Rejected: \${rejected.length} → \${rejectedPath}\`);
+}
+`;
+}

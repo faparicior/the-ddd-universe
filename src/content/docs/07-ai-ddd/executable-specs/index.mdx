@@ -1,0 +1,22 @@
+---
+title: "Executable Specs & Fine-Tuning Studio"
+description: "Turn your DDD conventions into an Architecture Blueprint, AST architecture tests, and verified JSONL fine-tuning datasets."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 1
+estMinutes: 6
+aiPractice: true
+sidebar:
+  label: "Overview & Blueprint"
+  order: 1
+---
+import BlueprintDashboard from '../../../../components/BlueprintDashboard.astro';
+
+Small local models often drift from your team's DDD conventions even with careful prompting. **Verified synthetic distillation** solves this by turning your architectural decisions into an executable filter:
+
+1. **Define your folder & module structure** — set how Bounded Contexts and Modules organize `domain/`, `application/`, and `infrastructure/`.
+2. **Define each building block's contract** — starting with Value Objects (file naming, collaborator boundaries, and internal AST class signature).
+3. **Generate & filter synthetic datasets** — feed the generated prompt to a large teacher model, filter every JSONL line through the exact same AST architecture test, and train a smaller model (LoRA/QLoRA) on 100% verified examples.
+4. **Enforce in CI** — drop the same test into your repository as an executable ADR.
+
+<BlueprintDashboard lang="en" idPrefix="bpd-en" />

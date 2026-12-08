@@ -1,0 +1,22 @@
+---
+title: "02 · Value Objects (TypeScript)"
+description: "Define el contrato de tus Value Objects, genera un prompt de dataset JSONL y exporta tests de arquitectura AST reutilizables en CI y entrenamiento de modelos."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 3
+estMinutes: 15
+aiPractice: true
+sidebar:
+  label: "02 · Value Objects"
+  order: 3
+---
+import ValueObjectSpecBuilder from '../../../../../components/ValueObjectSpecBuilder.astro';
+
+Define la ubicación de carpetas, fronteras de colaboradores y firma AST interna para tus Value Objects en TypeScript. Las convenciones de carpetas elegidas en [01 · Modules y carpetas](/es/07-ai-ddd/executable-specs/01-module-structure/) se heredan automáticamente salvo que las personalices aquí.
+
+<ValueObjectSpecBuilder lang="es" idPrefix="vosb-es" />
+
+## Cómo trabajan juntos los dos formatos de script
+
+- **ADR / CI (`@nielspeter/ts-archunit` + Vitest):** listo para meter en `tests/unit/architecture/` y proteger tu aplicación real (dando además feedback rápido a agentes de IA).
+- **Filtro de Dataset (TypeScript Compiler API):** sin dependencias AST extra — ejecútalo sobre el `.jsonl` generado por el modelo grande para obtener `verified.jsonl` y `rejected.jsonl` con el código exacto de cada regla (`VO-000` a `VO-008`).
