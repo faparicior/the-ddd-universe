@@ -235,6 +235,65 @@ export class OrderStatusProjector {
   ]}
 />
 
+## Proyecciones compuestas: combinando Domain Events internos e Integration Events externos
+
+Un caso muy habitual en producción es un **índice de Elasticsearch / OpenSearch** (o vista enriquecida) que combina la mitad de sus campos desde **tu propio dominio** (`title`, `description`, `category`) y la otra mitad desde **Bounded Contexts externos** mediante Integration Events (`price` de Pricing, `inStock` de Inventory, `rating` de Reviews).
+
+- **Cuándo materializar frente a componer en el borde:** si solo necesitas *mostrar* datos de varios contextos en una pantalla, a veces basta con *ViewModel Composition* en el BFF/API Gateway. En cuanto necesitas **buscar, filtrar u ordenar combinando campos de varios contextos** (precio + stock + texto libre), necesitas materializar un índice compuesto.
+- **Dónde encaja en Arquitectura Hexagonal sin romper las reglas de capas:**
+  - Créalo como un **Read Module dedicado sin carpeta `domain/`** (ej. `product-search/`), para no ensuciar tu módulo de escritura (`catalog/`) con eventos externos ni dependencias de OpenSearch.
+  - Coloca los **Event Consumers en `ui/consumers/`**: son **Primary Adapters** (disparan el flujo desde fuera) y actúan como *Anti-Corruption Layer* traduciendo el contrato externo.
+  - Coloca los **puertos/handlers de indexación en `application/projections/`** y los de consulta en **`application/queries/`**: así mantienes uniforme la regla `ui → application → secondary-adapters` en tus tests de arquitectura y puedes testear la lógica de mapeo/merge sin levantar OpenSearch. *(Si la proyección es una copia 1:1 puramente mecánica sin lógica, un proyector fino sin `application/projections/` también es un atajo pragmático válido.)*
+  - Coloca los clientes de OpenSearch/Elasticsearch en **`secondary-adapters/search/`** (alineado con la [carta Ability: Search](/es/reference/cards/ability/search/)).
+
+```text
+catalog-context/
+├── catalog/                                # Write Module (dueño de domain/ e invariantes)
+│   └── ...
+└── product-search/                         # Read Module dedicado (SIN carpeta domain/)
+    ├── ui/
+    │   ├── http/
+    │   │   └── SearchProductsController
+    │   └── consumers/                      # Primary adapters + ACL de eventos externos
+    │       ├── OnProductPublishedConsumer          # Domain event interno
+    │       ├── OnPriceChangedIntegrationConsumer   # Integration event externo
+    │       └── OnStockUpdatedIntegrationConsumer   # Integration event externo
+    ├── application/
+    │   ├── queries/                        # Lado de lectura
+    │   │   ├── SearchProductsQuery
+    │   │   ├── SearchProductsUseCase
+    │   │   └── ProductSearchReadModel      # Puerto de lectura
+    │   └── projections/                    # Lado de indexación (sin invariantes de dominio)
+    │       ├── IndexProductCoreData
+    │       ├── UpdateProductPriceInIndex
+    │       └── ProductSearchIndexWriter    # Puerto de escritura al índice
+    └── secondary-adapters/
+        └── search/                         # Ability: search
+            ├── OpenSearchProductIndexWriter
+            └── OpenSearchProductSearchReadModel
+```
+
+- **Eventos externos fuera de orden en índices compuestos:** como `PriceChanged` puede llegar antes que `ProductPublished`, actualiza el documento mediante **upsert parcial por ID** (`doc_as_upsert: true` en Elasticsearch/OpenSearch), protege cada fuente con su propio timestamp/versión (`priceUpdatedAt`, `stockUpdatedAt`) y usa un flag `isSearchable` para no exponer documentos incompletos hasta que llegue el evento núcleo.
+
+### Read Model frente a réplica local ECST para invariantes de escritura
+
+A primera vista parecen idénticos — ambos consumen un *Integration event* externo y guardan una copia local de unos campos. La diferencia está en **quién los consulta y para qué**:
+
+| Pregunta | Read Model (proyección) | Réplica local ECST (*Event-Carried State Transfer*) |
+| :--- | :--- | :--- |
+| **Propósito** | Mostrar, listar o buscar datos en una UI/API | Decidir si una **operación de escritura** se permite o se rechaza |
+| **Ejemplo concreto** | `Ordering` escucha `CustomerRenamed` para mostrar/buscar el nombre del cliente en OpenSearch | `Ordering` escucha `CustomerBlocked` para rechazar `PlaceOrderCommand` si el cliente está bloqueado |
+| **Quién la consulta** | `QueryUseCase` | `CommandUseCase` / `DomainService` |
+| **Dónde vive el puerto** | `application/queries/` | `domain/ports/` (con tu Lenguaje Ubicuo, ej. `CustomerEligibilityChecker`) |
+| **Almacén típico** | OpenSearch, tabla desnormalizada, Redis | Tabla pequeña en la BD transaccional del módulo (`secondary-adapters/persistence/`) |
+| **¿Toca `domain/`?** | **Nunca** | Sí, detrás de un puerto de Dominio |
+
+**Nunca consultes un Read Model de UI/búsqueda desde un comando de escritura:** si mañana rediseñas la búsqueda o reconstruyes el índice de OpenSearch (*replay blue/green*), romperías la creación de pedidos — además, un motor de búsqueda tiene *refresh intervals* y semántica pensados para consulta, no para invariantes de negocio.
+
+:::tip[Cuándo el desfase eventual NO es aceptable para una invariante]
+Una réplica local ECST sigue siendo **eventualmente consistente** (si bloquearon al cliente hace 200 ms, podría colarse un pedido y compensarse después). Si el negocio **no tolera ningún desfase** (por ejemplo, un saldo bancario estricto o una reserva de asiento), no te apoyes en una réplica asíncrona: haz una **llamada síncrona vía API** detrás de un puerto de Dominio (con política explícita de *timeout* y *fallback*) o replantéate si ambas invariantes deberían vivir en el mismo **Bounded Context**.
+:::
+
 ## Los 3 retos reales de operar Projectors en producción
 
 1. **Consistencia eventual y *Read-Your-Own-Writes***: si el usuario pulsa "Confirmar pedido" (`POST`) y la pantalla recarga inmediatamente el listado (`GET`), el proyector asíncrono puede ir 100 ms por detrás. Soluciones habituales:

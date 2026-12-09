@@ -235,6 +235,65 @@ export class OrderStatusProjector {
   ]}
 />
 
+## Composite projections: mixing internal Domain Events & external Integration Events
+
+A very common real-world case is an **Elasticsearch / OpenSearch index** (or enriched view) that combines half its fields from **your own domain** (`title`, `description`, `category`) and half from **external Bounded Contexts** via Integration Events (`price` from Pricing, `inStock` from Inventory, `rating` from Reviews).
+
+- **When to materialize vs. compose at the edge:** If you only need to *display* data from multiple contexts on a screen, API Gateway / BFF *ViewModel Composition* can be enough. The moment you need **cross-context search, filtering, or sorting** (e.g. filter by price + in-stock + full-text title), you must materialize a composite index.
+- **How to place it in Hexagonal Architecture without breaking layer rules:**
+  - Keep it in a **dedicated Read Module with no `domain/` folder** (e.g. `product-search/`), so your write module (`catalog/`) stays clean of external events and OpenSearch dependencies.
+  - Place **Event Consumers in `ui/consumers/`** (they are **Primary Adapters** that trigger the flow and act as an Anti-Corruption Layer translating external payloads).
+  - Place **indexing ports/handlers in `application/projections/`** and **query ports in `application/queries/`** — this preserves the uniform `ui → application → secondary-adapters` architecture-test rule and lets you unit-test merge/mapping logic without running OpenSearch. *(For purely mechanical 1:1 field copies with zero mapping logic, a thin projector without `application/projections/` is also a valid pragmatic shortcut.)*
+  - Place the OpenSearch/Elasticsearch clients in **`secondary-adapters/search/`** (matching the [Search ability card](/reference/cards/ability/search/)).
+
+```text
+catalog-context/
+├── catalog/                                # Write Module (owns domain/ & invariants)
+│   └── ...
+└── product-search/                         # Dedicated Read Module (NO domain/ folder)
+    ├── ui/
+    │   ├── http/
+    │   │   └── SearchProductsController
+    │   └── consumers/                      # Primary adapters + ACL for external events
+    │       ├── OnProductPublishedConsumer          # internal Domain event
+    │       ├── OnPriceChangedIntegrationConsumer   # external Integration event
+    │       └── OnStockUpdatedIntegrationConsumer   # external Integration event
+    ├── application/
+    │   ├── queries/                        # Read side
+    │   │   ├── SearchProductsQuery
+    │   │   ├── SearchProductsUseCase
+    │   │   └── ProductSearchReadModel      # Read port
+    │   └── projections/                    # Indexing side (no domain invariants)
+    │       ├── IndexProductCoreData
+    │       ├── UpdateProductPriceInIndex
+    │       └── ProductSearchIndexWriter    # Index write port
+    └── secondary-adapters/
+        └── search/                         # Ability: search
+            ├── OpenSearchProductIndexWriter
+            └── OpenSearchProductSearchReadModel
+```
+
+- **Handling out-of-order external events in composite indices:** Because `PriceChanged` can arrive before `ProductPublished`, update documents via **partial upsert by ID** (`doc_as_upsert: true` in Elasticsearch/OpenSearch), guard each source with its own timestamp/version (`priceUpdatedAt`, `stockUpdatedAt`), and keep an `isSearchable` flag so half-populated documents stay hidden until the core event arrives.
+
+### Read Model vs. local ECST replica for write invariants
+
+At first glance they look identical — both consume an external *Integration event* and store a local copy of fields. The difference is **who consumes them and why**:
+
+| Question | Read Model (projection) | Local ECST replica (*Event-Carried State Transfer*) |
+| :--- | :--- | :--- |
+| **Purpose** | Display, list, or search data in a UI/API | Decide whether a **write operation** is allowed or rejected |
+| **Concrete example** | `Ordering` listens to `CustomerRenamed` to show/search customer names in OpenSearch | `Ordering` listens to `CustomerBlocked` to reject `PlaceOrderCommand` for blocked customers |
+| **Consumer** | `QueryUseCase` | `CommandUseCase` / `DomainService` |
+| **Where the port lives** | `application/queries/` | `domain/ports/` (in your own Ubiquitous Language, e.g. `CustomerEligibilityChecker`) |
+| **Typical store** | OpenSearch, denormalized table, Redis | Small table in the module's transactional DB (`secondary-adapters/persistence/`) |
+| **Touches `domain/`?** | **Never** | Yes, behind a Domain port |
+
+**Never query a search/UI Read Model from a write command:** if you redesign the search screen or rebuild the OpenSearch index (*blue/green replay*), you would break order creation — and search engines have refresh intervals and semantics meant for discovery, not business invariants.
+
+:::tip[When eventual consistency is NOT acceptable for a write invariant]
+A local ECST replica is still **eventually consistent** (if a customer was blocked 200 ms ago, one order could slip through and be compensated afterwards). If the business **cannot tolerate any staleness** (for example, strict bank balance or seat inventory), do not rely on an async event replica: either call the owning context **synchronously via API** behind a Domain port (with explicit timeout/fallback strategy) or reconsider whether both invariants actually belong inside the same **Bounded Context**.
+:::
+
 ## The 3 real challenges of running Projectors in production
 
 1. **Eventual consistency & Read-Your-Own-Writes**: if a user clicks "Confirm order" (`POST`) and the screen immediately reloads the list (`GET`), an async projector might lag by 100 ms. Standard remedies:

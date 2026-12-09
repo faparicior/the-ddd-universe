@@ -29,6 +29,7 @@ export interface ModuleBlueprint {
 	domainTypes: boolean;
 	uiByProtocol?: boolean;
 	secondaryByAbility?: boolean;
+	readModule?: boolean;
 	updatedAt?: string;
 }
 

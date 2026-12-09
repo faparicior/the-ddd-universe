@@ -111,6 +111,11 @@ const copy = isEs
 					title: 'Subcarpetas por Ability en secondary-adapters/ (persistence/, api-connection/, event-bus/, notifications/)',
 					desc: 'Agrupa la infraestructura por capacidad del universo DDD en lugar de mezclarla o agruparla por proveedor.',
 				},
+				{
+					name: 'readModule',
+					title: 'Incluir Read Module dedicado para proyecciones compuestas (sin domain/)',
+					desc: 'Aísla índices de búsqueda (OpenSearch/Elasticsearch) o vistas que mezclan eventos internos y externos sin ensuciar los módulos de escritura.',
+				},
 			],
 			treeTitle: 'Estructura de carpetas sugerida',
 			rulesTitle: 'Reglas clave para esta combinación',
@@ -221,6 +226,11 @@ const copy = isEs
 					name: 'secondaryByAbility',
 					title: 'Subfolders by Ability in secondary-adapters/ (persistence/, api-connection/, event-bus/, notifications/)',
 					desc: 'Groups infrastructure by DDD Ability instead of mixing adapters flat or organizing by vendor name.',
+				},
+				{
+					name: 'readModule',
+					title: 'Include a dedicated Read Module for composite projections (no domain/)',
+					desc: 'Isolates search indices (OpenSearch/Elasticsearch) or cross-context views mixing internal and external events without polluting write modules.',
 				},
 			],
 			treeTitle: 'Suggested folder structure',
@@ -606,7 +616,8 @@ const defaultLiveSummary = isEs
 		useCaseFolders: boolean,
 		domainTypes: boolean,
 		uiByProtocol: boolean,
-		secondaryByAbility: boolean
+		secondaryByAbility: boolean,
+		readModule: boolean
 	) {
 		const es = lang === 'es';
 		const isAgg = model === 'aggregate';
@@ -645,6 +656,9 @@ const defaultLiveSummary = isEs
 		const apiConnDir = d('api-connection');
 		const busDir = d('event-bus');
 		const notifDir = d('notifications');
+		const searchDir = d('search');
+		const projDir = d('projections');
+		const readModDir = d('order-search');
 
 		let tree = '';
 		if (packaging === 'feature') {
@@ -772,6 +786,18 @@ const defaultLiveSummary = isEs
 				? `Module (Aggregate root: ${agg3})`
 				: `Module (${es ? 'Capacidad' : 'Capability'}: ${agg3})`;
 
+			const readModBlock = readModule
+				? `\n├── ${readModDir}/                     # ${es ? 'Read Module dedicado (SIN domain/)' : 'Dedicated Read Module (NO domain/)'}
+│   ├── ${uiDir}/
+│   │   ├── ${httpDir}/                     # SearchOrdersController
+│   │   └── ${consumersDir}/                # OnOrderPlaced + ${es ? 'Integration events externos (ACL)' : 'external Integration events (ACL)'}
+│   ├── ${appDir}/
+│   │   ├── ${qryDir}/                  # SearchOrdersQuery, OrderSearchReadModel (${es ? 'puerto' : 'port'})
+│   │   └── ${projDir}/              # IndexOrderData, OrderSearchIndexWriter (${es ? 'puerto' : 'port'})
+│   └── ${secDir}/
+│       └── ${searchDir}/                   # OpenSearchOrderIndexWriter, OpenSearchReadModel`
+				: '';
+
 			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
 ├── ${m1}/                            # ${mod1Comment}
 ${uiBlock}
@@ -783,7 +809,7 @@ ${secondaryBlock}
 │   ├── ${appDir}/
 │   ├── ${domDir}/                       # ${m2DomainComment}
 │   └── ${secDir}/
-├── ${m3}/                        # ${mod3Comment}
+├── ${m3}/                        # ${mod3Comment}${readModBlock}
 ├── ${sharedDir}/                           # ${sharedComment}
 ${enforceLine}`;
 		} else if (packaging === 'component') {
@@ -836,6 +862,10 @@ ${enforceLine}`;
 				: `│       ├── OrderRepository           # Port${readAdapter}
 │       └── OrderRepositoryPostgres   # Secondary adapter`;
 
+			const readCompLine = readModule
+				? `\n├── ${readModDir}/                     # ${es ? 'Read Component (SIN domain/: queries + projections + search)' : 'Read Component (NO domain/: queries + projections + search)'}`
+				: '';
+
 			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
 ├── ${d('web')}/                              # ${shellWeb}
 │   ├── CheckoutController            # ${es ? `llama a ${contract1}` : `calls ${contract1}`}
@@ -850,7 +880,7 @@ ${internalApp}
 ${internalDomain}
 ${internalAdapters}
 ├── ${m2}/                          # Component (api/ + internal/)
-├── ${m3}/                        # Component (api/ + internal/)
+├── ${m3}/                        # Component (api/ + internal/)${readCompLine}
 ├── ${sharedDir}/                           # Money, AggregateId, EventBus, Clock
 ${enforceLine}`;
 		} else {
@@ -907,6 +937,10 @@ ${enforceLine}`;
     ├── ${contract1}
     └── ${contract2}`;
 
+			const readHexMod = readModule
+				? `\n├── ${bc}-search-projections/   # ${es ? 'Read Module dedicado (SIN domain/: OpenSearch + consumidores)' : 'Dedicated Read Module (NO domain/: OpenSearch + consumers)'}`
+				: '';
+
 			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
 ├── ${domainMod}/                # ${es ? 'puro: sin frameworks (módulo de build)' : 'pure: no frameworks (build module)'}
 │   ├── ${m1}/                        # DDD Module
@@ -925,7 +959,7 @@ ${appM1Details}
 ├── ${cliMod}/           # primary adapter (CLI)${extraPrimaryMods}
 ├── ${dbMod}/  # secondary adapter (Postgres)${dbReadLine}
 │   ├── OrderRepositoryPostgres
-│   └── ${isAgg ? 'PricingRepositoryPostgres' : 'CatalogRepositoryPostgres'}${extraSecondaryMods}
+│   └── ${isAgg ? 'PricingRepositoryPostgres' : 'CatalogRepositoryPostgres'}${extraSecondaryMods}${readHexMod}
 ${lastMod}`;
 		}
 
@@ -1047,6 +1081,14 @@ ${lastMod}`;
 			);
 		}
 
+		if (readModule) {
+			rules.push(
+				es
+					? `Read Module dedicado (${readModDir}/ sin ${domDir}/): combina Domain Events internos e Integration Events externos (vía ACL en ${uiDir}/${consumersDir}/) en un índice compuesto (OpenSearch/Elasticsearch) sin ensuciar los módulos de escritura ni usarlo para validar invariantes.`
+					: `Dedicated Read Module (${readModDir}/ with no ${domDir}/): combines internal Domain Events and external Integration Events (via ACL in ${uiDir}/${consumersDir}/) into a composite search index (OpenSearch/Elasticsearch) without polluting write modules or enforcing write invariants.`
+			);
+		}
+
 		const enforceDesc = es
 			? enforcement === 'build'
 				? 'módulos de build (aislamiento en tiempo de compilación)'
@@ -1060,6 +1102,7 @@ ${lastMod}`;
 			domainTypes ? `- Subcarpetas por tipo en ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/, ${portsDir}/` : '',
 			uiByProtocol ? `- Subcarpetas por protocolo/canal en ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
 			secondaryByAbility ? `- Subcarpetas por Ability en ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
+			readModule ? `- Read Module dedicado (${readModDir}/ sin ${domDir}/) para proyecciones compuestas (eventos internos + externos vía ACL en ${uiDir}/${consumersDir}/ hacia ${secDir}/${searchDir}/)` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
@@ -1069,6 +1112,7 @@ ${lastMod}`;
 			domainTypes ? `- DDD-type subfolders in ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/, ${portsDir}/` : '',
 			uiByProtocol ? `- Entry-channel subfolders in ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
 			secondaryByAbility ? `- Ability subfolders in ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
+			readModule ? `- Dedicated Read Module (${readModDir}/ with no ${domDir}/) for composite projections (internal + external events via ACL in ${uiDir}/${consumersDir}/ to ${secDir}/${searchDir}/)` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
@@ -1133,6 +1177,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const domainTypes = data.get('domainTypes') === '1';
 				const uiByProtocol = data.get('uiByProtocol') === '1';
 				const secondaryByAbility = data.get('secondaryByAbility') === '1';
+				const readModule = data.get('readModule') === '1';
 
 				if (persist) {
 					updateBlueprintLanguage(codeLang);
@@ -1147,6 +1192,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 						domainTypes,
 						uiByProtocol,
 						secondaryByAbility,
+						readModule,
 					});
 				}
 
@@ -1162,7 +1208,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					useCaseFolders,
 					domainTypes,
 					uiByProtocol,
-					secondaryByAbility
+					secondaryByAbility,
+					readModule
 				);
 
 				const es = lang === 'es';
@@ -1181,6 +1228,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					domainTypes ? (es ? 'Tipos domain/' : 'domain/ types') : '',
 					uiByProtocol ? (es ? 'Canales ui/' : 'ui/ channels') : '',
 					secondaryByAbility ? (es ? 'Abilities infra/' : 'infra/ abilities') : '',
+					readModule ? 'Read Module' : '',
 				].filter(Boolean);
 				const liveSummary = [
 					model === 'aggregate' ? 'Aggregate root' : es ? 'Capacidad' : 'Capability',
@@ -1238,6 +1286,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					setCheck('domainTypes', savedModule.domainTypes);
 					setCheck('uiByProtocol', savedModule.uiByProtocol);
 					setCheck('secondaryByAbility', savedModule.secondaryByAbility);
+					setCheck('readModule', savedModule.readModule);
 				}
 				render(false);
 			}

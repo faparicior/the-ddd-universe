@@ -198,6 +198,7 @@ const copy = isEs
 							bp.module.useCaseFolders ? 'Screaming' : '',
 							bp.module.uiByProtocol ? 'ui/ channels' : '',
 							bp.module.secondaryByAbility ? 'infra/ abilities' : '',
+							bp.module.readModule ? 'Read Module' : '',
 						].filter(Boolean);
 						modSummary.textContent = parts.join(' · ');
 					}
