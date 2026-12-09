@@ -10,6 +10,8 @@
 
 export const BLUEPRINT_STORAGE_KEY = 'dddu.blueprint.v1';
 
+export type BlueprintLanguage = 'ts' | 'php' | 'kotlin';
+
 export interface BoundedContextBlueprint {
 	name?: string;
 	classification?: 'core' | 'supporting' | 'generic';
@@ -25,6 +27,8 @@ export interface ModuleBlueprint {
 	cqrs: boolean;
 	useCaseFolders: boolean;
 	domainTypes: boolean;
+	uiByProtocol?: boolean;
+	secondaryByAbility?: boolean;
 	updatedAt?: string;
 }
 
@@ -52,6 +56,7 @@ export interface ValueObjectBlueprint {
 
 export interface ArchitectureBlueprint {
 	version: 1;
+	language?: BlueprintLanguage;
 	boundedContext?: BoundedContextBlueprint;
 	module?: ModuleBlueprint;
 	valueObject?: ValueObjectBlueprint;
@@ -59,6 +64,20 @@ export interface ArchitectureBlueprint {
 
 function emptyBlueprint(): ArchitectureBlueprint {
 	return { version: 1 };
+}
+
+export function formatFolderName(kebab: string, lang: BlueprintLanguage): string {
+	if (lang === 'php') {
+		return kebab
+			.split('-')
+			.filter(Boolean)
+			.map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+			.join('');
+	}
+	if (lang === 'kotlin') {
+		return kebab.replace(/-/g, '').toLowerCase();
+	}
+	return kebab;
 }
 
 export function readBlueprint(): ArchitectureBlueprint {
@@ -81,6 +100,17 @@ function writeBlueprint(bp: ArchitectureBlueprint): void {
 	} catch {
 		// Ignore storage quota or private-mode errors gracefully.
 	}
+}
+
+export function updateBlueprintLanguage(language: BlueprintLanguage): ArchitectureBlueprint {
+	const current = readBlueprint();
+	const next: ArchitectureBlueprint = {
+		...current,
+		version: 1,
+		language,
+	};
+	writeBlueprint(next);
+	return next;
 }
 
 export function updateBlueprintSlice<K extends 'boundedContext' | 'module' | 'valueObject'>(
@@ -109,6 +139,7 @@ export function clearBlueprintSlice<K extends 'boundedContext' | 'module' | 'val
 
 export interface DerivedValueObjectContext {
 	inheritedFromModule: boolean;
+	language: BlueprintLanguage;
 	bcName: string | null;
 	domainTypes: boolean;
 	folderGlob: string;
@@ -117,30 +148,37 @@ export interface DerivedValueObjectContext {
 }
 
 export function deriveValueObjectContext(bp: ArchitectureBlueprint): DerivedValueObjectContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
 	const mod = bp.module;
+	const domainDir = formatFolderName('domain', language);
+	const voDir = formatFolderName('value-objects', language);
+	const excDir = formatFolderName('exceptions', language);
+
 	if (!mod) {
 		return {
 			inheritedFromModule: false,
+			language,
 			bcName: bp.boundedContext?.name ?? null,
 			domainTypes: true,
-			folderGlob: '**/domain/value-objects/**',
-			exceptionsFolder: '../exceptions/',
+			folderGlob: `**/${domainDir}/${voDir}/**`,
+			exceptionsFolder: `../${excDir}/`,
 			summary: '',
 		};
 	}
 
-	const bc = mod.bc || 'ordering';
+	const bc = formatFolderName(mod.bc || 'ordering', language);
 	const folderGlob = mod.domainTypes
-		? `**/${bc}/**/domain/value-objects/**`
-		: `**/${bc}/**/domain/**`;
-	const exceptionsFolder = mod.domainTypes ? '../exceptions/' : './';
+		? `**/${bc}/**/${domainDir}/${voDir}/**`
+		: `**/${bc}/**/${domainDir}/**`;
+	const exceptionsFolder = mod.domainTypes ? `../${excDir}/` : './';
 
 	return {
 		inheritedFromModule: true,
+		language,
 		bcName: bc,
 		domainTypes: mod.domainTypes,
 		folderGlob,
 		exceptionsFolder,
-		summary: `${bc}/ · ${mod.domainTypes ? 'domain/value-objects/' : 'domain/ (flat)'}`,
+		summary: `${bc}/ · ${mod.domainTypes ? `${domainDir}/${voDir}/` : `${domainDir}/ (flat)`}`,
 	};
 }

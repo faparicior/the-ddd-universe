@@ -21,6 +21,12 @@ const copy = isEs
 				'Responde a estas cuatro decisiones para ver el árbol de carpetas resultante, las reglas que debes vigilar y un prompt listo para usar con IA.',
 			bcLabel: 'Nombre de tu Bounded context',
 			bcHint: 'Minúsculas y guiones (por ejemplo: ordering, billing, catalog).',
+			langLegend: 'Lenguaje / convención de nombres de carpetas',
+			langOpts: [
+				{ value: 'ts', title: 'TypeScript', desc: 'kebab-case (value-objects/, place-order/)' },
+				{ value: 'php', title: 'PHP (PSR-4)', desc: 'PascalCase (ValueObjects/, PlaceOrder/)' },
+				{ value: 'kotlin', title: 'Kotlin / JVM', desc: 'paquetes sin guiones (valueobjects/, placeorder/)' },
+			],
 			q1Legend: '1. ¿Qué da nombre a cada Module? (Eje de modelo)',
 			q1Opts: [
 				{
@@ -95,6 +101,16 @@ const copy = isEs
 					title: 'Subcarpetas por tipo en domain/ (value-objects/, events/, exceptions/)',
 					desc: 'Ordena el dominio por estereotipo DDD cuando el Module supera ~15 ficheros.',
 				},
+				{
+					name: 'uiByProtocol',
+					title: 'Subcarpetas por protocolo/canal en ui/ (http/, cli/, jobs/, consumers/)',
+					desc: 'Separa HTTP, comandos CLI, tareas programadas/crons (Spring @Scheduled, workers) y consumidores de eventos.',
+				},
+				{
+					name: 'secondaryByAbility',
+					title: 'Subcarpetas por Ability en secondary-adapters/ (persistence/, api-connection/, event-bus/, notifications/)',
+					desc: 'Agrupa la infraestructura por capacidad del universo DDD en lugar de mezclarla o agruparla por proveedor.',
+				},
 			],
 			treeTitle: 'Estructura de carpetas sugerida',
 			rulesTitle: 'Reglas clave para esta combinación',
@@ -116,6 +132,12 @@ const copy = isEs
 				'Answer these four decisions to preview the resulting folder tree, the guardrails to enforce, and a tailored prompt ready for AI.',
 			bcLabel: 'Bounded context name',
 			bcHint: 'Lowercase kebab-case (for example: ordering, billing, catalog).',
+			langLegend: 'Language / folder naming convention',
+			langOpts: [
+				{ value: 'ts', title: 'TypeScript', desc: 'kebab-case (value-objects/, place-order/)' },
+				{ value: 'php', title: 'PHP (PSR-4)', desc: 'PascalCase (ValueObjects/, PlaceOrder/)' },
+				{ value: 'kotlin', title: 'Kotlin / JVM', desc: 'hyphen-free packages (valueobjects/, placeorder/)' },
+			],
 			q1Legend: '1. What names each Module? (Model axis)',
 			q1Opts: [
 				{
@@ -189,6 +211,16 @@ const copy = isEs
 					name: 'domainTypes',
 					title: 'Subfolders by DDD type in domain/ (value-objects/, events/, exceptions/)',
 					desc: 'Groups domain files by DDD stereotype once a Module grows past ~15 files.',
+				},
+				{
+					name: 'uiByProtocol',
+					title: 'Subfolders by protocol/channel in ui/ (http/, cli/, jobs/, consumers/)',
+					desc: 'Separates HTTP, manual CLI commands, scheduled crons/jobs (Spring @Scheduled, workers), and event consumers.',
+				},
+				{
+					name: 'secondaryByAbility',
+					title: 'Subfolders by Ability in secondary-adapters/ (persistence/, api-connection/, event-bus/, notifications/)',
+					desc: 'Groups infrastructure by DDD Ability instead of mixing adapters flat or organizing by vendor name.',
 				},
 			],
 			treeTitle: 'Suggested folder structure',
@@ -352,6 +384,27 @@ const defaultLiveSummary = isEs
 			</div>
 
 			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.langLegend}</legend>
+				<div class="dddu-mq__options">
+					{copy.langOpts.map((opt, idx) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-lang-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-lang-${opt.value}`}
+								name="codeLang"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-mq__group">
 				<legend class="dddu-mq__legend">{copy.q1Legend}</legend>
 				<div class="dddu-mq__options">
 					{copy.q1Opts.map((opt, idx) => (
@@ -512,8 +565,11 @@ const defaultLiveSummary = isEs
 <script>
 	import {
 		readBlueprint,
+		updateBlueprintLanguage,
 		updateBlueprintSlice,
 		clearBlueprintSlice,
+		formatFolderName,
+		type BlueprintLanguage,
 		type ModuleBlueprint,
 	} from '../utils/architectureBlueprint';
 
@@ -526,27 +582,69 @@ const defaultLiveSummary = isEs
 		return cleaned || 'ordering';
 	}
 
+	function archToolForLang(codeLang: BlueprintLanguage): string {
+		if (codeLang === 'php') return 'Deptrac / PHPat';
+		if (codeLang === 'kotlin') return 'ArchUnit / Konsist';
+		return 'ts-archunit / dependency-cruiser';
+	}
+
+	function langLabel(codeLang: BlueprintLanguage): string {
+		if (codeLang === 'php') return 'PHP (PSR-4)';
+		if (codeLang === 'kotlin') return 'Kotlin / JVM';
+		return 'TypeScript';
+	}
+
 	function buildOutput(
 		lang: string,
 		bc: string,
+		codeLang: BlueprintLanguage,
 		model: string,
 		packaging: string,
 		traffic: string,
 		enforcement: string,
 		cqrs: boolean,
 		useCaseFolders: boolean,
-		domainTypes: boolean
+		domainTypes: boolean,
+		uiByProtocol: boolean,
+		secondaryByAbility: boolean
 	) {
 		const es = lang === 'es';
 		const isAgg = model === 'aggregate';
-		const m1 = isAgg ? 'order' : 'checkout';
-		const m2 = isAgg ? 'pricing' : 'catalog';
-		const m3 = isAgg ? 'inventory' : 'returns';
+		const d = (kebab: string) => formatFolderName(kebab, codeLang);
+		const bcDir = d(bc);
+		const m1 = d(isAgg ? 'order' : 'checkout');
+		const m2 = d(isAgg ? 'pricing' : 'catalog');
+		const m3 = d(isAgg ? 'inventory' : 'returns');
 		const agg1 = 'Order';
 		const agg2 = isAgg ? 'PricingPolicy' : 'Product';
 		const agg3 = isAgg ? 'StockReservation' : 'ReturnRequest';
 		const contract1 = isAgg ? 'OrderBoundary' : 'CheckoutBoundary';
 		const contract2 = isAgg ? 'PricingBoundary' : 'CatalogBoundary';
+		const archTools = archToolForLang(codeLang);
+
+		const uiDir = d('ui');
+		const appDir = d('application');
+		const domDir = d('domain');
+		const secDir = d('secondary-adapters');
+		const sharedDir = d('shared');
+		const cmdDir = d('commands');
+		const qryDir = d('queries');
+		const placeOrderDir = d('place-order');
+		const cancelOrderDir = d('cancel-order');
+		const getOrderDir = d('get-order');
+		const entDir = d('entities');
+		const voDir = d('value-objects');
+		const evtDir = d('events');
+		const excDir = d('exceptions');
+		const portsDir = d('ports');
+		const httpDir = d('http');
+		const cliDir = d('cli');
+		const jobsDir = d('jobs');
+		const consumersDir = d('consumers');
+		const persistDir = d('persistence');
+		const apiConnDir = d('api-connection');
+		const busDir = d('event-bus');
+		const notifDir = d('notifications');
 
 		let tree = '';
 		if (packaging === 'feature') {
@@ -563,9 +661,7 @@ const defaultLiveSummary = isEs
 					? es
 						? `└── buildSrc/                         # módulos de build y reglas de dependencias`
 						: `└── buildSrc/                         # build modules and dependency rules`
-					: es
-						? `└── architecture-tests/               # ArchUnit / Deptrac / import-linter`
-						: `└── architecture-tests/               # ArchUnit / Deptrac / import-linter`;
+					: `└── ${d('architecture-tests')}/               # ${archTools}`;
 			const sharedComment = es
 				? 'sólo: Money, AggregateId, EventBus, Clock'
 				: 'only: Money, AggregateId, EventBus, Clock';
@@ -582,75 +678,87 @@ const defaultLiveSummary = isEs
 
 			const appBlock =
 				cqrs && useCaseFolders
-					? `│   ├── application/                  # Application layer (CQRS + Screaming)
-│   │   ├── commands/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
-│   │   │   ├── place-order/
+					? `│   ├── ${appDir}/                  # Application layer (CQRS + Screaming)
+│   │   ├── ${cmdDir}/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
+│   │   │   ├── ${placeOrderDir}/
 │   │   │   │   ├── PlaceOrderCommand
 │   │   │   │   └── PlaceOrderUseCase
-│   │   │   └── cancel-order/
-│   │   └── queries/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
-│   │       └── get-order/
+│   │   │   └── ${cancelOrderDir}/
+│   │   └── ${qryDir}/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
+│   │       └── ${getOrderDir}/
 │   │           ├── GetOrderQuery
 │   │           ├── GetOrderUseCase
 │   │           └── GetOrderResponse`
 					: cqrs
-						? `│   ├── application/                  # Application layer (CQRS)
-│   │   ├── commands/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
+						? `│   ├── ${appDir}/                  # Application layer (CQRS)
+│   │   ├── ${cmdDir}/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
 │   │   │   ├── PlaceOrderCommand
 │   │   │   └── PlaceOrderUseCase
-│   │   └── queries/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
+│   │   └── ${qryDir}/                  # ${es ? 'lectura (Response / Read model)' : 'reads (Response / Read model)'}
 │   │       ├── GetOrderQuery
 │   │       ├── GetOrderUseCase
 │   │       └── GetOrderResponse`
 						: useCaseFolders
-							? `│   ├── application/                  # Application layer (Screaming)
-│   │   ├── place-order/
+							? `│   ├── ${appDir}/                  # Application layer (Screaming)
+│   │   ├── ${placeOrderDir}/
 │   │   │   ├── PlaceOrderCommand
 │   │   │   └── PlaceOrderUseCase
-│   │   └── get-order/
+│   │   └── ${getOrderDir}/
 │   │       ├── GetOrderQuery
 │   │       ├── GetOrderUseCase
 │   │       └── GetOrderResponse`
 							: isAgg
-								? `│   ├── application/                  # Application layer
+								? `│   ├── ${appDir}/                  # Application layer
 │   │   ├── PlaceOrderCommand
 │   │   ├── PlaceOrderUseCase
 │   │   └── PlaceOrderResponse        # Response (Presenter)`
-								: `│   ├── application/                  # Application layer
+								: `│   ├── ${appDir}/                  # Application layer
 │   │   ├── PlaceOrderUseCase
 │   │   ├── AddToCartUseCase
 │   │   └── CheckoutResponse          # Response (Presenter)`;
 
 			const domainBlock = domainTypes
-				? `│   ├── domain/                       # Domain layer
-│   │   ├── entities/                 # ${isAgg ? 'Order, OrderLine' : 'Order, OrderLine, Cart, CartItem'}
-│   │   ├── value-objects/            # OrderId, OrderStatus
-│   │   ├── events/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
-│   │   ├── exceptions/               # OrderAlreadyCancelled
-│   │   └── ports/                    # OrderRepository`
+				? `│   ├── ${domDir}/                       # Domain layer
+│   │   ├── ${entDir}/                 # ${isAgg ? 'Order, OrderLine' : 'Order, OrderLine, Cart, CartItem'}
+│   │   ├── ${voDir}/            # OrderId, OrderStatus
+│   │   ├── ${evtDir}/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
+│   │   ├── ${excDir}/               # OrderAlreadyCancelled
+│   │   └── ${portsDir}/                    # OrderRepository`
 				: isAgg
-					? `│   ├── domain/                       # Domain layer
+					? `│   ├── ${domDir}/                       # Domain layer
 │   │   ├── ${agg1}                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   ├── ${trafficFile}
 │   │   └── OrderRepository           # Port`
-					: `│   ├── domain/                       # Domain layer
-│   │   ├── order/                    # Aggregate root: Order, OrderLine
-│   │   ├── cart/                     # Aggregate root: Cart, CartItem
+					: `│   ├── ${domDir}/                       # Domain layer
+│   │   ├── ${d('order')}/                    # Aggregate root: Order, OrderLine
+│   │   ├── ${d('cart')}/                     # Aggregate root: Cart, CartItem
 │   │   └── ${trafficFile}`;
 
-			const uiBlock = isAgg
-				? `│   ├── ui/                           # Primary adapters
+			const uiBlock = uiByProtocol
+				? `│   ├── ${uiDir}/                           # Primary adapters (${es ? 'por canal' : 'by channel'})
+│   │   ├── ${httpDir}/                     # ${isAgg ? 'PlaceOrderController' : 'CheckoutController'} (REST/gRPC)
+│   │   ├── ${cliDir}/                      # PlaceOrderConsoleCommand
+│   │   ├── ${jobsDir}/                     # ExpireOrdersJob (cron / @Scheduled)
+│   │   └── ${consumersDir}/                # OnPaymentCapturedConsumer`
+				: isAgg
+					? `│   ├── ${uiDir}/                           # Primary adapters
 │   │   ├── PlaceOrderController
 │   │   └── PlaceOrderConsoleCommand`
-				: `│   ├── ui/                           # Primary adapters
+					: `│   ├── ${uiDir}/                           # Primary adapters
 │   │   ├── CheckoutController
 │   │   └── CartController`;
 
-			const secondaryBlock = isAgg
-				? `│   └── secondary-adapters/           # ${infraNote}${readModelLine}
+			const secondaryBlock = secondaryByAbility
+				? `│   └── ${secDir}/           # ${es ? 'Infra agrupada por Ability' : 'Infra grouped by Ability'}
+│       ├── ${persistDir}/              # OrderRepositoryPostgres${cqrs ? ', OrderReadModelPostgres' : ''}
+│       ├── ${apiConnDir}/           # PaymentGatewayClient
+│       ├── ${busDir}/                # ${traffic === 'events' ? 'OrderEventPublisher' : `${contract1}Adapter`}
+│       └── ${notifDir}/            # OrderConfirmationNotifier`
+				: isAgg
+					? `│   └── ${secDir}/           # ${infraNote}${readModelLine}
 │       ├── OrderRepositoryPostgres${publisherLine}`
-				: `│   └── secondary-adapters/           # ${infraNote}${readModelLine}
+					: `│   └── ${secDir}/           # ${infraNote}${readModelLine}
 │       ├── OrderRepositoryPostgres
 │       └── CartRepositoryRedis${publisherLine}`;
 
@@ -664,23 +772,26 @@ const defaultLiveSummary = isEs
 				? `Module (Aggregate root: ${agg3})`
 				: `Module (${es ? 'Capacidad' : 'Capability'}: ${agg3})`;
 
-			tree = `${bc}/                             # Bounded context
+			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
 ├── ${m1}/                            # ${mod1Comment}
 ${uiBlock}
 ${appBlock}
 ${domainBlock}
 ${secondaryBlock}
 ├── ${m2}/                          # ${mod2Comment}
-│   ├── ui/
-│   ├── application/
-│   ├── domain/                       # ${m2DomainComment}
-│   └── secondary-adapters/
+│   ├── ${uiDir}/
+│   ├── ${appDir}/
+│   ├── ${domDir}/                       # ${m2DomainComment}
+│   └── ${secDir}/
 ├── ${m3}/                        # ${mod3Comment}
-├── shared/                           # ${sharedComment}
+├── ${sharedDir}/                           # ${sharedComment}
 ${enforceLine}`;
 		} else if (packaging === 'component') {
 			const shellWeb = 'Delivery shell (HTTP)';
-			const shellCli = 'Delivery shell (CLI / jobs)';
+			const shellCli = uiByProtocol ? 'Delivery shell (CLI)' : 'Delivery shell (CLI / jobs)';
+			const extraShells = uiByProtocol
+				? `\n├── ${jobsDir}/                             # Delivery shell (crons / @Scheduled)\n├── ${consumersDir}/                        # Delivery shell (event consumers)`
+				: '';
 			const pubBoundary = es ? 'frontera pública (interfaz + DTOs)' : 'public boundary (interface + DTOs)';
 			const internalLabel = es ? 'package-private / interno' : 'package-private / internal';
 			const enforceLine =
@@ -689,74 +800,85 @@ ${enforceLine}`;
 						? `└── buildSrc/                         # cada componente es un módulo de build`
 						: `└── buildSrc/                         # each component is a build module`
 					: es
-						? `└── architecture-tests/               # verifica acceso sólo vía api/`
-						: `└── architecture-tests/               # asserts access only via api/`;
+						? `└── ${d('architecture-tests')}/               # ${archTools} (acceso sólo vía api/)`
+						: `└── ${d('architecture-tests')}/               # ${archTools} (access only via api/)`;
 			const apiTrafficLine =
 				traffic === 'events'
 					? `\n│   │   └── OrderPlaced               # Domain event`
 					: `\n│   │   └── ${contract2}Client      # ${es ? 'cliente del contrato' : 'contract client'}`;
 			const internalApp =
 				cqrs && useCaseFolders
-					? `│       ├── commands/
-│       │   └── place-order/          # PlaceOrderCommand, PlaceOrderUseCase
-│       ├── queries/
-│       │   └── get-order/            # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
+					? `│       ├── ${cmdDir}/
+│       │   └── ${placeOrderDir}/          # PlaceOrderCommand, PlaceOrderUseCase
+│       ├── ${qryDir}/
+│       │   └── ${getOrderDir}/            # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
 					: cqrs
-						? `│       ├── commands/                 # PlaceOrderUseCase
-│       ├── queries/                  # GetOrderUseCase, GetOrderResponse`
+						? `│       ├── ${cmdDir}/                 # PlaceOrderUseCase
+│       ├── ${qryDir}/                  # GetOrderUseCase, GetOrderResponse`
 						: useCaseFolders
-							? `│       ├── place-order/              # PlaceOrderCommand, PlaceOrderUseCase
-│       ├── get-order/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
+							? `│       ├── ${placeOrderDir}/              # PlaceOrderCommand, PlaceOrderUseCase
+│       ├── ${getOrderDir}/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
 							: `│       ├── PlaceOrderUseCase`;
 			const internalDomain = domainTypes
-				? `│       ├── entities/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
-│       ├── value-objects/            # OrderId, OrderStatus
-│       ├── exceptions/               # OrderAlreadyCancelled`
+				? `│       ├── ${entDir}/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
+│       ├── ${voDir}/            # OrderId, OrderStatus
+│       ├── ${excDir}/               # OrderAlreadyCancelled`
 				: isAgg
 					? `│       ├── ${agg1}                     # Aggregate root
 │       ├── OrderLine                 # Entity`
-					: `│       ├── order/                    # Aggregate root: Order, OrderLine
-│       ├── cart/                     # Aggregate root: Cart, CartItem`;
+					: `│       ├── ${d('order')}/                    # Aggregate root: Order, OrderLine
+│       ├── ${d('cart')}/                     # Aggregate root: Cart, CartItem`;
 			const readAdapter = cqrs ? `\n│       ├── OrderReadModelPostgres    # Read model` : '';
+			const internalAdapters = secondaryByAbility
+				? `│       ├── ${persistDir}/              # OrderRepositoryPostgres${cqrs ? ', OrderReadModelPostgres' : ''}
+│       ├── ${apiConnDir}/           # PaymentGatewayClient
+│       └── ${notifDir}/            # OrderConfirmationNotifier`
+				: `│       ├── OrderRepository           # Port${readAdapter}
+│       └── OrderRepositoryPostgres   # Secondary adapter`;
 
-			tree = `${bc}/                             # Bounded context
-├── web/                              # ${shellWeb}
+			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
+├── ${d('web')}/                              # ${shellWeb}
 │   ├── CheckoutController            # ${es ? `llama a ${contract1}` : `calls ${contract1}`}
 │   └── AuthFilter
-├── console/                          # ${shellCli}
+├── ${d('console')}/                          # ${shellCli}${extraShells}
 ├── ${m1}/                            # Component
-│   ├── api/                          # ${pubBoundary}
+│   ├── ${d('api')}/                          # ${pubBoundary}
 │   │   ├── ${contract1}
 │   │   └── OrderDto${apiTrafficLine}
-│   └── internal/                     # ${internalLabel}
+│   └── ${d('internal')}/                     # ${internalLabel}
 ${internalApp}
 ${internalDomain}
-│       ├── OrderRepository           # Port${readAdapter}
-│       └── OrderRepositoryPostgres   # Secondary adapter
+${internalAdapters}
 ├── ${m2}/                          # Component (api/ + internal/)
 ├── ${m3}/                        # Component (api/ + internal/)
-├── shared/                           # Money, AggregateId, EventBus, Clock
+├── ${sharedDir}/                           # Money, AggregateId, EventBus, Clock
 ${enforceLine}`;
 		} else {
 			const domainMod = `${bc}-domain`;
 			const appMod = `${bc}-application`;
 			const apiMod = `${bc}-api-rest`;
 			const cliMod = `${bc}-api-console`;
+			const extraPrimaryMods = uiByProtocol
+				? `\n├── ${bc}-jobs/                 # primary adapter (crons / @Scheduled)\n├── ${bc}-consumers/            # primary adapter (event consumers)`
+				: '';
 			const dbMod = `${bc}-persistence-postgres`;
+			const extraSecondaryMods = secondaryByAbility
+				? `\n├── ${bc}-api-clients/          # secondary adapter (Ability: api-connection)\n├── ${bc}-notifications/        # secondary adapter (Ability: notifications)`
+				: '';
 			const msgMod = `${bc}-messaging-rabbit`;
 			const m1Details = domainTypes
-				? `│   │   ├── entities/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
-│   │   ├── value-objects/            # OrderId, OrderStatus
-│   │   ├── events/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
-│   │   ├── exceptions/               # OrderAlreadyCancelled
-│   │   └── ports/                    # OrderRepository`
+				? `│   │   ├── ${entDir}/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
+│   │   ├── ${voDir}/            # OrderId, OrderStatus
+│   │   ├── ${evtDir}/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
+│   │   ├── ${excDir}/               # OrderAlreadyCancelled
+│   │   └── ${portsDir}/                    # OrderRepository`
 				: isAgg
 					? `│   │   ├── ${agg1}                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   ├── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}
 │   │   └── OrderRepository           # Port`
-					: `│   │   ├── order/                    # Aggregate root: Order, OrderLine
-│   │   ├── cart/                     # Aggregate root: Cart, CartItem
+					: `│   │   ├── ${d('order')}/                    # Aggregate root: Order, OrderLine
+│   │   ├── ${d('cart')}/                     # Aggregate root: Cart, CartItem
 │   │   └── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}`;
 			const m2Details = isAgg
 				? `│   │   ├── ${agg2}             # Aggregate root
@@ -765,16 +887,16 @@ ${enforceLine}`;
 │   │   └── Category`;
 			const appM1Details =
 				cqrs && useCaseFolders
-					? `│   │   ├── commands/
-│   │   │   └── place-order/          # PlaceOrderCommand, PlaceOrderUseCase
-│   │   └── queries/
-│   │       └── get-order/            # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
+					? `│   │   ├── ${cmdDir}/
+│   │   │   └── ${placeOrderDir}/          # PlaceOrderCommand, PlaceOrderUseCase
+│   │   └── ${qryDir}/
+│   │       └── ${getOrderDir}/            # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
 					: cqrs
-						? `│   │   ├── commands/                 # PlaceOrderUseCase
-│   │   └── queries/                  # GetOrderUseCase, GetOrderResponse`
+						? `│   │   ├── ${cmdDir}/                 # PlaceOrderUseCase
+│   │   └── ${qryDir}/                  # GetOrderUseCase, GetOrderResponse`
 						: useCaseFolders
-							? `│   │   ├── place-order/              # PlaceOrderCommand, PlaceOrderUseCase
-│   │   └── get-order/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
+							? `│   │   ├── ${placeOrderDir}/              # PlaceOrderCommand, PlaceOrderUseCase
+│   │   └── ${getOrderDir}/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
 							: `│   │   └── PlaceOrderUseCase`;
 			const dbReadLine = cqrs ? `\n│   ├── OrderReadModelPostgres` : '';
 			const lastMod =
@@ -785,7 +907,7 @@ ${enforceLine}`;
     ├── ${contract1}
     └── ${contract2}`;
 
-			tree = `${bc}/                             # Bounded context
+			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
 ├── ${domainMod}/                # ${es ? 'puro: sin frameworks (módulo de build)' : 'pure: no frameworks (build module)'}
 │   ├── ${m1}/                        # DDD Module
 ${m1Details}
@@ -800,10 +922,10 @@ ${appM1Details}
 ├── ${apiMod}/              # primary adapter (HTTP)
 │   ├── ${isAgg ? 'OrderController' : 'CheckoutController'}
 │   └── ${isAgg ? 'PricingController' : 'CatalogController'}
-├── ${cliMod}/           # primary adapter (CLI / workers)
+├── ${cliMod}/           # primary adapter (CLI)${extraPrimaryMods}
 ├── ${dbMod}/  # secondary adapter (Postgres)${dbReadLine}
 │   ├── OrderRepositoryPostgres
-│   └── ${isAgg ? 'PricingRepositoryPostgres' : 'CatalogRepositoryPostgres'}
+│   └── ${isAgg ? 'PricingRepositoryPostgres' : 'CatalogRepositoryPostgres'}${extraSecondaryMods}
 ${lastMod}`;
 		}
 
@@ -909,44 +1031,66 @@ ${lastMod}`;
 			: traffic === 'events'
 				? 'Domain events (no imports into other Modules’ internals)'
 				: 'Published interfaces / sync contracts (never exposing internal entities)';
+		if (uiByProtocol) {
+			rules.push(
+				es
+					? `Canales de entrada separados (${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/): mantiene aislados los controladores HTTP de comandos CLI, crons/@Scheduled y consumidores de eventos.`
+					: `Separated entry channels (${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/): keeps HTTP controllers separate from CLI commands, scheduled jobs/crons, and event consumers.`
+			);
+		}
+
+		if (secondaryByAbility) {
+			rules.push(
+				es
+					? `Infraestructura agrupada por Ability (${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/): organiza los adaptadores secundarios por capacidad en lugar de por nombre de proveedor.`
+					: `Infrastructure grouped by Ability (${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/): organizes secondary adapters by domain capability rather than vendor name.`
+			);
+		}
+
 		const enforceDesc = es
 			? enforcement === 'build'
 				? 'módulos de build (aislamiento en tiempo de compilación)'
-				: 'tests de arquitectura en CI (ArchUnit / Deptrac / import-linter)'
+				: `tests de arquitectura en CI (${archTools})`
 			: enforcement === 'build'
 				? 'build modules (compile-time isolation)'
-				: 'CI architecture tests (ArchUnit / Deptrac / import-linter)';
+				: `CI architecture tests (${archTools})`;
 		const extraLinesEs = [
-			cqrs ? '- Separación CQRS: carpetas commands/ (escritura) y queries/ (lectura + Response / Read models)' : '',
-			useCaseFolders ? '- Screaming Architecture en application/: una subcarpeta por caso de uso (place-order/, get-order/)' : '',
-			domainTypes ? '- Subcarpetas por tipo en domain/: entities/, value-objects/, events/, exceptions/, ports/' : '',
+			cqrs ? `- Separación CQRS: carpetas ${cmdDir}/ (escritura) y ${qryDir}/ (lectura + Response / Read models)` : '',
+			useCaseFolders ? `- Screaming Architecture en ${appDir}/: una subcarpeta por caso de uso (${placeOrderDir}/, ${getOrderDir}/)` : '',
+			domainTypes ? `- Subcarpetas por tipo en ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/, ${portsDir}/` : '',
+			uiByProtocol ? `- Subcarpetas por protocolo/canal en ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
+			secondaryByAbility ? `- Subcarpetas por Ability en ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
 		const extraLinesEn = [
-			cqrs ? '- CQRS split: commands/ (writes) and queries/ (reads + Response / Read models)' : '',
-			useCaseFolders ? '- Screaming Architecture in application/: one subfolder per use case (place-order/, get-order/)' : '',
-			domainTypes ? '- DDD-type subfolders in domain/: entities/, value-objects/, events/, exceptions/, ports/' : '',
+			cqrs ? `- CQRS split: ${cmdDir}/ (writes) and ${qryDir}/ (reads + Response / Read models)` : '',
+			useCaseFolders ? `- Screaming Architecture in ${appDir}/: one subfolder per use case (${placeOrderDir}/, ${getOrderDir}/)` : '',
+			domainTypes ? `- DDD-type subfolders in ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/, ${portsDir}/` : '',
+			uiByProtocol ? `- Entry-channel subfolders in ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
+			secondaryByAbility ? `- Ability subfolders in ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
 
 		const prompt = es
-			? `Dado el Bounded context "${bc}": [DESCRIBE TU MODELO].
+			? `Dado el Bounded context "${bcDir}" en ${langLabel(codeLang)}: [DESCRIBE TU MODELO].
 Propón la estructura de carpetas aplicando la carta transversal/module con estas decisiones:
+- Lenguaje y convención de carpetas: ${langLabel(codeLang)}
 - Agrupación del modelo: ${modelDesc}
 - Empaquetado físico: ${packDesc}
 - Comunicación entre Modules: ${trafficDesc}
 - Imposición de fronteras: ${enforceDesc}${extraLinesEs ? `\n${extraLinesEs}` : ''}
-- Código compartido: sólo primitivas sin lógica de negocio en shared/
+- Código compartido: sólo primitivas sin lógica de negocio en ${sharedDir}/
 Justifica qué agrupa cada Module y qué reglas de CI o de build añadirías.`
-			: `Given the "${bc}" Bounded context: [DESCRIBE YOUR MODEL].
+			: `Given the "${bcDir}" Bounded context in ${langLabel(codeLang)}: [DESCRIBE YOUR MODEL].
 Propose the folder structure applying the transversal/module card with these decisions:
+- Language & folder naming: ${langLabel(codeLang)}
 - Model grouping: ${modelDesc}
 - Physical packaging: ${packDesc}
 - Cross-Module communication: ${trafficDesc}
 - Boundary enforcement: ${enforceDesc}${extraLinesEn ? `\n${extraLinesEn}` : ''}
-- Shared code: only primitives without business rules in shared/
+- Shared code: only primitives without business rules in ${sharedDir}/
 Justify what each Module owns and which CI or build rules you would add.`;
 
 		return { tree, rules, prompt };
@@ -979,6 +1123,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			const render = (persist = true) => {
 				const data = new FormData(form);
 				const bc = sanitizeBc(String(data.get('bc') || 'ordering'));
+				const codeLang = String(data.get('codeLang') || 'ts') as BlueprintLanguage;
 				const model = String(data.get('model') || 'aggregate') as ModuleBlueprint['model'];
 				const packaging = String(data.get('packaging') || 'feature') as ModuleBlueprint['packaging'];
 				const traffic = String(data.get('traffic') || 'events') as ModuleBlueprint['traffic'];
@@ -986,8 +1131,11 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const cqrs = data.get('cqrs') === '1';
 				const useCaseFolders = data.get('useCaseFolders') === '1';
 				const domainTypes = data.get('domainTypes') === '1';
+				const uiByProtocol = data.get('uiByProtocol') === '1';
+				const secondaryByAbility = data.get('secondaryByAbility') === '1';
 
 				if (persist) {
+					updateBlueprintLanguage(codeLang);
 					updateBlueprintSlice('module', {
 						bc,
 						model,
@@ -997,10 +1145,25 @@ Justify what each Module owns and which CI or build rules you would add.`;
 						cqrs,
 						useCaseFolders,
 						domainTypes,
+						uiByProtocol,
+						secondaryByAbility,
 					});
 				}
 
-				const out = buildOutput(lang, bc, model, packaging, traffic, enforcement, cqrs, useCaseFolders, domainTypes);
+				const out = buildOutput(
+					lang,
+					bc,
+					codeLang,
+					model,
+					packaging,
+					traffic,
+					enforcement,
+					cqrs,
+					useCaseFolders,
+					domainTypes,
+					uiByProtocol,
+					secondaryByAbility
+				);
 
 				const es = lang === 'es';
 				const liveBadge =
@@ -1012,9 +1175,12 @@ Justify what each Module owns and which CI or build rules you would add.`;
 								? 'Módulos hexagonales'
 								: 'Hexagonal modules';
 				const extras = [
+					langLabel(codeLang),
 					cqrs ? 'CQRS' : '',
 					useCaseFolders ? 'Screaming' : '',
 					domainTypes ? (es ? 'Tipos domain/' : 'domain/ types') : '',
+					uiByProtocol ? (es ? 'Canales ui/' : 'ui/ channels') : '',
+					secondaryByAbility ? (es ? 'Abilities infra/' : 'infra/ abilities') : '',
 				].filter(Boolean);
 				const liveSummary = [
 					model === 'aggregate' ? 'Aggregate root' : es ? 'Capacidad' : 'Capability',
@@ -1023,7 +1189,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					...extras,
 				].join(' · ');
 
-				if (liveNameEl) liveNameEl.textContent = `${bc}/`;
+				if (liveNameEl) liveNameEl.textContent = `${formatFolderName(bc, codeLang)}/`;
 				const badgeChanged = liveBadgeEl && liveBadgeEl.textContent !== liveBadge;
 				const summaryChanged = liveSummaryEl && liveSummaryEl.textContent !== liveSummary;
 				if (liveBadgeEl) liveBadgeEl.textContent = liveBadge;
@@ -1047,26 +1213,32 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			};
 
 			// Hydrate from shared Architecture Blueprint if previously configured.
-			const savedModule = readBlueprint().module;
-			if (savedModule) {
-				const bcInput = form.querySelector<HTMLInputElement>('input[name="bc"]');
-				if (bcInput && savedModule.bc) bcInput.value = savedModule.bc;
+			const savedBp = readBlueprint();
+			const savedModule = savedBp.module;
+			if (savedBp.language || savedModule) {
 				const setRadio = (name: string, val?: string) => {
 					if (!val) return;
 					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
 					if (el) el.checked = true;
 				};
-				setRadio('model', savedModule.model);
-				setRadio('packaging', savedModule.packaging);
-				setRadio('traffic', savedModule.traffic);
-				setRadio('enforcement', savedModule.enforcement);
-				const setCheck = (name: string, val?: boolean) => {
-					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
-					if (el && typeof val === 'boolean') el.checked = val;
-				};
-				setCheck('cqrs', savedModule.cqrs);
-				setCheck('useCaseFolders', savedModule.useCaseFolders);
-				setCheck('domainTypes', savedModule.domainTypes);
+				setRadio('codeLang', savedBp.language);
+				if (savedModule) {
+					const bcInput = form.querySelector<HTMLInputElement>('input[name="bc"]');
+					if (bcInput && savedModule.bc) bcInput.value = savedModule.bc;
+					setRadio('model', savedModule.model);
+					setRadio('packaging', savedModule.packaging);
+					setRadio('traffic', savedModule.traffic);
+					setRadio('enforcement', savedModule.enforcement);
+					const setCheck = (name: string, val?: boolean) => {
+						const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+						if (el && typeof val === 'boolean') el.checked = val;
+					};
+					setCheck('cqrs', savedModule.cqrs);
+					setCheck('useCaseFolders', savedModule.useCaseFolders);
+					setCheck('domainTypes', savedModule.domainTypes);
+					setCheck('uiByProtocol', savedModule.uiByProtocol);
+					setCheck('secondaryByAbility', savedModule.secondaryByAbility);
+				}
 				render(false);
 			}
 

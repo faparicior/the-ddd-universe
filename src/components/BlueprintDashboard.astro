@@ -83,7 +83,10 @@ const copy = isEs
 	aria-labelledby={`${idPrefix}-title`}
 >
 	<div class="dddu-bpd__head">
-		<span class="dddu-bpd__badge">❖ {copy.badge}</span>
+		<div class="dddu-bpd__head-left">
+			<span class="dddu-bpd__badge">❖ {copy.badge}</span>
+			<span class="dddu-bpd__pill dddu-bpd__pill--lang" data-bpd-lang>TypeScript</span>
+		</div>
 		<div class="dddu-bpd__actions">
 			<button type="button" class="dddu-bpd__btn" data-bpd-export>{copy.exportBtn}</button>
 			<label class="dddu-bpd__btn dddu-bpd__btn--file">
@@ -153,6 +156,7 @@ const copy = isEs
 			if (root.dataset.bpdReady === '1') return;
 			root.dataset.bpdReady = '1';
 
+			const langPill = root.querySelector<HTMLElement>('[data-bpd-lang]');
 			const modPill = root.querySelector<HTMLElement>('[data-bpd-pill="module"]');
 			const modSummary = root.querySelector<HTMLElement>('[data-bpd-summary="module"]');
 			const voPill = root.querySelector<HTMLElement>('[data-bpd-pill="valueObject"]');
@@ -176,6 +180,11 @@ const copy = isEs
 				const configuredLabel = root.dataset.configured || 'Configured';
 				const defaultLabel = root.dataset.notConfigured || 'Default';
 
+				if (langPill) {
+					const l = bp.language ?? 'ts';
+					langPill.textContent = l === 'php' ? 'PHP (PSR-4)' : l === 'kotlin' ? 'Kotlin / JVM' : 'TypeScript';
+				}
+
 				if (bp.module) {
 					if (modPill) {
 						modPill.textContent = configuredLabel;
@@ -187,6 +196,8 @@ const copy = isEs
 							bp.module.domainTypes ? 'domain/value-objects/' : 'domain/ (flat)',
 							bp.module.cqrs ? 'CQRS' : '',
 							bp.module.useCaseFolders ? 'Screaming' : '',
+							bp.module.uiByProtocol ? 'ui/ channels' : '',
+							bp.module.secondaryByAbility ? 'infra/ abilities' : '',
 						].filter(Boolean);
 						modSummary.textContent = parts.join(' · ');
 					}
@@ -294,6 +305,12 @@ const copy = isEs
 		padding: 0.65rem 1rem;
 		background: var(--dddu-surface-strong);
 		border-bottom: 1px solid var(--dddu-border);
+	}
+
+	.dddu-bpd__head-left {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
 	}
 
 	.dddu-bpd__badge {
