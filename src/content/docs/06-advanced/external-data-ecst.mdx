@@ -1,0 +1,241 @@
+---
+title: "External data in your domain: Sync API vs. ECST vs. Read Model"
+description: "How to consume data owned by another Bounded Context without breaking autonomy or invariants — comparing Synchronous APIs, Event-Carried State Transfer (ECST), and Read Models."
+level: advanced
+module: "06-advanced"
+order: 11
+estMinutes: 14
+cards:
+  - flow/integration-event
+  - primary/event-consumer
+  - ability/api-connection
+  - primary/read-model
+  - transversal/bounded-context
+sidebar:
+  label: "External data & ECST"
+  order: 11
+aiPractice: true
+---
+import CodeExamples from '../../../components/CodeExamples.astro';
+import PromptBox from '../../../components/PromptBox.astro';
+
+Once you split a system into **Bounded Contexts**, one question shows up immediately in every sprint:
+
+> *"My context (`Ordering`) needs data owned by another context (`Customers`). Should I call their API synchronously, replicate the data locally via events (**ECST**), or put it in a **Read Model**?"*
+
+Technically, a local **Event-Carried State Transfer (ECST)** replica and a **Read Model** look almost identical — both listen to *Integration events* and upsert rows into a local store. The difference is **which side of CQRS consumes them and what breaks if they lag or get rebuilt**.
+
+## The 3 strategies side by side
+
+| Strategy | Used by | Consistency | Availability & latency | Where the port lives |
+| :--- | :--- | :--- | :--- | :--- |
+| **Synchronous API call** | `CommandUseCase` / `DomainService` | **Strong** (live source of truth) | Coupled to upstream uptime & network latency | `domain/` → `secondary-adapters/api-connection/` |
+| **Local ECST replica** | `CommandUseCase` / `DomainService` | **Eventual** (typically ms–seconds lag) | **High autonomy** — works even if upstream is down | `domain/` → `secondary-adapters/persistence/` |
+| **Read Model (projection)** | `QueryUseCase` (UI / search) | **Eventual** | **Fast reads**, isolated from write DB | `application/queries/` → `secondary-adapters/search/` or `projections/` |
+
+## How ECST works in Hexagonal Architecture (4 pieces)
+
+Suppose `Ordering` enforces this business rule when placing an order: *"a blocked customer cannot place new orders"*. That flag lives in `Customers`.
+
+1. **A Domain port (at the root of `domain/`)** phrased in *your* Ubiquitous Language (`CustomerStandingChecker`), not the upstream context's schema. *(Only move interfaces into a `domain/ports/` subfolder if a module grows past ~4–5 outgoing contracts or your CI rules target that folder.)*
+2. **Your `CommandUseCase`** calls that port before mutating the Aggregate.
+3. **An `EventConsumer` (`ui/consumers/`) acting as an Anti-Corruption Layer (ACL)** subscribes to `customers.customer_blocked.v1` / `customer_unblocked.v1`, extracts only `{ customerId, isBlocked, occurredOn }`, and upserts a tiny private table (`ordering_customer_standings`).
+4. **A Secondary Adapter (`secondary-adapters/persistence/`)** implements the Domain port by querying that local table.
+
+```text
+ordering/
+├── order/                                  # Write Module
+│   ├── ui/
+│   │   ├── http/
+│   │   │   └── PlaceOrderController
+│   │   └── consumers/                      # Primary adapter + ACL
+│   │       └── OnCustomerStandingChangedConsumer
+│   ├── application/
+│   │   └── commands/
+│   │       └── place-order/
+│   │           ├── PlaceOrderCommand
+│   │           └── PlaceOrderUseCase       # Checks CustomerStandingChecker
+│   ├── domain/
+│   │   ├── Order                           # Aggregate root
+│   │   ├── OrderRepository                 # Write repository interface
+│   │   └── CustomerStandingChecker         # Domain port (swappable!)
+│   └── secondary-adapters/
+│       ├── persistence/
+│       │   └── PostgresCustomerStandingChecker   # ECST local table adapter
+│       └── api-connection/
+│           └── HttpCustomerStandingChecker       # Sync API alternative (same port!)
+└── order-search/                           # Dedicated Read Module (NO domain/)
+    └── ...                                 # OpenSearch index for UI/search only
+```
+
+Notice the architectural payoff: **if business requirements tighten tomorrow and 200 ms of lag is no longer acceptable**, you swap `PostgresCustomerStandingChecker` for `HttpCustomerStandingChecker` in your composition root **without touching a single line of `domain/` or `PlaceOrderUseCase`**.
+
+## Code example: one Domain port, two swappable adapters
+
+<CodeExamples
+  badge="Example · Domain port backed by ECST (local DB) or Sync API"
+  syncGroup="ecst-lang"
+  items={[
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `// 1. domain/customer-standing-checker.ts
+export interface CustomerStandingChecker {
+  isBlocked(customerId: string): Promise<boolean>;
+}
+
+// 2. secondary-adapters/persistence/postgres-customer-standing-checker.ts (ECST)
+export class PostgresCustomerStandingChecker implements CustomerStandingChecker {
+  constructor(private readonly db: PgPool) {}
+
+  async isBlocked(customerId: string): Promise<boolean> {
+    const res = await this.db.query(
+      'SELECT is_blocked FROM ordering_customer_standings WHERE customer_id = $1',
+      [customerId],
+    );
+    return res.rows[0]?.is_blocked ?? false;
+  }
+}
+
+// 3. ui/consumers/on-customer-standing-changed.consumer.ts (ACL feeding the ECST table)
+export class OnCustomerStandingChangedConsumer {
+  constructor(private readonly db: PgPool) {}
+
+  async handle(event: { customerId: string; blocked: boolean; occurredOn: string }): Promise<void> {
+    await this.db.query(
+      \`INSERT INTO ordering_customer_standings (customer_id, is_blocked, updated_at)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (customer_id) DO UPDATE
+         SET is_blocked = EXCLUDED.is_blocked,
+             updated_at = EXCLUDED.updated_at
+       WHERE ordering_customer_standings.updated_at <= EXCLUDED.updated_at\`,
+      [event.customerId, event.blocked, event.occurredOn],
+    );
+  }
+}
+
+// 4. secondary-adapters/api-connection/http-customer-standing-checker.ts (Sync API swap)
+export class HttpCustomerStandingChecker implements CustomerStandingChecker {
+  constructor(private readonly baseUrl: string) {}
+
+  async isBlocked(customerId: string): Promise<boolean> {
+    const res = await fetch(\`\${this.baseUrl}/customers/\${customerId}/standing\`, {
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!res.ok) throw new UpstreamUnavailableError('Customers API failed');
+    const body = (await res.json()) as { blocked: boolean };
+    return body.blocked;
+  }
+}`,
+    },
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `// 1. Domain/CustomerStandingChecker.php
+interface CustomerStandingChecker
+{
+    public function isBlocked(CustomerId $customerId): bool;
+}
+
+// 2. SecondaryAdapters/Persistence/PostgresCustomerStandingChecker.php (ECST)
+final readonly class PostgresCustomerStandingChecker implements CustomerStandingChecker
+{
+    public function __construct(private PDO $db) {}
+
+    public function isBlocked(CustomerId $customerId): bool
+    {
+        $stmt = $this->db->prepare(
+            'SELECT is_blocked FROM ordering_customer_standings WHERE customer_id = :id'
+        );
+        $stmt->execute(['id' => $customerId->value()]);
+
+        return (bool) ($stmt->fetchColumn() ?: false);
+    }
+}
+
+// 3. SecondaryAdapters/ApiConnection/HttpCustomerStandingChecker.php (Sync API swap)
+final readonly class HttpCustomerStandingChecker implements CustomerStandingChecker
+{
+    public function __construct(private HttpClientInterface $http, private string $baseUrl) {}
+
+    public function isBlocked(CustomerId $customerId): bool
+    {
+        $response = $this->http->request('GET', "{$this->baseUrl}/customers/{$customerId->value()}/standing", [
+            'timeout' => 1.5,
+        ]);
+
+        return (bool) ($response->toArray()['blocked'] ?? false);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `// 1. domain/CustomerStandingChecker.kt
+interface CustomerStandingChecker {
+    fun isBlocked(customerId: CustomerId): Boolean
+}
+
+// 2. secondaryadapters/persistence/PostgresCustomerStandingChecker.kt (ECST)
+class PostgresCustomerStandingChecker(private val jdbc: JdbcTemplate) : CustomerStandingChecker {
+    override fun isBlocked(customerId: CustomerId): Boolean =
+        jdbc.query(
+            "SELECT is_blocked FROM ordering_customer_standings WHERE customer_id = ?",
+            { rs, _ -> rs.getBoolean("is_blocked") },
+            customerId.value,
+        ).firstOrNull() ?: false
+}
+
+// 3. secondaryadapters/apiconnection/HttpCustomerStandingChecker.kt (Sync API swap)
+class HttpCustomerStandingChecker(private val restClient: RestClient) : CustomerStandingChecker {
+    override fun isBlocked(customerId: CustomerId): Boolean =
+        restClient.get()
+            .uri("/customers/{id}/standing", customerId.value)
+            .retrieve()
+            .body(StandingDto::class.java)
+            ?.blocked ?: false
+}`,
+    },
+  ]}
+/>
+
+## Four operational guardrails when adopting ECST
+
+1. **Store only the minimal facts your context needs:** never mirror the full upstream `Customer` table. If `Ordering` only needs `is_blocked`, store `is_blocked` — nothing else. That keeps your ACL thin and shields you from unrelated upstream changes.
+2. **Guard against duplicates and out-of-order events:** always use idempotent upserts with a monotonic timestamp or version check (`WHERE updated_at <= EXCLUDED.updated_at`).
+3. **Plan cold-start bootstrapping:** when deploying a new service or adding a new ECST table, decide how to seed historical state (a compacted Kafka topic, a one-time snapshot endpoint, or an event replay).
+4. **Accept and compensate race windows:** because ECST is eventually consistent, an order might slip through milliseconds after a customer is blocked. If the business accepts a compensating event (`OrderCancelledForBlockedCustomer`), ECST shines. If zero staleness is mandatory, use a synchronous API call or reconsider your Bounded Context boundary.
+
+## Quick decision tree
+
+1. **Is the data only needed to display, list, filter, or search in a UI/API?** → Build a **[Read Model / Projection](/06-advanced/read-models-and-projections/)** (no `domain/`).
+2. **Is the data needed to enforce a write invariant, AND can the business tolerate brief eventual consistency?** → Use a **Local ECST replica** behind a Domain interface in `domain/`.
+3. **Is the data needed to enforce a write invariant with strict real-time consistency (zero lag)?** → Use a **Synchronous API call** behind a Domain interface in `domain/` (with explicit timeout/circuit-breaker) — or ask whether both invariants actually belong in the **same Bounded Context**.
+
+## Practice with AI
+
+<PromptBox
+  label="Try with AI"
+  title="Choose Sync API vs. ECST vs. Read Model"
+  prompt={`My Bounded Context [MY_CONTEXT] needs this data from [UPSTREAM_CONTEXT]: [DATA & PURPOSE]. Classify whether this is a UI/search Read Model, a local ECST replica for write invariants, or a strict real-time check requiring a synchronous API. Propose the exact Domain port (if write-side), the ACL consumer schema, idempotent upsert SQL, and failure/compensation strategy.`}
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Read models, projections & CQRS folder structure](/06-advanced/read-models-and-projections/)
+- [Domain events vs. Integration events](/06-advanced/domain-vs-integration-events/)
+- [Transactional Outbox Pattern](/06-advanced/transactional-outbox/)
+- [Context maps](/02-strategic-design/context-maps/)
+- [Event consumer card](/reference/cards/primary/event-consumer/) · [API connection card](/reference/cards/ability/api-connection/)
+
+### Recommended reading
+
+- [What do you mean by "Event-Driven"? (Martin Fowler)](https://martinfowler.com/articles/201701-event-driven.html) — the canonical definition of **Event-Carried State Transfer (ECST)**
+- [Building Microservices, 2nd Ed. (Sam Newman)](https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/) — local data replication and availability trade-offs
+- [Learning Domain-Driven Design (Vlad Khononov)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design) — Context Maps, ACL, and eventual consistency across Bounded Contexts
+- [Implementing Domain-Driven Design (Vaughn Vernon)](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design) — autonomous Bounded Contexts and local read-only caches behind an ACL

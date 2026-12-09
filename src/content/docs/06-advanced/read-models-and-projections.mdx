@@ -3,7 +3,7 @@ title: "Read models, projections, and CQRS folder structure"
 description: "When to build materialized projections and when not to, where Read models and Projectors live inside a Module's folders, and how to handle eventual consistency and replays."
 level: advanced
 module: "06-advanced"
-order: 9
+order: 10
 estMinutes: 15
 cards:
   - primary/read-model
@@ -13,7 +13,7 @@ cards:
   - transversal/module
 sidebar:
   label: "Read models & projections"
-  order: 9
+  order: 10
 aiPractice: true
 reviewStatus: reviewed
 reviewedAt: 2026-12-05
@@ -242,8 +242,8 @@ A very common real-world case is an **Elasticsearch / OpenSearch index** (or enr
 - **When to materialize vs. compose at the edge:** If you only need to *display* data from multiple contexts on a screen, API Gateway / BFF *ViewModel Composition* can be enough. The moment you need **cross-context search, filtering, or sorting** (e.g. filter by price + in-stock + full-text title), you must materialize a composite index.
 - **How to place it in Hexagonal Architecture without breaking layer rules:**
   - Keep it in a **dedicated Read Module with no `domain/` folder** (e.g. `product-search/`), so your write module (`catalog/`) stays clean of external events and OpenSearch dependencies.
-  - Place **Event Consumers in `ui/consumers/`** (they are **Primary Adapters** that trigger the flow and act as an Anti-Corruption Layer translating external payloads).
-  - Place **indexing ports/handlers in `application/projections/`** and **query ports in `application/queries/`** — this preserves the uniform `ui → application → secondary-adapters` architecture-test rule and lets you unit-test merge/mapping logic without running OpenSearch. *(For purely mechanical 1:1 field copies with zero mapping logic, a thin projector without `application/projections/` is also a valid pragmatic shortcut.)*
+  - Place **Projectors in `ui/projectors/`** (in a dedicated Read Module, naming the folder `projectors/` and classes `*Projector` makes it immediately obvious they only update read views — unlike `ui/consumers/` in a write module, which trigger `CommandUseCase`s or ECST replicas). They are still **Primary Adapters** that trigger the flow and act as an Anti-Corruption Layer translating external payloads.
+  - Place **indexing ports/handlers in `application/projections/`** and **query ports in `application/queries/`** — this preserves the uniform `ui → application → secondary-adapters` architecture-test rule, lets you assert in CI that nothing in `ui/projectors/` or `application/projections/` imports `domain/` or `application/commands/`, and lets you unit-test merge/mapping logic without running OpenSearch. *(For purely mechanical 1:1 field copies with zero mapping logic, a thin projector without `application/projections/` is also a valid pragmatic shortcut.)*
   - Place the OpenSearch/Elasticsearch clients in **`secondary-adapters/search/`** (matching the [Search ability card](/reference/cards/ability/search/)).
 
 ```text
@@ -254,16 +254,16 @@ catalog-context/
     ├── ui/
     │   ├── http/
     │   │   └── SearchProductsController
-    │   └── consumers/                      # Primary adapters + ACL for external events
-    │       ├── OnProductPublishedConsumer          # internal Domain event
-    │       ├── OnPriceChangedIntegrationConsumer   # external Integration event
-    │       └── OnStockUpdatedIntegrationConsumer   # external Integration event
+    │   └── projectors/                     # Primary adapters + ACL (read-only projections)
+    │       ├── ProductPublishedProjector           # internal Domain event
+    │       ├── PriceChangedProjector               # external Integration event
+    │       └── StockUpdatedProjector               # external Integration event
     ├── application/
     │   ├── queries/                        # Read side
     │   │   ├── SearchProductsQuery
     │   │   ├── SearchProductsUseCase
     │   │   └── ProductSearchReadModel      # Read port
-    │   └── projections/                    # Indexing side (no domain invariants)
+    │   └── projections/                    # Indexing handlers (no domain invariants)
     │       ├── IndexProductCoreData
     │       ├── UpdateProductPriceInIndex
     │       └── ProductSearchIndexWriter    # Index write port
@@ -284,7 +284,7 @@ At first glance they look identical — both consume an external *Integration ev
 | **Purpose** | Display, list, or search data in a UI/API | Decide whether a **write operation** is allowed or rejected |
 | **Concrete example** | `Ordering` listens to `CustomerRenamed` to show/search customer names in OpenSearch | `Ordering` listens to `CustomerBlocked` to reject `PlaceOrderCommand` for blocked customers |
 | **Consumer** | `QueryUseCase` | `CommandUseCase` / `DomainService` |
-| **Where the port lives** | `application/queries/` | `domain/ports/` (in your own Ubiquitous Language, e.g. `CustomerEligibilityChecker`) |
+| **Where the port lives** | `application/queries/` | `domain/` (in your own Ubiquitous Language, e.g. `CustomerEligibilityChecker`) |
 | **Typical store** | OpenSearch, denormalized table, Redis | Small table in the module's transactional DB (`secondary-adapters/persistence/`) |
 | **Touches `domain/`?** | **Never** | Yes, behind a Domain port |
 
@@ -326,6 +326,7 @@ A local ECST replica is still **eventually consistent** (if a customer was block
 - [Module card](/reference/cards/transversal/module/)
 - [Transactional Outbox Pattern](/06-advanced/transactional-outbox/)
 - [Domain events vs. Integration events](/06-advanced/domain-vs-integration-events/)
+- [External data in your domain: Sync API vs. ECST vs. Read Model](/06-advanced/external-data-ecst/)
 
 ### Recommended reading
 

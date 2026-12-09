@@ -3,7 +3,7 @@ title: "Read models, proyecciones y estructura de carpetas en CQRS"
 description: "Cuándo crear proyecciones materializadas y cuándo no, cómo organizar Read models y Projectors en las carpetas de un Module, y cómo resolver consistencia eventual y replays."
 level: advanced
 module: "06-advanced"
-order: 9
+order: 10
 estMinutes: 15
 cards:
   - primary/read-model
@@ -13,7 +13,7 @@ cards:
   - transversal/module
 sidebar:
   label: "Read models y proyecciones"
-  order: 9
+  order: 10
 aiPractice: true
 reviewStatus: reviewed
 reviewedAt: 2026-12-05
@@ -242,8 +242,8 @@ Un caso muy habitual en producción es un **índice de Elasticsearch / OpenSearc
 - **Cuándo materializar frente a componer en el borde:** si solo necesitas *mostrar* datos de varios contextos en una pantalla, a veces basta con *ViewModel Composition* en el BFF/API Gateway. En cuanto necesitas **buscar, filtrar u ordenar combinando campos de varios contextos** (precio + stock + texto libre), necesitas materializar un índice compuesto.
 - **Dónde encaja en Arquitectura Hexagonal sin romper las reglas de capas:**
   - Créalo como un **Read Module dedicado sin carpeta `domain/`** (ej. `product-search/`), para no ensuciar tu módulo de escritura (`catalog/`) con eventos externos ni dependencias de OpenSearch.
-  - Coloca los **Event Consumers en `ui/consumers/`**: son **Primary Adapters** (disparan el flujo desde fuera) y actúan como *Anti-Corruption Layer* traduciendo el contrato externo.
-  - Coloca los **puertos/handlers de indexación en `application/projections/`** y los de consulta en **`application/queries/`**: así mantienes uniforme la regla `ui → application → secondary-adapters` en tus tests de arquitectura y puedes testear la lógica de mapeo/merge sin levantar OpenSearch. *(Si la proyección es una copia 1:1 puramente mecánica sin lógica, un proyector fino sin `application/projections/` también es un atajo pragmático válido.)*
+  - Coloca los **Projectors en `ui/projectors/`** (en un Read Module dedicado, llamar a la carpeta `projectors/` y a las clases `*Projector` deja claro de un vistazo que solo actualizan vistas de lectura — frente a `ui/consumers/` en un módulo de escritura, que disparan `CommandUseCase`s o réplicas ECST). Siguen siendo **Primary Adapters** que disparan el flujo y actúan como *Anti-Corruption Layer* traduciendo el contrato externo.
+  - Coloca los **puertos/handlers de indexación en `application/projections/`** y los de consulta en **`application/queries/`**: así mantienes uniforme la regla `ui → application → secondary-adapters`, puedes exigir en CI que nada en `ui/projectors/` ni en `application/projections/` importe `domain/` ni `application/commands/`, y puedes testear la lógica de mapeo/merge sin levantar OpenSearch. *(Si la proyección es una copia 1:1 puramente mecánica sin lógica, un proyector fino sin `application/projections/` también es un atajo pragmático válido.)*
   - Coloca los clientes de OpenSearch/Elasticsearch en **`secondary-adapters/search/`** (alineado con la [carta Ability: Search](/es/reference/cards/ability/search/)).
 
 ```text
@@ -254,16 +254,16 @@ catalog-context/
     ├── ui/
     │   ├── http/
     │   │   └── SearchProductsController
-    │   └── consumers/                      # Primary adapters + ACL de eventos externos
-    │       ├── OnProductPublishedConsumer          # Domain event interno
-    │       ├── OnPriceChangedIntegrationConsumer   # Integration event externo
-    │       └── OnStockUpdatedIntegrationConsumer   # Integration event externo
+    │   └── projectors/                     # Primary adapters + ACL (solo proyecciones)
+    │       ├── ProductPublishedProjector           # Domain event interno
+    │       ├── PriceChangedProjector               # Integration event externo
+    │       └── StockUpdatedProjector               # Integration event externo
     ├── application/
     │   ├── queries/                        # Lado de lectura
     │   │   ├── SearchProductsQuery
     │   │   ├── SearchProductsUseCase
     │   │   └── ProductSearchReadModel      # Puerto de lectura
-    │   └── projections/                    # Lado de indexación (sin invariantes de dominio)
+    │   └── projections/                    # Handlers de indexación (sin invariantes de dominio)
     │       ├── IndexProductCoreData
     │       ├── UpdateProductPriceInIndex
     │       └── ProductSearchIndexWriter    # Puerto de escritura al índice
@@ -284,7 +284,7 @@ A primera vista parecen idénticos — ambos consumen un *Integration event* ext
 | **Propósito** | Mostrar, listar o buscar datos en una UI/API | Decidir si una **operación de escritura** se permite o se rechaza |
 | **Ejemplo concreto** | `Ordering` escucha `CustomerRenamed` para mostrar/buscar el nombre del cliente en OpenSearch | `Ordering` escucha `CustomerBlocked` para rechazar `PlaceOrderCommand` si el cliente está bloqueado |
 | **Quién la consulta** | `QueryUseCase` | `CommandUseCase` / `DomainService` |
-| **Dónde vive el puerto** | `application/queries/` | `domain/ports/` (con tu Lenguaje Ubicuo, ej. `CustomerEligibilityChecker`) |
+| **Dónde vive el puerto** | `application/queries/` | `domain/` (con tu Lenguaje Ubicuo, ej. `CustomerEligibilityChecker`) |
 | **Almacén típico** | OpenSearch, tabla desnormalizada, Redis | Tabla pequeña en la BD transaccional del módulo (`secondary-adapters/persistence/`) |
 | **¿Toca `domain/`?** | **Nunca** | Sí, detrás de un puerto de Dominio |
 
@@ -326,6 +326,7 @@ Una réplica local ECST sigue siendo **eventualmente consistente** (si bloquearo
 - [Carta Module](/es/reference/cards/transversal/module/)
 - [Transactional Outbox Pattern](/es/06-advanced/transactional-outbox/)
 - [Domain events vs. Integration events](/es/06-advanced/domain-vs-integration-events/)
+- [Datos externos en tu dominio: API síncrona vs. ECST vs. Read Model](/es/06-advanced/external-data-ecst/)
 
 ### Lecturas recomendadas
 

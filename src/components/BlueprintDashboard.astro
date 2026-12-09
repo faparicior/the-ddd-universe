@@ -194,6 +194,7 @@ const copy = isEs
 						const parts = [
 							`${bp.module.bc}/`,
 							bp.module.domainTypes ? 'domain/value-objects/' : 'domain/ (flat)',
+							bp.module.domainPorts ? 'domain/ports/' : '',
 							bp.module.cqrs ? 'CQRS' : '',
 							bp.module.useCaseFolders ? 'Screaming' : '',
 							bp.module.uiByProtocol ? 'ui/ channels' : '',

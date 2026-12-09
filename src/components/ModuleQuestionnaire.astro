@@ -99,7 +99,12 @@ const copy = isEs
 				{
 					name: 'domainTypes',
 					title: 'Subcarpetas por tipo en domain/ (value-objects/, events/, exceptions/)',
-					desc: 'Ordena el dominio por estereotipo DDD cuando el Module supera ~15 ficheros.',
+					desc: 'Ordena el dominio por estereotipo DDD cuando el Module supera ~15 ficheros (las interfaces siguen en la raíz de domain/ junto al Aggregate).',
+				},
+				{
+					name: 'domainPorts',
+					title: 'Agrupar interfaces salientes en domain/ports/',
+					desc: 'Opcional: por defecto las interfaces viven en domain/. Actívalo solo si el Module supera ~4–5 contratos salientes (Repository, Checker, Gateway…) o quieres una regla de CI por carpeta.',
 				},
 				{
 					name: 'uiByProtocol',
@@ -215,7 +220,12 @@ const copy = isEs
 				{
 					name: 'domainTypes',
 					title: 'Subfolders by DDD type in domain/ (value-objects/, events/, exceptions/)',
-					desc: 'Groups domain files by DDD stereotype once a Module grows past ~15 files.',
+					desc: 'Groups domain files by DDD stereotype once a Module grows past ~15 files (interfaces stay at the root of domain/ next to the Aggregate).',
+				},
+				{
+					name: 'domainPorts',
+					title: 'Group outgoing interfaces in domain/ports/',
+					desc: 'Optional: by default interfaces live at the root of domain/. Enable only if a Module exceeds ~4–5 outgoing contracts (Repository, Checker, Gateway…) or you want a folder-based CI rule.',
 				},
 				{
 					name: 'uiByProtocol',
@@ -615,6 +625,7 @@ const defaultLiveSummary = isEs
 		cqrs: boolean,
 		useCaseFolders: boolean,
 		domainTypes: boolean,
+		domainPorts: boolean,
 		uiByProtocol: boolean,
 		secondaryByAbility: boolean,
 		readModule: boolean
@@ -658,6 +669,7 @@ const defaultLiveSummary = isEs
 		const notifDir = d('notifications');
 		const searchDir = d('search');
 		const projDir = d('projections');
+		const projectorsDir = d('projectors');
 		const readModDir = d('order-search');
 
 		let tree = '';
@@ -731,30 +743,35 @@ const defaultLiveSummary = isEs
 │   │   ├── AddToCartUseCase
 │   │   └── CheckoutResponse          # Response (Presenter)`;
 
+			const portsLineFeature = domainPorts
+				? `│   │   └── ${portsDir}/                    # OrderRepository, CustomerStandingChecker`
+				: `│   │   └── OrderRepository           # ${es ? 'interfaz en raíz de domain/' : 'interface at domain/ root'}`;
+
 			const domainBlock = domainTypes
 				? `│   ├── ${domDir}/                       # Domain layer
 │   │   ├── ${entDir}/                 # ${isAgg ? 'Order, OrderLine' : 'Order, OrderLine, Cart, CartItem'}
 │   │   ├── ${voDir}/            # OrderId, OrderStatus
 │   │   ├── ${evtDir}/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
 │   │   ├── ${excDir}/               # OrderAlreadyCancelled
-│   │   └── ${portsDir}/                    # OrderRepository`
+${portsLineFeature}`
 				: isAgg
 					? `│   ├── ${domDir}/                       # Domain layer
 │   │   ├── ${agg1}                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   ├── ${trafficFile}
-│   │   └── OrderRepository           # Port`
+${portsLineFeature}`
 					: `│   ├── ${domDir}/                       # Domain layer
 │   │   ├── ${d('order')}/                    # Aggregate root: Order, OrderLine
 │   │   ├── ${d('cart')}/                     # Aggregate root: Cart, CartItem
-│   │   └── ${trafficFile}`;
+│   │   ├── ${trafficFile}
+${portsLineFeature}`;
 
 			const uiBlock = uiByProtocol
 				? `│   ├── ${uiDir}/                           # Primary adapters (${es ? 'por canal' : 'by channel'})
 │   │   ├── ${httpDir}/                     # ${isAgg ? 'PlaceOrderController' : 'CheckoutController'} (REST/gRPC)
 │   │   ├── ${cliDir}/                      # PlaceOrderConsoleCommand
 │   │   ├── ${jobsDir}/                     # ExpireOrdersJob (cron / @Scheduled)
-│   │   └── ${consumersDir}/                # OnPaymentCapturedConsumer`
+│   │   ├── ${consumersDir}/                # OnCustomerBlockedConsumer (${es ? 'escritura / ECST' : 'write / ECST'})${!readModule ? `\n│   │   └── ${projectorsDir}/               # OrderSummaryProjector (${es ? 'lectura' : 'read projections'})` : ''}`
 				: isAgg
 					? `│   ├── ${uiDir}/                           # Primary adapters
 │   │   ├── PlaceOrderController
@@ -790,7 +807,7 @@ const defaultLiveSummary = isEs
 				? `\n├── ${readModDir}/                     # ${es ? 'Read Module dedicado (SIN domain/)' : 'Dedicated Read Module (NO domain/)'}
 │   ├── ${uiDir}/
 │   │   ├── ${httpDir}/                     # SearchOrdersController
-│   │   └── ${consumersDir}/                # OnOrderPlaced + ${es ? 'Integration events externos (ACL)' : 'external Integration events (ACL)'}
+│   │   └── ${projectorsDir}/               # OrderPlacedProjector + ${es ? 'Integration events externos (ACL)' : 'external Integration events (ACL)'}
 │   ├── ${appDir}/
 │   │   ├── ${qryDir}/                  # SearchOrdersQuery, OrderSearchReadModel (${es ? 'puerto' : 'port'})
 │   │   └── ${projDir}/              # IndexOrderData, OrderSearchIndexWriter (${es ? 'puerto' : 'port'})
@@ -896,20 +913,24 @@ ${enforceLine}`;
 				? `\n├── ${bc}-api-clients/          # secondary adapter (Ability: api-connection)\n├── ${bc}-notifications/        # secondary adapter (Ability: notifications)`
 				: '';
 			const msgMod = `${bc}-messaging-rabbit`;
+			const portsLineHex = domainPorts
+				? `│   │   └── ${portsDir}/                    # OrderRepository, CustomerStandingChecker`
+				: `│   │   └── OrderRepository           # ${es ? 'interfaz en raíz de domain/' : 'interface at domain/ root'}`;
 			const m1Details = domainTypes
 				? `│   │   ├── ${entDir}/                 # ${isAgg ? 'Order, OrderLine' : 'Order, Cart'}
 │   │   ├── ${voDir}/            # OrderId, OrderStatus
 │   │   ├── ${evtDir}/                   # ${traffic === 'events' ? 'OrderPlaced' : contract1}
 │   │   ├── ${excDir}/               # OrderAlreadyCancelled
-│   │   └── ${portsDir}/                    # OrderRepository`
+${portsLineHex}`
 				: isAgg
 					? `│   │   ├── ${agg1}                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   ├── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}
-│   │   └── OrderRepository           # Port`
+${portsLineHex}`
 					: `│   │   ├── ${d('order')}/                    # Aggregate root: Order, OrderLine
 │   │   ├── ${d('cart')}/                     # Aggregate root: Cart, CartItem
-│   │   └── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}`;
+│   │   ├── ${traffic === 'events' ? 'OrderPlaced               # Domain event' : `${contract1}            # ${es ? 'contrato' : 'contract'}`}
+${portsLineHex}`;
 			const m2Details = isAgg
 				? `│   │   ├── ${agg2}             # Aggregate root
 │   │   └── PricingRule`
@@ -1040,6 +1061,14 @@ ${lastMod}`;
 			);
 		}
 
+		if (domainPorts) {
+			rules.push(
+				es
+					? `Interfaces salientes agrupadas en ${domDir}/${portsDir}/: útil cuando el Module tiene muchos contratos salientes (>4–5) o quieres una regla de CI que exija que ${portsDir}/ solo contenga interfaces puras.`
+					: `Outgoing interfaces grouped in ${domDir}/${portsDir}/: useful when a Module has many outgoing contracts (>4–5) or you want a single CI rule enforcing that ${portsDir}/ contains only pure interfaces.`
+			);
+		}
+
 		const modelDesc = es
 			? isAgg
 				? 'por Aggregate root'
@@ -1084,8 +1113,8 @@ ${lastMod}`;
 		if (readModule) {
 			rules.push(
 				es
-					? `Read Module dedicado (${readModDir}/ sin ${domDir}/): combina Domain Events internos e Integration Events externos (vía ACL en ${uiDir}/${consumersDir}/) en un índice compuesto (OpenSearch/Elasticsearch) sin ensuciar los módulos de escritura ni usarlo para validar invariantes.`
-					: `Dedicated Read Module (${readModDir}/ with no ${domDir}/): combines internal Domain Events and external Integration Events (via ACL in ${uiDir}/${consumersDir}/) into a composite search index (OpenSearch/Elasticsearch) without polluting write modules or enforcing write invariants.`
+					? `Read Module dedicado (${readModDir}/ sin ${domDir}/): combina Domain Events internos e Integration Events externos (vía ACL en ${uiDir}/${projectorsDir}/) en un índice compuesto (OpenSearch/Elasticsearch). Nada en ${projectorsDir}/ ni ${projDir}/ puede importar ${domDir}/ ni ${cmdDir}/.`
+					: `Dedicated Read Module (${readModDir}/ with no ${domDir}/): combines internal Domain Events and external Integration Events (via ACL in ${uiDir}/${projectorsDir}/) into a composite search index (OpenSearch/Elasticsearch). Nothing in ${projectorsDir}/ or ${projDir}/ may import ${domDir}/ or ${cmdDir}/.`
 			);
 		}
 
@@ -1099,20 +1128,22 @@ ${lastMod}`;
 		const extraLinesEs = [
 			cqrs ? `- Separación CQRS: carpetas ${cmdDir}/ (escritura) y ${qryDir}/ (lectura + Response / Read models)` : '',
 			useCaseFolders ? `- Screaming Architecture en ${appDir}/: una subcarpeta por caso de uso (${placeOrderDir}/, ${getOrderDir}/)` : '',
-			domainTypes ? `- Subcarpetas por tipo en ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/, ${portsDir}/` : '',
+			domainTypes ? `- Subcarpetas por tipo en ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/` : '',
+			domainPorts ? `- Interfaces salientes agrupadas en ${domDir}/${portsDir}/ (solo interfaces puras)` : `- Interfaces salientes directamente en la raíz de ${domDir}/ junto al Aggregate`,
 			uiByProtocol ? `- Subcarpetas por protocolo/canal en ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
 			secondaryByAbility ? `- Subcarpetas por Ability en ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
-			readModule ? `- Read Module dedicado (${readModDir}/ sin ${domDir}/) para proyecciones compuestas (eventos internos + externos vía ACL en ${uiDir}/${consumersDir}/ hacia ${secDir}/${searchDir}/)` : '',
+			readModule ? `- Read Module dedicado (${readModDir}/ sin ${domDir}/) para proyecciones compuestas (eventos internos + externos vía ACL en ${uiDir}/${projectorsDir}/ hacia ${secDir}/${searchDir}/)` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
 		const extraLinesEn = [
 			cqrs ? `- CQRS split: ${cmdDir}/ (writes) and ${qryDir}/ (reads + Response / Read models)` : '',
 			useCaseFolders ? `- Screaming Architecture in ${appDir}/: one subfolder per use case (${placeOrderDir}/, ${getOrderDir}/)` : '',
-			domainTypes ? `- DDD-type subfolders in ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/, ${portsDir}/` : '',
+			domainTypes ? `- DDD-type subfolders in ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/` : '',
+			domainPorts ? `- Outgoing interfaces grouped in ${domDir}/${portsDir}/ (pure interfaces only)` : `- Outgoing interfaces kept at the root of ${domDir}/ next to the Aggregate`,
 			uiByProtocol ? `- Entry-channel subfolders in ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
 			secondaryByAbility ? `- Ability subfolders in ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
-			readModule ? `- Dedicated Read Module (${readModDir}/ with no ${domDir}/) for composite projections (internal + external events via ACL in ${uiDir}/${consumersDir}/ to ${secDir}/${searchDir}/)` : '',
+			readModule ? `- Dedicated Read Module (${readModDir}/ with no ${domDir}/) for composite projections (internal + external events via ACL in ${uiDir}/${projectorsDir}/ to ${secDir}/${searchDir}/)` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
@@ -1175,6 +1206,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const cqrs = data.get('cqrs') === '1';
 				const useCaseFolders = data.get('useCaseFolders') === '1';
 				const domainTypes = data.get('domainTypes') === '1';
+				const domainPorts = data.get('domainPorts') === '1';
 				const uiByProtocol = data.get('uiByProtocol') === '1';
 				const secondaryByAbility = data.get('secondaryByAbility') === '1';
 				const readModule = data.get('readModule') === '1';
@@ -1190,6 +1222,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 						cqrs,
 						useCaseFolders,
 						domainTypes,
+						domainPorts,
 						uiByProtocol,
 						secondaryByAbility,
 						readModule,
@@ -1207,6 +1240,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					cqrs,
 					useCaseFolders,
 					domainTypes,
+					domainPorts,
 					uiByProtocol,
 					secondaryByAbility,
 					readModule
@@ -1226,6 +1260,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					cqrs ? 'CQRS' : '',
 					useCaseFolders ? 'Screaming' : '',
 					domainTypes ? (es ? 'Tipos domain/' : 'domain/ types') : '',
+					domainPorts ? 'domain/ports/' : '',
 					uiByProtocol ? (es ? 'Canales ui/' : 'ui/ channels') : '',
 					secondaryByAbility ? (es ? 'Abilities infra/' : 'infra/ abilities') : '',
 					readModule ? 'Read Module' : '',
@@ -1284,6 +1319,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					setCheck('cqrs', savedModule.cqrs);
 					setCheck('useCaseFolders', savedModule.useCaseFolders);
 					setCheck('domainTypes', savedModule.domainTypes);
+					setCheck('domainPorts', savedModule.domainPorts);
 					setCheck('uiByProtocol', savedModule.uiByProtocol);
 					setCheck('secondaryByAbility', savedModule.secondaryByAbility);
 					setCheck('readModule', savedModule.readModule);
