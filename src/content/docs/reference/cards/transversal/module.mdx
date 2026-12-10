@@ -78,7 +78,7 @@ card recommends:
 ```text
 ordering/                             # Bounded context
 ├── checkout/                         # Aggregate root: Order
-│   ├── ui/                           # User interface + Primary adapters
+│   ├── primary-adapters/             # Primary adapters (User interface)
 │   │   ├── PlaceOrderController
 │   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
@@ -89,11 +89,11 @@ ordering/                             # Bounded context
 │   │   ├── Order                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   └── OrderPlaced               # Domain event
-│   └── secondary-adapters/           # Secondary adapters (Infra inside)
+│   └── secondary-adapters/           # Secondary adapters (Infrastructure layer)
 │       ├── OrderRepositoryPostgres
 │       └── OrderEventPublisher
 ├── pricing/                          # Aggregate root: PricingPolicy
-│   ├── ui/
+│   ├── primary-adapters/
 │   ├── application/
 │   ├── domain/
 │   └── secondary-adapters/
@@ -105,15 +105,18 @@ ordering/                             # Bounded context
 This is the **Module** card seen from the file system: the *Territory* cards sit
 *inside* the Module rather than around it.
 
-Name the outbound folder `secondary-adapters/`, not `adapters/`: a Module has
-two adapter zones and `ui/` already owns the primary one, so a bare `adapters/`
-asks *"which one?"*. And **Infrastructure layer** is not a sibling of those
-zones — in the deck it is the card that lives *inside* Secondary adapters, which
-is why the Postgres driver and the Rabbit client hang under
-`secondary-adapters/` instead of occupying a separate top-level folder.
-`checkout/` never reaches into `inventory/domain/` — it reacts to `OrderPlaced`
-or calls a published interface; otherwise we have rebuilt the monolith with
-nicer folder names.
+Keep the two outer adapter folders **symmetric** — never mix vocabularies (avoid
+asymmetric pairs like `ui/` + `secondary-adapters/` or a bare `adapters/` that
+asks *"which side?"*). On the board, **User interface** is your inbound code
+inside *Primary adapters* and **Infrastructure layer** is your outbound code
+inside *Secondary adapters*; in `src/`, those four cards collapse into two outer
+folders using one consistent pair: `primary-adapters/` + `secondary-adapters/`
+*(recommended for AI-assisted DDD so coding agents never confuse `ui/` with
+frontend views or drop event consumers into `infrastructure/`)*, `ui/` +
+`infrastructure/` *(classic 4-layer DDD)*, `driving/` + `driven/`, or `inbound/`
++ `outbound/`. `checkout/` never reaches into `inventory/domain/` — it reacts to
+`OrderPlaced` or calls a published interface; otherwise we have rebuilt the
+monolith with nicer folder names.
 
 When a user-facing feature spans several Aggregate roots (for example, a guest
 checkout flow or a read-only order timeline), avoid letting features reach into
@@ -204,7 +207,7 @@ keeping boundaries enforceable.
 | --- | --- | --- | --- |
 | Primary grouping | Feature / Aggregate root (vertical slice) | Coarse-grained capability component | Architectural ring / adapter technology |
 | Where DDD Modules live | Top-level feature folders | Each component | Inside the domain module (`order/`, `pricing/`) |
-| UI / entry points | Inside each feature (`ui/`) | Outside in delivery shells (`web/`, `console/`) | Dedicated primary-adapter modules |
+| Entry points (primary adapters) | Inside each feature (`primary-adapters/` or `ui/`) | Outside in delivery shells (`web/`, `console/`) | Dedicated primary-adapter modules |
 | Change locality | Strong — one feature, one tree | Strong for domain + persistence; UI in shell | Weak — one feature touches multiple modules |
 | Boundary enforcement | Architecture tests (ArchUnit, Deptrac, etc.) | Visibility (`internal`/package-private) or build modules | Compile-time classpath isolation |
 | Works best when | One feature maps cleanly to one Aggregate root | You want strict encapsulation behind a component API | Strict framework isolation or multiple apps share one domain |

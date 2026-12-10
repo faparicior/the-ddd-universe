@@ -27,6 +27,29 @@ const copy = isEs
 				{ value: 'php', title: 'PHP (PSR-4)', desc: 'PascalCase (ValueObjects/, PlaceOrder/)' },
 				{ value: 'kotlin', title: 'Kotlin / JVM', desc: 'paquetes sin guiones (valueobjects/, placeorder/)' },
 			],
+			outerNamingLegend: 'Nomenclatura de carpetas exteriores (entrada / salida)',
+			outerNamingOpts: [
+				{
+					value: 'hexagonal',
+					title: 'primary-adapters/ + secondary-adapters/',
+					desc: 'Hexagonal explícito. Recomendado para DDD con IA: cero ambigüedad entre entrada y salida.',
+				},
+				{
+					value: 'ddd-layers',
+					title: 'ui/ + infrastructure/',
+					desc: 'DDD clásico en 4 capas (Evans / Vernon). Coincide con las cartas User interface e Infrastructure layer.',
+				},
+				{
+					value: 'driving-driven',
+					title: 'driving/ + driven/',
+					desc: 'Hexagonal conciso (nomenclatura driving/driven de Alistair Cockburn).',
+				},
+				{
+					value: 'inbound-outbound',
+					title: 'inbound/ + outbound/',
+					desc: 'Direccional corto: deja claro el flujo de entrada y salida sin mencionar adaptadores.',
+				},
+			],
 			q1Legend: '1. ¿Qué da nombre a cada Module? (Eje de modelo)',
 			q1Opts: [
 				{
@@ -45,7 +68,7 @@ const copy = isEs
 				{
 					value: 'feature',
 					title: 'Package by Feature',
-					desc: 'ui/ vive dentro de cada Module. Un cambio de feature toca un solo árbol.',
+					desc: 'Los adaptadores de entrada viven dentro de cada Module. Un cambio de feature toca un solo árbol.',
 				},
 				{
 					value: 'component',
@@ -93,33 +116,33 @@ const copy = isEs
 				},
 				{
 					name: 'useCaseFolders',
-					title: 'Subcarpetas por caso de uso en application/ (Screaming Architecture)',
-					desc: 'Agrupa cada acción en su carpeta (place-order/, get-order/) con su Command/Query, UseCase y Response.',
+					title: 'Subcarpetas por caso de uso en application/',
+					desc: 'Screaming Architecture: agrupa cada acción (place-order/, get-order/) con su Command/Query, UseCase y Response.',
 				},
 				{
 					name: 'domainTypes',
-					title: 'Subcarpetas por tipo en domain/ (value-objects/, events/, exceptions/)',
-					desc: 'Ordena el dominio por estereotipo DDD cuando el Module supera ~15 ficheros (las interfaces siguen en la raíz de domain/ junto al Aggregate).',
+					title: 'Subcarpetas por tipo en domain/',
+					desc: 'value-objects/, events/, exceptions/ cuando el Module supera ~15 ficheros (las interfaces siguen en la raíz de domain/).',
 				},
 				{
 					name: 'domainPorts',
 					title: 'Agrupar interfaces salientes en domain/ports/',
-					desc: 'Opcional: por defecto las interfaces viven en domain/. Actívalo solo si el Module supera ~4–5 contratos salientes (Repository, Checker, Gateway…) o quieres una regla de CI por carpeta.',
+					desc: 'Opcional: actívalo solo si superas ~4–5 contratos salientes (Repository, Checker, Gateway…) o quieres una regla de CI por carpeta.',
 				},
 				{
 					name: 'uiByProtocol',
-					title: 'Subcarpetas por protocolo/canal en ui/ (http/, cli/, jobs/, consumers/)',
-					desc: 'Separa HTTP, comandos CLI, tareas programadas/crons (Spring @Scheduled, workers) y consumidores de eventos.',
+					title: 'Subcarpetas por canal en entrada',
+					desc: 'http/, cli/, jobs/, consumers/ — separa HTTP, comandos CLI, crons/@Scheduled y consumidores de eventos.',
 				},
 				{
 					name: 'secondaryByAbility',
-					title: 'Subcarpetas por Ability en secondary-adapters/ (persistence/, api-connection/, event-bus/, notifications/)',
-					desc: 'Agrupa la infraestructura por capacidad del universo DDD en lugar de mezclarla o agruparla por proveedor.',
+					title: 'Subcarpetas por Ability en salida',
+					desc: 'persistence/, api-connection/, event-bus/, notifications/, feature-flags/, metrics/ — agrupa por capacidad y no por proveedor.',
 				},
 				{
 					name: 'readModule',
-					title: 'Incluir Read Module dedicado para proyecciones compuestas (sin domain/)',
-					desc: 'Aísla índices de búsqueda (OpenSearch/Elasticsearch) o vistas que mezclan eventos internos y externos sin ensuciar los módulos de escritura.',
+					title: 'Read Module dedicado (sin domain/)',
+					desc: 'Aísla índices de búsqueda (OpenSearch/Elasticsearch) o proyecciones compuestas sin ensuciar los módulos de escritura.',
 				},
 			],
 			treeTitle: 'Estructura de carpetas sugerida',
@@ -148,6 +171,29 @@ const copy = isEs
 				{ value: 'php', title: 'PHP (PSR-4)', desc: 'PascalCase (ValueObjects/, PlaceOrder/)' },
 				{ value: 'kotlin', title: 'Kotlin / JVM', desc: 'hyphen-free packages (valueobjects/, placeorder/)' },
 			],
+			outerNamingLegend: 'Outer adapter folders naming (entry / exit)',
+			outerNamingOpts: [
+				{
+					value: 'hexagonal',
+					title: 'primary-adapters/ + secondary-adapters/',
+					desc: 'Explicit Hexagonal. Recommended for AI-assisted DDD: zero ambiguity on entry vs. exit.',
+				},
+				{
+					value: 'ddd-layers',
+					title: 'ui/ + infrastructure/',
+					desc: 'Classic 4-layer DDD (Evans / Vernon). Matches the User interface and Infrastructure layer cards.',
+				},
+				{
+					value: 'driving-driven',
+					title: 'driving/ + driven/',
+					desc: 'Concise Hexagonal (Alistair Cockburn’s original driving/driven terms).',
+				},
+				{
+					value: 'inbound-outbound',
+					title: 'inbound/ + outbound/',
+					desc: 'Short directional naming: makes request flow obvious without repeating "adapters".',
+				},
+			],
 			q1Legend: '1. What names each Module? (Model axis)',
 			q1Opts: [
 				{
@@ -166,7 +212,7 @@ const copy = isEs
 				{
 					value: 'feature',
 					title: 'Package by Feature',
-					desc: 'ui/ lives inside each Module. Changing a feature touches one folder tree.',
+					desc: 'Entry adapters live inside each Module. Changing a feature touches one folder tree.',
 				},
 				{
 					value: 'component',
@@ -214,33 +260,33 @@ const copy = isEs
 				},
 				{
 					name: 'useCaseFolders',
-					title: 'Subfolders per use case in application/ (Screaming Architecture)',
-					desc: 'Groups each action in its own folder (place-order/, get-order/) with its Command/Query, UseCase, and Response.',
+					title: 'Subfolders per use case in application/',
+					desc: 'Screaming Architecture: groups each action (place-order/, get-order/) with its Command/Query, UseCase, and Response.',
 				},
 				{
 					name: 'domainTypes',
-					title: 'Subfolders by DDD type in domain/ (value-objects/, events/, exceptions/)',
-					desc: 'Groups domain files by DDD stereotype once a Module grows past ~15 files (interfaces stay at the root of domain/ next to the Aggregate).',
+					title: 'Subfolders by DDD type in domain/',
+					desc: 'value-objects/, events/, exceptions/ once a Module grows past ~15 files (interfaces stay at the root of domain/).',
 				},
 				{
 					name: 'domainPorts',
 					title: 'Group outgoing interfaces in domain/ports/',
-					desc: 'Optional: by default interfaces live at the root of domain/. Enable only if a Module exceeds ~4–5 outgoing contracts (Repository, Checker, Gateway…) or you want a folder-based CI rule.',
+					desc: 'Optional: enable only if a Module exceeds ~4–5 outgoing contracts (Repository, Checker, Gateway…) or you want a folder-based CI rule.',
 				},
 				{
 					name: 'uiByProtocol',
-					title: 'Subfolders by protocol/channel in ui/ (http/, cli/, jobs/, consumers/)',
-					desc: 'Separates HTTP, manual CLI commands, scheduled crons/jobs (Spring @Scheduled, workers), and event consumers.',
+					title: 'Subfolders by channel in entry adapters',
+					desc: 'http/, cli/, jobs/, consumers/ — separates HTTP, CLI commands, scheduled crons/jobs, and event consumers.',
 				},
 				{
 					name: 'secondaryByAbility',
-					title: 'Subfolders by Ability in secondary-adapters/ (persistence/, api-connection/, event-bus/, notifications/)',
-					desc: 'Groups infrastructure by DDD Ability instead of mixing adapters flat or organizing by vendor name.',
+					title: 'Subfolders by Ability in exit adapters',
+					desc: 'persistence/, api-connection/, event-bus/, notifications/, feature-flags/, metrics/ — groups by DDD Ability instead of vendor name.',
 				},
 				{
 					name: 'readModule',
-					title: 'Include a dedicated Read Module for composite projections (no domain/)',
-					desc: 'Isolates search indices (OpenSearch/Elasticsearch) or cross-context views mixing internal and external events without polluting write modules.',
+					title: 'Dedicated Read Module (no domain/)',
+					desc: 'Isolates search indices (OpenSearch/Elasticsearch) or cross-context views without polluting write modules.',
 				},
 			],
 			treeTitle: 'Suggested folder structure',
@@ -257,11 +303,11 @@ const copy = isEs
 			jumpLabel: 'Jump to result ↓',
 		};
 
-// Default static output (aggregate + feature + events + archtests, bc = "ordering")
+// Default static output (aggregate + feature + events + archtests, bc = "ordering", outerNaming = "hexagonal")
 const defaultTree = isEs
-	? `ordering/                             # Bounded context
+	? `src/ordering/                         # Bounded context (código de producción)
 ├── order/                            # Module (Aggregate root: Order)
-│   ├── ui/                           # Primary adapters
+│   ├── primary-adapters/             # Primary adapters (User interface)
 │   │   ├── PlaceOrderController
 │   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
@@ -273,20 +319,21 @@ const defaultTree = isEs
 │   │   ├── OrderLine                 # Entity
 │   │   ├── OrderPlaced               # Domain event
 │   │   └── OrderRepository           # Port
-│   └── secondary-adapters/           # Secondary adapters (Infra dentro)
+│   └── secondary-adapters/           # Secondary adapters (Infrastructure layer)
 │       ├── OrderRepositoryPostgres
 │       └── OrderEventPublisher
 ├── pricing/                          # Module (Aggregate root: PricingPolicy)
-│   ├── ui/
+│   ├── primary-adapters/
 │   ├── application/
 │   ├── domain/                       # PricingPolicy, reacciona a OrderPlaced
 │   └── secondary-adapters/
 ├── inventory/                        # Module (Aggregate root: StockReservation)
-├── shared/                           # sólo: Money, AggregateId, EventBus, Clock
-└── architecture-tests/               # ArchUnit / Deptrac / import-linter`
-	: `ordering/                             # Bounded context
+└── shared/                           # sólo: Money, AggregateId, EventBus, Clock
+
+tests/architecture/                   # ts-archunit / dependency-cruiser (fuera de src/)`
+	: `src/ordering/                         # Bounded context (production code)
 ├── order/                            # Module (Aggregate root: Order)
-│   ├── ui/                           # Primary adapters
+│   ├── primary-adapters/             # Primary adapters (User interface)
 │   │   ├── PlaceOrderController
 │   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
@@ -298,17 +345,18 @@ const defaultTree = isEs
 │   │   ├── OrderLine                 # Entity
 │   │   ├── OrderPlaced               # Domain event
 │   │   └── OrderRepository           # Port
-│   └── secondary-adapters/           # Secondary adapters (Infra inside)
+│   └── secondary-adapters/           # Secondary adapters (Infrastructure layer)
 │       ├── OrderRepositoryPostgres
 │       └── OrderEventPublisher
 ├── pricing/                          # Module (Aggregate root: PricingPolicy)
-│   ├── ui/
+│   ├── primary-adapters/
 │   ├── application/
 │   ├── domain/                       # PricingPolicy, reacts to OrderPlaced
 │   └── secondary-adapters/
 ├── inventory/                        # Module (Aggregate root: StockReservation)
-├── shared/                           # only: Money, AggregateId, EventBus, Clock
-└── architecture-tests/               # ArchUnit / Deptrac / import-linter`;
+└── shared/                           # only: Money, AggregateId, EventBus, Clock
+
+tests/architecture/                   # ts-archunit / dependency-cruiser (outside src/)`;
 
 const defaultRules = isEs
 	? [
@@ -326,7 +374,7 @@ const defaultPrompt = isEs
 	? `Dado el Bounded context "ordering": [DESCRIBE TU MODELO].
 Propón la estructura de carpetas aplicando la carta transversal/module con estas decisiones:
 - Agrupación del modelo: por Aggregate root
-- Empaquetado físico: Package by Feature (capas ui/, application/, domain/, secondary-adapters/ dentro de cada Module)
+- Empaquetado físico: Package by Feature (capas primary-adapters/, application/, domain/, secondary-adapters/ dentro de cada Module)
 - Comunicación entre Modules: Domain events (sin imports a internos de otros Modules)
 - Imposición de fronteras: tests de arquitectura en CI (ArchUnit / Deptrac / import-linter)
 - Código compartido: sólo primitivas sin lógica de negocio en shared/
@@ -334,7 +382,7 @@ Justifica qué agrupa cada Module y qué reglas de CI añadirías.`
 	: `Given the "ordering" Bounded context: [DESCRIBE YOUR MODEL].
 Propose the folder structure applying the transversal/module card with these decisions:
 - Model grouping: around Aggregate roots
-- Physical packaging: Package by Feature (ui/, application/, domain/, secondary-adapters/ inside each Module)
+- Physical packaging: Package by Feature (primary-adapters/, application/, domain/, secondary-adapters/ inside each Module)
 - Cross-Module communication: Domain events (no imports into other Modules' internals)
 - Boundary enforcement: CI architecture tests (ArchUnit / Deptrac / import-linter)
 - Shared code: only primitives without business rules in shared/
@@ -412,6 +460,27 @@ const defaultLiveSummary = isEs
 								type="radio"
 								id={`${idPrefix}-lang-${opt.value}`}
 								name="codeLang"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.outerNamingLegend}</legend>
+				<div class="dddu-mq__options dddu-mq__options--wide">
+					{copy.outerNamingOpts.map((opt, idx) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-outer-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-outer-${opt.value}`}
+								name="outerNaming"
 								value={opt.value}
 								checked={idx === 0}
 							/>
@@ -510,7 +579,7 @@ const defaultLiveSummary = isEs
 
 			<fieldset class="dddu-mq__group">
 				<legend class="dddu-mq__legend">{copy.q5Legend}</legend>
-				<div class="dddu-mq__options">
+				<div class="dddu-mq__options dddu-mq__options--wide">
 					{copy.q5Checks.map((chk) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-opt-${chk.name}`}>
 							<input
@@ -591,7 +660,30 @@ const defaultLiveSummary = isEs
 		formatFolderName,
 		type BlueprintLanguage,
 		type ModuleBlueprint,
+		type OuterFolderNaming,
 	} from '../utils/architectureBlueprint';
+
+	function outerFolderPair(outerNaming: OuterFolderNaming, codeLang: BlueprintLanguage): { inDir: string; outDir: string; label: string } {
+		const d = (kebab: string) => formatFolderName(kebab, codeLang);
+		if (outerNaming === 'ddd-layers') {
+			const inDir = d('ui');
+			const outDir = d('infrastructure');
+			return { inDir, outDir, label: `${inDir}/ + ${outDir}/` };
+		}
+		if (outerNaming === 'driving-driven') {
+			const inDir = d('driving');
+			const outDir = d('driven');
+			return { inDir, outDir, label: `${inDir}/ + ${outDir}/` };
+		}
+		if (outerNaming === 'inbound-outbound') {
+			const inDir = d('inbound');
+			const outDir = d('outbound');
+			return { inDir, outDir, label: `${inDir}/ + ${outDir}/` };
+		}
+		const inDir = d('primary-adapters');
+		const outDir = d('secondary-adapters');
+		return { inDir, outDir, label: `${inDir}/ + ${outDir}/` };
+	}
 
 	function sanitizeBc(raw: string): string {
 		const cleaned = raw
@@ -618,6 +710,7 @@ const defaultLiveSummary = isEs
 		lang: string,
 		bc: string,
 		codeLang: BlueprintLanguage,
+		outerNaming: OuterFolderNaming,
 		model: string,
 		packaging: string,
 		traffic: string,
@@ -644,10 +737,9 @@ const defaultLiveSummary = isEs
 		const contract2 = isAgg ? 'PricingBoundary' : 'CatalogBoundary';
 		const archTools = archToolForLang(codeLang);
 
-		const uiDir = d('ui');
+		const { inDir: uiDir, outDir: secDir } = outerFolderPair(outerNaming, codeLang);
 		const appDir = d('application');
 		const domDir = d('domain');
-		const secDir = d('secondary-adapters');
 		const sharedDir = d('shared');
 		const cmdDir = d('commands');
 		const qryDir = d('queries');
@@ -667,10 +759,18 @@ const defaultLiveSummary = isEs
 		const apiConnDir = d('api-connection');
 		const busDir = d('event-bus');
 		const notifDir = d('notifications');
+		const flagsDir = d('feature-flags');
+		const metricsDir = d('metrics');
 		const searchDir = d('search');
 		const projDir = d('projections');
-		const projectorsDir = d('projectors');
 		const readModDir = d('order-search');
+		const prodRoot = codeLang === 'kotlin' ? `src/main/kotlin/${bcDir}` : `src/${bcDir}`;
+		const archTestRoot =
+			codeLang === 'kotlin'
+				? `src/test/kotlin/${bcDir}/architecture/`
+				: codeLang === 'php'
+					? `tests/Architecture/`
+					: `tests/architecture/`;
 
 		let tree = '';
 		if (packaging === 'feature') {
@@ -682,16 +782,25 @@ const defaultLiveSummary = isEs
 					: es
 						? `${agg2}, expone ${contract2}`
 						: `${agg2}, exposes ${contract2}`;
-			const enforceLine =
+			const enforceBlock =
 				enforcement === 'build'
 					? es
-						? `└── buildSrc/                         # módulos de build y reglas de dependencias`
-						: `└── buildSrc/                         # build modules and dependency rules`
-					: `└── ${d('architecture-tests')}/               # ${archTools}`;
+						? `\n\nbuildSrc/                             # módulos de build y reglas de dependencias`
+						: `\n\nbuildSrc/                             # build modules and dependency rules`
+					: es
+						? `\n\n${archTestRoot}  # ${archTools} (en test, fuera de producción)`
+						: `\n\n${archTestRoot}  # ${archTools} (test source set, outside production)`;
 			const sharedComment = es
 				? 'sólo: Money, AggregateId, EventBus, Clock'
 				: 'only: Money, AggregateId, EventBus, Clock';
-			const infraNote = es ? 'Secondary adapters (Infra dentro)' : 'Secondary adapters (Infra inside)';
+			const infraNote =
+				outerNaming === 'ddd-layers'
+					? es
+						? 'Infrastructure layer (Secondary adapters)'
+						: 'Infrastructure layer (Secondary adapters)'
+					: es
+						? 'Secondary adapters (Infrastructure layer)'
+						: 'Secondary adapters (Infrastructure layer)';
 			const trafficFile =
 				traffic === 'events'
 					? `OrderPlaced               # Domain event`
@@ -771,7 +880,7 @@ ${portsLineFeature}`;
 │   │   ├── ${httpDir}/                     # ${isAgg ? 'PlaceOrderController' : 'CheckoutController'} (REST/gRPC)
 │   │   ├── ${cliDir}/                      # PlaceOrderConsoleCommand
 │   │   ├── ${jobsDir}/                     # ExpireOrdersJob (cron / @Scheduled)
-│   │   ├── ${consumersDir}/                # OnCustomerBlockedConsumer (${es ? 'escritura / ECST' : 'write / ECST'})${!readModule ? `\n│   │   └── ${projectorsDir}/               # OrderSummaryProjector (${es ? 'lectura' : 'read projections'})` : ''}`
+│   │   └── ${consumersDir}/                # OnCustomerBlockedConsumer${!readModule ? ', OrderSummaryProjector' : ` (${es ? 'escritura / ECST' : 'write / ECST'})`}`
 				: isAgg
 					? `│   ├── ${uiDir}/                           # Primary adapters
 │   │   ├── PlaceOrderController
@@ -785,7 +894,9 @@ ${portsLineFeature}`;
 │       ├── ${persistDir}/              # OrderRepositoryPostgres${cqrs ? ', OrderReadModelPostgres' : ''}
 │       ├── ${apiConnDir}/           # PaymentGatewayClient
 │       ├── ${busDir}/                # ${traffic === 'events' ? 'OrderEventPublisher' : `${contract1}Adapter`}
-│       └── ${notifDir}/            # OrderConfirmationNotifier`
+│       ├── ${notifDir}/            # OrderConfirmationNotifier
+│       ├── ${flagsDir}/            # LaunchDarklyFeatureFlags
+│       └── ${metricsDir}/                  # DatadogOrderMetrics`
 				: isAgg
 					? `│   └── ${secDir}/           # ${infraNote}${readModelLine}
 │       ├── OrderRepositoryPostgres${publisherLine}`
@@ -807,7 +918,7 @@ ${portsLineFeature}`;
 				? `\n├── ${readModDir}/                     # ${es ? 'Read Module dedicado (SIN domain/)' : 'Dedicated Read Module (NO domain/)'}
 │   ├── ${uiDir}/
 │   │   ├── ${httpDir}/                     # SearchOrdersController
-│   │   └── ${projectorsDir}/               # OrderPlacedProjector + ${es ? 'Integration events externos (ACL)' : 'external Integration events (ACL)'}
+│   │   └── ${consumersDir}/                # OrderPlacedProjector + ${es ? 'Integration events externos (ACL)' : 'external Integration events (ACL)'}
 │   ├── ${appDir}/
 │   │   ├── ${qryDir}/                  # SearchOrdersQuery, OrderSearchReadModel (${es ? 'puerto' : 'port'})
 │   │   └── ${projDir}/              # IndexOrderData, OrderSearchIndexWriter (${es ? 'puerto' : 'port'})
@@ -815,7 +926,7 @@ ${portsLineFeature}`;
 │       └── ${searchDir}/                   # OpenSearchOrderIndexWriter, OpenSearchReadModel`
 				: '';
 
-			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
+			tree = `${prodRoot}/                     # Bounded context (${langLabel(codeLang)})
 ├── ${m1}/                            # ${mod1Comment}
 ${uiBlock}
 ${appBlock}
@@ -827,8 +938,7 @@ ${secondaryBlock}
 │   ├── ${domDir}/                       # ${m2DomainComment}
 │   └── ${secDir}/
 ├── ${m3}/                        # ${mod3Comment}${readModBlock}
-├── ${sharedDir}/                           # ${sharedComment}
-${enforceLine}`;
+└── ${sharedDir}/                           # ${sharedComment}${enforceBlock}`;
 		} else if (packaging === 'component') {
 			const shellWeb = 'Delivery shell (HTTP)';
 			const shellCli = uiByProtocol ? 'Delivery shell (CLI)' : 'Delivery shell (CLI / jobs)';
@@ -837,14 +947,14 @@ ${enforceLine}`;
 				: '';
 			const pubBoundary = es ? 'frontera pública (interfaz + DTOs)' : 'public boundary (interface + DTOs)';
 			const internalLabel = es ? 'package-private / interno' : 'package-private / internal';
-			const enforceLine =
+			const enforceBlock =
 				enforcement === 'build'
 					? es
-						? `└── buildSrc/                         # cada componente es un módulo de build`
-						: `└── buildSrc/                         # each component is a build module`
+						? `\n\nbuildSrc/                             # cada componente es un módulo de build`
+						: `\n\nbuildSrc/                             # each component is a build module`
 					: es
-						? `└── ${d('architecture-tests')}/               # ${archTools} (acceso sólo vía api/)`
-						: `└── ${d('architecture-tests')}/               # ${archTools} (access only via api/)`;
+						? `\n\n${archTestRoot}  # ${archTools} (en test, acceso sólo vía api/)`
+						: `\n\n${archTestRoot}  # ${archTools} (in test source set, access only via api/)`;
 			const apiTrafficLine =
 				traffic === 'events'
 					? `\n│   │   └── OrderPlaced               # Domain event`
@@ -875,7 +985,9 @@ ${enforceLine}`;
 			const internalAdapters = secondaryByAbility
 				? `│       ├── ${persistDir}/              # OrderRepositoryPostgres${cqrs ? ', OrderReadModelPostgres' : ''}
 │       ├── ${apiConnDir}/           # PaymentGatewayClient
-│       └── ${notifDir}/            # OrderConfirmationNotifier`
+│       ├── ${notifDir}/            # OrderConfirmationNotifier
+│       ├── ${flagsDir}/            # LaunchDarklyFeatureFlags
+│       └── ${metricsDir}/                  # DatadogOrderMetrics`
 				: `│       ├── OrderRepository           # Port${readAdapter}
 │       └── OrderRepositoryPostgres   # Secondary adapter`;
 
@@ -883,7 +995,7 @@ ${enforceLine}`;
 				? `\n├── ${readModDir}/                     # ${es ? 'Read Component (SIN domain/: queries + projections + search)' : 'Read Component (NO domain/: queries + projections + search)'}`
 				: '';
 
-			tree = `${bcDir}/                             # Bounded context (${langLabel(codeLang)})
+			tree = `${prodRoot}/                     # Bounded context (${langLabel(codeLang)})
 ├── ${d('web')}/                              # ${shellWeb}
 │   ├── CheckoutController            # ${es ? `llama a ${contract1}` : `calls ${contract1}`}
 │   └── AuthFilter
@@ -898,8 +1010,7 @@ ${internalDomain}
 ${internalAdapters}
 ├── ${m2}/                          # Component (api/ + internal/)
 ├── ${m3}/                        # Component (api/ + internal/)${readCompLine}
-├── ${sharedDir}/                           # Money, AggregateId, EventBus, Clock
-${enforceLine}`;
+└── ${sharedDir}/                           # Money, AggregateId, EventBus, Clock${enforceBlock}`;
 		} else {
 			const domainMod = `${bc}-domain`;
 			const appMod = `${bc}-application`;
@@ -910,7 +1021,7 @@ ${enforceLine}`;
 				: '';
 			const dbMod = `${bc}-persistence-postgres`;
 			const extraSecondaryMods = secondaryByAbility
-				? `\n├── ${bc}-api-clients/          # secondary adapter (Ability: api-connection)\n├── ${bc}-notifications/        # secondary adapter (Ability: notifications)`
+				? `\n├── ${bc}-api-clients/          # secondary adapter (Ability: api-connection)\n├── ${bc}-notifications/        # secondary adapter (Ability: notifications)\n├── ${bc}-feature-flags/        # secondary adapter (Ability: feature-flags)\n├── ${bc}-metrics/              # secondary adapter (Ability: metrics)`
 				: '';
 			const msgMod = `${bc}-messaging-rabbit`;
 			const portsLineHex = domainPorts
@@ -1032,8 +1143,8 @@ ${lastMod}`;
 		} else {
 			rules.push(
 				es
-					? 'Añade tests de arquitectura en CI (ArchUnit, Deptrac, import-linter, dependency-cruiser) que prohíban imports entre Modules y entidades o casos de uso dentro de shared/.'
-					: 'Add CI architecture tests (ArchUnit, Deptrac, import-linter, dependency-cruiser) forbidding cross-Module internal imports and entities/use cases in shared/.'
+					? `Añade tests de arquitectura en ${archTestRoot} (${archTools}, siempre en código de test y fuera de producción, con una clase por regla o Module) que prohíban imports entre Modules y entidades o casos de uso dentro de shared/.`
+					: `Add CI architecture tests in ${archTestRoot} (${archTools}, always in the test source set outside production, with one test class per rule or Module) forbidding cross-Module internal imports and entities/use cases in shared/.`
 			);
 		}
 
@@ -1078,12 +1189,12 @@ ${lastMod}`;
 				: 'by business capability';
 		const packDesc = es
 			? packaging === 'feature'
-				? 'Package by Feature (capas ui/, application/, domain/, secondary-adapters/ dentro de cada Module)'
+				? `Package by Feature (capas ${uiDir}/, ${appDir}/, ${domDir}/, ${secDir}/ dentro de cada Module)`
 				: packaging === 'component'
 					? 'Package by Component (shells web/ y console/ fuera; cada componente tras una frontera pública)'
 					: `Módulos hexagonales de build (${bc}-domain/ puro con los Modules dentro)`
 			: packaging === 'feature'
-				? 'Package by Feature (ui/, application/, domain/, secondary-adapters/ inside each Module)'
+				? `Package by Feature (${uiDir}/, ${appDir}/, ${domDir}/, ${secDir}/ inside each Module)`
 				: packaging === 'component'
 					? 'Package by Component (web/ and console/ shells outside; each component behind a public boundary)'
 					: `Hexagonal build modules (pure ${bc}-domain/ with DDD Modules inside)`;
@@ -1105,34 +1216,34 @@ ${lastMod}`;
 		if (secondaryByAbility) {
 			rules.push(
 				es
-					? `Infraestructura agrupada por Ability (${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/): organiza los adaptadores secundarios por capacidad en lugar de por nombre de proveedor.`
-					: `Infrastructure grouped by Ability (${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/): organizes secondary adapters by domain capability rather than vendor name.`
+					? `Infraestructura agrupada por Ability (${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/, ${flagsDir}/, ${metricsDir}/): organiza los adaptadores secundarios por capacidad en lugar de por nombre de proveedor.`
+					: `Infrastructure grouped by Ability (${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/, ${flagsDir}/, ${metricsDir}/): organizes secondary adapters by domain capability rather than vendor name.`
 			);
 		}
 
 		if (readModule) {
 			rules.push(
 				es
-					? `Read Module dedicado (${readModDir}/ sin ${domDir}/): combina Domain Events internos e Integration Events externos (vía ACL en ${uiDir}/${projectorsDir}/) en un índice compuesto (OpenSearch/Elasticsearch). Nada en ${projectorsDir}/ ni ${projDir}/ puede importar ${domDir}/ ni ${cmdDir}/.`
-					: `Dedicated Read Module (${readModDir}/ with no ${domDir}/): combines internal Domain Events and external Integration Events (via ACL in ${uiDir}/${projectorsDir}/) into a composite search index (OpenSearch/Elasticsearch). Nothing in ${projectorsDir}/ or ${projDir}/ may import ${domDir}/ or ${cmdDir}/.`
+					? `Read Module dedicado (${readModDir}/ sin ${domDir}/): combina Domain Events internos e Integration Events externos (vía *Projector en ${uiDir}/${consumersDir}/) en un índice compuesto (OpenSearch/Elasticsearch). Nada en ${readModDir}/ puede importar ${domDir}/ ni ${cmdDir}/.`
+					: `Dedicated Read Module (${readModDir}/ with no ${domDir}/): combines internal Domain Events and external Integration Events (via *Projector consumers in ${uiDir}/${consumersDir}/) into a composite search index (OpenSearch/Elasticsearch). Nothing in ${readModDir}/ may import ${domDir}/ or ${cmdDir}/.`
 			);
 		}
 
 		const enforceDesc = es
 			? enforcement === 'build'
 				? 'módulos de build (aislamiento en tiempo de compilación)'
-				: `tests de arquitectura en CI (${archTools})`
+				: `tests de arquitectura en CI (${archTools}) ubicados en ${archTestRoot} (fuera del código de producción, una clase por regla o Module)`
 			: enforcement === 'build'
 				? 'build modules (compile-time isolation)'
-				: `CI architecture tests (${archTools})`;
+				: `CI architecture tests (${archTools}) placed in ${archTestRoot} (outside production code, one test class per rule or Module)`;
 		const extraLinesEs = [
 			cqrs ? `- Separación CQRS: carpetas ${cmdDir}/ (escritura) y ${qryDir}/ (lectura + Response / Read models)` : '',
 			useCaseFolders ? `- Screaming Architecture en ${appDir}/: una subcarpeta por caso de uso (${placeOrderDir}/, ${getOrderDir}/)` : '',
 			domainTypes ? `- Subcarpetas por tipo en ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/` : '',
 			domainPorts ? `- Interfaces salientes agrupadas en ${domDir}/${portsDir}/ (solo interfaces puras)` : `- Interfaces salientes directamente en la raíz de ${domDir}/ junto al Aggregate`,
 			uiByProtocol ? `- Subcarpetas por protocolo/canal en ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
-			secondaryByAbility ? `- Subcarpetas por Ability en ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
-			readModule ? `- Read Module dedicado (${readModDir}/ sin ${domDir}/) para proyecciones compuestas (eventos internos + externos vía ACL en ${uiDir}/${projectorsDir}/ hacia ${secDir}/${searchDir}/)` : '',
+			secondaryByAbility ? `- Subcarpetas por Ability en ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/, ${flagsDir}/, ${metricsDir}/` : '',
+			readModule ? `- Read Module dedicado (${readModDir}/ sin ${domDir}/) para proyecciones compuestas (eventos internos + externos vía *Projector en ${uiDir}/${consumersDir}/ hacia ${secDir}/${searchDir}/)` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
@@ -1142,8 +1253,8 @@ ${lastMod}`;
 			domainTypes ? `- DDD-type subfolders in ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/` : '',
 			domainPorts ? `- Outgoing interfaces grouped in ${domDir}/${portsDir}/ (pure interfaces only)` : `- Outgoing interfaces kept at the root of ${domDir}/ next to the Aggregate`,
 			uiByProtocol ? `- Entry-channel subfolders in ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
-			secondaryByAbility ? `- Ability subfolders in ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/` : '',
-			readModule ? `- Dedicated Read Module (${readModDir}/ with no ${domDir}/) for composite projections (internal + external events via ACL in ${uiDir}/${projectorsDir}/ to ${secDir}/${searchDir}/)` : '',
+			secondaryByAbility ? `- Ability subfolders in ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/, ${flagsDir}/, ${metricsDir}/` : '',
+			readModule ? `- Dedicated Read Module (${readModDir}/ with no ${domDir}/) for composite projections (internal + external events via *Projector consumers in ${uiDir}/${consumersDir}/ to ${secDir}/${searchDir}/)` : '',
 		]
 			.filter(Boolean)
 			.join('\n');
@@ -1199,6 +1310,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const data = new FormData(form);
 				const bc = sanitizeBc(String(data.get('bc') || 'ordering'));
 				const codeLang = String(data.get('codeLang') || 'ts') as BlueprintLanguage;
+				const outerNaming = String(data.get('outerNaming') || 'hexagonal') as OuterFolderNaming;
 				const model = String(data.get('model') || 'aggregate') as ModuleBlueprint['model'];
 				const packaging = String(data.get('packaging') || 'feature') as ModuleBlueprint['packaging'];
 				const traffic = String(data.get('traffic') || 'events') as ModuleBlueprint['traffic'];
@@ -1215,6 +1327,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					updateBlueprintLanguage(codeLang);
 					updateBlueprintSlice('module', {
 						bc,
+						outerNaming,
 						model,
 						packaging,
 						traffic,
@@ -1233,6 +1346,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					lang,
 					bc,
 					codeLang,
+					outerNaming,
 					model,
 					packaging,
 					traffic,
@@ -1247,6 +1361,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				);
 
 				const es = lang === 'es';
+				const { inDir, outDir, label: outerLabel } = outerFolderPair(outerNaming, codeLang);
 				const liveBadge =
 					packaging === 'feature'
 						? 'Package by Feature'
@@ -1257,12 +1372,13 @@ Justify what each Module owns and which CI or build rules you would add.`;
 								: 'Hexagonal modules';
 				const extras = [
 					langLabel(codeLang),
+					packaging === 'feature' ? outerLabel : '',
 					cqrs ? 'CQRS' : '',
 					useCaseFolders ? 'Screaming' : '',
 					domainTypes ? (es ? 'Tipos domain/' : 'domain/ types') : '',
 					domainPorts ? 'domain/ports/' : '',
-					uiByProtocol ? (es ? 'Canales ui/' : 'ui/ channels') : '',
-					secondaryByAbility ? (es ? 'Abilities infra/' : 'infra/ abilities') : '',
+					uiByProtocol ? (es ? `Canales ${inDir}/` : `${inDir}/ channels`) : '',
+					secondaryByAbility ? (es ? `Abilities ${outDir}/` : `${outDir}/ abilities`) : '',
 					readModule ? 'Read Module' : '',
 				].filter(Boolean);
 				const liveSummary = [
@@ -1308,6 +1424,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				if (savedModule) {
 					const bcInput = form.querySelector<HTMLInputElement>('input[name="bc"]');
 					if (bcInput && savedModule.bc) bcInput.value = savedModule.bc;
+					setRadio('outerNaming', savedModule.outerNaming);
 					setRadio('model', savedModule.model);
 					setRadio('packaging', savedModule.packaging);
 					setRadio('traffic', savedModule.traffic);
@@ -1631,9 +1748,13 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 	.dddu-mq__options {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 		align-items: stretch;
-		gap: 0.45rem;
+		gap: 0.5rem;
+	}
+
+	.dddu-mq__options--wide {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 	}
 
 	.dddu-mq__option {
@@ -1720,7 +1841,9 @@ Justify what each Module owns and which CI or build rules you would add.`;
 	.dddu-mq__opt-text {
 		display: flex;
 		flex-direction: column;
-		gap: 0.15rem;
+		gap: 0.2rem;
+		min-inline-size: 0;
+		overflow-wrap: break-word;
 		font-size: 0.9rem;
 		line-height: 1.4;
 	}

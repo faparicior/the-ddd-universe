@@ -12,6 +12,8 @@ export const BLUEPRINT_STORAGE_KEY = 'dddu.blueprint.v1';
 
 export type BlueprintLanguage = 'ts' | 'php' | 'kotlin';
 
+export type OuterFolderNaming = 'hexagonal' | 'ddd-layers' | 'driving-driven' | 'inbound-outbound';
+
 export interface BoundedContextBlueprint {
 	name?: string;
 	classification?: 'core' | 'supporting' | 'generic';
@@ -20,6 +22,7 @@ export interface BoundedContextBlueprint {
 
 export interface ModuleBlueprint {
 	bc: string;
+	outerNaming?: OuterFolderNaming;
 	model: 'aggregate' | 'capability';
 	packaging: 'feature' | 'component' | 'hexagonal';
 	traffic: 'events' | 'interface';

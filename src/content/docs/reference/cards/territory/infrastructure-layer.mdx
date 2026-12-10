@@ -18,7 +18,9 @@ import CardHero from '../../../../../components/CardHero.astro';
 
 <CardHero src="/img/cards/territory/territory-infrastructure-layer-header.webp" alt="The board map highlighting where Infrastructure layer lives" title="Infrastructure layer" description="The technical home inside Secondary adapters: implements domain and application ports with databases, brokers, APIs, and frameworks." level="middle" tag="territory-cards" />
 
-The **Infrastructure layer** lives inside [Secondary adapters](/reference/cards/territory/secondary-adapters/) and holds the **concrete implementations** of every port required by *Domain* and *Application*: SQL/ORM/NoSQL repositories, *Read model* projectors, HTTP clients, email adapters, *Event bus*, and *Transactional Outbox*.
+The **Infrastructure layer** is the concrete code boundary inside [Secondary adapters](/reference/cards/territory/secondary-adapters/): it separates **your outbound adapter code** (SQL/ORM/NoSQL repositories, *Read model* projectors, HTTP clients, email adapters, *Event bus*, *Transactional Outbox*) from the external driven chain (drivers, connection pools, database and broker engines), and bridges classic 4-layer DDD (Evans / Vernon) with Hexagonal Architecture.
+
+In your repository, this zone maps to the outbound folder inside every [Module](/reference/cards/transversal/module/) — always paired **symmetrically** with the inbound folder: `primary-adapters/` + `secondary-adapters/` *(recommended for AI-assisted DDD so coding agents never mix controllers or event consumers into `infrastructure/`)*, `ui/` + `infrastructure/`, `driving/` + `driven/`, or `inbound/` + `outbound/`. Avoid mixing vocabularies such as `ui/` + `secondary-adapters/`.
 
 ## Specifications
 
@@ -27,7 +29,7 @@ The **Infrastructure layer** lives inside [Secondary adapters](/reference/cards/
 As a *Territory card*, it has **complexity 0**.
 
 ### Which cards live in *Infrastructure layer*
-- **[Ability](/reference/cards/ability/) implementations**: concrete adapters for [Persistence](/reference/cards/ability/persistence/), [Event bus](/reference/cards/ability/event-bus/), [Command / Query bus](/reference/cards/ability/command-query-bus/), [API connection](/reference/cards/ability/api-connection/), [Notifications](/reference/cards/ability/notifications/), and [Search](/reference/cards/ability/search/).
+- **[Ability](/reference/cards/ability/) implementations**: concrete adapters for [Persistence](/reference/cards/ability/persistence/), [Event bus](/reference/cards/ability/event-bus/), [Command / Query bus](/reference/cards/ability/command-query-bus/), [API connection](/reference/cards/ability/api-connection/), [Notifications](/reference/cards/ability/notifications/), [Search](/reference/cards/ability/search/), [Feature flags](/reference/cards/ability/feature-flags/), and [Metrics](/reference/cards/ability/metrics/).
 - **Concrete strategies ([Strategy](/reference/cards/strategy/))**: [SQL](/reference/cards/strategy/persistence-sql/), [ORM](/reference/cards/strategy/persistence-orm/), [NoSQL](/reference/cards/strategy/persistence-nosql/), [Key](/reference/cards/strategy/persistence-key/), [ODM](/reference/cards/strategy/persistence-odm/).
 - **Projectors & physical read adapters**: SQL/document implementations of [Read model + Projector](/reference/cards/primary/read-model/) and translating technical failures into [Infrastructure exceptions](/reference/cards/flow/infrastructure-exception/).
 

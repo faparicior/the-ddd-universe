@@ -1,0 +1,107 @@
+---
+title: "Metrics"
+description: "Registrar señales de dominio y negocio: el puerto que desacopla las métricas de negocio de los backends de telemetría (Datadog, Prometheus, OpenTelemetry, StatsD)."
+cards:
+  - ability/metrics
+level: middle
+reviewStatus: draft
+questionnaire: pending
+reviewNotes: "Borrador de carta Ability (complejidad 0, interfaz Port). Enfocada a métricas de negocio/dominio (las métricas técnicas de latencia/HTTP van en middlewares del bus o autoinstrumentación). Pendiente el arte físico."
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+// TODO: descomentar cuando el arte esté listo:
+// import CardSpread from '../../../../../../components/CardSpread.astro';
+
+{/* TODO: sustituir src por "/img/cards/ability/metrics/ability-metrics-header.webp" cuando el arte esté listo */}
+<CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="El mapa del tablero con la posición de Metrics" title="Metrics" description="Registrar señales de dominio y negocio: el puerto que desacopla las métricas de negocio de los backends de telemetría (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
+
+:::note[Borrador — Arte pendiente]
+El texto y el contrato del puerto están listos; falta añadir las imágenes de la carta (`ability-metrics*.webp`).
+:::
+
+**Metrics** es el puerto saliente para **señales de negocio y dominio**: pedidos confirmados, pagos rechazados, conversión de checkout, roturas de stock o incumplimientos de SLA. La aplicación expresa **qué hecho de negocio ha ocurrido y con qué dimensiones**; el adaptador lo traduce en contadores, histogramas o *gauges* para Datadog, Prometheus, OpenTelemetry o StatsD.
+
+## Especificaciones
+
+{/* TODO: descomentar cuando el arte esté listo:
+<CardSpread front="/img/cards/ability/metrics/ability-metrics.webp" frontEn="/img/cards/ability/metrics/ability-metrics.en.webp" reverse="/img/cards/ability/metrics/ability-metrics-reverse.webp" reverseEn="/img/cards/ability/metrics/ability-metrics-reverse.en.webp" alt="Metrics" />
+*/}
+
+Como carta de habilidad con icono `I`, el puerto es una **interfaz con complejidad 0**. Toda la complejidad de convenciones de nombres de métricas, cardinalidad de etiquetas (*tags/labels*), envío en lotes, exportación UDP/OTLP y SDKs de telemetría vive en el *Metrics adapter* dentro de `secondary-adapters/metrics/` (o `infrastructure/metrics/`).
+
+Sus **características** clave:
+
+- **Métricas de negocio, no fontanería técnica**: reserva este puerto para indicadores relevantes del dominio (`orders_placed`, `discount_rejected`, `cart_abandoned`). La latencia técnica, el *throughput* y las tasas de error HTTP pertenecen a middlewares transversales del [Command / Query bus](/es/reference/cards/ability/command-query-bus/) o a la autoinstrumentación de OpenTelemetry — nunca inyectes un `LoggerPort` ni un `TracerPort` en las entidades.
+- **Guiado por eventos siempre que sea posible**: en lugar de ensuciar cada *Command use case* con llamadas a métricas, prefiere registrarlas en un [Event consumer](/es/reference/cards/primary/event-consumer/) que reacciona a [Domain events](/es/reference/cards/flow/domain-event/) (`OrderPlaced` → `metrics.recordOrderPlaced(...)`).
+- **Best-effort y no bloqueante**: una caída del sistema de telemetría jamás debe abortar ni revertir una transacción de negocio. El adaptador absorbe o registra el fallo de exportación sin lanzar excepciones al flujo de escritura.
+- **Cardinalidad controlada**: evita meter valores de alta cardinalidad (`OrderId`, `CustomerId`, emails) como etiquetas de métrica dentro del adaptador para no disparar el coste de las series temporales.
+
+Se **relaciona** con:
+
+- **[Event consumer](/es/reference/cards/primary/event-consumer/) / [Command use case](/es/reference/cards/primary/command-use-case/)**: quien invoca el puerto (idealmente de forma asíncrona a partir de eventos de dominio).
+- **[Command / Query bus](/es/reference/cards/ability/command-query-bus/)**: donde viven como middleware las métricas *técnicas* transversales (tiempos de ejecución, tasas de fallo).
+- **[Secondary adapters](/es/reference/cards/territory/secondary-adapters/)**: donde los backends concretos de telemetría (Datadog, Prometheus, OpenTelemetry, CloudWatch) implementan el puerto.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Fíjate en que el puerto habla el lenguaje ubícuo en lugar de exponer `counter.increment("orders.placed.total", tags)` directamente a la aplicación:
+
+<CodeExamples
+  badge="OrderMetrics (Port)"
+  syncGroup="metrics"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface OrderMetrics
+{
+    public function recordOrderPlaced(Money $total, Currency $currency): void;
+
+    public function recordPaymentDeclined(PaymentDeclineReason $reason): void;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface OrderMetrics {
+    fun recordOrderPlaced(total: Money, currency: Currency)
+    fun recordPaymentDeclined(reason: PaymentDeclineReason)
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface OrderMetrics {
+  recordOrderPlaced(total: Money, currency: Currency): void;
+  recordPaymentDeclined(reason: PaymentDeclineReason): void;
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Separa métricas de negocio de los SDKs de telemetría"
+  prompt={`Revisa estos casos de uso y handlers de eventos: [CÓDIGO]. Señala llamadas directas a SDKs de Datadog/Prometheus/OpenTelemetry dentro de domain/ o application/, separa las métricas técnicas transversales (muévelas a middleware del Command/Query bus) de las métricas de negocio (extrae un puerto semántico Metrics) y detecta tags de alta cardinalidad (carta: ability/metrics).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain event](/es/reference/cards/flow/domain-event/) y [Event consumer](/es/reference/cards/primary/event-consumer/) — cómo registrar métricas de negocio sin ensuciar los casos de uso.
+- [Command / Query bus](/es/reference/cards/ability/command-query-bus/) — dónde viven los middlewares de latencia y tasa de errores técnicos.
+- [Secondary adapters](/es/reference/cards/territory/secondary-adapters/) e [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) — donde viven los adaptadores concretos de telemetría (`metrics/`).
+
+### Lecturas recomendadas
+
+- **Charity Majors, Liz Fong-Jones y George Miranda** — *Observability Engineering* (señales estructuradas y trade-offs de cardinalidad).
+- **OpenTelemetry** — [Metrics Specification](https://opentelemetry.io/docs/specs/otel/metrics/).

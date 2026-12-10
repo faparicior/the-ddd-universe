@@ -1,0 +1,106 @@
+---
+title: "Feature flags"
+description: "Controlling runtime behavior without redeploying: the port decoupling rollout and experimentation decisions from flag providers and environment variables."
+cards:
+  - ability/feature-flags
+level: middle
+reviewStatus: draft
+questionnaire: pending
+reviewNotes: "Draft Ability card (complexity 0, Port interface). Pending physical card artwork (header, front/reverse ES & EN) — swap placeholder hero and uncomment CardSpread once images are ready."
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+// TODO: uncomment when artwork is ready:
+// import CardSpread from '../../../../../components/CardSpread.astro';
+
+{/* TODO: replace src with "/img/cards/ability/feature-flags/ability-feature-flags-header.webp" when artwork is ready */}
+<CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="The board map highlighting where Feature flags lives" title="Feature flags" description="Controlling runtime behavior without redeploying: the port decoupling rollout and experimentation decisions from flag providers and environment variables." level="middle" tag="ability-cards" />
+
+:::note[Draft — Artwork pending]
+The card text and port contract are ready; physical card artwork (`ability-feature-flags*.webp`) is pending.
+:::
+
+**Feature flags** decouple code deployment from feature release: gradual rollouts, kill switches, tenant-specific capabilities, or A/B experiments. The domain and application ask a **semantic business question**; the adapter evaluates it against LaunchDarkly, Unleash, Flagsmith, Statsig, or static configuration.
+
+## Specifications
+
+{/* TODO: uncomment when artwork is ready:
+<CardSpread front="/img/cards/ability/feature-flags/ability-feature-flags.webp" frontEn="/img/cards/ability/feature-flags/ability-feature-flags.en.webp" reverse="/img/cards/ability/feature-flags/ability-feature-flags-reverse.webp" reverseEn="/img/cards/ability/feature-flags/ability-feature-flags-reverse.en.webp" alt="Feature flags" />
+*/}
+
+As an ability card with the `I` icon, the port is an **interface with complexity 0**. All complexity around remote SDKs, streaming updates, local caches, percentage bucketing, and targeting rules lives inside the *Feature flags adapter* in `secondary-adapters/feature-flags/` (or `infrastructure/feature-flags/`).
+
+Its key **characteristics**:
+
+- **Semantic ports, never raw strings in the core**: avoid scattering `flags.isEnabled("checkout-v2-exp-2026")` or `process.env.ENABLE_NEW_PRICING` across *Use cases* and *Domain services*. Express a typed, ubiquitous-language contract (`CheckoutFeatureFlags::isExpressCheckoutEnabled(CustomerId)`).
+- **Safe fallbacks (fail closed / fail open)**: if the remote flag provider is unreachable, the adapter must return a deterministic default rather than crashing the request or leaking SDK exceptions into the domain.
+- **Trivial testability**: unit tests inject an `InMemoryFeatureFlags` double to exercise both branches (enabled and disabled) without mocking third-party SDKs.
+- **Explicit lifecycle (avoid flag debt)**: distinguish short-lived **release toggles** (remove them once rolled out to 100%) from long-lived **ops / business toggles** (kill switches, plan-gated capabilities).
+
+It is **related to**:
+
+- **[Command use case](/reference/cards/primary/command-use-case/) / [Query use case](/reference/cards/primary/query-use-case/)**: primary consumers deciding which branch, workflow, or read path to execute.
+- **[Domain service](/reference/cards/primary/domain-service/)**: when a rollout flag gates an alternative pricing or validation policy.
+- **[Secondary adapters](/reference/cards/territory/secondary-adapters/)**: where concrete providers (LaunchDarkly, Unleash, Flagsmith, Statsig, config files) implement the port.
+
+## How is this card expressed in the real world?
+
+Notice that the contract speaks the domain language and hides both the flag key string and the evaluation SDK inside the adapter:
+
+<CodeExamples
+  badge="CheckoutFeatureFlags (Port)"
+  syncGroup="feature-flags"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface CheckoutFeatureFlags
+{
+    public function isExpressCheckoutEnabled(CustomerId $customerId): bool;
+
+    public function isDynamicPricingEnabled(TenantId $tenantId): bool;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface CheckoutFeatureFlags {
+    fun isExpressCheckoutEnabled(customerId: CustomerId): Boolean
+    fun isDynamicPricingEnabled(tenantId: TenantId): Boolean
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface CheckoutFeatureFlags {
+  isExpressCheckoutEnabled(customerId: CustomerId): Promise<boolean>;
+  isDynamicPricingEnabled(tenantId: TenantId): Promise<boolean>;
+}`,
+    },
+  ]}
+/>
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Isolate feature flags behind a port"
+  prompt="Audit this codebase for feature flags and environment toggles: [CODE]. Flag every direct SDK call (LaunchDarkly/Unleash/etc.) or raw env read inside domain/ or application/, propose a semantic FeatureFlags port with safe defaults, an InMemory test double, and identify stale release flags ready to remove (card: ability/feature-flags)."
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Secondary adapters](/reference/cards/territory/secondary-adapters/) and [Infrastructure layer](/reference/cards/territory/infrastructure-layer/) — where concrete flag provider adapters live (`feature-flags/`).
+- [API connection](/reference/cards/ability/api-connection/) — encapsulating remote SaaS SDKs and failure fallbacks.
+- [Module](/reference/cards/transversal/module/) — how `feature-flags/` fits alongside other Abilities inside a Module or `shared/`.
+
+### Recommended reading
+
+- **Pete Hodgson (Martin Fowler's blog)** — [Feature Toggles (aka Feature Flags)](https://martinfowler.com/articles/feature-toggles.html) (taxonomy of release, experiment, ops, and permission toggles).

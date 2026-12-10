@@ -45,4 +45,20 @@ Mensajeros de commands, queries y eventos.
   ]}
 />
 
+## Control y observabilidad *(borrador)*
+
+Toggles en tiempo de ejecución y señales de negocio tras puertos limpios (arte de las cartas pendiente).
+
+- [Feature flags](/es/reference/cards/ability/feature-flags/) — *rollouts* progresivos, *kill switches* y experimentos sin acoplarse a SDKs externos ni variables de entorno.
+- [Metrics](/es/reference/cards/ability/metrics/) — señales de negocio y dominio desacopladas de los backends de telemetría (Datadog, Prometheus, OpenTelemetry).
+
+{/* TODO: sustituir la lista anterior por CardGallery cuando el arte esté listo:
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/feature-flags/ability-feature-flags.webp', srcEn: '/img/cards/ability/feature-flags/ability-feature-flags.en.webp', href: '/es/reference/cards/ability/feature-flags/', alt: 'Carta Feature flags' },
+    { src: '/img/cards/ability/metrics/ability-metrics.webp', srcEn: '/img/cards/ability/metrics/ability-metrics.en.webp', href: '/es/reference/cards/ability/metrics/', alt: 'Carta Metrics' },
+  ]}
+/>
+*/}
+
 Una carta de habilidad jugada como interfaz mantiene tu Domain libre: el día que cambias Elasticsearch por una vista de base de datos, o SMTP por una cola, el negocio ni se entera. Y cada carta de habilidad debe ir acompañada de sus [cartas de estrategia](/es/reference/cards/strategy/) y de [implementación](/es/reference/cards/implementation/).

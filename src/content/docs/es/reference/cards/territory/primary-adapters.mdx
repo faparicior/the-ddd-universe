@@ -42,6 +42,14 @@ A excepción del *User*, cada eslabón es un puerto cubierto por un adaptador:
 - **Transporte**: [HTTP message](/es/reference/cards/primary/http-message/), [HTTP/1.1](/es/reference/cards/primary/http1/), [HTTP/2](/es/reference/cards/primary/http2/).
 - **Puertas de entrada ([User interface](/es/reference/cards/territory/user-interface/))**: [Command controller](/es/reference/cards/primary/command-controller/), [Query controller](/es/reference/cards/primary/query-controller/), [Console command](/es/reference/cards/primary/console-command/) y [Event consumer](/es/reference/cards/primary/event-consumer/).
 
+### Territorio en el tablero vs. carpeta en el repositorio
+En el tablero, **Primary adapters** abarca toda la cadena de entrada (actores, HTTP, servidor web, framework **y** tu código), mientras que [User interface](/es/reference/cards/territory/user-interface/) delimita la parte que sí vive dentro de tu repositorio.
+
+En `src/` solo existe tu código, así que elige **un único par simétrico** para las dos carpetas exteriores de cada [Module](/es/reference/cards/transversal/module/) y evita mezclar vocabularios (no uses pares asimétricos como `ui/` + `secondary-adapters/`):
+- **`primary-adapters/` + `secondary-adapters/`** *(recomendado para DDD con IA)* — elimina ambigüedades para que los agentes de código nunca confundan `ui/` con frontend ni metan consumers de eventos en `infrastructure/`.
+- **`ui/` + `infrastructure/`** — DDD clásico en 4 capas (Evans / Vernon), alineado con las cartas internas *User interface* e *Infrastructure layer*.
+- **`driving/` + `driven/`** o **`inbound/` + `outbound/`** — alternativas hexagonales / direccionales más concisas.
+
 ## Practica con IA
 
 <PromptBox

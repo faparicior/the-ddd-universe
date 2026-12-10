@@ -37,6 +37,14 @@ We usually only write the first link (for instance, `SqlOrderRepository` in *Inf
 - **Technological strategies ([Strategy](/reference/cards/strategy/))**: direct SQL, ORM, NoSQL, Key-Value, ODM, event strategies.
 - **External engines and services ([Implementation](/reference/cards/implementation/))**: PostgreSQL, Redis, RabbitMQ, Kafka, Elasticsearch, Stripe, SES…
 
+### Board territory vs. repository folder
+On the board, **Secondary adapters** covers the entire driven chain (your adapter code **plus** ORMs, network drivers, connection pools, and physical engines like PostgreSQL or RabbitMQ), while [Infrastructure layer](/reference/cards/territory/infrastructure-layer/) isolates the slice that actually lives in your repository.
+
+In `src/`, pair your outbound folder **symmetrically** with your inbound folder inside each [Module](/reference/cards/transversal/module/) (avoid mixing `ui/` with `secondary-adapters/`):
+- **`primary-adapters/` + `secondary-adapters/`** *(recommended for AI-assisted DDD)* — unambiguous for both humans and coding agents.
+- **`ui/` + `infrastructure/`** — classic 4-layer DDD (Evans / Vernon).
+- **`driving/` + `driven/`** or **`inbound/` + `outbound/`** — concise Hexagonal / directional alternatives.
+
 ## Practice with AI
 
 <PromptBox

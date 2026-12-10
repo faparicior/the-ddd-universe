@@ -67,7 +67,7 @@ recomienda la carta:
 ```text
 ordering/                             # Bounded context
 ├── checkout/                         # Aggregate root: Order
-│   ├── ui/                           # User interface + Primary adapters
+│   ├── primary-adapters/             # Primary adapters (User interface)
 │   │   ├── PlaceOrderController
 │   │   └── PlaceOrderConsoleCommand
 │   ├── application/                  # Application layer
@@ -78,11 +78,11 @@ ordering/                             # Bounded context
 │   │   ├── Order                     # Aggregate root
 │   │   ├── OrderLine                 # Entity
 │   │   └── OrderPlaced               # Domain event
-│   └── secondary-adapters/           # Secondary adapters (Infra dentro)
+│   └── secondary-adapters/           # Secondary adapters (Infrastructure layer)
 │       ├── OrderRepositoryPostgres
 │       └── OrderEventPublisher
 ├── pricing/                          # Aggregate root: PricingPolicy
-│   ├── ui/
+│   ├── primary-adapters/
 │   ├── application/
 │   ├── domain/
 │   └── secondary-adapters/
@@ -94,15 +94,19 @@ ordering/                             # Bounded context
 Esta es la carta **Module** vista desde el sistema de ficheros: las cartas de
 *Territory* viven *dentro* del Module en lugar de rodearlo.
 
-Nombra a la carpeta de salida `secondary-adapters/`, no `adapters/`: un Module
-tiene dos zonas de adaptadores y `ui/` ya posee la primaria, así que un
-`adapters/` a secas pregunta *"¿cuál de las dos?"*. Y **Infrastructure layer**
-no es hermana de esas zonas — en la baraja es la carta que vive *dentro* de
-Secondary adapters, y por eso el driver de Postgres y el cliente de Rabbit
-cuelgan de `secondary-adapters/` en lugar de ocupar una carpeta de primer nivel
-aparte. `checkout/` nunca entra en `inventory/domain/` — reacciona a
-`OrderPlaced` o llama a una interfaz publicada; si no, habremos reconstruido el
-monolito con nombres de carpeta más bonitos.
+Mantén **simétricas** las dos carpetas exteriores — no mezcles vocabularios
+(evita pares asimétricos como `ui/` + `secondary-adapters/` o un `adapters/` a
+secas que pregunta *"¿de qué lado?"*). En el tablero, **User interface** es tu
+código de entrada dentro de *Primary adapters* e **Infrastructure layer** es tu
+código de salida dentro de *Secondary adapters*; en `src/`, esas cuatro cartas
+se proyectan en dos carpetas exteriores eligiendo un único par coherente:
+`primary-adapters/` + `secondary-adapters/` *(recomendado para DDD con IA para
+que los agentes nunca confundan `ui/` con frontend ni cuelen consumers en
+`infrastructure/`)*, `ui/` + `infrastructure/` *(DDD clásico en 4 capas)*,
+`driving/` + `driven/` o `inbound/` + `outbound/`. `checkout/` nunca entra en
+`inventory/domain/` — reacciona a `OrderPlaced` o llama a una interfaz
+publicada; si no, habremos reconstruido el monolito con nombres de carpeta más
+bonitos.
 
 Cuando una funcionalidad orientada al usuario abarca varios Aggregate roots
 (por ejemplo, un checkout de invitado o una vista de seguimiento sólo lectura),
@@ -197,7 +201,7 @@ propósito de dominio manteniendo límites verificables.
 | --- | --- | --- | --- |
 | Agrupación principal | Feature / Aggregate root (corte vertical) | Componente de capacidad de grano grueso | Anillo arquitectónico / tecnología de adaptadores |
 | Dónde viven los Modules de DDD | Carpetas de feature de primer nivel | Cada componente | Dentro del módulo de dominio (`order/`, `pricing/`) |
-| UI / puntos de entrada | Dentro de cada feature (`ui/`) | Fuera en shells de entrega (`web/`, `console/`) | Módulos dedicados de adaptadores primarios |
+| Puntos de entrada (primary adapters) | Dentro de cada feature (`primary-adapters/` o `ui/`) | Fuera en shells de entrega (`web/`, `console/`) | Módulos dedicados de adaptadores primarios |
 | Localidad del cambio | Fuerte — una feature, un árbol | Fuerte para dominio + persistencia; UI en el shell | Débil — una feature toca varios módulos |
 | Cumplimiento de límites | Tests de arquitectura (ArchUnit, Deptrac, etc.) | Visibilidad (`internal`/package-private) o módulos de build | Aislamiento de classpath en compilación |
 | Funciona mejor cuando | Una feature encaja con un Aggregate root | Buscas encapsulación estricta detrás de una API de componente | Aislamiento estricto de frameworks o varias apps comparten dominio |

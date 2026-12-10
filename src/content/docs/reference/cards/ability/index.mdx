@@ -45,4 +45,20 @@ Messengers of commands, queries, and events.
   ]}
 />
 
+## Control and visibility *(draft)*
+
+Runtime toggles and business signals behind clean ports (card artwork pending).
+
+- [Feature flags](/reference/cards/ability/feature-flags/) — gradual rollouts, kill switches, and experimentation without coupling to provider SDKs or environment variables.
+- [Metrics](/reference/cards/ability/metrics/) — business and domain signals decoupled from telemetry backends (Datadog, Prometheus, OpenTelemetry).
+
+{/* TODO: replace the list above with CardGallery once artwork is ready:
+<CardGallery
+  items={[
+    { src: '/img/cards/ability/feature-flags/ability-feature-flags.webp', srcEn: '/img/cards/ability/feature-flags/ability-feature-flags.en.webp', href: '/reference/cards/ability/feature-flags/', alt: 'Feature flags card' },
+    { src: '/img/cards/ability/metrics/ability-metrics.webp', srcEn: '/img/cards/ability/metrics/ability-metrics.en.webp', href: '/reference/cards/ability/metrics/', alt: 'Metrics card' },
+  ]}
+/>
+*/}
+
 An ability card played as an interface keeps your Domain free: the day you swap Elasticsearch for a database view, or SMTP for a queue, the business never notices. And every ability card should be accompanied by its [Strategy](/reference/cards/strategy/) and [Implementation cards](/reference/cards/implementation/).

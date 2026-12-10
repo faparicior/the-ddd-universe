@@ -18,7 +18,9 @@ import CardHero from '../../../../../../components/CardHero.astro';
 
 <CardHero src="/img/cards/territory/territory-user-interface-header.webp" alt="El mapa del tablero con la posición de User interface" title="User interface" description="La carpeta de entrada dentro de Primary adapters: alberga controllers HTTP, Console commands y Event consumers que traducen el mundo exterior a Commands y Queries." level="middle" tag="territory-cards" />
 
-**User interface** (a menudo llamada `ui/` o `primary-adapters/` en tu árbol de carpetas) es la zona concreta dentro de [Primary adapters](/es/reference/cards/territory/primary-adapters/) que sí se articula como carpeta dentro de cada [Module](/es/reference/cards/transversal/module/), al mismo nivel que `application/`, `domain/` e `infrastructure/`.
+**User interface** es la frontera concreta de tu código dentro de [Primary adapters](/es/reference/cards/territory/primary-adapters/): separa **tus adaptadores de entrada** (controllers, comandos CLI, consumers de eventos) del resto de la cadena externa (navegador, protocolo HTTP, servidor web) y tiende el puente entre el DDD clásico en 4 capas (Evans / Vernon) y la Arquitectura Hexagonal.
+
+En tu repositorio, esta zona se proyecta en la carpeta de entrada de cada [Module](/es/reference/cards/transversal/module/), siempre emparejada **de forma simétrica** con la de salida: `primary-adapters/` + `secondary-adapters/` *(recomendado para DDD con IA, para que los agentes nunca confundan `ui/` con frontend ni cuelen consumers en `infrastructure/`)*, `ui/` + `infrastructure/`, `driving/` + `driven/` o `inbound/` + `outbound/`. Evita mezclar vocabularios como `ui/` + `secondary-adapters/`.
 
 ## Especificaciones
 

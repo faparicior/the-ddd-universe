@@ -191,14 +191,23 @@ const copy = isEs
 						modPill.setAttribute('data-active', '1');
 					}
 					if (modSummary) {
+						const outerLabel =
+							bp.module.outerNaming === 'ddd-layers'
+								? 'ui/ + infrastructure/'
+								: bp.module.outerNaming === 'driving-driven'
+									? 'driving/ + driven/'
+									: bp.module.outerNaming === 'inbound-outbound'
+										? 'inbound/ + outbound/'
+										: 'primary-adapters/ + secondary-adapters/';
 						const parts = [
 							`${bp.module.bc}/`,
+							bp.module.packaging === 'feature' ? outerLabel : '',
 							bp.module.domainTypes ? 'domain/value-objects/' : 'domain/ (flat)',
 							bp.module.domainPorts ? 'domain/ports/' : '',
 							bp.module.cqrs ? 'CQRS' : '',
 							bp.module.useCaseFolders ? 'Screaming' : '',
-							bp.module.uiByProtocol ? 'ui/ channels' : '',
-							bp.module.secondaryByAbility ? 'infra/ abilities' : '',
+							bp.module.uiByProtocol ? 'entry channels' : '',
+							bp.module.secondaryByAbility ? 'exit abilities' : '',
 							bp.module.readModule ? 'Read Module' : '',
 						].filter(Boolean);
 						modSummary.textContent = parts.join(' · ');

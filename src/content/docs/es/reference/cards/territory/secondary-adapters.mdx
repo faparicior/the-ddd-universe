@@ -37,6 +37,14 @@ Normalmente solo escribimos la primera pieza (por ejemplo, `SqlOrderRepository` 
 - **Estrategias tecnológicas ([Strategy](/es/reference/cards/strategy/))**: SQL directo, ORM, NoSQL, Key-Value, ODM, estrategias de eventos.
 - **Motores y servicios externos ([Implementation](/es/reference/cards/implementation/))**: PostgreSQL, Redis, RabbitMQ, Kafka, Elasticsearch, Stripe, SES…
 
+### Territorio en el tablero vs. carpeta en el repositorio
+En el tablero, **Secondary adapters** cubre toda la cadena de salida (tu código de adaptadores **más** ORMs, drivers de red, pools de conexiones y motores físicos como PostgreSQL o RabbitMQ), mientras que [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) delimita la parte que sí vive dentro de tu repositorio.
+
+En `src/`, empareja tu carpeta de salida **de forma simétrica** con la de entrada dentro de cada [Module](/es/reference/cards/transversal/module/) (evita mezclar `ui/` con `secondary-adapters/`):
+- **`primary-adapters/` + `secondary-adapters/`** *(recomendado para DDD con IA)* — inequívoco tanto para personas como para agentes de código.
+- **`ui/` + `infrastructure/`** — DDD clásico en 4 capas (Evans / Vernon).
+- **`driving/` + `driven/`** o **`inbound/` + `outbound/`** — alternativas hexagonales / direccionales más concisas.
+
 ## Practica con IA
 
 <PromptBox

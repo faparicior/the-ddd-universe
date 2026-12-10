@@ -18,7 +18,9 @@ import CardHero from '../../../../../components/CardHero.astro';
 
 <CardHero src="/img/cards/territory/territory-user-interface-header.webp" alt="The board map highlighting where User interface lives" title="User interface" description="The inbound folder inside Primary adapters: hosts HTTP controllers, Console commands, and Event consumers translating external input into Commands and Queries." level="middle" tag="territory-cards" />
 
-**User interface** (often named `ui/` or `primary-adapters/` in your codebase) is the concrete folder inside [Primary adapters](/reference/cards/territory/primary-adapters/) sitting at the same level as `application/`, `domain/`, and `infrastructure/` inside every [Module](/reference/cards/transversal/module/).
+**User interface** is the concrete code boundary inside [Primary adapters](/reference/cards/territory/primary-adapters/): it separates **your inbound code** (controllers, CLI commands, event consumers) from the external driving chain (browser, HTTP protocol, web server) and bridges classic 4-layer DDD (Evans / Vernon) with Hexagonal Architecture.
+
+In your repository, this zone maps to the inbound folder inside every [Module](/reference/cards/transversal/module/) — always paired **symmetrically** with the outbound folder: `primary-adapters/` + `secondary-adapters/` *(recommended for AI-assisted DDD, so coding agents never confuse `ui/` with frontend views or drop event consumers into `infrastructure/`)*, `ui/` + `infrastructure/`, `driving/` + `driven/`, or `inbound/` + `outbound/`. Avoid mixing vocabularies such as `ui/` + `secondary-adapters/`.
 
 ## Specifications
 

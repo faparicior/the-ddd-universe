@@ -1,0 +1,106 @@
+---
+title: "Feature flags"
+description: "Controlar el comportamiento en tiempo de ejecución sin redesplegar: el puerto que desacopla despliegues progresivos y experimentos de los proveedores de flags y variables de entorno."
+cards:
+  - ability/feature-flags
+level: middle
+reviewStatus: draft
+questionnaire: pending
+reviewNotes: "Borrador de carta Ability (complejidad 0, interfaz Port). Pendiente el arte físico de la carta (header, anverso/reverso ES y EN) — sustituir hero temporal y descomentar CardSpread cuando estén las imágenes."
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../../components/CodeExamples.astro';
+// TODO: descomentar cuando el arte esté listo:
+// import CardSpread from '../../../../../../components/CardSpread.astro';
+
+{/* TODO: sustituir src por "/img/cards/ability/feature-flags/ability-feature-flags-header.webp" cuando el arte esté listo */}
+<CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="El mapa del tablero con la posición de Feature flags" title="Feature flags" description="Controlar el comportamiento en tiempo de ejecución sin redesplegar: el puerto que desacopla despliegues progresivos y experimentos de los proveedores de flags y variables de entorno." level="middle" tag="ability-cards" />
+
+:::note[Borrador — Arte pendiente]
+El texto y el contrato del puerto están listos; falta añadir las imágenes de la carta (`ability-feature-flags*.webp`).
+:::
+
+**Feature flags** desacopla el despliegue del código de la activación de funcionalidades: *rollouts* progresivos, *kill switches*, capacidades por *tenant* o experimentos A/B. El dominio y la aplicación hacen una **pregunta semántica de negocio**; el adaptador la evalúa contra LaunchDarkly, Unleash, Flagsmith, Statsig o configuración estática.
+
+## Especificaciones
+
+{/* TODO: descomentar cuando el arte esté listo:
+<CardSpread front="/img/cards/ability/feature-flags/ability-feature-flags.webp" frontEn="/img/cards/ability/feature-flags/ability-feature-flags.en.webp" reverse="/img/cards/ability/feature-flags/ability-feature-flags-reverse.webp" reverseEn="/img/cards/ability/feature-flags/ability-feature-flags-reverse.en.webp" alt="Feature flags" />
+*/}
+
+Como carta de habilidad con icono `I`, el puerto es una **interfaz con complejidad 0**. Toda la complejidad de SDKs remotos, actualizaciones en *streaming*, cachés locales, porcentajes de activación y reglas de segmentación vive en el *Feature flags adapter* dentro de `secondary-adapters/feature-flags/` (o `infrastructure/feature-flags/`).
+
+Sus **características** clave:
+
+- **Puertos semánticos, nunca strings crudos en el núcleo**: evita repartir `flags.isEnabled("checkout-v2-exp-2026")` o `process.env.ENABLE_NEW_PRICING` por *Use cases* y *Domain services*. Expresa un contrato tipado en el lenguaje ubícuo (`CheckoutFeatureFlags::isExpressCheckoutEnabled(CustomerId)`).
+- **Fallbacks seguros (*fail closed / fail open*)**: si el proveedor remoto de flags no responde, el adaptador debe devolver un valor por defecto determinista en lugar de tumbar la petición o filtrar excepciones del SDK al dominio.
+- **Testabilidad trivial**: los tests unitarios inyectan un doble `InMemoryFeatureFlags` para probar ambas ramas (activo e inactivo) sin *mockear* SDKs de terceros.
+- **Ciclo de vida explícito (evita deuda de flags)**: distingue los **release toggles** temporales (que deben borrarse al llegar al 100 %) de los **ops / business toggles** duraderos (*kill switches*, capacidades por plan).
+
+Se **relaciona** con:
+
+- **[Command use case](/es/reference/cards/primary/command-use-case/) / [Query use case](/es/reference/cards/primary/query-use-case/)**: principales consumidores que deciden qué rama, flujo o camino de lectura ejecutar.
+- **[Domain service](/es/reference/cards/primary/domain-service/)**: cuando un flag de despliegue controla una política alternativa de precios o validación.
+- **[Secondary adapters](/es/reference/cards/territory/secondary-adapters/)**: donde los proveedores concretos (LaunchDarkly, Unleash, Flagsmith, Statsig, ficheros de configuración) implementan el puerto.
+
+## ¿Cómo se expresa esta carta en el mundo real?
+
+Fíjate en que el contrato habla el lenguaje del dominio y oculta tanto la clave del flag como el SDK de evaluación dentro del adaptador:
+
+<CodeExamples
+  badge="CheckoutFeatureFlags (Port)"
+  syncGroup="feature-flags"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `interface CheckoutFeatureFlags
+{
+    public function isExpressCheckoutEnabled(CustomerId $customerId): bool;
+
+    public function isDynamicPricingEnabled(TenantId $tenantId): bool;
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `interface CheckoutFeatureFlags {
+    fun isExpressCheckoutEnabled(customerId: CustomerId): Boolean
+    fun isDynamicPricingEnabled(tenantId: TenantId): Boolean
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface CheckoutFeatureFlags {
+  isExpressCheckoutEnabled(customerId: CustomerId): Promise<boolean>;
+  isDynamicPricingEnabled(tenantId: TenantId): Promise<boolean>;
+}`,
+    },
+  ]}
+/>
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Aísla tus feature flags tras un puerto"
+  prompt={`Audita este código en busca de feature flags y toggles de entorno: [CÓDIGO]. Señala cada llamada directa a SDK (LaunchDarkly/Unleash/etc.) o lectura directa de env dentro de domain/ o application/, propón un puerto semántico FeatureFlags con fallbacks seguros, un doble InMemory para tests e identifica release flags obsoletos listos para eliminar (carta: ability/feature-flags).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Secondary adapters](/es/reference/cards/territory/secondary-adapters/) e [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) — donde viven los adaptadores concretos de proveedores de flags (`feature-flags/`).
+- [API connection](/es/reference/cards/ability/api-connection/) — cómo encapsular SDKs SaaS remotos y sus fallbacks.
+- [Module](/es/reference/cards/transversal/module/) — cómo encaja `feature-flags/` junto al resto de Abilities dentro de un Module o de `shared/`.
+
+### Lecturas recomendadas
+
+- **Pete Hodgson (blog de Martin Fowler)** — [Feature Toggles (aka Feature Flags)](https://martinfowler.com/articles/feature-toggles.html) (taxonomía de *release*, *experiment*, *ops* y *permission toggles*).

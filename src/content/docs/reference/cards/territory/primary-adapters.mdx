@@ -42,6 +42,14 @@ Except for the *User*, every link is a port satisfied by an adapter:
 - **Transport**: [HTTP message](/reference/cards/primary/http-message/), [HTTP/1.1](/reference/cards/primary/http1/), [HTTP/2](/reference/cards/primary/http2/).
 - **Entry points ([User interface](/reference/cards/territory/user-interface/))**: [Command controller](/reference/cards/primary/command-controller/), [Query controller](/reference/cards/primary/query-controller/), [Console command](/reference/cards/primary/console-command/), and [Event consumer](/reference/cards/primary/event-consumer/).
 
+### Board territory vs. repository folder
+On the board, **Primary adapters** covers the entire driving chain (actors, HTTP, webserver, framework **and** your code), while [User interface](/reference/cards/territory/user-interface/) isolates the slice that actually lives in your repository.
+
+In `src/`, you only store your code, so pick **one symmetric naming pair** for the two outer folders inside each [Module](/reference/cards/transversal/module/) and never mix vocabularies (avoid asymmetric pairs like `ui/` + `secondary-adapters/`):
+- **`primary-adapters/` + `secondary-adapters/`** *(recommended for AI-assisted DDD)* — makes entry vs. exit unambiguous so coding agents never confuse `ui/` with frontend views or drop event consumers into `infrastructure/`.
+- **`ui/` + `infrastructure/`** — classic 4-layer DDD (Evans / Vernon), matching the inner *User interface* and *Infrastructure layer* cards.
+- **`driving/` + `driven/`** or **`inbound/` + `outbound/`** — concise Hexagonal / directional alternatives.
+
 ## Practice with AI
 
 <PromptBox
