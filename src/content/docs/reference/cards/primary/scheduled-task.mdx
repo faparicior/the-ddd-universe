@@ -1,0 +1,183 @@
+---
+title: "Scheduled task"
+description: "In-process primary adapter driven by a framework scheduler (@Scheduled, @Cron, Symfony Scheduler, Quartz): turns time ticks into domain Commands without going through a CLI."
+cards:
+  - primary/scheduled-task
+level: middle
+reviewStatus: draft
+questionnaire: pending
+reviewNotes: "Draft Primary card (complexity 2, class in Primary adapters) for framework-integrated scheduled tasks (Spring Boot @Scheduled, NestJS @Cron, Symfony Scheduler). Pending physical card artwork (header, front/reverse ES & EN) — swap placeholder hero and uncomment CardSpread once images are ready."
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+import CodeExamples from '../../../../../components/CodeExamples.astro';
+// TODO: uncomment when artwork is ready:
+// import CardSpread from '../../../../../components/CardSpread.astro';
+
+{/* TODO: replace src with "/img/cards/primary/scheduled-task/primary-scheduled-task-header.webp" when artwork is ready */}
+<CardHero src="/img/cards/primary/primary-reverse-header.webp" alt="The board map highlighting where Scheduled task lives" title="Scheduled task" description="In-process primary adapter driven by a framework scheduler (@Scheduled, @Cron, Symfony Scheduler, Quartz): turns time ticks into domain Commands without going through a CLI." level="middle" tag="primary-cards" />
+
+:::note[Draft — Artwork pending]
+The card text and specifications are ready; physical card artwork (`primary-scheduled-task*.webp`) is pending.
+:::
+
+A **Scheduled task** (also known as a *Scheduled job* or *Periodic task*) is the framework-integrated sibling of [Console command](/reference/cards/primary/console-command/). While a *Console command* is invoked from a terminal or an external OS/Kubernetes cron, a *Scheduled task* is **triggered directly by the framework's own scheduler** (`@Scheduled` in Spring Boot, `@Cron` in NestJS, `#[AsPeriodicTask]` in Symfony Scheduler, Quartz, or `.NET` `BackgroundService`) and drives time-based *Commands* into the *Application layer*.
+
+## Specifications
+
+{/* TODO: uncomment when artwork is ready:
+<CardSpread front="/img/cards/primary/scheduled-task/primary-scheduled-task.webp" frontEn="/img/cards/primary/scheduled-task/primary-scheduled-task.en.webp" reverse="/img/cards/primary/scheduled-task/primary-scheduled-task-reverse.webp" reverseEn="/img/cards/primary/scheduled-task/primary-scheduled-task-reverse.en.webp" alt="Scheduled task" />
+*/}
+
+It carries a **complexity of 2** (matching HTTP controllers, *Console command*, and *Event consumer*): it is a thin primary adapter, yet requires operational care around **distributed locking**, **idempotency**, **overlap prevention**, and **observability** when multiple application replicas are running.
+
+Its **main purpose** is to translate a time-based trigger from the framework scheduler into one or more domain *Commands* (optionally fetching work IDs via a *Query* first), preserving the exact same invariants and auditability as any user-initiated action.
+
+Its most defining **characteristics**:
+
+- **No business rules**: just like a *Command controller* or *Console command*, a *Scheduled task* **never** mutates aggregates or writes to repositories directly. It queries candidate IDs (if batching) and dispatches a [Command](/reference/cards/primary/command/) per item to the [Command use case](/reference/cards/primary/command-use-case/).
+- **Multi-instance safe (distributed lock / leader election)**: when your app runs on 3+ pods, a naive `@Scheduled` method fires 3 times simultaneously. Protect the task with a distributed lock (e.g., ShedLock, Redis lock, Quartz cluster) *and* keep the downstream *Command* idempotent.
+- **Explicit technical actor & clock**: record a recognizable technical actor identity (e.g., `system:order-expirer`) and inject an explicit clock/timestamp so executions are auditable and deterministic in tests.
+- **Bounded batches & failure isolation**: process work in bounded chunks so one failing aggregate does not abort the entire batch or starve the scheduler thread pool.
+
+It is **related to**:
+
+- **[System process / User](/reference/cards/primary/system-process/)**: the technical actor (*the clock*) initiating the run.
+- **[Command](/reference/cards/primary/command/) / [Command use case](/reference/cards/primary/command-use-case/)**: the intent it constructs and dispatches.
+- **[Query](/reference/cards/primary/query/)**: optionally used to fetch pending IDs before dispatching one *Command* per item.
+- **[Console command](/reference/cards/primary/console-command/)**: its CLI counterpart when scheduling happens outside the application process (OS cron, Kubernetes `CronJob`).
+
+:::caution[Console command vs. Scheduled task: pick what your system actually runs]
+Use **Console command** when an operator or external orchestrator (crontab, Kubernetes `CronJob`, CI) executes a CLI entrypoint (`bin/console ...`). Use **Scheduled task** when the schedule lives *inside* the application framework (`@Scheduled`, `@Cron`, Symfony Scheduler, Quartz). Both are Primary adapters with the exact same rule: **dispatch Commands, never bypass the domain**.
+:::
+
+## How is this card expressed in the real world?
+
+Notice how the adapter handles scheduling metadata and distributed locking at the boundary, fetches expired order IDs via a *Query*, and dispatches an independent *Command* per order with a technical actor ID:
+
+<CodeExamples
+  badge="ExpirePendingOrdersScheduledTask (Primary adapter)"
+  syncGroup="scheduled-task"
+  items={[
+    {
+      key: 'kotlin',
+      label: 'Kotlin (Spring Boot)',
+      lang: 'kotlin',
+      code: `@Component
+class ExpirePendingOrdersScheduledTask(
+    private val queryBus: QueryBus,
+    private val commandBus: CommandBus,
+    private val clock: Clock,
+) {
+    @Scheduled(cron = "0 */5 * * * *")
+    @SchedulerLock(name = "expirePendingOrders", lockAtMostFor = "4m")
+    fun run() {
+        val expiredIds = queryBus.ask(
+            FindExpiredPendingOrderIdsQuery(cutoff = clock.instant(), limit = 200),
+        )
+
+        expiredIds.forEach { orderId ->
+            commandBus.dispatch(
+                ExpireOrderCommand(
+                    orderId = orderId,
+                    triggeredBy = "system:order-expirer",
+                ),
+            )
+        }
+    }
+}`,
+    },
+    {
+      key: 'php',
+      label: 'PHP 8.3 (Symfony Scheduler)',
+      lang: 'php',
+      code: `#[AsPeriodicTask(frequency: '5 minutes')]
+final readonly class ExpirePendingOrdersScheduledTask
+{
+    public function __construct(
+        private LockFactory $lockFactory,
+        private QueryBus $queryBus,
+        private CommandBus $commandBus,
+        private ClockInterface $clock,
+    ) {}
+
+    public function __invoke(): void
+    {
+        $lock = $this->lockFactory->createLock('expire-pending-orders', ttl: 240);
+        if (!$lock->acquire()) {
+            return;
+        }
+
+        try {
+            $expiredIds = $this->queryBus->ask(
+                new FindExpiredPendingOrderIdsQuery($this->clock->now(), limit: 200),
+            );
+
+            foreach ($expiredIds as $orderId) {
+                $this->commandBus->dispatch(new ExpireOrderCommand(
+                    orderId: $orderId,
+                    triggeredBy: 'system:order-expirer',
+                ));
+            }
+        } finally {
+            $lock->release();
+        }
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript (NestJS)',
+      lang: 'ts',
+      code: `@Injectable()
+export class ExpirePendingOrdersScheduledTask {
+  constructor(
+    private readonly distributedLock: DistributedLock,
+    private readonly queryBus: QueryBus,
+    private readonly commandBus: CommandBus,
+  ) {}
+
+  @Cron('0 */5 * * * *')
+  async run(): Promise<void> {
+    await this.distributedLock.withLock('expire-pending-orders', 240_000, async () => {
+      const expiredIds = await this.queryBus.ask(
+        new FindExpiredPendingOrderIdsQuery(new Date(), 200),
+      );
+
+      for (const orderId of expiredIds) {
+        await this.commandBus.dispatch(
+          new ExpireOrderCommand({
+            orderId,
+            triggeredBy: 'system:order-expirer',
+          }),
+        );
+      }
+    });
+  }
+}`,
+    },
+  ]}
+/>
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Audit your scheduled tasks"
+  prompt="These framework-scheduled tasks (@Scheduled, @Cron, Symfony Scheduler, Quartz, etc.): [CODE]. Check: 1) whether they contain business rules or mutate repositories directly instead of dispatching Commands, 2) whether they are safe under multiple replicas (distributed lock + idempotency), 3) whether batch sizes are bounded and failures isolated per item, and 4) whether a clear technical actor identity is recorded (card: primary/scheduled-task)."
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [System process / User](/reference/cards/primary/system-process/) — the technical actor driving scheduled operations.
+- [Console command](/reference/cards/primary/console-command/) — the CLI counterpart for external crons and operator runs.
+- [Event consumer](/reference/cards/primary/event-consumer/) — the asynchronous messaging counterpart in *Primary adapters*.
+- [Primary adapters](/reference/cards/territory/primary-adapters/) — the full driving side of the hexagon.
+
+### Recommended reading
+
+- **The Twelve-Factor App** — [XII. Admin processes](https://12factor.net/admin-processes) (keeping scheduled and background jobs aligned with the same codebase and domain rules).
+- **Spring Framework Reference** — [Task Execution and Scheduling](https://docs.spring.io/spring-framework/reference/integration/scheduling.html) & **ShedLock** for multi-instance distributed locks.

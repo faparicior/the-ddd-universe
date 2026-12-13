@@ -32,4 +32,14 @@ Cómo habla el puerto de *Persistence* con la base de datos.
   ]}
 />
 
+- [Persistence strategy — Filesystem](/es/reference/cards/strategy/persistence-filesystem/) *(borrador — arte pendiente)* — disco local u Object Storage (S3, GCS, Azure Blob, MinIO) tras un puerto limpio de almacenamiento.
+
+## Estrategias de eventos *(arte pendiente)*
+
+Decisiones de payload y fiabilidad detrás del puerto [Event bus](/es/reference/cards/ability/event-bus/).
+
+- [Event strategy — Slim event](/es/reference/cards/strategy/slim-event/) — payload mínimo (*Event Notification*: `eventId`, `aggregateId`, sin PII).
+- [Event strategy — Full event](/es/reference/cards/strategy/full-event/) — *Event-Carried State Transfer* (ECST) para consumidores autónomos y snapshots históricos.
+- [Event strategy — Transactional Outbox](/es/reference/cards/strategy/transactional-outbox/) *(borrador)* — publicación atómica sin *dual-write* persistida en la misma transacción de BD que el *Aggregate root*.
+
 Ability dice *qué* necesita el dominio; Strategy dice *con qué*. El producto concreto — PostgreSQL o RabbitMQ detrás — lo fija entonces una [carta de Implementation](/es/reference/cards/implementation/).

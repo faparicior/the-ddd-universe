@@ -1,0 +1,75 @@
+---
+title: "Event strategy — Transactional Outbox"
+description: "Atomic, zero-dual-write event publishing: persist events in the same database transaction as the Aggregate root and relay them reliably to the broker."
+cards:
+  - strategy/transactional-outbox
+level: advanced
+reviewStatus: draft
+questionnaire: pending
+reviewNotes: "Draft Strategy card (complexity 3) hanging off Event bus for reliable atomic event publishing (Transactional Outbox). Pending physical card artwork — swap placeholder hero and uncomment CardSpread once images are ready."
+sidebar:
+  order: 22
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+// TODO: uncomment when artwork is ready:
+// import CardSpread from '../../../../../components/CardSpread.astro';
+
+{/* TODO: replace src with "/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-header.webp" when artwork is ready */}
+<CardHero src="/img/cards/strategy/strategy-reverse-header.webp" alt="The DDD Universe blueprint — strategy" title="Event strategy — Transactional Outbox" description="Atomic, zero-dual-write event publishing: persist events in the same database transaction as the Aggregate root and relay them reliably to the broker." level="advanced" tag="strategy-cards" />
+
+:::note[Draft — Artwork pending]
+The card specifications are ready; physical card artwork (`strategy-transactional-outbox*.webp`) is pending. For full relay comparisons (*Polling*, PostgreSQL `LISTEN/NOTIFY`, *Best-effort*, and *Debezium CDC*) and multi-language code examples, see the deep-dive guide [Transactional Outbox Pattern](/06-advanced/transactional-outbox/).
+:::
+
+## Specifications
+
+{/* TODO: uncomment when artwork is ready:
+<CardSpread front="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.webp" frontEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.en.webp" reverse="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.webp" reverseEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.en.webp" alt="Event strategy — Transactional Outbox" />
+*/}
+
+As a *Strategy* card hanging off the [Event bus](/reference/cards/ability/event-bus/) port, **Transactional Outbox** carries a **complexity of 3**: it eliminates the *dual-write* problem between your database and your message broker, at the cost of operating an `outbox_events` table, a relay worker, and idempotent consumers.
+
+Its **main idea**: *"Write the aggregate state and its outgoing events inside the exact same ACID transaction; let a background relay publish them to the broker."*
+
+**Characteristics**:
+
+- **Zero dual-write**: either both the aggregate change and its events commit together, or both roll back. No phantom events, no silently dropped events.
+- **Confined to *Secondary adapters***: your *Domain* and *Command use case* still call the plain `EventBus` port; the `outbox_events` table and relay strategy (*Polling* + `SKIP LOCKED`, PostgreSQL `LISTEN/NOTIFY`, or *CDC / Debezium*) stay inside `secondary-adapters/`.
+- **At-least-once delivery**: the relay can crash after publishing and before marking `published_at`, so every downstream [Event consumer](/reference/cards/primary/event-consumer/) must be **idempotent** (checking `eventId` / *Transactional Inbox*).
+- **Works for both *Integration events* and critical internal *Domain events***: avoids the in-process post-commit trap (`T1` committed, `T2` failed) even inside a modular monolith.
+
+### When to play this card
+
+- Whenever losing an event or emitting a phantom event causes **business inconsistency** (payments, orders, billing, inventory, compliance, cross-Bounded-context integration).
+- Whenever internal modules inside a modular monolith need **reliable asynchronous decoupling** with retries and a Dead-Letter Queue.
+
+### When NOT to play it (trade-offs)
+
+- **Best-effort / non-critical signals** (e.g., cache invalidation with a short TTL or non-critical analytics) where occasional loss is acceptable and direct publishing is simpler.
+- **No transactional store shared with the write**: if your write store does not support atomic multi-row/multi-collection commits with an outbox record, evaluate event sourcing or a different reliability boundary.
+- **Operational overhead**: requires monitoring relay lag, handling `FOR UPDATE SKIP LOCKED` concurrency, and purging/partitioning published rows.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Check whether this flow needs Transactional Outbox"
+  prompt="Review this Command use case and its event publishing: [CODE]. Identify any dual-write risk (publishing before commit or after commit without an Outbox), decide whether this flow is critical enough to play the Transactional Outbox strategy card, and propose the minimal outbox_events schema + relay strategy (Polling, pg_notify, or CDC) for our database engine (card: strategy/transactional-outbox)."
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Transactional Outbox Pattern (and how to keep latency low)](/06-advanced/transactional-outbox/) — full comparison of Polling, `LISTEN/NOTIFY`, Best-effort, and Debezium CDC with PHP, Kotlin, and TypeScript code.
+- [Domain events vs. Integration events](/06-advanced/domain-vs-integration-events/) — including the in-process post-commit trap (`T1` vs. `T2`).
+- [Event bus](/reference/cards/ability/event-bus/) — the outbound port this strategy implements.
+- [Event consumer](/reference/cards/primary/event-consumer/) — idempotent consumption (`Inbox`) at the receiving end.
+- [Slim event](/reference/cards/strategy/slim-event/) and [Full event](/reference/cards/strategy/full-event/) — payload strategies that pair orthogonally with Transactional Outbox.
+
+### Recommended reading
+
+- **Chris Richardson** — *Microservices Patterns* (*Transactional Outbox* and *Transaction Log Tailing*).
+- **Vlad Khononov** — *Learning Domain-Driven Design* (Chapter 9: *Communication Patterns — Outbox Pattern*).

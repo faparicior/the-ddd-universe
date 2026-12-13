@@ -1,0 +1,54 @@
+---
+title: "Persistence strategy — Filesystem"
+description: "Disco local u Object Storage (S3, GCS, Azure Blob, MinIO): almacenar binarios, documentos, exportaciones y media tras un puerto limpio de Persistence."
+cards:
+  - strategy/persistence-filesystem
+level: middle
+reviewStatus: draft
+questionnaire: pending
+reviewNotes: "Borrador de carta Strategy (complejidad 2) para persistencia en Filesystem / Object Storage (disco local, S3, GCS, MinIO). Pendiente arte físico y ejemplos de código completos."
+sidebar:
+  order: 15
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+// TODO: descomentar cuando el arte esté listo:
+// import CardSpread from '../../../../../../components/CardSpread.astro';
+
+{/* TODO: sustituir src por "/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem-header.webp" cuando el arte esté listo */}
+<CardHero src="/img/cards/strategy/strategy-reverse-header.webp" alt="El mapa del tablero — estrategia" title="Persistence strategy — Filesystem" description="Disco local u Object Storage (S3, GCS, Azure Blob, MinIO): almacenar binarios, documentos, exportaciones y media tras un puerto limpio de Persistence." level="middle" tag="strategy-cards" />
+
+:::note[Borrador — Pendiente de completar y arte]
+Esta carta es un borrador sincronizado con el mapa del tablero (`ORM/SQL/NoSQL/Key/Filesystem`). Faltan los ejemplos de código completos y el arte físico (`strategy-persistence-filesystem*.webp`).
+:::
+
+## Especificaciones
+
+{/* TODO: descomentar cuando el arte esté listo:
+<CardSpread front="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem.webp" frontEn="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem.en.webp" reverse="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem-reverse.webp" reverseEn="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem-reverse.en.webp" alt="Persistence strategy Filesystem" />
+*/}
+
+Como carta *Strategy* que implementa el puerto [Persistence](/es/reference/cards/ability/persistence/), **Filesystem** tiene una **complejidad de 2**: almacena ficheros no estructurados, PDFs, imágenes, copias de seguridad o exportaciones en un **sistema de archivos local** o en **Object Storage** (Amazon S3, Google Cloud Storage, Azure Blob Storage, Cloudflare R2, MinIO).
+
+Sus **características** en DDD:
+
+- **Binarios en almacenamiento, metadatos en base de datos**: evita meter blobs grandes en tablas relacionales; guarda una referencia semántica (ruta/clave, checksum, MIME type, tamaño) en tu *Aggregate* o *Read model*.
+- **Oculta buckets, rutas y SDKs tras un puerto semántico**: el *Domain* pide `InvoiceDocumentStorage::save(InvoiceId, PdfDocument)`, nunca `s3Client.putObject("prod-bucket-eu", ...)`.
+- **Contempla la coordinación no transaccional**: el almacenamiento de objetos no comparte transacción ACID con SQL; gestiona ficheros huérfanos o subidas fallidas con claves idempotentes, *presigned URLs* o tareas de limpieza.
+- **Cambio trivial en tests y local**: usa `InMemoryDocumentStorage` en tests unitarios y un adaptador de disco local en desarrollo, pasando a S3/GCS en producción sin tocar *Application* ni *Domain*.
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Aísla el almacenamiento de ficheros y S3 tras un puerto semántico"
+  prompt="Revisa este código de subida/almacenamiento de ficheros: [CÓDIGO]. Señala llamadas directas al SDK de S3/GCS, nombres de bucket o rutas de disco que se filtren a Application o Domain, propón un puerto semántico y revisa cómo se evitan ficheros huérfanos si la transacción de BD hace rollback (carta: strategy/persistence-filesystem)."
+/>
+
+## Profundiza
+
+### En The DDD Universe
+
+- [Persistence](/es/reference/cards/ability/persistence/) — el puerto de salida que implementa esta estrategia.
+- [Secondary adapters](/es/reference/cards/territory/secondary-adapters/) — donde viven los drivers y SDKs concretos de almacenamiento.

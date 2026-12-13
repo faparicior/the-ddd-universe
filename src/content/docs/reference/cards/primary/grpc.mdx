@@ -1,0 +1,39 @@
+---
+title: "gRPC"
+description: "High-performance, contract-first RPC over HTTP/2 and Protocol Buffers: binary framing, strict schemas, and streaming at the Primary adapter boundary."
+cards:
+  - primary/grpc
+level: middle
+reviewStatus: draft
+questionnaire: na
+reviewNotes: "Draft Primary card (complexity 0, transport/API convention) — pending full examples and final card review."
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+
+<CardHero src="/img/cards/primary/http2/primary-http-header.webp" alt="The board map highlighting where gRPC lives" title="gRPC" description="High-performance, contract-first RPC over HTTP/2 and Protocol Buffers: binary framing, strict schemas, and streaming at the Primary adapter boundary." level="middle" tag="primary-cards" />
+
+:::note[Draft — Pending completion]
+This card page is a draft placeholder synced with the board map. Full content, examples, and final card spread are pending.
+:::
+
+## Specifications
+
+**gRPC** is a **contract-first RPC protocol over [HTTP/2](/reference/cards/primary/http2/)** using **Protocol Buffers (Protobuf)** for compact binary serialization, code-generated service stubs, and bidirectional streaming. It lives at the outer edge of [Primary adapters](/reference/cards/territory/primary-adapters/) (and can also appear behind an [API connection](/reference/cards/ability/api-connection/) on the secondary side).
+
+**Complexity 0**: it is an external wire protocol. Generated Protobuf classes are **transport DTOs** — never reuse them as your *Domain* entities, *Value objects*, or *Commands*. Your gRPC service handler (the Primary adapter) maps the incoming Protobuf request into a [Command](/reference/cards/primary/command/) or [Query](/reference/cards/primary/query/) and maps the [Response](/reference/cards/primary/response/) (and domain errors to gRPC status codes) back out.
+
+It is **related to**:
+
+- **[HTTP/2](/reference/cards/primary/http2/)**: the underlying wire transport enabling multiplexing and streaming.
+- **[Command controller](/reference/cards/primary/command-controller/) / [Query controller](/reference/cards/primary/query-controller/)**: the primary-adapter role fulfilled by gRPC service handlers.
+- **[External system](/reference/cards/primary/external-system/)**: the typical service-to-service caller invoking gRPC endpoints.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Keep Protobuf types out of your Domain"
+  prompt="Review these gRPC handlers and .proto definitions: [CODE]. Flag any generated Protobuf message leaking into Application use cases or Domain models, and check that Domain/Application exceptions map cleanly to gRPC status codes inside the Primary adapter (card: primary/grpc)."
+/>

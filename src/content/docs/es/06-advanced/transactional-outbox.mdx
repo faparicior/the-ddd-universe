@@ -35,6 +35,10 @@ El **Transactional Outbox Pattern** resuelve el problema usando la **propia tran
 
 Hasta aquí es limpio y fiable. El reto real llega en producción: **si el Relay es un worker que hace *polling* cada varios segundos, introduces latencia artificial y carga innecesaria en la base de datos**.
 
+:::tip[El Outbox no es solo para microservicios]
+Incluso dentro de un **monolito modular**, lanzar *Domain events* críticos en memoria tras el `COMMIT` hace que el evento se pierda si falla la transacción del módulo receptor (`T1` confirmada, `T2` caída). Guardar los eventos internos en el Outbox y consumirlos en asíncrono a través de un [Event consumer](/es/reference/cards/primary/event-consumer/) da a tus módulos internos las mismas garantías de reintentos, DLQ y aislamiento — ver [la trampa del *in-process post-commit*](/es/06-advanced/domain-vs-integration-events/#la-trampa-del-in-process-post-commit-t1-vs-t2).
+:::
+
 ## Comparativa de estrategias de Relay
 
 Existen **cuatro formas reales** de sacar los eventos de la tabla `outbox_events` hacia el broker, con distintos equilibrios entre **latencia**, **complejidad operativa** y **acoplamiento al motor de BD**:

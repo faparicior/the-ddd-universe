@@ -31,4 +31,14 @@ How the *Persistence* port talks to the database.
     { src: '/img/cards/strategy/persistence-odm/strategy-persistence-odm.webp', srcEn: '/img/cards/strategy/persistence-odm/strategy-persistence-odm.en.webp', href: '/reference/cards/strategy/persistence-odm/', alt: 'Persistence strategy ODM card' },
   ]}/>
 
+- [Persistence strategy — Filesystem](/reference/cards/strategy/persistence-filesystem/) *(draft — artwork pending)* — local disk or Object Storage (S3, GCS, Azure Blob, MinIO) behind a clean storage port.
+
+## Event strategies *(artwork pending)*
+
+Payload and reliability decisions behind the [Event bus](/reference/cards/ability/event-bus/) port.
+
+- [Event strategy — Slim event](/reference/cards/strategy/slim-event/) — minimal *Event Notification* payload (`eventId`, `aggregateId`, no PII).
+- [Event strategy — Full event](/reference/cards/strategy/full-event/) — *Event-Carried State Transfer* (ECST) for autonomous consumers and historical snapshots.
+- [Event strategy — Transactional Outbox](/reference/cards/strategy/transactional-outbox/) *(draft)* — atomic, zero-dual-write publishing persisted in the same DB transaction as the *Aggregate root*.
+
 Ability tells you *what* the domain needs; Strategy tells you *with what*. The concrete product — the PostgreSQL or RabbitMQ sitting behind it — is then pinned by an [Implementation card](/reference/cards/implementation/).

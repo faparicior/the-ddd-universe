@@ -20,8 +20,15 @@ Cuando los flujos, features y ciclos de vida están escritos, la IA deja de adiv
 | Comando | Propósito | Artefacto de salida |
 | :--- | :--- | :--- |
 | **`/create-tickets`** | Genera Epics acotadas listas para PM/EM, briefs de intención e historias BE/FE o verticales sincronizadas con `proposal.md` / `features/`. | `tickets.md` |
+| **`/status-board`** | Genera tableros HTML visuales compartibles offline respaldados por `status.json` a dos niveles: por cambio (`status.html` con toggle `PM/Dev`, Kanban/Milestones y **mapa SVG interactivo de impacto arquitectónico DDD**) y portfolio global del repo (`board.html`). | `status.html` y `board.html` |
 | **`/create-module`** | Crea la estructura de un paquete de contexto delimitado con aislamiento estricto de capas (`domain`, `application`, `infrastructure`, `interfaces`). | `packages/<context>/` o `src/<context>/` |
 | **`/implement-flow`** | Implementa un flujo especificado paso a paso con TDD y **puertas de aprobación por capa**: `Domain → Application → Infrastructure → Interfaces → Tests de integración`. | Código de producción + tests unitarios/integración |
+
+## Tablero visual de estado e impacto DDD
+
+`/status-board` convierte `status.json` en un tablero compartible por cambio (`status.html`) con vista `PM View` / `Dev View` y un **mapa SVG interactivo de impacto arquitectónico**, además de una vista portfolio de todo el repo (`board.html`):
+
+![Tablero de estado e impacto arquitectónico DDD generado por /status-board](/img/sdlc-skills/status-board.webp)
 
 ## Por qué importan las puertas de aprobación por capa
 

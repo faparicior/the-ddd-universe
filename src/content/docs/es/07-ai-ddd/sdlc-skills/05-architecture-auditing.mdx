@@ -24,10 +24,13 @@ Un buen modelo de dominio falla en silencio cuando las decisiones de arquitectur
 | **`/adr-amend`** | Modifica un ADR existente de forma no destructiva con enlaces recíprocos entre el original y la enmienda. |
 | **`/adr-review-alternatives`** | Evalúa tus elecciones tecnológicas frente a alternativas actuales y genera un resumen ejecutivo. |
 | **`/adr-validate`** | Puntúa el rigor de un ADR, sus consecuencias explícitas y la claridad de la decisión antes de hacer merge. |
+| **`/adr-board`** | Compila de forma determinista los Markdown de `docs/adr/` (sin JSON intermedio) en un tablero HTML interactivo (`adr-board.html`) con vistas **By Category**, **Lineage Graph** dirigido (`Superseded by` / `Amended by`), **Ledger** cronológico y guardrails **AX**. |
 
 :::tip[Adapta las filas de stack de ejemplo]
 Las plantillas de ADR incluyen ejemplos del ecosistema TypeScript (Next.js, Zod, Drizzle, Supabase). Sustituye esas filas de muestra por tu propio stack antes de commitear tus primeros ADRs.
 :::
+
+![Tablero de ADRs y Lineage Graph generado por /adr-board](/img/sdlc-skills/adr-board.webp)
 
 ## Auditoría, revisiones pre-PR y documentación viva
 
@@ -37,6 +40,15 @@ Las plantillas de ADR incluyen ejemplos del ecosistema TypeScript (Next.js, Zod,
 | **`/code-review`** | Revisión independiente de ingeniería de solo lectura antes de abrir PR (corrección, fronteras, contratos, arquitectura DDD, calidad de tests y observabilidad). |
 | **`/audit-docs`** | Revisa afirmaciones, enlaces, diagramas Mermaid y documentación viva frente al código real para detectar *drift*. |
 | **`/explore-domain`** | Exploración de solo lectura sobre reglas de dominio, eventos y ciclos de vida — ideal para onboarding o responder *"¿qué pasa cuando ocurre X?"*. |
+| **`/domain-map`** | Compila de forma determinista `docs/product/bounded-contexts/` directamente en un **Living Domain Map** HTML interactivo (`domain-map.html`) con 6 carriles (*Personas → Flows → Entities/VOs → Domain Services → `BR-*` / `INV-*` → Domain Events*), diagramas Mermaid en vivo y radar de salud de trazabilidad. |
 | **`/agents-maintainer`** | Audita y actualiza `AGENTS.md` y las convenciones del repositorio para que cada sesión de IA arranque con guardrails exactos. |
+
+### Living Domain Map (`/domain-map`)
+
+`/domain-map` compila `docs/product/bounded-contexts/` directamente en un grafo interactivo de 6 carriles con radar de trazabilidad integrado y un panel lateral que renderiza diagramas Mermaid en vivo (como máquinas de estados de entidades):
+
+![Grafo de 6 carriles del Living Domain Map generado por /domain-map](/img/sdlc-skills/domain-map.webp)
+
+![Panel lateral del Living Domain Map renderizando una máquina de estados Mermaid en vivo](/img/sdlc-skills/domain-map-drawer.webp)
 
 Skills y plantillas originales: [`skills/architecture/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/architecture) y [`skills/auditing/`](https://github.com/faparicior/sdlc-skills/tree/main/skills/auditing).

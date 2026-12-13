@@ -1,0 +1,42 @@
+---
+title: "REST"
+description: "Estilo de API orientado a recursos sobre HTTP: URIs, verbos estándar (GET/POST/PUT/PATCH/DELETE), códigos de estado y representaciones sin estado en la frontera exterior."
+cards:
+  - primary/rest
+level: beginner
+reviewStatus: draft
+questionnaire: na
+reviewNotes: "Borrador de carta Primary (complejidad 0, convención de transporte/API) — pendiente de ejemplos completos y revisión final."
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+
+<CardHero src="/img/cards/primary/http2/primary-http-header.webp" alt="El mapa del tablero con la posición de REST" title="REST" description="Estilo de API orientado a recursos sobre HTTP: URIs, verbos estándar (GET/POST/PUT/PATCH/DELETE), códigos de estado y representaciones sin estado en la frontera exterior." level="starter" tag="primary-cards" />
+
+:::note[Borrador — Pendiente de completar]
+Esta página es un borrador sincronizado con el mapa del tablero. Faltan ejemplos completos y la versión final de la carta.
+:::
+
+## Especificaciones
+
+**REST** (*Representational State Transfer*) es una **convención de API sobre HTTP** ([HTTP/1.1](/es/reference/cards/primary/http1/) o [HTTP/2](/es/reference/cards/primary/http2/)) en el borde exterior de [Primary adapters](/es/reference/cards/territory/primary-adapters/). Modela los endpoints alrededor de recursos, verbos HTTP, códigos de estado (`200`, `201`, `204`, `400`, `404`, `409`, `422`) y representaciones sin estado en JSON/HAL.
+
+**Complejidad 0**: es una convención de transporte, nunca lógica de negocio. Tus *Command* y *Query controllers* traducen payloads y códigos de estado REST en [Commands](/es/reference/cards/primary/command/), [Queries](/es/reference/cards/primary/query/) y [Responses](/es/reference/cards/primary/response/) sin dejar que los verbos HTTP ni las URLs se filtren al *Domain*.
+
+Se **relaciona** con:
+
+- **[HTTP message](/es/reference/cards/primary/http-message/) / [HTTP/1.1](/es/reference/cards/primary/http1/) / [HTTP/2](/es/reference/cards/primary/http2/)**: el mensaje y el transporte subyacentes.
+- **[Command controller](/es/reference/cards/primary/command-controller/) / [Query controller](/es/reference/cards/primary/query-controller/)**: los adaptadores primarios que traducen peticiones REST en intenciones de aplicación.
+
+:::tip[Commands orientados a tareas vs. REST CRUD]
+Evita convertir tu *Domain* en un CRUD anémico solo porque tu endpoint REST use `PUT /orders/{id}`. Mapea transiciones explícitas de estado (`POST /orders/{id}/confirm`, `POST /orders/{id}/cancel`) a *Commands* explícitos (`ConfirmOrderCommand`, `CancelOrderCommand`).
+:::
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Mantén REST en la frontera"
+  prompt="Revisa estos endpoints y controladores REST: [CÓDIGO]. Comprueba si verbos HTTP, códigos de estado o formas JSON se filtran a Application o Domain, y señala endpoints PUT estilo CRUD que oculten Commands explícitos de dominio (carta: primary/rest)."
+/>

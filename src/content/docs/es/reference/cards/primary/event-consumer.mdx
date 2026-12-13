@@ -17,7 +17,7 @@ import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
 <CardHero src="/img/cards/primary/event-consumer/primary-event-consumer-header.webp" srcEn="/img/cards/primary/event-consumer/primary-event-consumer-header-en.webp" alt="El mapa del tablero con la posición de Event consumer" title="Event consumer" description="Adaptador primario para mensajería asíncrona: escucha eventos en colas o streams, garantiza idempotencia y dispara un Command o proyector." level="middle" tag="primary-cards" />
 
-El **Event consumer** (también llamado *Event listener* o *Message consumer*) completa el cuarteto de adaptadores primarios junto a *Command controller*, *Query controller* y *Console command*. Mientras los controllers escuchan peticiones HTTP y el *Console command* escucha la terminal, el *Event consumer* **escucha mensajes que llegan desde una cola o un stream** (RabbitMQ, Kafka, SQS, Redis Streams…) y los conduce hacia la *Application layer*.
+El **Event consumer** (también llamado *Event listener* o *Message consumer*) completa el quinteto de adaptadores primarios junto a *Command controller*, *Query controller*, *Console command* y [Scheduled task](/es/reference/cards/primary/scheduled-task/). Mientras los controllers escuchan peticiones HTTP y *Console command* / *Scheduled task* cubren la terminal y las tareas planificadas, el *Event consumer* **escucha eventos que llegan tanto desde un broker de mensajería** (RabbitMQ, Kafka, SQS, Redis Streams…) **como desde el Event bus interno** entre módulos del mismo *Bounded context*, y los conduce hacia la *Application layer*.
 
 ## Especificaciones
 

@@ -1,0 +1,42 @@
+---
+title: "REST"
+description: "Resource-oriented API style over HTTP: URIs, standard verbs (GET/POST/PUT/PATCH/DELETE), status codes, and stateless representations at the outer boundary."
+cards:
+  - primary/rest
+level: beginner
+reviewStatus: draft
+questionnaire: na
+reviewNotes: "Draft Primary card (complexity 0, transport/API convention) — pending full examples and final card review."
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+
+<CardHero src="/img/cards/primary/http2/primary-http-header.webp" alt="The board map highlighting where REST lives" title="REST" description="Resource-oriented API style over HTTP: URIs, standard verbs (GET/POST/PUT/PATCH/DELETE), status codes, and stateless representations at the outer boundary." level="starter" tag="primary-cards" />
+
+:::note[Draft — Pending completion]
+This card page is a draft placeholder synced with the board map. Full content, examples, and final card spread are pending.
+:::
+
+## Specifications
+
+**REST** (*Representational State Transfer*) is an **API convention layered over HTTP** ([HTTP/1.1](/reference/cards/primary/http1/) or [HTTP/2](/reference/cards/primary/http2/)) living at the outer edge of [Primary adapters](/reference/cards/territory/primary-adapters/). It models endpoints around resources, HTTP verbs, status codes (`200`, `201`, `204`, `400`, `404`, `409`, `422`), and stateless JSON/HAL representations.
+
+**Complexity 0**: it is a transport convention, never business logic. Your *Command* and *Query controllers* translate REST payloads and status codes into [Commands](/reference/cards/primary/command/), [Queries](/reference/cards/primary/query/), and [Responses](/reference/cards/primary/response/) without letting HTTP verbs or URL structures leak into the *Domain*.
+
+It is **related to**:
+
+- **[HTTP message](/reference/cards/primary/http-message/) / [HTTP/1.1](/reference/cards/primary/http1/) / [HTTP/2](/reference/cards/primary/http2/)**: the underlying message and wire transport.
+- **[Command controller](/reference/cards/primary/command-controller/) / [Query controller](/reference/cards/primary/query-controller/)**: the primary adapters translating REST requests into application intents.
+
+:::tip[Task-based Commands vs. CRUD REST]
+Avoid turning your *Domain* into an anemic CRUD model just because your REST endpoint uses `PUT /orders/{id}`. Map explicit state transitions (`POST /orders/{id}/confirm`, `POST /orders/{id}/cancel`) to explicit *Commands* (`ConfirmOrderCommand`, `CancelOrderCommand`).
+:::
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Keep REST at the boundary"
+  prompt="Review these REST endpoints and controllers: [CODE]. Check whether HTTP verbs, status codes, or JSON shapes leak into Application or Domain, and flag CRUD-style PUT endpoints that hide explicit domain Commands (card: primary/rest)."
+/>

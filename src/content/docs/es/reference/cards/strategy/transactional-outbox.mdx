@@ -1,0 +1,75 @@
+---
+title: "Event strategy — Transactional Outbox"
+description: "Publicación atómica de eventos sin dual-write: persiste los eventos en la misma transacción de base de datos que el Aggregate root y publícalos de forma fiable al broker."
+cards:
+  - strategy/transactional-outbox
+level: advanced
+reviewStatus: draft
+questionnaire: pending
+reviewNotes: "Borrador de carta Strategy (complejidad 3) colgada de Event bus para publicación atómica y fiable de eventos (Transactional Outbox). Pendiente el arte físico — sustituir hero provisional y descomentar CardSpread cuando estén las imágenes."
+sidebar:
+  order: 22
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+// TODO: descomentar cuando el arte esté listo:
+// import CardSpread from '../../../../../../components/CardSpread.astro';
+
+{/* TODO: sustituir src por "/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-header.webp" cuando el arte esté listo */}
+<CardHero src="/img/cards/strategy/strategy-reverse-header.webp" alt="El mapa del universo DDD — estrategia" title="Event strategy — Transactional Outbox" description="Publicación atómica de eventos sin dual-write: persiste los eventos en la misma transacción de base de datos que el Aggregate root y publícalos de forma fiable al broker." level="advanced" tag="strategy-cards" />
+
+:::note[Borrador — Arte pendiente]
+Las especificaciones de la carta están listas; falta añadir el arte físico (`strategy-transactional-outbox*.webp`). Para ver la comparativa completa de estrategias de *relay* (*Polling*, PostgreSQL `LISTEN/NOTIFY`, *Best-effort* y *Debezium CDC*) y los ejemplos de código, consulta el artículo [Transactional Outbox Pattern](/es/06-advanced/transactional-outbox/).
+:::
+
+## Especificaciones
+
+{/* TODO: descomentar cuando el arte esté listo:
+<CardSpread front="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.webp" frontEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.en.webp" reverse="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.webp" reverseEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.en.webp" alt="Event strategy — Transactional Outbox" />
+*/}
+
+Como carta *Strategy* colgada del puerto [Event bus](/es/reference/cards/ability/event-bus/), **Transactional Outbox** tiene una **complejidad de 3**: elimina el problema del *dual-write* entre tu base de datos y el broker de mensajería, a cambio de operar una tabla `outbox_events`, un *worker* de *relay* y consumidores idempotentes.
+
+Su **idea principal**: *«Guarda el estado del agregado y sus eventos salientes dentro de la misma transacción ACID; deja que un relay en segundo plano los publique en el broker.»*
+
+**Características**:
+
+- **Cero *dual-write***: o el cambio del agregado y sus eventos se confirman juntos, o ambos hacen *rollback*. Ni eventos fantasma ni eventos perdidos en silencio.
+- **Confinado en *Secondary adapters***: tu *Domain* y tu *Command use case* siguen llamando al puerto limpio `EventBus`; la tabla `outbox_events` y el *relay* (*Polling* + `SKIP LOCKED`, PostgreSQL `LISTEN/NOTIFY` o *CDC / Debezium*) viven dentro de `secondary-adapters/`.
+- **Entrega *at-least-once***: el *relay* puede caer tras publicar y antes de marcar `published_at`, por lo que todo [Event consumer](/es/reference/cards/primary/event-consumer/) aguas abajo debe ser **idempotente** (comprobando `eventId` / *Transactional Inbox*).
+- **Válido para *Integration events* y *Domain events* internos críticos**: evita la trampa del *in-process post-commit* (`T1` confirmada, `T2` fallida) incluso dentro de un monolito modular.
+
+### Cuándo jugar esta carta
+
+- Siempre que perder un evento o emitir un evento fantasma provoque **inconsistencia de negocio** (pagos, pedidos, facturación, inventario, auditoría o integración entre *Bounded contexts*).
+- Cuando varios módulos internos de un monolito modular necesitan **desacoplamiento asíncrono fiable** con reintentos y *Dead-Letter Queue*.
+
+### Cuándo NO jugarla (*trade-offs*)
+
+- **Señales *best-effort* / no críticas** (invalidación de caché con TTL corto, analítica no crítica) donde perder un evento ocasional es asumible y publicar directamente es más simple.
+- **Sin almacenamiento transaccional compartido con la escritura**: si tu motor de escritura no permite confirmar atómicamente el agregado junto con el registro de outbox, evalúa *Event Sourcing* u otra frontera de fiabilidad.
+- **Coste operativo**: exige monitorizar el *lag* del *relay*, gestionar concurrencia con `FOR UPDATE SKIP LOCKED` y purgar o particionar las filas ya publicadas.
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Evalúa si este flujo necesita Transactional Outbox"
+  prompt="Revisa este Command use case y su publicación de eventos: [CÓDIGO]. Identifica cualquier riesgo de dual-write (publicar antes del commit o después sin Outbox), decide si el flujo es lo bastante crítico como para jugar la carta Strategy Transactional Outbox, y propón el esquema mínimo de outbox_events + estrategia de relay (Polling, pg_notify o CDC) para nuestro motor de BD (carta: strategy/transactional-outbox)."
+/>
+
+## Profundiza
+
+### En The DDD Universe
+
+- [Transactional Outbox Pattern (y cómo reducir su latencia)](/es/06-advanced/transactional-outbox/) — comparativa completa de Polling, `LISTEN/NOTIFY`, Best-effort y Debezium CDC con código en PHP, Kotlin y TypeScript.
+- [Domain events vs. Integration events](/es/06-advanced/domain-vs-integration-events/) — incluida la trampa del *in-process post-commit* (`T1` vs. `T2`).
+- [Event bus](/es/reference/cards/ability/event-bus/) — el puerto de salida que implementa esta estrategia.
+- [Event consumer](/es/reference/cards/primary/event-consumer/) — consumo idempotente (*Inbox*) en el extremo receptor.
+- [Slim event](/es/reference/cards/strategy/slim-event/) y [Full event](/es/reference/cards/strategy/full-event/) — estrategias de payload que se combinan de forma ortogonal con Transactional Outbox.
+
+### Lecturas recomendadas
+
+- **Chris Richardson** — *Microservices Patterns* (*Transactional Outbox* y *Transaction Log Tailing*).
+- **Vlad Khononov** — *Learning Domain-Driven Design* (Capítulo 9: *Communication Patterns — Outbox Pattern*).

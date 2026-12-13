@@ -173,6 +173,36 @@ export interface OrderConfirmedFullV1 {
   ]}
 />
 
+## Consumir eventos sin acoplar el `Domain/` entre módulos
+
+Tanto si la reacción ocurre **dentro del mismo Bounded context** (entre dos módulos, por ejemplo `Orders` → `Invoicing`) como **entre Bounded contexts distintos** (`Payments` → `Orders`), la puerta de entrada al módulo receptor es exactamente la misma pieza arquitectónica: un [Event consumer](/es/reference/cards/primary/event-consumer/) en `primary-adapters/`.
+
+Una regla clave mantiene los módulos realmente desacoplados: **un módulo receptor nunca debe importar objetos ricos del `Domain/` de otro módulo** (*Entities* o *Value objects*). Incluso con *Domain events* en memoria, el consumer lee **contenido primitivo** (un DTO plano de primitivos o un `EventEnvelope` suscrito por nombre de evento, como `orders.order.confirmed`) y lo traduce a un `Command` de su propio módulo:
+
+| Dimensión | Consumer local (*Domain event* en memoria) | Consumer externo (*Integration event* vía broker) |
+| --- | --- | --- |
+| **Capa** | `primary-adapters/event-consumer/` | `primary-adapters/event-consumer/` |
+| **Quién lo dispara** | `EventBus` en memoria (mismo *Bounded context*) | Worker del broker (`RabbitMQ`, `Kafka`, `SQS`) |
+| **Entrada** | Payload primitivo / contrato plano (sin *Value objects* ajenos) | `BrokerMessage` crudo (JSON / Avro / Protobuf) |
+| **Defensas de frontera** | Mínimas (ya está en tu Lenguaje Ubicuo) | Deserialización + **idempotencia** (`eventId`) + **ACL** + `ACK / retry / DLQ` |
+| **Acción** | Despacha un `Command` (o actualiza un *Read model* local) | Despacha un `Command` (o actualiza un *Read model* local) |
+
+### La trampa del *in-process post-commit* (`T1` vs. `T2`)
+
+Cuando un equipo conecta consumidores locales **en memoria tras el `COMMIT`**, aparece una trampa clásica de producción:
+
+1. La transacción **`T1`** (`Orders`) confirma el pedido en la base de datos.
+2. En el **mismo hilo HTTP**, el `EventBus` en memoria invoca al consumer de `Invoicing`, que abre una segunda transacción **`T2`**.
+3. Si **`T2` falla** (timeout, error transitorio o caída del pod entre `T1` y `T2`), **`T1` ya no puede deshacerse**: el evento en memoria **se pierde** (sin reintentos ni DLQ), ambos módulos quedan desincronizados y el usuario se come la latencia extra — o incluso un `500` cuando su pedido **sí** se había guardado.
+
+En producción conviene elegir de forma explícita una de estas **tres estrategias** según la criticidad de la reacción:
+
+| Estrategia | Cuándo ocurre | Si falla el consumer… | Cuándo usarla |
+| --- | --- | --- | --- |
+| **1. Transactional Outbox → Cola → `Event consumer`** *(por defecto en producción)* | En **`T1`** guardas el agregado + el evento en `outbox_events`. Un *worker* lo empuja a la cola y cada módulo lo consume **en otro hilo**. | **No se pierde**: el broker reintenta con *backoff* y manda los fallos irrecuperables a **DLQ**. | **Por defecto para toda reacción crítica** (facturación, stock, emails, *Integration events*), **incluso entre módulos internos**. |
+| **2. *In-process* dentro de `T1` (*pre-commit*)** | Antes del `COMMIT` de `T1` (misma BD). | Hace **`ROLLBACK` de todo** (consistencia fuerte). | Solo para **proyecciones / *Read models* locales** rápidos en la misma BD (nunca APIs externas ni emails; mutar otro agregado rompe la regla de *un agregado por transacción*). |
+| **3. *In-process* tras `T1` (*post-commit best-effort*)** | Después del `COMMIT` de `T1`, en el mismo hilo con `try/catch`. | **El evento se descarta** (se loguea y la petición responde `200`). | Solo para efectos **no críticos** donde perder un evento ocasional es asumible (métricas, invalidar caché con TTL). |
+
 ## Fiabilidad de entrega: Dual-write, Outbox e idempotencia
 
 Tanto si eliges *Slim* como *Full*, en cuanto publicas a un broker externo (RabbitMQ, Kafka, SQS) aparece el **dual-write problem**:

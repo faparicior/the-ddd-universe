@@ -35,6 +35,10 @@ The **Transactional Outbox Pattern** solves this using your **database's own ACI
 
 So far, clean and reliable. The real production challenge comes next: **if the Relay is just a periodic polling job running every few seconds, you introduce artificial latency and unnecessary database load**.
 
+:::tip[Outbox is not only for microservices]
+Even inside a **modular monolith**, dispatching critical *Domain events* in-process after `COMMIT` risks losing the event if the downstream module's transaction fails (`T1` committed, `T2` crashed). Persisting internal events in the Outbox and consuming them asynchronously through an [Event consumer](/reference/cards/primary/event-consumer/) gives internal modules the same retry, DLQ, and isolation guarantees — see [the in-process post-commit trap](/06-advanced/domain-vs-integration-events/#the-in-process-post-commit-trap-t1-vs-t2).
+:::
+
 ## Comparing Relay strategies
 
 There are **four practical ways** to move events from `outbox_events` to your broker, each balancing **latency**, **operational complexity**, and **database-engine coupling**:

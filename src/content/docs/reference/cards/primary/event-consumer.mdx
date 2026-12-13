@@ -17,7 +17,7 @@ import CodeExamples from '../../../../../components/CodeExamples.astro';
 
 <CardHero src="/img/cards/primary/event-consumer/primary-event-consumer-header.webp" srcEn="/img/cards/primary/event-consumer/primary-event-consumer-header-en.webp" alt="The board map highlighting where Event consumer lives" title="Event consumer" description="Primary adapter for asynchronous messaging: listens to events on queues or streams, ensures idempotency, and dispatches a Command or projector." level="middle" tag="primary-cards" />
 
-The **Event consumer** (also known as *Event listener* or *Message consumer*) completes the quartet of primary adapters alongside *Command controller*, *Query controller*, and *Console command*. While controllers listen to HTTP requests and *Console command* listens to the terminal, the *Event consumer* **listens to messages arriving from a queue or stream** (RabbitMQ, Kafka, SQS, Redis Streams…) and drives them into the *Application layer*.
+The **Event consumer** (also known as *Event listener* or *Message consumer*) completes the quintet of primary adapters alongside *Command controller*, *Query controller*, *Console command*, and [Scheduled task](/reference/cards/primary/scheduled-task/). While controllers listen to HTTP requests and *Console command* / *Scheduled task* handle CLI and time-based runs, the *Event consumer* **listens to events arriving either from a message broker** (RabbitMQ, Kafka, SQS, Redis Streams…) **or from the internal Event bus** between modules of the same *Bounded context*, and drives them into the *Application layer*.
 
 ## Specifications
 

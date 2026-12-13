@@ -1,0 +1,41 @@
+---
+title: "GraphQL"
+description: "Schema-driven query and mutation API over HTTP: typed graphs and client-shaped reads translated into Queries and Commands at the Primary adapter boundary."
+cards:
+  - primary/graphql
+level: middle
+reviewStatus: draft
+questionnaire: na
+reviewNotes: "Draft Primary card (complexity 0, transport/API convention) — pending full examples and final card review."
+---
+
+import PromptBox from '../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../components/CardHero.astro';
+
+<CardHero src="/img/cards/primary/http2/primary-http-header.webp" alt="The board map highlighting where GraphQL lives" title="GraphQL" description="Schema-driven query and mutation API over HTTP: typed graphs and client-shaped reads translated into Queries and Commands at the Primary adapter boundary." level="middle" tag="primary-cards" />
+
+:::note[Draft — Pending completion]
+This card page is a draft placeholder synced with the board map. Full content, examples, and final card spread are pending.
+:::
+
+## Specifications
+
+**GraphQL** is a **typed, schema-driven API convention over HTTP** living in [Primary adapters](/reference/cards/territory/primary-adapters/). Clients ask for the exact fields they need via `Query` operations and mutate state via `Mutation` operations.
+
+**Complexity 0**: it is an external API protocol, not part of your *Domain*. In Hexagonal Architecture, GraphQL **resolvers act as Primary adapters**:
+- **Query resolvers** behave like [Query controllers](/reference/cards/primary/query-controller/) — dispatching [Queries](/reference/cards/primary/query/) (often backed by [Read models](/reference/cards/primary/read-model/) and DataLoader batching to avoid N+1 queries).
+- **Mutation resolvers** behave like [Command controllers](/reference/cards/primary/command-controller/) — dispatching [Commands](/reference/cards/primary/command/) to [Command use cases](/reference/cards/primary/command-use-case/).
+
+It is **related to**:
+
+- **[HTTP message](/reference/cards/primary/http-message/) / [HTTP/1.1](/reference/cards/primary/http1/) / [HTTP/2](/reference/cards/primary/http2/)**: the underlying transport carrying GraphQL requests.
+- **[Query controller](/reference/cards/primary/query-controller/) / [Command controller](/reference/cards/primary/command-controller/)**: the primary-adapter role fulfilled by GraphQL resolvers.
+- **[Read model](/reference/cards/primary/read-model/)**: essential to prevent GraphQL nested resolvers from pulling write aggregates across the database.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Audit GraphQL resolvers against Hexagonal boundaries"
+  prompt="Review these GraphQL schema definitions and resolvers: [CODE]. Check whether resolvers contain business logic, expose Domain entities directly instead of Responses/Read models, or trigger N+1 queries against write repositories (card: primary/graphql)."
+/>

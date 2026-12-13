@@ -1,6 +1,6 @@
 ---
 title: "SDLC Skills: AI-Powered DDD Lifecycle"
-description: "26 modular agent skills covering product discovery, flow specs, domain modeling, tickets, layered TDD delivery, evolution, ADRs, security/code reviews, and drift auditing — plug-and-play across AI coding agents."
+description: "31 modular agent skills covering product discovery, interactive HTML visual boards, flow specs, domain modeling, tickets, layered TDD delivery, evolution, ADRs, security/code reviews, and drift auditing — plug-and-play across AI coding agents."
 level: middle
 module: "07-ai-ddd/sdlc-skills"
 order: 1
@@ -15,7 +15,7 @@ reviewNotes: "SDLC Skills section created in EN/ES"
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) is the open-source, spec-driven skill pack built to operationalize *The DDD Universe* inside real repositories. Instead of ad-hoc prompting, it gives your AI coding agent **26 modular skills** that govern the entire lifecycle — from Problem Space discovery to layered DDD implementation, safe evolution, ADRs, pre-PR security/code reviews, and living-docs drift auditing.
+[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) is the open-source, spec-driven skill pack built to operationalize *The DDD Universe* inside real repositories. Instead of ad-hoc prompting, it gives your AI coding agent **31 modular skills** that govern the entire lifecycle — from Problem Space discovery to layered DDD implementation, safe evolution, ADRs, pre-PR security/code reviews, living-docs drift auditing, and **5 interactive visual HTML boards** you can share offline with PMs and stakeholders.
 
 :::note[Why does a DDD kit start with Lean Inception and end with ADRs?]
 Real DDD does not begin at `class Order extends AggregateRoot`. Without **Problem Space discovery** (Inception, Story Mapping, PRDs), you model the wrong domain. Without **Architecture Decisions (ADRs) and drift auditing**, the model erodes three sprints later. This kit closes the full loop.
@@ -26,11 +26,25 @@ Real DDD does not begin at `class Order extends AggregateRoot`. Without **Proble
 | Phase | Goal in DDD | Skills | Guide |
 | :--- | :--- | :--- | :--- |
 | **Core** | Bootstrap repo conventions & pick the right workflow | `/setup-sdlc`, `/sdlc-guide` | This page |
-| **1 · Discovery** | Explore the Problem Space, ubiquitous language & scope | `/inception-workshop`, `/user-story-mapping`, `/prd-workshop` | [Phase 1 · Discovery](/07-ai-ddd/sdlc-skills/01-discovery/) |
+| **1 · Discovery** | Explore the Problem Space, ubiquitous language & scope | `/inception-workshop`, `/inception-board`, `/user-story-mapping`, `/story-map-board`, `/prd-workshop` | [Phase 1 · Discovery](/07-ai-ddd/sdlc-skills/01-discovery/) |
 | **2 · Specification** | Turn user journeys & cards into specs, rules & invariants | `/create-flow-documentation`, `/create-features`, `/create-entity-lifecycle` | [Phase 2 · Specification](/07-ai-ddd/sdlc-skills/02-specification-modeling/) |
-| **3 · Delivery** | Generate tickets & build `Domain → App → Infra → Interfaces` with TDD & gates | `/create-tickets`, `/create-module`, `/implement-flow` | [Phase 3 · Delivery](/07-ai-ddd/sdlc-skills/03-delivery/) |
+| **3 · Delivery** | Generate tickets, visual status boards & build `Domain → App → Infra → Interfaces` with TDD & gates | `/create-tickets`, `/status-board`, `/create-module`, `/implement-flow` | [Phase 3 · Delivery](/07-ai-ddd/sdlc-skills/03-delivery/) |
 | **4 · Evolution** | Change flows, hotfix bugs, retire features, defer items & reverse-engineer legacy | `/modify-flow`, `/fix-bug`, `/decommission`, `/defer-item`, `/reverse-engineer-domain` | [Phase 4 · Evolution](/07-ai-ddd/sdlc-skills/04-evolution-legacy/) |
-| **Governance** | Run architecture workshops, record ADRs, run pre-PR reviews & detect drift | `/architecture-workshop`, `/adr-*`, `/security-review`, `/code-review`, `/audit-docs`, `/explore-domain`, `/agents-maintainer` | [Architecture & Auditing](/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
+| **Governance** | Run architecture workshops, record & visualize ADRs, run pre-PR reviews & map/audit living docs | `/architecture-workshop`, `/adr-*`, `/adr-board`, `/security-review`, `/code-review`, `/audit-docs`, `/explore-domain`, `/domain-map`, `/agents-maintainer` | [Architecture & Auditing](/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
+
+## Visual HTML Boards (Zero-Dependency & Offline-Shareable)
+
+Markdown specs are great for Git and AI agents, but hard to scan in a product review or architecture sync. Five dedicated skills deterministically render your living Markdown docs into **self-contained, Light/Dark interactive HTML boards** (with Print/PDF export and zero external SaaS dependencies):
+
+- **`/inception-board`** (`inception.html`) — all 8 Lean Inception steps: `IS / IS NOT / DOES / DOES NOT`, Trade-off sliders, Personas, Journeys, Sequencer Waves, and MVP Canvas.
+- **`/story-map-board`** (`story-map.html`) — 2D Jeff Patton grid (*Activities × Steps × Release Slices*) with Story Detail Drawer, Learning Strategy, and Dev Strategy.
+- **`/status-board`** (`status.html` & `board.html`) — per-change board (`PM View` / `Dev View`, Kanban/Milestones, interactive SVG **DDD Architecture & Flow Impact Map**) plus repo-wide portfolio board.
+- **`/domain-map`** (`domain-map.html`) — zero-drift **Living Domain Map** compiled directly from `docs/product/bounded-contexts/` (6 lanes from Personas to Domain Events, live Mermaid diagrams, and traceability health radar).
+- **`/adr-board`** (`adr-board.html`) — compiled directly from `docs/adr/` with **By Category**, directed **Lineage Graph** (`Superseded by` / `Amended by`), chronological **Ledger**, and AX guardrails.
+
+![Living Domain Map generated by /domain-map](/img/sdlc-skills/domain-map.webp)
+
+![DDD Architecture & Flow Impact Map generated by /status-board](/img/sdlc-skills/status-board.webp)
 
 ## Quick Setup (30 seconds)
 

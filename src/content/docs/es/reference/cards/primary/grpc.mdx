@@ -1,0 +1,39 @@
+---
+title: "gRPC"
+description: "RPC de alto rendimiento orientado a contrato sobre HTTP/2 y Protocol Buffers: framing binario, esquemas estrictos y streaming en la frontera de Primary adapters."
+cards:
+  - primary/grpc
+level: middle
+reviewStatus: draft
+questionnaire: na
+reviewNotes: "Borrador de carta Primary (complejidad 0, convención de transporte/API) — pendiente de ejemplos completos y revisión final."
+---
+
+import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardHero from '../../../../../../components/CardHero.astro';
+
+<CardHero src="/img/cards/primary/http2/primary-http-header.webp" alt="El mapa del tablero con la posición de gRPC" title="gRPC" description="RPC de alto rendimiento orientado a contrato sobre HTTP/2 y Protocol Buffers: framing binario, esquemas estrictos y streaming en la frontera de Primary adapters." level="middle" tag="primary-cards" />
+
+:::note[Borrador — Pendiente de completar]
+Esta página es un borrador sincronizado con el mapa del tablero. Faltan ejemplos completos y la versión final de la carta.
+:::
+
+## Especificaciones
+
+**gRPC** es un **protocolo RPC orientado a contrato sobre [HTTP/2](/es/reference/cards/primary/http2/)** que usa **Protocol Buffers (Protobuf)** para serialización binaria compacta, stubs autogenerados y *streaming* bidireccional. Vive en el borde exterior de [Primary adapters](/es/reference/cards/territory/primary-adapters/) (y también puede aparecer tras una [API connection](/es/reference/cards/ability/api-connection/) en el lado secundario).
+
+**Complejidad 0**: es un protocolo de red externo. Las clases generadas por Protobuf son **DTOs de transporte**: nunca las reutilices como entidades, *Value objects* ni *Commands* de tu *Domain*. El *service handler* gRPC (el adaptador primario) traduce la petición Protobuf a un [Command](/es/reference/cards/primary/command/) o una [Query](/es/reference/cards/primary/query/), y mapea la [Response](/es/reference/cards/primary/response/) (y las excepciones a códigos de estado gRPC) de vuelta.
+
+Se **relaciona** con:
+
+- **[HTTP/2](/es/reference/cards/primary/http2/)**: el transporte subyacente que habilita multiplexación y *streaming*.
+- **[Command controller](/es/reference/cards/primary/command-controller/) / [Query controller](/es/reference/cards/primary/query-controller/)**: el rol de adaptador primario que cumplen los handlers gRPC.
+- **[External system](/es/reference/cards/primary/external-system/)**: el invocador típico servicio-a-servicio de endpoints gRPC.
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Mantén los tipos Protobuf fuera de tu Domain"
+  prompt="Revisa estos handlers gRPC y ficheros .proto: [CÓDIGO]. Señala cualquier mensaje generado por Protobuf que se filtre a Application o Domain y comprueba que las excepciones de dominio/aplicación se mapeen limpiamente a códigos de estado gRPC dentro del Primary adapter (carta: primary/grpc)."
+/>

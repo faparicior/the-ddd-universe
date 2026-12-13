@@ -1,6 +1,6 @@
 ---
 title: "SDLC Skills: Ciclo completo de DDD con IA"
-description: "26 skills modulares para agentes de IA que cubren discovery de producto, especificaciones de flujo, modelado de dominio, tickets, entrega TDD por capas, evolución, ADRs, revisiones de seguridad/código y auditoría de drift."
+description: "31 skills modulares para agentes de IA que cubren discovery de producto, tableros HTML visuales interactivos, especificaciones de flujo, modelado de dominio, tickets, entrega TDD por capas, evolución, ADRs, revisiones de seguridad/código y auditoría de drift."
 level: middle
 module: "07-ai-ddd/sdlc-skills"
 order: 1
@@ -15,7 +15,7 @@ reviewNotes: "Sección SDLC Skills creada en EN/ES"
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) es el paquete open-source de skills guiado por especificaciones pensado para bajar *El universo del DDD* a repositorios reales. En lugar de promptear a ciegas, dota a tu agente de **26 skills modulares** que gobiernan todo el ciclo de desarrollo: desde el *Problem Space* hasta la entrega por capas con TDD, evolución segura, ADRs, revisiones pre-PR de seguridad/código y auditoría de documentación viva.
+[**SDLC Skills**](https://github.com/faparicior/sdlc-skills) es el paquete open-source de skills guiado por especificaciones pensado para bajar *El universo del DDD* a repositorios reales. En lugar de promptear a ciegas, dota a tu agente de **31 skills modulares** que gobiernan todo el ciclo de desarrollo: desde el *Problem Space* hasta la entrega por capas con TDD, evolución segura, ADRs, revisiones pre-PR de seguridad/código, auditoría de documentación viva y **5 tableros HTML visuales interactivos** que puedes compartir offline con PMs y stakeholders.
 
 :::note[¿Por qué un kit de DDD empieza en Lean Inception y termina en ADRs?]
 El DDD real no empieza en `class Order extends AggregateRoot`. Sin **discovery en el Problem Space** (Inception, Story Mapping, PRDs), modelas el dominio equivocado. Sin **decisiones de arquitectura (ADRs) y auditoría de drift**, el modelo se degrada tres sprints después. Este kit cierra el círculo completo.
@@ -26,11 +26,25 @@ El DDD real no empieza en `class Order extends AggregateRoot`. Sin **discovery e
 | Fase | Objetivo en DDD | Skills | Guía |
 | :--- | :--- | :--- | :--- |
 | **Core** | Configurar convenciones del repo y elegir el skill adecuado | `/setup-sdlc`, `/sdlc-guide` | Esta página |
-| **1 · Discovery** | Explorar el Problem Space, lenguaje ubicuo y alcance | `/inception-workshop`, `/user-story-mapping`, `/prd-workshop` | [Fase 1 · Discovery](/es/07-ai-ddd/sdlc-skills/01-discovery/) |
+| **1 · Discovery** | Explorar el Problem Space, lenguaje ubicuo y alcance | `/inception-workshop`, `/inception-board`, `/user-story-mapping`, `/story-map-board`, `/prd-workshop` | [Fase 1 · Discovery](/es/07-ai-ddd/sdlc-skills/01-discovery/) |
 | **2 · Especificación** | Convertir flujos y cartas en specs, reglas e invariantes | `/create-flow-documentation`, `/create-features`, `/create-entity-lifecycle` | [Fase 2 · Especificación](/es/07-ai-ddd/sdlc-skills/02-specification-modeling/) |
-| **3 · Entrega** | Generar tickets e implementar `Domain → App → Infra → Interfaces` con TDD y puertas | `/create-tickets`, `/create-module`, `/implement-flow` | [Fase 3 · Entrega](/es/07-ai-ddd/sdlc-skills/03-delivery/) |
+| **3 · Entrega** | Generar tickets, tableros de estado e implementar `Domain → App → Infra → Interfaces` con TDD y puertas | `/create-tickets`, `/status-board`, `/create-module`, `/implement-flow` | [Fase 3 · Entrega](/es/07-ai-ddd/sdlc-skills/03-delivery/) |
 | **4 · Evolución** | Cambiar flujos, corregir bugs, retirar features, diferir ítems y extraer legado | `/modify-flow`, `/fix-bug`, `/decommission`, `/defer-item`, `/reverse-engineer-domain` | [Fase 4 · Evolución](/es/07-ai-ddd/sdlc-skills/04-evolution-legacy/) |
-| **Gobierno** | Workshops de arquitectura, ADRs, revisiones pre-PR y detección de drift | `/architecture-workshop`, `/adr-*`, `/security-review`, `/code-review`, `/audit-docs`, `/explore-domain`, `/agents-maintainer` | [Arquitectura y auditoría](/es/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
+| **Gobierno** | Workshops de arquitectura, ADRs y tableros visuales, revisiones pre-PR y mapa/auditoría de docs vivas | `/architecture-workshop`, `/adr-*`, `/adr-board`, `/security-review`, `/code-review`, `/audit-docs`, `/explore-domain`, `/domain-map`, `/agents-maintainer` | [Arquitectura y auditoría](/es/07-ai-ddd/sdlc-skills/05-architecture-auditing/) |
+
+## Tableros visuales HTML (*Zero-Dependency* y compartibles offline)
+
+Las especificaciones en Markdown son ideales para Git y agentes de IA, pero difíciles de escanear en una revisión de producto o arquitectura. Cinco skills dedicados compilan de forma determinista tu documentación viva en **tableros HTML interactivos autocontenidos** (tema Light/Dark, exportación a PDF/impresión y cero dependencias externas):
+
+- **`/inception-board`** (`inception.html`) — los 8 pasos de Lean Inception: matriz `IS / IS NOT / DOES / DOES NOT`, *Trade-off sliders*, Personas, Journeys, Sequencer Waves y MVP Canvas.
+- **`/story-map-board`** (`story-map.html`) — rejilla 2D de Jeff Patton (*Activities × Steps × Release Slices*) con panel lateral de detalle de historias, *Learning Strategy* y *Dev Strategy*.
+- **`/status-board`** (`status.html` y `board.html`) — tablero por cambio (`PM View` / `Dev View`, Kanban/Milestones, **mapa SVG interactivo de impacto arquitectónico DDD**) y tablero portfolio de todo el repositorio.
+- **`/domain-map`** (`domain-map.html`) — **Living Domain Map** sin *drift* compilado directamente desde `docs/product/bounded-contexts/` (6 carriles de Personas a Domain Events, diagramas Mermaid en vivo y radar de salud de trazabilidad).
+- **`/adr-board`** (`adr-board.html`) — compilado directamente desde `docs/adr/` con vistas **By Category**, **Lineage Graph** dirigido (`Superseded by` / `Amended by`), **Ledger** cronológico y guardrails **AX**.
+
+![Living Domain Map generado por /domain-map](/img/sdlc-skills/domain-map.webp)
+
+![Mapa interactivo de impacto arquitectónico DDD generado por /status-board](/img/sdlc-skills/status-board.webp)
 
 ## Instalación rápida (30 segundos)
 

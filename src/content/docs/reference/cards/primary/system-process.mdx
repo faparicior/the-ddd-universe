@@ -22,11 +22,12 @@ This type of *User* lives on the server and triggers operations with no human in
 
 <CardSpread front="/img/cards/primary/user/primary-system-process.webp" reverse="/img/cards/primary/user/primary-system-process-reverse.webp" alt="System process / User" />
 
-It is a **technical actor**: even without a person clicking a button, its interaction with the *Domain* follows the exact same shape as any other user — it dispatches *Commands* through a [Console command](/reference/cards/primary/console-command/) (or a background worker).
+It is a **technical actor**: even without a person clicking a button, its interaction with the *Domain* follows the exact same shape as any other user — it dispatches *Commands* through a [Console command](/reference/cards/primary/console-command/) (when triggered by an external cron/CLI) or a [Scheduled task](/reference/cards/primary/scheduled-task/) (when triggered by the framework's scheduler).
 
 It is **related to**:
 
-- **Console command**: its natural entry point into the *Application layer*.
+- **[Console command](/reference/cards/primary/console-command/)**: its entry point via CLI / external cron.
+- **[Scheduled task](/reference/cards/primary/scheduled-task/)**: its entry point via framework-integrated schedulers (`@Scheduled`, `@Cron`, Symfony Scheduler, Quartz).
 
 Its **key principles**:
 
