@@ -13,8 +13,7 @@ sidebar:
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
-// TODO: uncomment when artwork is ready:
-// import CardSpread from '../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 
 {/* TODO: replace src with "/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-header.webp" when artwork is ready */}
 <CardHero src="/img/cards/strategy/strategy-reverse-header.webp" alt="The DDD Universe blueprint — strategy" title="Event strategy — Transactional Outbox" description="Atomic, zero-dual-write event publishing: persist events in the same database transaction as the Aggregate root and relay them reliably to the broker." level="advanced" tag="strategy-cards" />
@@ -25,9 +24,7 @@ The card specifications are ready; physical card artwork (`strategy-transactiona
 
 ## Specifications
 
-{/* TODO: uncomment when artwork is ready:
 <CardSpread front="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.webp" frontEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.en.webp" reverse="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.webp" reverseEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.en.webp" alt="Event strategy — Transactional Outbox" />
-*/}
 
 As a *Strategy* card hanging off the [Event bus](/reference/cards/ability/event-bus/) port, **Transactional Outbox** carries a **complexity of 3**: it eliminates the *dual-write* problem between your database and your message broker, at the cost of operating an `outbox_events` table, a relay worker, and idempotent consumers.
 

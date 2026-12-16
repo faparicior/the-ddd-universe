@@ -13,8 +13,7 @@ sidebar:
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
-// TODO: descomentar cuando el arte esté listo:
-// import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 
 {/* TODO: sustituir src por "/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-header.webp" cuando el arte esté listo */}
 <CardHero src="/img/cards/strategy/strategy-reverse-header.webp" alt="El mapa del universo DDD — estrategia" title="Event strategy — Transactional Outbox" description="Publicación atómica de eventos sin dual-write: persiste los eventos en la misma transacción de base de datos que el Aggregate root y publícalos de forma fiable al broker." level="advanced" tag="strategy-cards" />
@@ -25,9 +24,7 @@ Las especificaciones de la carta están listas; falta añadir el arte físico (`
 
 ## Especificaciones
 
-{/* TODO: descomentar cuando el arte esté listo:
 <CardSpread front="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.webp" frontEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.en.webp" reverse="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.webp" reverseEn="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-reverse.en.webp" alt="Event strategy — Transactional Outbox" />
-*/}
 
 Como carta *Strategy* colgada del puerto [Event bus](/es/reference/cards/ability/event-bus/), **Transactional Outbox** tiene una **complejidad de 3**: elimina el problema del *dual-write* entre tu base de datos y el broker de mensajería, a cambio de operar una tabla `outbox_events`, un *worker* de *relay* y consumidores idempotentes.
 

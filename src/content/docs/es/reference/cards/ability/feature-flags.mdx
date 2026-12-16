@@ -12,8 +12,7 @@ reviewNotes: "Borrador de carta Ability (complejidad 0, interfaz Port). Pendient
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
-// TODO: descomentar cuando el arte esté listo:
-// import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 
 {/* TODO: sustituir src por "/img/cards/ability/feature-flags/ability-feature-flags-header.webp" cuando el arte esté listo */}
 <CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="El mapa del tablero con la posición de Feature flags" title="Feature flags" description="Controlar el comportamiento en tiempo de ejecución sin redesplegar: el puerto que desacopla despliegues progresivos y experimentos de los proveedores de flags y variables de entorno." level="middle" tag="ability-cards" />
@@ -26,9 +25,7 @@ El texto y el contrato del puerto están listos; falta añadir las imágenes de 
 
 ## Especificaciones
 
-{/* TODO: descomentar cuando el arte esté listo:
 <CardSpread front="/img/cards/ability/feature-flags/ability-feature-flags.webp" frontEn="/img/cards/ability/feature-flags/ability-feature-flags.en.webp" reverse="/img/cards/ability/feature-flags/ability-feature-flags-reverse.webp" reverseEn="/img/cards/ability/feature-flags/ability-feature-flags-reverse.en.webp" alt="Feature flags" />
-*/}
 
 Como carta de habilidad con icono `I`, el puerto es una **interfaz con complejidad 0**. Toda la complejidad de SDKs remotos, actualizaciones en *streaming*, cachés locales, porcentajes de activación y reglas de segmentación vive en el *Feature flags adapter* dentro de `secondary-adapters/feature-flags/` (o `infrastructure/feature-flags/`).
 

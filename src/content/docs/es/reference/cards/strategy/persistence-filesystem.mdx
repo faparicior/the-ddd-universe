@@ -13,8 +13,7 @@ sidebar:
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
-// TODO: descomentar cuando el arte esté listo:
-// import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 
 {/* TODO: sustituir src por "/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem-header.webp" cuando el arte esté listo */}
 <CardHero src="/img/cards/strategy/strategy-reverse-header.webp" alt="El mapa del tablero — estrategia" title="Persistence strategy — Filesystem" description="Disco local u Object Storage (S3, GCS, Azure Blob, MinIO): almacenar binarios, documentos, exportaciones y media tras un puerto limpio de Persistence." level="middle" tag="strategy-cards" />
@@ -25,9 +24,7 @@ Esta carta es un borrador sincronizado con el mapa del tablero (`ORM/SQL/NoSQL/K
 
 ## Especificaciones
 
-{/* TODO: descomentar cuando el arte esté listo:
 <CardSpread front="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem.webp" frontEn="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem.en.webp" reverse="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem-reverse.webp" reverseEn="/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem-reverse.en.webp" alt="Persistence strategy Filesystem" />
-*/}
 
 Como carta *Strategy* que implementa el puerto [Persistence](/es/reference/cards/ability/persistence/), **Filesystem** tiene una **complejidad de 2**: almacena ficheros no estructurados, PDFs, imágenes, copias de seguridad o exportaciones en un **sistema de archivos local** o en **Object Storage** (Amazon S3, Google Cloud Storage, Azure Blob Storage, Cloudflare R2, MinIO).
 

@@ -12,8 +12,7 @@ reviewNotes: "Borrador de carta Ability (complejidad 0, interfaz Port). Enfocada
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
-// TODO: descomentar cuando el arte esté listo:
-// import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 
 {/* TODO: sustituir src por "/img/cards/ability/metrics/ability-metrics-header.webp" cuando el arte esté listo */}
 <CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="El mapa del tablero con la posición de Metrics" title="Metrics" description="Registrar señales de dominio y negocio: el puerto que desacopla las métricas de negocio de los backends de telemetría (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
@@ -26,9 +25,7 @@ El texto y el contrato del puerto están listos; falta añadir las imágenes de 
 
 ## Especificaciones
 
-{/* TODO: descomentar cuando el arte esté listo:
 <CardSpread front="/img/cards/ability/metrics/ability-metrics.webp" frontEn="/img/cards/ability/metrics/ability-metrics.en.webp" reverse="/img/cards/ability/metrics/ability-metrics-reverse.webp" reverseEn="/img/cards/ability/metrics/ability-metrics-reverse.en.webp" alt="Metrics" />
-*/}
 
 Como carta de habilidad con icono `I`, el puerto es una **interfaz de *Application layer* con complejidad 0**. Cada puerto vive en la capa que lo necesita: los repositorios viven en `domain/` porque el modelo los necesita para invariantes y persistencia del agregado, mientras que `Metrics` vive en `application/` porque lo invocan *Use cases* y *Event consumers* para orquestación y observabilidad (las entidades y agregados nunca saben que existe). Cuando `application/` usa carpetas por intención (*Screaming Architecture*, p. ej. `place-order/`), coloca los puertos compartidos en la **raíz de `application/`** (o en `application/ports/` cuando el Module supere ~4–5 puertos de aplicación). Toda la complejidad de convenciones de nombres de métricas, cardinalidad de etiquetas (*tags/labels*), envío en lotes, exportación UDP/OTLP y SDKs de telemetría vive en el *Metrics adapter* dentro de `secondary-adapters/metrics/` (o `infrastructure/metrics/`).
 

@@ -12,8 +12,7 @@ reviewNotes: "Draft Ability card (complexity 0, Port interface). Pending physica
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
-// TODO: uncomment when artwork is ready:
-// import CardSpread from '../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 
 {/* TODO: replace src with "/img/cards/ability/feature-flags/ability-feature-flags-header.webp" when artwork is ready */}
 <CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="The board map highlighting where Feature flags lives" title="Feature flags" description="Controlling runtime behavior without redeploying: the port decoupling rollout and experimentation decisions from flag providers and environment variables." level="middle" tag="ability-cards" />
@@ -26,9 +25,7 @@ The card text and port contract are ready; physical card artwork (`ability-featu
 
 ## Specifications
 
-{/* TODO: uncomment when artwork is ready:
 <CardSpread front="/img/cards/ability/feature-flags/ability-feature-flags.webp" frontEn="/img/cards/ability/feature-flags/ability-feature-flags.en.webp" reverse="/img/cards/ability/feature-flags/ability-feature-flags-reverse.webp" reverseEn="/img/cards/ability/feature-flags/ability-feature-flags-reverse.en.webp" alt="Feature flags" />
-*/}
 
 As an ability card with the `I` icon, the port is an **interface with complexity 0**. All complexity around remote SDKs, streaming updates, local caches, percentage bucketing, and targeting rules lives inside the *Feature flags adapter* in `secondary-adapters/feature-flags/` (or `infrastructure/feature-flags/`).
 

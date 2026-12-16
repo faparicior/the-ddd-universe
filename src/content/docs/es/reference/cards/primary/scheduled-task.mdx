@@ -12,22 +12,15 @@ reviewNotes: "Borrador de carta Primary (complejidad 2, clase en Primary adapter
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
-// TODO: descomentar cuando el arte esté listo:
-// import CardSpread from '../../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 
 <CardHero src="/img/cards/primary/scheduled-task/primary-scheduled-task-header.webp" alt="El mapa del tablero con la posición de Scheduled task" title="Scheduled task" description="Primary adapter en proceso disparado por el scheduler del framework (@Scheduled, @Cron, Symfony Scheduler, Quartz): convierte ticks del reloj en Commands de dominio sin pasar por consola." level="middle" tag="primary-cards" />
-
-:::note[Borrador — Arte pendiente]
-El texto y las especificaciones están listos; falta añadir las imágenes de la carta (`primary-scheduled-task*.webp`).
-:::
 
 Un **Scheduled task** (también llamado *Scheduled job* o *Periodic task*) es el hermano integrado en el framework del [Console command](/es/reference/cards/primary/console-command/). Mientras que un *Console command* se invoca desde una terminal o un cron externo del sistema operativo / Kubernetes, un *Scheduled task* es **disparado directamente por el propio scheduler del framework** (`@Scheduled` en Spring Boot, `@Cron` en NestJS, `#[AsPeriodicTask]` en Symfony Scheduler, Quartz o `BackgroundService` en .NET) y empuja *Commands* temporales hacia la *Application layer*.
 
 ## Especificaciones
 
-{/* TODO: descomentar cuando el arte esté listo:
 <CardSpread front="/img/cards/primary/scheduled-task/primary-scheduled-task.webp" frontEn="/img/cards/primary/scheduled-task/primary-scheduled-task.en.webp" reverse="/img/cards/primary/scheduled-task/primary-scheduled-task-reverse.webp" reverseEn="/img/cards/primary/scheduled-task/primary-scheduled-task-reverse.en.webp" alt="Scheduled task" />
-*/}
 
 Tiene una **complejidad de 2** (igual que los controllers HTTP, *Console command* y *Event consumer*): es un *primary adapter* fino, pero requiere cuidado operativo con el **bloqueo distribuido**, la **idempotencia**, la **prevención de solapamientos** y la **observabilidad** cuando corren varias réplicas de la aplicación.
 

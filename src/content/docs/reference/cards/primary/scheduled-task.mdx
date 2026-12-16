@@ -12,22 +12,15 @@ reviewNotes: "Draft Primary card (complexity 2, class in Primary adapters) for f
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
-// TODO: uncomment when artwork is ready:
-// import CardSpread from '../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 
 <CardHero src="/img/cards/primary/scheduled-task/primary-scheduled-task-header.webp" alt="The board map highlighting where Scheduled task lives" title="Scheduled task" description="In-process primary adapter driven by a framework scheduler (@Scheduled, @Cron, Symfony Scheduler, Quartz): turns time ticks into domain Commands without going through a CLI." level="middle" tag="primary-cards" />
-
-:::note[Draft — Artwork pending]
-The card text and specifications are ready; physical card artwork (`primary-scheduled-task*.webp`) is pending.
-:::
 
 A **Scheduled task** (also known as a *Scheduled job* or *Periodic task*) is the framework-integrated sibling of [Console command](/reference/cards/primary/console-command/). While a *Console command* is invoked from a terminal or an external OS/Kubernetes cron, a *Scheduled task* is **triggered directly by the framework's own scheduler** (`@Scheduled` in Spring Boot, `@Cron` in NestJS, `#[AsPeriodicTask]` in Symfony Scheduler, Quartz, or `.NET` `BackgroundService`) and drives time-based *Commands* into the *Application layer*.
 
 ## Specifications
 
-{/* TODO: uncomment when artwork is ready:
 <CardSpread front="/img/cards/primary/scheduled-task/primary-scheduled-task.webp" frontEn="/img/cards/primary/scheduled-task/primary-scheduled-task.en.webp" reverse="/img/cards/primary/scheduled-task/primary-scheduled-task-reverse.webp" reverseEn="/img/cards/primary/scheduled-task/primary-scheduled-task-reverse.en.webp" alt="Scheduled task" />
-*/}
 
 It carries a **complexity of 2** (matching HTTP controllers, *Console command*, and *Event consumer*): it is a thin primary adapter, yet requires operational care around **distributed locking**, **idempotency**, **overlap prevention**, and **observability** when multiple application replicas are running.
 

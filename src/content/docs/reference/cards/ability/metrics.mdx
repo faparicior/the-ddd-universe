@@ -12,8 +12,7 @@ reviewNotes: "Draft Ability card (complexity 0, Port interface). Scoped to busin
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
-// TODO: uncomment when artwork is ready:
-// import CardSpread from '../../../../../components/CardSpread.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 
 {/* TODO: replace src with "/img/cards/ability/metrics/ability-metrics-header.webp" when artwork is ready */}
 <CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="The board map highlighting where Metrics lives" title="Metrics" description="Recording domain and business signals: the port decoupling business metrics from telemetry backends (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
@@ -26,9 +25,7 @@ The card text and port contract are ready; physical card artwork (`ability-metri
 
 ## Specifications
 
-{/* TODO: uncomment when artwork is ready:
 <CardSpread front="/img/cards/ability/metrics/ability-metrics.webp" frontEn="/img/cards/ability/metrics/ability-metrics.en.webp" reverse="/img/cards/ability/metrics/ability-metrics-reverse.webp" reverseEn="/img/cards/ability/metrics/ability-metrics-reverse.en.webp" alt="Metrics" />
-*/}
 
 As an ability card with the `I` icon, the port is an **Application layer interface with complexity 0**. A port belongs to the layer that needs it: repositories live in `domain/` because the model relies on them for invariants and aggregate persistence, while `Metrics` lives in `application/` because *Use cases* and *Event consumers* invoke it for orchestration and observability (entities and aggregates never know it exists). When `application/` uses intent folders (*Screaming Architecture*, e.g. `place-order/`), place shared ports at the **root of `application/`** (or in `application/ports/` once a Module exceeds ~4–5 application ports). All complexity around metric naming conventions, tags/labels cardinality, batching, UDP/OTLP export, and telemetry SDKs lives inside the *Metrics adapter* in `secondary-adapters/metrics/` (or `infrastructure/metrics/`).
 
