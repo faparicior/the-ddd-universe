@@ -13,12 +13,15 @@ sidebar:
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 
 <CardHero src="/img/cards/strategy/strategy-reverse-header.webp" alt="El plano del universo DDD — estrategia" title="Estrategia de evento — Slim event" description="Solo aviso de que ocurrió (Event Notification): payload mínimo, sin duplicar datos ni exponer PII." level="middle" tag="strategy-cards" />
 
 ## Especificaciones
+
+<CardSpread front="/img/cards/strategy/slim-event/strategy-slim-domain-event.webp" frontEn="/img/cards/strategy/slim-event/strategy-slim-domain-event.en.webp" reverse="/img/cards/strategy/slim-event/strategy-slim-domain-event-reverse.webp" reverseEn="/img/cards/strategy/slim-event/strategy-slim-domain-event-reverse.en.webp" alt="Event strategy — Slim event" />
 
 Como carta de *Strategy*, **Slim event** (conocida en la literatura como **Event Notification**) tiene una **complejidad de 1**: mantiene el esquema lo más pequeño posible y se aplica sobre un [Domain event](/es/reference/cards/flow/domain-event/) o un [Integration event](/es/reference/cards/flow/integration-event/).
 
