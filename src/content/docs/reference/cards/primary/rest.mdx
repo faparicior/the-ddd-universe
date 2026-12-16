@@ -10,6 +10,7 @@ reviewNotes: "Draft Primary card (complexity 0, transport/API convention) — pe
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
 <CardHero src="/img/cards/primary/rest/primary-rest-header.webp" alt="The board map highlighting where REST lives" title="REST" description="Resource-oriented API style over HTTP: URIs, standard verbs (GET/POST/PUT/PATCH/DELETE), status codes, and stateless representations at the outer boundary." level="starter" tag="primary-cards" />
@@ -19,6 +20,8 @@ This card page is a draft placeholder synced with the board map. Full content, e
 :::
 
 ## Specifications
+
+<CardSpread front="/img/cards/primary/rest/primary-rest.webp" frontEn="/img/cards/primary/rest/primary-rest.en.webp" reverse="/img/cards/primary/rest/primary-rest-reverse.webp" reverseEn="/img/cards/primary/rest/primary-rest-reverse.en.webp" alt="REST" />
 
 **REST** (*Representational State Transfer*) is an **API convention layered over HTTP** ([HTTP/1.1](/reference/cards/primary/http1/) or [HTTP/2](/reference/cards/primary/http2/)) living at the outer edge of [Primary adapters](/reference/cards/territory/primary-adapters/). It models endpoints around resources, HTTP verbs, status codes (`200`, `201`, `204`, `400`, `404`, `409`, `422`), and stateless JSON/HAL representations.
 

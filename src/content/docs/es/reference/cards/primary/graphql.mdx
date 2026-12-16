@@ -10,6 +10,7 @@ reviewNotes: "Borrador de carta Primary (complejidad 0, convención de transport
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 
 <CardHero src="/img/cards/primary/graphql/primary-graphql-header.webp" alt="El mapa del tablero con la posición de GraphQL" title="GraphQL" description="API dirigida por esquema sobre HTTP: grafos tipados y lecturas moldeadas por el cliente traducidas a Queries y Commands en la frontera de Primary adapters." level="middle" tag="primary-cards" />
@@ -19,6 +20,8 @@ Esta página es un borrador sincronizado con el mapa del tablero. Faltan ejemplo
 :::
 
 ## Especificaciones
+
+<CardSpread front="/img/cards/primary/graphql/primary-graphql.webp" frontEn="/img/cards/primary/graphql/primary-graphql.en.webp" reverse="/img/cards/primary/graphql/primary-graphql-reverse.webp" reverseEn="/img/cards/primary/graphql/primary-graphql-reverse.en.webp" alt="GraphQL" />
 
 **GraphQL** es una **convención de API tipada y dirigida por esquema sobre HTTP** que vive en [Primary adapters](/es/reference/cards/territory/primary-adapters/). Los clientes solicitan exactamente los campos que necesitan mediante operaciones `Query` y mutan estado mediante operaciones `Mutation`.
 

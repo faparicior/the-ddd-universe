@@ -10,6 +10,7 @@ reviewNotes: "Draft Primary card (complexity 0, transport/API convention) — pe
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
 <CardHero src="/img/cards/primary/graphql/primary-graphql-header.webp" alt="The board map highlighting where GraphQL lives" title="GraphQL" description="Schema-driven query and mutation API over HTTP: typed graphs and client-shaped reads translated into Queries and Commands at the Primary adapter boundary." level="middle" tag="primary-cards" />
@@ -19,6 +20,8 @@ This card page is a draft placeholder synced with the board map. Full content, e
 :::
 
 ## Specifications
+
+<CardSpread front="/img/cards/primary/graphql/primary-graphql.webp" frontEn="/img/cards/primary/graphql/primary-graphql.en.webp" reverse="/img/cards/primary/graphql/primary-graphql-reverse.webp" reverseEn="/img/cards/primary/graphql/primary-graphql-reverse.en.webp" alt="GraphQL" />
 
 **GraphQL** is a **typed, schema-driven API convention over HTTP** living in [Primary adapters](/reference/cards/territory/primary-adapters/). Clients ask for the exact fields they need via `Query` operations and mutate state via `Mutation` operations.
 

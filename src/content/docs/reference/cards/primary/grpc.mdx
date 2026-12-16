@@ -10,6 +10,7 @@ reviewNotes: "Draft Primary card (complexity 0, transport/API convention) — pe
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 
 <CardHero src="/img/cards/primary/grpc/primary-grpc-header.webp" alt="The board map highlighting where gRPC lives" title="gRPC" description="High-performance, contract-first RPC over HTTP/2 and Protocol Buffers: binary framing, strict schemas, and streaming at the Primary adapter boundary." level="middle" tag="primary-cards" />
@@ -19,6 +20,8 @@ This card page is a draft placeholder synced with the board map. Full content, e
 :::
 
 ## Specifications
+
+<CardSpread front="/img/cards/primary/grpc/primary-grpc.webp" frontEn="/img/cards/primary/grpc/primary-grpc.en.webp" reverse="/img/cards/primary/grpc/primary-grpc-reverse.webp" reverseEn="/img/cards/primary/grpc/primary-grpc-reverse.en.webp" alt="gRPC" />
 
 **gRPC** is a **contract-first RPC protocol over [HTTP/2](/reference/cards/primary/http2/)** using **Protocol Buffers (Protobuf)** for compact binary serialization, code-generated service stubs, and bidirectional streaming. It lives at the outer edge of [Primary adapters](/reference/cards/territory/primary-adapters/) (and can also appear behind an [API connection](/reference/cards/ability/api-connection/) on the secondary side).
 
