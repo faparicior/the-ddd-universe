@@ -29,7 +29,7 @@ As a *Territory card*, its **complexity is 0**.
 ### Which cards live in *Application layer*
 - **Write side**: [Command](/reference/cards/primary/command/) and [Command use case](/reference/cards/primary/command-use-case/) (load aggregate → invoke domain behavior → persist → publish events).
 - **Read side**: [Query](/reference/cards/primary/query/), [Query use case](/reference/cards/primary/query-use-case/), [Response](/reference/cards/primary/response/), and [Read model](/reference/cards/primary/read-model/) ports.
-- **Application ports**: interfaces such as [Command / Query bus](/reference/cards/ability/command-query-bus/), [Event bus](/reference/cards/ability/event-bus/), or [Notifications](/reference/cards/ability/notifications/).
+- **Application ports**: interfaces such as [Command / Query bus](/reference/cards/ability/command-query-bus/), [Event bus](/reference/cards/ability/event-bus/), [Notifications](/reference/cards/ability/notifications/), [Feature flags](/reference/cards/ability/feature-flags/), or [Metrics](/reference/cards/ability/metrics/).
 
 ### Dependency rule
 - **May depend on**: [Domain layer](/reference/cards/territory/domain-layer/) and ports (interfaces).
@@ -56,5 +56,8 @@ It is **related to** [User interface](/reference/cards/territory/user-interface/
 
 ### Recommended reading
 
-- **Vaughn Vernon** — *Implementing Domain-Driven Design* (Chapter 14: *Application*).
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (Chapters 4, 8 & 14: *Architecture*, *Domain Events*, and *Application* — separating Domain ports from Application ports and side effects).
 - **Robert C. Martin** — *Clean Architecture* (*Application Business Rules / Use Cases*).
+- **Herberto Graça** — [Explicit Architecture](https://herbertograca.com/2017/11/16/explicit-architecture-01-ddd-hexagonal-onion-clean-cqrs-how-i-put-it-all-together/) (distinguishing Domain ports from Application ports).
+- **Tom Hombergs** — *Get Your Hands Dirty on Clean Architecture* (2nd ed., 2023 — outgoing ports in `application/port/out/`).
+- **Alistair Cockburn & Juan Manuel Garrido de Paz** — *Hexagonal Architecture Explained* (2024 — Driven Ports defined by the layer that invokes them).

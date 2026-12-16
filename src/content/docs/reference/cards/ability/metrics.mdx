@@ -30,13 +30,14 @@ The card text and port contract are ready; physical card artwork (`ability-metri
 <CardSpread front="/img/cards/ability/metrics/ability-metrics.webp" frontEn="/img/cards/ability/metrics/ability-metrics.en.webp" reverse="/img/cards/ability/metrics/ability-metrics-reverse.webp" reverseEn="/img/cards/ability/metrics/ability-metrics-reverse.en.webp" alt="Metrics" />
 */}
 
-As an ability card with the `I` icon, the port is an **interface with complexity 0**. All complexity around metric naming conventions, tags/labels cardinality, batching, UDP/OTLP export, and telemetry SDKs lives inside the *Metrics adapter* in `secondary-adapters/metrics/` (or `infrastructure/metrics/`).
+As an ability card with the `I` icon, the port is an **Application layer interface with complexity 0**. A port belongs to the layer that needs it: repositories live in `domain/` because the model relies on them for invariants and aggregate persistence, while `Metrics` lives in `application/` because *Use cases* and *Event consumers* invoke it for orchestration and observability (entities and aggregates never know it exists). When `application/` uses intent folders (*Screaming Architecture*, e.g. `place-order/`), place shared ports at the **root of `application/`** (or in `application/ports/` once a Module exceeds ~4–5 application ports). All complexity around metric naming conventions, tags/labels cardinality, batching, UDP/OTLP export, and telemetry SDKs lives inside the *Metrics adapter* in `secondary-adapters/metrics/` (or `infrastructure/metrics/`).
 
 Its key **characteristics**:
 
 - **Business metrics, not technical plumbing**: reserve this port for meaningful domain indicators (`orders_placed`, `discount_rejected`, `cart_abandoned`). Technical latency, throughput, and HTTP error rates belong in cross-cutting middlewares on the [Command / Query bus](/reference/cards/ability/command-query-bus/) or OpenTelemetry auto-instrumentation — never inject a `LoggerPort` or `TracerPort` into entities.
-- **Event-driven when possible**: instead of cluttering every *Command use case* with metric calls, prefer recording business metrics in an [Event consumer](/reference/cards/primary/event-consumer/) reacting to [Domain events](/reference/cards/flow/domain-event/) (`OrderPlaced` → `metrics.recordOrderPlaced(...)`).
-- **Best-effort & non-blocking**: a telemetry outage must never abort or roll back a business transaction. The adapter swallows or logs export failures safely without throwing into the write path.
+- **Sync best-effort vs. event-driven (mind *at-least-once* delivery)**: recording metrics in an [Event consumer](/reference/cards/primary/event-consumer/) reacting to [Domain events](/reference/cards/flow/domain-event/) keeps *Use cases* clean, **but** if events flow through a *Transactional Outbox* / `event_store` and Kafka with *at-least-once* delivery, retries and rebalances can **duplicate counter increments** unless you deduplicate by `eventId` (or accept directional counts). Consumers also only see what was published — pre-commit rejections, validation failures, or fallbacks must be recorded **synchronously (best-effort)** in the *Use case*.
+- **Primary adapters (*Jobs* / *Consumers*) without importing infrastructure**: when a primary adapter cannot import `secondary-adapters/`, handle purely technical adapter metrics (batch duration, Kafka lag, DLQ count) via framework instrumentation/interceptors (Micrometer `@Timed`, OpenTelemetry, consumer middleware). If the job or consumer needs to report a *business* signal (e.g. expired orders in a batch, obsolete external events skipped), record it inside the *Use case* it delegates to or through a thin `application/` port.
+- **Best-effort, non-blocking & spy-testable**: a telemetry outage must never abort or roll back a business transaction — the adapter swallows or logs export failures safely. In unit tests, inject a spy probe (`InMemoryOrderMetrics`) to assert the **business observation** itself rather than brittle log strings.
 - **Controlled cardinality**: keep high-cardinality values (raw `OrderId`, `CustomerId`, emails) out of metric labels inside the adapter to avoid exploding time-series costs.
 
 It is **related to**:
@@ -103,5 +104,7 @@ Notice that the port speaks ubiquitous language rather than exposing `counter.in
 
 ### Recommended reading
 
+- **Pete Hodgson (Martin Fowler's blog)** — [Domain-Oriented Observability](https://martinfowler.com/articles/domain-oriented-observability.html) (the *Domain Probe* pattern for semantic business metrics).
+- **Mark Seemann** — *Dependency Injection Principles, Practices, and Patterns* (2019 — cross-cutting technical metrics and logging via Decorators / Middlewares in the *Composition Root*).
 - **Charity Majors, Liz Fong-Jones & George Miranda** — *Observability Engineering* (structured signals and cardinality trade-offs).
 - **OpenTelemetry** — [Metrics Specification](https://opentelemetry.io/docs/specs/otel/metrics/).

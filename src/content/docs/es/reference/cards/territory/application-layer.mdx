@@ -29,7 +29,7 @@ Al ser una *Territory card*, su **complejidad es 0**.
 ### Qué cartas viven en *Application layer*
 - **Lado de escritura**: [Command](/es/reference/cards/primary/command/) y [Command use case](/es/reference/cards/primary/command-use-case/) (cargar agregado → invocar comportamiento de dominio → persistir → publicar eventos).
 - **Lado de lectura**: [Query](/es/reference/cards/primary/query/), [Query use case](/es/reference/cards/primary/query-use-case/), [Response](/es/reference/cards/primary/response/) y los puertos de [Read model](/es/reference/cards/primary/read-model/).
-- **Puertos de aplicación**: interfaces como [Command / Query bus](/es/reference/cards/ability/command-query-bus/), [Event bus](/es/reference/cards/ability/event-bus/) o [Notifications](/es/reference/cards/ability/notifications/).
+- **Puertos de aplicación**: interfaces como [Command / Query bus](/es/reference/cards/ability/command-query-bus/), [Event bus](/es/reference/cards/ability/event-bus/), [Notifications](/es/reference/cards/ability/notifications/), [Feature flags](/es/reference/cards/ability/feature-flags/) o [Metrics](/es/reference/cards/ability/metrics/).
 
 ### Regla de dependencias
 - **Puede depender de**: [Domain layer](/es/reference/cards/territory/domain-layer/) y puertos (interfaces).
@@ -56,5 +56,8 @@ Se **relaciona** con [User interface](/es/reference/cards/territory/user-interfa
 
 ### Lecturas recomendadas
 
-- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulo 14: *Application*).
+- **Vaughn Vernon** — *Implementing Domain-Driven Design* (capítulos 4, 8 y 14: *Architecture*, *Domain Events* y *Application* — separación entre puertos de dominio y puertos de aplicación).
 - **Robert C. Martin** — *Clean Architecture* (*Application Business Rules / Use Cases*).
+- **Herberto Graça** — [Explicit Architecture](https://herbertograca.com/2017/11/16/explicit-architecture-01-ddd-hexagonal-onion-clean-cqrs-how-i-put-it-all-together/) (distinción entre puertos de dominio y puertos de aplicación).
+- **Tom Hombergs** — *Get Your Hands Dirty on Clean Architecture* (2.ª ed., 2023 — puertos salientes en `application/port/out/`).
+- **Alistair Cockburn y Juan Manuel Garrido de Paz** — *Hexagonal Architecture Explained* (2024 — *Driven Ports* definidos en la capa que los invoca).
