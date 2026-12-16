@@ -1,0 +1,135 @@
+---
+title: "Correlation & Causation IDs"
+description: "Trazar un flujo de negocio extremo a extremo a través de peticiones HTTP, jobs CLI, commands, eventos y consumers sin ensuciar el modelo de dominio."
+level: advanced
+module: "06-advanced"
+order: 13
+estMinutes: 7
+cards:
+  - "primary/http-message"
+  - "primary/command"
+  - "primary/event-consumer"
+  - "flow/domain-event"
+  - "flow/integration-event"
+  - "ability/command-query-bus"
+sidebar:
+  label: "Correlation y causation IDs"
+  order: 13
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-16
+questionnaire: na
+reviewNotes: "Guía corta en 06-advanced sobre propagación extremo a extremo de correlationId/causationId en HTTP, Jobs, Commands, Eventos, Consumers y APIs salientes, pureza del dominio y relación con OTel."
+---
+
+import PromptBox from '../../../../components/PromptBox.astro';
+import CodeExamples from '../../../../components/CodeExamples.astro';
+
+Cuando un único clic del usuario dispara una petición HTTP, un `Command`, un `Domain event`, un `Event consumer` asíncrono, un segundo `Command` y una llamada a una API externa, correlacionar logs y registros en base de datos se vuelve imposible salvo que cada salto transporte dos identificadores:
+
+- **`correlationId`** — *«¿a qué flujo original pertenece esto?»*. Se crea una sola vez en el borde del sistema (petición HTTP, ejecución CLI o job programado) y **no cambia nunca** en toda la cadena.
+- **`causationId`** — *«¿qué disparó directamente este mensaje concreto?»*. Es igual al `messageId` / `commandId` / `eventId` del **padre inmediato** que lo provocó.
+
+Junto con el **`messageId` / `eventId`** propio de cada mensaje, permiten reconstruir el árbol causal exacto (y detectar bucles infinitos de eventos) entre servicios y colas.
+
+## Propagación extremo a extremo en cada frontera
+
+| Paso en el flujo | `correlationId` | `causationId` |
+| --- | --- | --- |
+| **Petición HTTP** ([HTTP message](/es/reference/cards/primary/http-message/)) | Reutiliza `X-Correlation-Id` si llega; si no, lo genera en el borde | `requestId` (o `null` en el origen) |
+| **CLI / Scheduled Job** ([Console command](/es/reference/cards/primary/console-command/), [Scheduled task](/es/reference/cards/primary/scheduled-task/)) | Genera uno nuevo al arrancar la ejecución (`jobRunId`) | `jobRunId` |
+| **[Command](/es/reference/cards/primary/command/)** | Hereda `correlationId` de la petición / job / consumer | `requestId` / `jobRunId` / `incomingEvent.eventId` |
+| **[Domain event](/es/reference/cards/flow/domain-event/) e [Integration event](/es/reference/cards/flow/integration-event/)** | Hereda `correlationId` | `commandId` (el comando que mutó el agregado) |
+| **[Event consumer](/es/reference/cards/primary/event-consumer/) → Command** | Hereda `incomingEvent.correlationId` | `incomingEvent.eventId` |
+| **HTTP saliente / [API connection](/es/reference/cards/ability/api-connection/)** | Propaga `X-Correlation-Id` (y `traceparent` W3C) | `requestId` / `spanId` actual |
+
+### Ejemplo de una cadena completa
+
+```text
+1. POST /orders          (requestId: req-1, correlationId: corr-9, causationId: null)
+2. PlaceOrderCommand     (messageId: cmd-2, correlationId: corr-9, causationId: req-1)
+3. OrderPlaced           (eventId:   evt-3, correlationId: corr-9, causationId: cmd-2)
+4. EventConsumer → Cmd   (messageId: cmd-4, correlationId: corr-9, causationId: evt-3)
+5. ShipmentScheduled     (eventId:   evt-5, correlationId: corr-9, causationId: cmd-4)
+```
+
+Filtrando los logs o tu tabla `outbox` / `event_store` por `correlationId = corr-9` obtienes los 5 pasos; siguiendo `causationId` reconstruyes el grafo exacto padre → hijo.
+
+## Mantenlos fuera del modelo de dominio
+
+`correlationId` y `causationId` son **metadata de enrutamiento y observabilidad**, no conceptos de negocio. Nunca los añadas a los constructores ni a las firmas de métodos de un `Aggregate root`.
+
+- **En el borde y los buses:** adjúntalos en middlewares HTTP, wrappers de consumers y middlewares del [Command / Query bus](/es/reference/cards/ability/command-query-bus/) usando contexto de ejecución (Java/Kotlin `MDC` + `CoroutineContext`, Node `AsyncLocalStorage`, contexto de request/mensaje en PHP).
+- **En el sobre del evento:** serialízalos como metadata del sobre junto al payload de dominio al escribir en el [Transactional Outbox](/es/06-advanced/transactional-outbox/) o en el broker — manteniendo el `Domain event` centrado únicamente en hechos de negocio.
+
+<CodeExamples
+  badge="MessageEnvelope (Metadata de infraestructura / bus)"
+  syncGroup="correlation-causation"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class MessageEnvelope
+{
+    public function __construct(
+        public string $messageId,
+        public string $correlationId,
+        public ?string $causationId,
+        public \DateTimeImmutable $occurredAt,
+        public object $payload, // DomainEvent o IntegrationEvent
+    ) {}
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `data class MessageEnvelope<T>(
+    val messageId: UUID,
+    val correlationId: UUID,
+    val causationId: UUID?,
+    val occurredAt: Instant,
+    val payload: T, // DomainEvent o IntegrationEvent
+)`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export interface MessageEnvelope<T> {
+  readonly messageId: string;
+  readonly correlationId: string;
+  readonly causationId: string | null;
+  readonly occurredAt: string;
+  readonly payload: T; // DomainEvent o IntegrationEvent
+}`,
+    },
+  ]}
+/>
+
+## Relación con OpenTelemetry (`traceparent`)
+
+En llamadas síncronas HTTP → HTTP, el header W3C `traceparent` (`traceId` + `spanId`) de OpenTelemetry ya enlaza los spans padre/hijo automáticamente. Sin embargo, en **sistemas asíncronos orientados a eventos** con Outbox, Kafka, reintentos y *dead-letter queues*, guardar explícitamente `correlationId` y `causationId` en el sobre del evento (y en tu tabla `outbox` / `event_store`) aporta **trazabilidad causal duradera**: consultable por SQL semanas después, cuando las trazas de APM ya han expirado o han sido muestreadas.
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Audita la propagación de correlation y causation"
+  prompt={`Revisa nuestros middlewares HTTP, jobs programados, consumers de eventos, escritura en outbox y clientes HTTP salientes: [CÓDIGO]. Verifica que correlationId se genera en cada borde y se preserva extremo a extremo, que causationId apunta al messageId/eventId padre inmediato y señala cualquier lugar donde metadata de trazabilidad se haya filtrado a entidades o agregados de domain/ (guía: 06-advanced/correlation-and-causation).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Domain vs. Integration Events](/es/06-advanced/domain-vs-integration-events/) — separar hechos internos de dominio de contratos externos.
+- [Transactional Outbox](/es/06-advanced/transactional-outbox/) — persistir sobres de eventos atómicamente junto al estado del agregado.
+- [Command / Query bus](/es/reference/cards/ability/command-query-bus/) y [Event consumer](/es/reference/cards/primary/event-consumer/) — donde viven los middlewares de propagación.
+
+### Lecturas recomendadas
+
+- **Gregor Hohpe y Bobby Woolf** — *Enterprise Integration Patterns* (*Correlation Identifier*).
+- **Greg Young** — *Causation and Correlation IDs in Event-Driven Systems*.
+- **W3C** — [Trace Context Specification (`traceparent`)](https://www.w3.org/TR/trace-context/).
