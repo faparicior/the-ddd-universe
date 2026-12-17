@@ -51,6 +51,12 @@ export default defineConfig({
 			description:
 				'Domain-driven design, one universe — a guided learning path from strategy to tactical patterns, architecture, and hands-on workshops.',
 			customCss: ['./src/styles/theme.css'],
+			head: [
+				{
+					tag: 'script',
+					content: `document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.sl-markdown-content a[href^="http"]').forEach((a)=>{if(!/^https?:\\/\\/(www\\.)?theddduniverse\\.com(\\/|$)/i.test(a.href)){a.target='_blank';a.rel='noopener noreferrer';}});});`,
+				},
+			],
 			defaultLocale: 'root',
 			locales: {
 				root: { label: 'English', lang: 'en' },
