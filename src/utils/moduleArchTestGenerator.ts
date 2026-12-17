@@ -1,0 +1,164 @@
+import { formatFolderName, type BlueprintLanguage, type OuterFolderNaming } from './architectureBlueprint';
+
+function outerDirs(outerNaming: OuterFolderNaming, lang: BlueprintLanguage): { inbound: string; outbound: string } {
+	if (outerNaming === 'ddd-layers') {
+		return { inbound: formatFolderName('ui', lang), outbound: formatFolderName('infrastructure', lang) };
+	}
+	if (outerNaming === 'driving-driven') {
+		return { inbound: formatFolderName('driving', lang), outbound: formatFolderName('driven', lang) };
+	}
+	if (outerNaming === 'inbound-outbound') {
+		return { inbound: formatFolderName('inbound', lang), outbound: formatFolderName('outbound', lang) };
+	}
+	return {
+		inbound: formatFolderName('primary-adapters', lang),
+		outbound: formatFolderName('secondary-adapters', lang),
+	};
+}
+
+export function moduleArchFilename(codeLang: BlueprintLanguage = 'ts'): string {
+	if (codeLang === 'php') return 'ModuleBoundariesArchTest.php';
+	if (codeLang === 'kotlin') return 'ModuleBoundariesArchTest.kt';
+	return 'module-boundaries.arch.test.ts';
+}
+
+export function generateModuleArchTest(
+	bc: string,
+	outerNaming: OuterFolderNaming,
+	codeLang: BlueprintLanguage = 'ts',
+	uiLang: string = 'en'
+): string {
+	const es = uiLang === 'es';
+	const bcDir = formatFolderName(bc || 'ordering', codeLang);
+	const domDir = formatFolderName('domain', codeLang);
+	const appDir = formatFolderName('application', codeLang);
+	const { inbound, outbound } = outerDirs(outerNaming, codeLang);
+
+	if (codeLang === 'php') {
+		return `<?php
+// tests/Architecture/ModuleBoundariesArchTest.php
+// ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (PHPat / PHPStan)' : 'Executable ADR for hexagonal layers & Module isolation (PHPat / PHPStan)'}
+declare(strict_types=1);
+
+namespace Tests\\Architecture;
+
+use PHPat\\Selector\\Selector;
+use PHPat\\Test\\Builder\\Rule;
+use PHPat\\Test\\PHPat;
+
+final class ModuleBoundariesArchTest
+{
+    public function testDomainDependsOnNothingOutsideDomain(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\${bcDir}\\\\[^\\\\]+\\\\${domDir}\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(
+                Selector::inNamespace('/\\\\(${appDir}|${inbound}|${outbound})\\\\/'),
+                Selector::inNamespace('Doctrine\\ORM'),
+                Selector::inNamespace('Symfony\\Component'),
+            )
+            ->because('MOD-001: Domain layer must stay 100% framework- and adapter-free.');
+    }
+
+    public function testApplicationDoesNotDependOnAdapters(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\${bcDir}\\\\[^\\\\]+\\\\${appDir}\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(
+                Selector::inNamespace('/\\\\(${inbound}|${outbound})\\\\/'),
+            )
+            ->because('MOD-002: Application depends only on Domain ports, never on concrete adapters.');
+    }
+
+    public function testInboundAdaptersDoNotBypassApplicationToSecondaryAdapters(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\${bcDir}\\\\[^\\\\]+\\\\${inbound}\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(
+                Selector::inNamespace('/\\\\${outbound}\\\\/'),
+            )
+            ->because('MOD-003: Primary adapters must go through Application use cases, never Secondary adapters directly.');
+    }
+}
+`;
+	}
+
+	if (codeLang === 'kotlin') {
+		return `// src/test/kotlin/com/acme/architecture/ModuleBoundariesArchTest.kt
+// ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (Konsist + JUnit 5)' : 'Executable ADR for hexagonal layers & Module isolation (Konsist + JUnit 5)'}
+package com.acme.architecture
+
+import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.architecture.KoArchitectureCreator.assertArchitecture
+import com.lemonappdev.konsist.api.architecture.Layer
+import org.junit.jupiter.api.Test
+
+class ModuleBoundariesArchTest {
+    @Test
+    fun \`MOD-001..003 hexagonal layer dependency rules inside ${bcDir}\`() {
+        Konsist.scopeFromProduction().assertArchitecture {
+            val domain = Layer("Domain", "..${bcDir}..${domDir}..")
+            val application = Layer("Application", "..${bcDir}..${appDir}..")
+            val primaryAdapters = Layer("PrimaryAdapters", "..${bcDir}..${inbound}..")
+            val secondaryAdapters = Layer("SecondaryAdapters", "..${bcDir}..${outbound}..")
+
+            domain.dependsOnNothing()
+            application.dependsOn(domain)
+            primaryAdapters.dependsOn(application, domain)
+            secondaryAdapters.dependsOn(domain, application)
+        }
+    }
+}
+`;
+	}
+
+	return `// tests/unit/architecture/module-boundaries.arch.test.ts
+// ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (@nielspeter/ts-archunit + Vitest)' : 'Executable ADR for hexagonal layers & Module isolation (@nielspeter/ts-archunit + Vitest)'}
+import { describe, it, expect } from 'vitest';
+import { filesOfProject } from '@nielspeter/ts-archunit';
+
+describe('Architecture ADR — ${bcDir}/ Module & Hexagonal Boundaries', () => {
+  it('MOD-001: Domain never depends on Application or outer adapters', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('**/${bcDir}/**/${domDir}/**')
+      .shouldNot()
+      .dependOnFiles()
+      .matchingPattern('**/${bcDir}/**/(${appDir}|${inbound}|${outbound})/**');
+
+    await expect(rule).toPassAsync();
+  });
+
+  it('MOD-002: Application never depends on concrete Primary or Secondary adapters', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('**/${bcDir}/**/${appDir}/**')
+      .shouldNot()
+      .dependOnFiles()
+      .matchingPattern('**/${bcDir}/**/(${inbound}|${outbound})/**');
+
+    await expect(rule).toPassAsync();
+  });
+
+  it('MOD-003: Primary adapters (${inbound}/) never import Secondary adapters (${outbound}/) directly', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('**/${bcDir}/**/${inbound}/**')
+      .shouldNot()
+      .dependOnFiles()
+      .matchingPattern('**/${bcDir}/**/${outbound}/**');
+
+    await expect(rule).toPassAsync();
+  });
+
+  it('MOD-004: Zero circular dependencies across modules', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('**/${bcDir}/**')
+      .should()
+      .beFreeOfCycles();
+
+    await expect(rule).toPassAsync();
+  });
+});
+`;
+}

@@ -284,18 +284,18 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				<button type="button" class="dddu-easb__chip" aria-pressed="false" data-easb-lang="php">PHP</button>
 				<button type="button" class="dddu-easb__chip" aria-pressed="false" data-easb-lang="kotlin">Kotlin</button>
 			</div>
-			<code class="dddu-easb__live-path" data-easb-live-path>{initialPath}</code>
 		</div>
-		<div class="dddu-easb__head-actions">
-			<a href={`#${idPrefix}-outputs`} class="dddu-easb__btn dddu-easb__btn--ghost">{copy.jumpLabel}</a>
-			<button type="button" class="dddu-easb__btn" data-easb-reset>{copy.resetLabel}</button>
-		</div>
+		<button type="button" class="dddu-easb__btn" data-easb-reset>{copy.resetLabel}</button>
 	</div>
 
-	<div class="dddu-easb__body">
-		<h3 id={`${idPrefix}-heading`} class="dddu-easb__title">{copy.heading}</h3>
-		<p class="dddu-easb__intro">{copy.intro}</p>
-
+	<div class="dddu-easb__sticky">
+		<div class="dddu-easb__sticky-row">
+			<div class="dddu-easb__sticky-id">
+				<strong class="dddu-easb__live-path" data-easb-live-path>{initialPath}</strong>
+				<span class="dddu-easb__pill" data-easb-live-pill>TypeScript · AST</span>
+			</div>
+			<a href={`#${idPrefix}-outputs`} class="dddu-easb__sticky-jump">{copy.jumpLabel}</a>
+		</div>
 		<div class="dddu-easb__sync" data-easb-sync>
 			<span data-easb-sync-text>{copy.syncBannerEmpty}</span>
 			<span class="dddu-easb__sync-links">
@@ -303,6 +303,11 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				<a href={voHref}>{copy.syncBannerLinkVo}</a>
 			</span>
 		</div>
+	</div>
+
+	<div class="dddu-easb__body">
+		<h3 id={`${idPrefix}-heading`} class="dddu-easb__title">{copy.heading}</h3>
+		<p class="dddu-easb__intro">{copy.intro}</p>
 
 		<form class="dddu-easb__form" data-easb-form>
 			{/* BLOCK 1 */}
@@ -713,6 +718,11 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 
 			const syncLangButtons = () => {
 				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.easbLang === codeLang)));
+				const pillEl = root.querySelector<HTMLElement>('[data-easb-live-pill]');
+				if (pillEl) {
+					pillEl.textContent =
+						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
 				const isTs = codeLang === 'ts';
 				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
 					el.hidden = !isTs;
@@ -1025,18 +1035,57 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		text-transform: uppercase;
 		color: var(--dddu-accent);
 	}
-	.dddu-easb__live-path {
-		font-family: var(--dddu-font-mono);
-		font-size: 0.78rem;
+	.dddu-easb__sticky {
+		position: sticky;
+		top: var(--sl-nav-height, 3.5rem);
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding: 0.55rem 1rem;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-size: 0.8rem;
+	}
+	.dddu-easb__sticky-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.dddu-easb__sticky-id {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		min-inline-size: 0;
+	}
+	.dddu-easb__pill {
+		display: inline-flex;
+		align-items: center;
 		padding: 0.14rem 0.48rem;
 		border-radius: 3px;
-		border: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
-		color: var(--dddu-text);
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
 	}
-	.dddu-easb__head-actions {
-		display: flex;
-		gap: 0.45rem;
+	.dddu-easb__sticky-jump {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.dddu-easb__live-path {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+		word-break: break-all;
 	}
 	.dddu-easb__body {
 		padding: 1.25rem;
@@ -1047,7 +1096,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		color: var(--dddu-text);
 	}
 	.dddu-easb__intro {
-		margin: 0 0 1rem !important;
+		margin: 0 0 1.15rem !important;
 		font-size: 0.9rem;
 		color: var(--dddu-muted);
 	}
@@ -1057,12 +1106,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;
-		padding: 0.55rem 0.85rem;
-		margin-bottom: 1.1rem;
-		border-radius: 4px;
-		border: 1px solid var(--dddu-border);
-		background: var(--dddu-surface-strong);
-		font-size: 0.78rem;
+		font-size: 0.75rem;
 		color: var(--dddu-muted);
 	}
 	.dddu-easb__sync-links {

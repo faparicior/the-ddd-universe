@@ -5,6 +5,8 @@
  * Renders the default configuration statically in HTML so search indexing
  * (Pagefind) and no-JS reading work out of the box.
  */
+import { generateModuleArchTest, moduleArchFilename } from '../utils/moduleArchTestGenerator';
+
 interface Props {
 	lang?: 'en' | 'es';
 	idPrefix?: string;
@@ -122,7 +124,7 @@ const copy = isEs
 				{
 					name: 'domainTypes',
 					title: 'Subcarpetas por tipo en domain/',
-					desc: 'value-objects/, events/, exceptions/ cuando el Module supera ~15 ficheros (las interfaces siguen en la raíz de domain/).',
+					desc: 'entities/, value-objects/, events/, exceptions/ cuando el Module supera ~15 ficheros (las interfaces siguen en la raíz de domain/).',
 				},
 				{
 					name: 'domainPorts',
@@ -148,8 +150,11 @@ const copy = isEs
 			treeTitle: 'Estructura de carpetas sugerida',
 			rulesTitle: 'Reglas clave para esta combinación',
 			promptTitle: 'Prompt personalizado para IA',
+			archTitle: 'Test de Arquitectura (CI / ADR)',
 			copyTreeLabel: 'Copiar árbol',
 			copyPromptLabel: 'Copiar prompt',
+			copyArchLabel: 'Copiar test',
+			downloadArchLabel: 'Descargar',
 			copiedMsg: 'Copiado',
 			failedMsg: 'Error al copiar',
 			glossaryLabel: 'Test de navegación del glosario:',
@@ -266,7 +271,7 @@ const copy = isEs
 				{
 					name: 'domainTypes',
 					title: 'Subfolders by DDD type in domain/',
-					desc: 'value-objects/, events/, exceptions/ once a Module grows past ~15 files (interfaces stay at the root of domain/).',
+					desc: 'entities/, value-objects/, events/, exceptions/ once a Module grows past ~15 files (interfaces stay at the root of domain/).',
 				},
 				{
 					name: 'domainPorts',
@@ -292,8 +297,11 @@ const copy = isEs
 			treeTitle: 'Suggested folder structure',
 			rulesTitle: 'Key guardrails for this setup',
 			promptTitle: 'Tailored AI prompt',
+			archTitle: 'Architecture Test (CI / ADR)',
 			copyTreeLabel: 'Copy tree',
 			copyPromptLabel: 'Copy prompt',
+			copyArchLabel: 'Copy test',
+			downloadArchLabel: 'Download',
 			copiedMsg: 'Copied',
 			failedMsg: 'Copy failed',
 			glossaryLabel: 'Glossary navigation test:',
@@ -302,6 +310,9 @@ const copy = isEs
 			resetLabel: 'Reset defaults',
 			jumpLabel: 'Jump to result ↓',
 		};
+
+const defaultArchTest = generateModuleArchTest('ordering', 'hexagonal', 'ts', lang);
+const archId = `${idPrefix}-arch`;
 
 // Default static output (aggregate + feature + events + archtests, bc = "ordering", outerNaming = "hexagonal")
 const defaultTree = isEs
@@ -644,6 +655,32 @@ const defaultLiveSummary = isEs
 				<pre class="dddu-mq__code dddu-mq__code--wrap"><code id={promptId} data-mq-prompt>{defaultPrompt}</code></pre>
 			</div>
 
+			<div class="dddu-mq__panel">
+				<div class="dddu-mq__panel-head">
+					<span>⛨ {copy.archTitle} · <code data-mq-arch-name>{moduleArchFilename('ts')}</code></span>
+					<span class="dddu-mq__copy-wrap">
+						<button
+							type="button"
+							class="dddu-mq__copy-btn"
+							command="--copy"
+							commandfor={archId}
+						>
+							{copy.copyArchLabel}
+						</button>
+						<button
+							type="button"
+							class="dddu-mq__copy-btn"
+							data-mq-arch-download
+							data-filename={moduleArchFilename('ts')}
+						>
+							{copy.downloadArchLabel}
+						</button>
+						<span class="dddu-mq__copy-tip" role="status"></span>
+					</span>
+				</div>
+				<pre class="dddu-mq__code"><code id={archId} data-mq-arch>{defaultArchTest}</code></pre>
+			</div>
+
 			<p class="dddu-mq__glossary">
 				<strong>{copy.glossaryLabel}</strong> {copy.glossaryText}
 			</p>
@@ -662,6 +699,7 @@ const defaultLiveSummary = isEs
 		type ModuleBlueprint,
 		type OuterFolderNaming,
 	} from '../utils/architectureBlueprint';
+	import { generateModuleArchTest, moduleArchFilename } from '../utils/moduleArchTestGenerator';
 
 	function outerFolderPair(outerNaming: OuterFolderNaming, codeLang: BlueprintLanguage): { inDir: string; outDir: string; label: string } {
 		const d = (kebab: string) => formatFolderName(kebab, codeLang);
@@ -1402,6 +1440,14 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				}
 				promptEl.textContent = out.prompt;
 
+				const archEl = root.querySelector<HTMLElement>('[data-mq-arch]');
+				const archNameEl = root.querySelector<HTMLElement>('[data-mq-arch-name]');
+				const archDlBtn = root.querySelector<HTMLButtonElement>('[data-mq-arch-download]');
+				if (archEl) archEl.textContent = generateModuleArchTest(bc, outerNaming, codeLang, lang);
+				const archFile = moduleArchFilename(codeLang);
+				if (archNameEl) archNameEl.textContent = archFile;
+				if (archDlBtn) archDlBtn.dataset.filename = archFile;
+
 				rulesEl.replaceChildren(
 					...out.rules.map((text) => {
 						const li = document.createElement('li');
@@ -1454,6 +1500,19 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				clearBlueprintSlice('module');
 				form.reset();
 				render(false);
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-mq-arch-download]')?.addEventListener('click', (e) => {
+				const btn = e.currentTarget as HTMLButtonElement;
+				const code = root.querySelector<HTMLElement>('[data-mq-arch]')?.textContent || '';
+				const filename = btn.dataset.filename || 'module-boundaries.arch.test.ts';
+				const blob = new Blob([code + '\n'], { type: 'text/plain;charset=utf-8' });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = filename;
+				a.click();
+				URL.revokeObjectURL(url);
 			});
 		});
 	}
