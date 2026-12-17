@@ -361,6 +361,49 @@ summary,
 	padding-inline-start: 0.4rem;
 }
 
+/* Territory visual cues inside Primary cards sidebar (no extra nesting level) */
+#starlight__sidebar a[class*="dddu-terr-"] {
+	border-inline-start: 2px solid transparent;
+	border-radius: 0 4px 4px 0;
+	padding-inline-start: 0.55rem;
+}
+#starlight__sidebar a.dddu-terr-primary { border-inline-start-color: rgba(118, 185, 102, 0.72); }
+#starlight__sidebar a.dddu-terr-ui      { border-inline-start-color: rgba(138, 210, 165, 0.72); }
+#starlight__sidebar a.dddu-terr-app     { border-inline-start-color: rgba(232, 196, 104, 0.78); }
+#starlight__sidebar a.dddu-terr-domain  { border-inline-start-color: rgba(234, 140, 66, 0.82); }
+
+#starlight__sidebar a.dddu-terr-primary:hover,
+#starlight__sidebar a.dddu-terr-primary[aria-current='page'] { border-inline-start-color: #76b966; }
+#starlight__sidebar a.dddu-terr-ui:hover,
+#starlight__sidebar a.dddu-terr-ui[aria-current='page']      { border-inline-start-color: #8ad2a5; }
+#starlight__sidebar a.dddu-terr-app:hover,
+#starlight__sidebar a.dddu-terr-app[aria-current='page']     { border-inline-start-color: #e8c468; }
+#starlight__sidebar a.dddu-terr-domain:hover,
+#starlight__sidebar a.dddu-terr-domain[aria-current='page']  { border-inline-start-color: #ea8c42; }
+
+#starlight__sidebar li:has(> a[class*="dddu-terr-start-"])::before {
+	display: block;
+	font-family: var(--dddu-font-mono);
+	font-size: 0.625rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--dddu-muted);
+	opacity: 0.75;
+	margin: 0.7rem 0 0.2rem 0.1rem;
+	padding-top: 0.1rem;
+	pointer-events: none;
+}
+#starlight__sidebar li:has(> a.dddu-terr-start-primary)::before { content: "Primary adapters"; color: #76b966; }
+#starlight__sidebar li:has(> a.dddu-terr-start-ui)::before      { content: "User interface";   color: #8ad2a5; }
+#starlight__sidebar li:has(> a.dddu-terr-start-app)::before     { content: "Application layer"; color: #e8c468; }
+#starlight__sidebar li:has(> a.dddu-terr-start-domain)::before  { content: "Domain model";     color: #ea8c42; }
+
+:root[data-theme='light'] #starlight__sidebar li:has(> a.dddu-terr-start-primary)::before { color: #3f7d32; }
+:root[data-theme='light'] #starlight__sidebar li:has(> a.dddu-terr-start-ui)::before      { color: #2d7a55; }
+:root[data-theme='light'] #starlight__sidebar li:has(> a.dddu-terr-start-app)::before     { color: #9c7412; }
+:root[data-theme='light'] #starlight__sidebar li:has(> a.dddu-terr-start-domain)::before  { color: #b85610; }
+
 /* Subtle Langfuse-style search trigger on the right */
 @media (min-width: 50rem) {
 	site-search button[data-open-modal] {
