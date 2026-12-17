@@ -6,6 +6,7 @@
  * dataset size, prompt styles), keeping the card post focused while feeding
  * the Executable Specs Studio.
  */
+import InfoTip from './InfoTip.astro';
 import { DEFAULT_VO_SPEC } from '../utils/valueObjectSpecGenerator';
 
 interface Props {
@@ -28,21 +29,29 @@ const copy = isEs
 				'Elige las convenciones de construcción, acceso e invariantes de tu equipo. Se guardan automáticamente en tu Architecture Blueprint.',
 			studioCta: 'Ver contrato completo, tests AST y dataset en el Estudio →',
 			constructionLegend: 'Construcción e instanciación',
+			constructionTip:
+				'Con private constructor + factorías estáticas (create / fromData) separas la validación de negocio de la reconstitución desde BD y evitas herencia accidental. Con public constructor validas directamente al hacer new.',
 			constructionOpts: [
 				{ value: 'private-factory', title: 'private + static factory', desc: 'Factorías con nombre (create / fromData)' },
 				{ value: 'public-ctor', title: 'public constructor', desc: 'Validación directa en el constructor' },
 			],
 			errorLegend: 'Gestión de invariantes inválidas',
+			errorTip:
+				'Throw lanza una excepción tipada de dominio (más idiomático en PHP/Kotlin/OOP). Result<T, E> devuelve el error como valor explícito en la firma sin lanzar excepciones (estilo funcional).',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza error tipado de negocio' },
 				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin throw' },
 			],
 			stateLegend: 'Exposición del valor',
+			stateTip:
+				'Los getters semánticos (value(), amount()) exponen solo lo necesario. Añadir toPrimitives() estandariza la serialización para persistencia y eventos sin filtrar objetos internos.',
 			stateOpts: [
 				{ value: 'value-or-semantic', title: 'value() / getters semánticos', desc: 'Acceso directo al valor encapsulado' },
 				{ value: 'primitives-too', title: 'Getters + toPrimitives()', desc: 'Exige además toPrimitives()' },
 			],
 			inheritanceLegend: 'Herencia / contrato base',
+			inheritanceTip:
+				'Clase independiente: cada VO es libre (ideal para VOs compuestos como Money o @JvmInline value class en Kotlin). Clase base (extends ValueObject<T> / StringValueObject): una clase abstracta compartida ya trae value() y equals(), ahorrando boilerplate en VOs simples.',
 			inheritanceOpts: [
 				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria' },
 				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Comparte comportamiento en clase base' },
@@ -58,21 +67,29 @@ const copy = isEs
 				'Pick your team conventions for construction, state access, and invariants. Choices are saved automatically to your Architecture Blueprint.',
 			studioCta: 'See full contract, AST tests & dataset in the Studio →',
 			constructionLegend: 'Construction & instantiation',
+			constructionTip:
+				'Private constructor + static factories (create / fromData) separate business validation from DB reconstitution and prevent subclassing. Public constructor validates directly inside new.',
 			constructionOpts: [
 				{ value: 'private-factory', title: 'private + static factory', desc: 'Named factories (create / fromData)' },
 				{ value: 'public-ctor', title: 'public constructor', desc: 'Direct validation in constructor' },
 			],
 			errorLegend: 'Invalid invariant handling',
+			errorTip:
+				'Throw raises a typed Domain Exception (classic OOP). Result<T, E> returns failures explicitly in the return type without throwing (functional style).',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws typed business error' },
 				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing' },
 			],
 			stateLegend: 'Value exposure',
+			stateTip:
+				'Semantic getters (value(), amount()) expose only what callers need. Adding toPrimitives() standardizes serialization for persistence and events.',
 			stateOpts: [
 				{ value: 'value-or-semantic', title: 'value() / semantic getters', desc: 'Direct access to encapsulated value' },
 				{ value: 'primitives-too', title: 'Getters + toPrimitives()', desc: 'Also requires toPrimitives()' },
 			],
 			inheritanceLegend: 'Inheritance / base contract',
+			inheritanceTip:
+				'Standalone: each VO inherits from nothing (best for composite VOs like Money or Kotlin @JvmInline value class). Base class (extends ValueObject<T> / StringValueObject): a shared abstract parent implements value() and equals() once, reducing boilerplate on single-primitive VOs.',
 			inheritanceOpts: [
 				{ value: 'standalone', title: 'Standalone class', desc: 'No mandatory base class' },
 				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Shares behavior in a base class' },
@@ -95,7 +112,10 @@ const copy = isEs
 		<form class="dddu-vocq__form" data-vocq-form>
 			<div class="dddu-vocq__split">
 				<fieldset class="dddu-vocq__group">
-					<legend class="dddu-vocq__legend">{copy.constructionLegend}</legend>
+					<legend class="dddu-vocq__legend">
+						{copy.constructionLegend}
+						<InfoTip id={`${idPrefix}-tip-ctor`} label={copy.constructionLegend} text={copy.constructionTip} />
+					</legend>
 					<div class="dddu-vocq__options">
 						{copy.constructionOpts.map((opt) => (
 							<label class="dddu-vocq__option" for={`${idPrefix}-ctor-${opt.value}`}>
@@ -116,7 +136,10 @@ const copy = isEs
 				</fieldset>
 
 				<fieldset class="dddu-vocq__group">
-					<legend class="dddu-vocq__legend">{copy.errorLegend}</legend>
+					<legend class="dddu-vocq__legend">
+						{copy.errorLegend}
+						<InfoTip id={`${idPrefix}-tip-err`} label={copy.errorLegend} text={copy.errorTip} />
+					</legend>
 					<div class="dddu-vocq__options">
 						{copy.errorOpts.map((opt) => (
 							<label class="dddu-vocq__option" for={`${idPrefix}-err-${opt.value}`}>
@@ -139,7 +162,10 @@ const copy = isEs
 
 			<div class="dddu-vocq__split">
 				<fieldset class="dddu-vocq__group">
-					<legend class="dddu-vocq__legend">{copy.stateLegend}</legend>
+					<legend class="dddu-vocq__legend">
+						{copy.stateLegend}
+						<InfoTip id={`${idPrefix}-tip-state`} label={copy.stateLegend} text={copy.stateTip} />
+					</legend>
 					<div class="dddu-vocq__options">
 						{copy.stateOpts.map((opt) => (
 							<label class="dddu-vocq__option" for={`${idPrefix}-state-${opt.value}`}>
@@ -160,7 +186,10 @@ const copy = isEs
 				</fieldset>
 
 				<fieldset class="dddu-vocq__group">
-					<legend class="dddu-vocq__legend">{copy.inheritanceLegend}</legend>
+					<legend class="dddu-vocq__legend">
+						{copy.inheritanceLegend}
+						<InfoTip id={`${idPrefix}-tip-inh`} label={copy.inheritanceLegend} text={copy.inheritanceTip} />
+					</legend>
 					<div class="dddu-vocq__options">
 						{copy.inheritanceOpts.map((opt) => (
 							<label class="dddu-vocq__option" for={`${idPrefix}-inh-${opt.value}`}>
@@ -206,7 +235,8 @@ const copy = isEs
 		updateBlueprintSlice,
 		type ValueObjectBlueprint,
 	} from '../utils/architectureBlueprint';
-	import { DEFAULT_VO_SPEC } from '../utils/valueObjectSpecGenerator';
+	import InfoTip from './InfoTip.astro';
+import { DEFAULT_VO_SPEC } from '../utils/valueObjectSpecGenerator';
 
 	function initValueObjectCardQuestionnaires() {
 		document.querySelectorAll<HTMLElement>('[data-vocq-root]').forEach((root) => {

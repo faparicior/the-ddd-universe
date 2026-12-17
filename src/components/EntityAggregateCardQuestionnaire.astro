@@ -6,6 +6,7 @@
  * in `dddu.blueprint.v1` without overwriting sibling fields, keeping each card
  * post focused while feeding the Executable Specs Studio.
  */
+import InfoTip from './InfoTip.astro';
 import { DEFAULT_ENTITY_SPEC } from '../utils/entityAggregateSpecGenerator';
 
 interface Props {
@@ -33,6 +34,8 @@ const copy = isEs
 				: 'Elige cómo registran eventos y protegen invariantes tus Aggregate roots. Se combinan con tus decisiones de Entity en el Blueprint.',
 			studioCta: 'Ver contrato completo, tests AST y dataset en el Estudio →',
 			idLegend: 'Estrategia de identidad',
+			idTip:
+				'Formato subyacente del ID (siempre envuelto en un Value Object como OrderId). UUIDv7 y ULID incluyen timestamp y son ordenables en BD; UUIDv4 es aleatorio; ID de negocio/BD cubre claves naturales (ORD-2026-0042) o secuencias.',
 			idOpts: [
 				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Ordenable por tiempo' },
 				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Estándar aleatorio' },
@@ -40,11 +43,15 @@ const copy = isEs
 				{ value: 'custom-id', title: 'ID de negocio / BD', desc: 'Clave natural o secuencia' },
 			],
 			constructionLegend: 'Construcción y reconstitución',
+			constructionTip:
+				'Con private constructor + create() / fromPrimitives() distingues claramente crear una entidad nueva (que dispara reglas y eventos) de reconstruirla desde BD (que nunca debe emitir eventos).',
 			constructionOpts: [
 				{ value: 'private-factory', title: 'private + create() / fromPrimitives()', desc: 'Separa creación de reconstitución' },
 				{ value: 'public-ctor', title: 'public constructor', desc: 'Instanciación directa' },
 			],
 			mutationLegend: 'Mutación y encapsulación',
+			mutationTip:
+				'Tell, don\'t ask evita setters públicos y expone verbos de negocio (confirm(), cancel()). El estilo inmutable mantiene propiedades readonly y devuelve una nueva instancia en cada transición.',
 			mutationOpts: [
 				{ value: 'behavior-methods', title: 'Tell, don\'t ask (0 setters)', desc: 'Métodos con lenguaje ubicuo' },
 				{ value: 'immutable-return', title: 'Inmutable', desc: 'Devuelve nueva instancia' },
@@ -52,17 +59,23 @@ const copy = isEs
 			noPrimitivesLabel: 'Prohibir primitivos crudos en propiedades y constructor',
 			idEqualsLabel: 'Exigir equals(other) comparando solo por ID',
 			eventsLegend: 'Registro de Domain Events',
+			eventsTip:
+				'Con record() + pullDomainEvents() el Aggregate acumula eventos internamente y el Use Case los publica tras guardar. Retornar eventos evita estado oculto (estilo funcional).',
 			eventsOpts: [
 				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Acumula y el Use Case los extrae' },
 				{ value: 'return-events', title: 'Retornar eventos', desc: 'Cada operación devuelve los eventos' },
 				{ value: 'none', title: 'Sin eventos en la entidad', desc: 'Se emiten fuera del Aggregate' },
 			],
 			inheritanceLegend: 'Clase base / herencia',
+			inheritanceTip:
+				'extends AggregateRoot centraliza record() y pullDomainEvents() en una clase padre compartida en shared/domain/. Clase independiente evita herencia y mantiene la lista de eventos en cada Aggregate.',
 			inheritanceOpts: [
 				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Comparte record() y pullDomainEvents()' },
 				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria' },
 			],
 			errorLegend: 'Gestión de invariantes violadas',
+			errorTip:
+				'Throw lanza una excepción de dominio tipada cuando se viola una invariante. Result<T, E> devuelve el fallo en la firma del método sin usar excepciones.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Lanza error tipado de negocio' },
 				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...)' },
@@ -80,6 +93,8 @@ const copy = isEs
 				: 'Pick how your Aggregate roots record events and enforce invariants. Choices merge with your Entity settings in the Blueprint.',
 			studioCta: 'See full contract, AST tests & dataset in the Studio →',
 			idLegend: 'Identity strategy',
+			idTip:
+				'Underlying ID format (always wrapped in an identity Value Object like OrderId). UUIDv7 and ULID are time-sortable and B-Tree friendly; UUIDv4 is random; Business/DB ID covers natural keys (ORD-2026-0042) or DB sequences.',
 			idOpts: [
 				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Time-ordered' },
 				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Standard random' },
@@ -87,11 +102,15 @@ const copy = isEs
 				{ value: 'custom-id', title: 'Business / DB ID', desc: 'Natural key or sequence' },
 			],
 			constructionLegend: 'Construction & reconstitution',
+			constructionTip:
+				'Private constructor + create() / fromPrimitives() cleanly separates creating a new entity (runs rules & records events) from DB reconstitution (must never emit events).',
 			constructionOpts: [
 				{ value: 'private-factory', title: 'private + create() / fromPrimitives()', desc: 'Separates creation from reconstitution' },
 				{ value: 'public-ctor', title: 'public constructor', desc: 'Direct instantiation' },
 			],
 			mutationLegend: 'Mutation & encapsulation',
+			mutationTip:
+				'Tell, don\'t ask forbids public setters and exposes ubiquitous-language verbs (confirm(), cancel()). Immutable style keeps fields readonly and returns a new instance on each transition.',
 			mutationOpts: [
 				{ value: 'behavior-methods', title: 'Tell, don\'t ask (0 setters)', desc: 'Ubiquitous-language methods' },
 				{ value: 'immutable-return', title: 'Immutable', desc: 'Returns new instance' },
@@ -99,17 +118,23 @@ const copy = isEs
 			noPrimitivesLabel: 'Forbid raw primitives in properties & constructor',
 			idEqualsLabel: 'Require identity-based equals(other)',
 			eventsLegend: 'Domain Event recording',
+			eventsTip:
+				'record() + pullDomainEvents() buffers events inside the Aggregate so the Use Case publishes them after saving. Returning events avoids hidden state (functional style).',
 			eventsOpts: [
 				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Buffers internally; Use Case pulls' },
 				{ value: 'return-events', title: 'Return events', desc: 'Each method returns emitted events' },
 				{ value: 'none', title: 'No events on entity', desc: 'Emitted outside the Aggregate' },
 			],
 			inheritanceLegend: 'Base class / inheritance',
+			inheritanceTip:
+				'extends AggregateRoot shares record() and pullDomainEvents() in a common base class under shared/domain/. Standalone avoids inheritance and keeps the event buffer self-contained.',
 			inheritanceOpts: [
 				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Shares record() & pullDomainEvents()' },
 				{ value: 'standalone', title: 'Standalone class', desc: 'No mandatory base class' },
 			],
 			errorLegend: 'Invariant violation handling',
+			errorTip:
+				'Throw raises a typed Domain Exception when an invariant fails. Result<T, E> returns the failure explicitly in the method signature without throwing.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws typed business error' },
 				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...)' },
@@ -132,7 +157,10 @@ const copy = isEs
 			{isEntity ? (
 				<>
 					<fieldset class="dddu-eacq__group">
-						<legend class="dddu-eacq__legend">{copy.idLegend}</legend>
+						<legend class="dddu-eacq__legend">
+							{copy.idLegend}
+							<InfoTip id={`${idPrefix}-tip-id`} label={copy.idLegend} text={copy.idTip} />
+						</legend>
 						<div class="dddu-eacq__options dddu-eacq__options--4">
 							{copy.idOpts.map((opt) => (
 								<label class="dddu-eacq__option" for={`${idPrefix}-id-${opt.value}`}>
@@ -154,7 +182,10 @@ const copy = isEs
 
 					<div class="dddu-eacq__split">
 						<fieldset class="dddu-eacq__group">
-							<legend class="dddu-eacq__legend">{copy.constructionLegend}</legend>
+							<legend class="dddu-eacq__legend">
+								{copy.constructionLegend}
+								<InfoTip id={`${idPrefix}-tip-ctor`} label={copy.constructionLegend} text={copy.constructionTip} />
+							</legend>
 							<div class="dddu-eacq__options">
 								{copy.constructionOpts.map((opt) => (
 									<label class="dddu-eacq__option" for={`${idPrefix}-ctor-${opt.value}`}>
@@ -175,7 +206,10 @@ const copy = isEs
 						</fieldset>
 
 						<fieldset class="dddu-eacq__group">
-							<legend class="dddu-eacq__legend">{copy.mutationLegend}</legend>
+							<legend class="dddu-eacq__legend">
+								{copy.mutationLegend}
+								<InfoTip id={`${idPrefix}-tip-mut`} label={copy.mutationLegend} text={copy.mutationTip} />
+							</legend>
 							<div class="dddu-eacq__options">
 								{copy.mutationOpts.map((opt) => (
 									<label class="dddu-eacq__option" for={`${idPrefix}-mut-${opt.value}`}>
@@ -210,7 +244,10 @@ const copy = isEs
 			) : (
 				<>
 					<fieldset class="dddu-eacq__group">
-						<legend class="dddu-eacq__legend">{copy.eventsLegend}</legend>
+						<legend class="dddu-eacq__legend">
+							{copy.eventsLegend}
+							<InfoTip id={`${idPrefix}-tip-evt`} label={copy.eventsLegend} text={copy.eventsTip} />
+						</legend>
 						<div class="dddu-eacq__options dddu-eacq__options--3">
 							{copy.eventsOpts.map((opt) => (
 								<label class="dddu-eacq__option" for={`${idPrefix}-evt-${opt.value}`}>
@@ -232,7 +269,10 @@ const copy = isEs
 
 					<div class="dddu-eacq__split">
 						<fieldset class="dddu-eacq__group">
-							<legend class="dddu-eacq__legend">{copy.inheritanceLegend}</legend>
+							<legend class="dddu-eacq__legend">
+								{copy.inheritanceLegend}
+								<InfoTip id={`${idPrefix}-tip-inh`} label={copy.inheritanceLegend} text={copy.inheritanceTip} />
+							</legend>
 							<div class="dddu-eacq__options">
 								{copy.inheritanceOpts.map((opt) => (
 									<label class="dddu-eacq__option" for={`${idPrefix}-inh-${opt.value}`}>
@@ -253,7 +293,10 @@ const copy = isEs
 						</fieldset>
 
 						<fieldset class="dddu-eacq__group">
-							<legend class="dddu-eacq__legend">{copy.errorLegend}</legend>
+							<legend class="dddu-eacq__legend">
+								{copy.errorLegend}
+								<InfoTip id={`${idPrefix}-tip-err`} label={copy.errorLegend} text={copy.errorTip} />
+							</legend>
 							<div class="dddu-eacq__options">
 								{copy.errorOpts.map((opt) => (
 									<label class="dddu-eacq__option" for={`${idPrefix}-err-${opt.value}`}>
@@ -297,7 +340,8 @@ const copy = isEs
 		updateBlueprintSlice,
 		type EntityAggregateBlueprint,
 	} from '../utils/architectureBlueprint';
-	import { DEFAULT_ENTITY_SPEC } from '../utils/entityAggregateSpecGenerator';
+	import InfoTip from './InfoTip.astro';
+import { DEFAULT_ENTITY_SPEC } from '../utils/entityAggregateSpecGenerator';
 
 	function initEntityAggregateCardQuestionnaires() {
 		document.querySelectorAll<HTMLElement>('[data-eacq-root]').forEach((root) => {

@@ -1,0 +1,143 @@
+---
+/**
+ * InfoTip — accessible native toggletip ("i" button) using Popover API (`popover="hint"`),
+ * `interestfor` + `popovertarget`, CSS Anchor Positioning with `@supports` progressive
+ * enhancement, and a capturing `beforetoggle`/`toggle` fallback for `aria-expanded` and
+ * browsers without `popover="hint"`.
+ */
+interface Props {
+	id: string;
+	label: string;
+	text: string;
+}
+
+const { id, label, text } = Astro.props;
+---
+
+<span class="dddu-tip">
+	<button
+		type="button"
+		class="dddu-tip__btn"
+		aria-label={label}
+		aria-expanded="false"
+		popovertarget={id}
+		popovertargetaction="show"
+		{...({ interestfor: id } as any)}
+	>
+		i
+	</button>
+	<div id={id} class="dddu-tip__pop" role="tooltip" {...({ popover: 'hint' } as any)}>
+		{text}
+	</div>
+</span>
+
+<script>
+	declare global {
+		interface Window {
+			__ddduInfoTipInit?: boolean;
+		}
+	}
+
+	if (typeof window !== 'undefined' && !window.__ddduInfoTipInit) {
+		window.__ddduInfoTipInit = true;
+
+		// Fallback for browsers that support popover="auto" but not popover="hint"
+		const probe = document.createElement('div');
+		if ('popover' in probe) {
+			probe.setAttribute('popover', 'hint');
+			if ((probe as HTMLElement).popover !== 'hint') {
+				document.addEventListener(
+					'beforetoggle',
+					(ev) => {
+						const target = ev.target as HTMLElement | null;
+						const toggleEv = ev as ToggleEvent;
+						if (
+							target &&
+							toggleEv.newState === 'open' &&
+							target.getAttribute('popover') === 'hint' &&
+							target.classList.contains('dddu-tip__pop')
+						) {
+							target.setAttribute('popover', 'auto');
+						}
+					},
+					true
+				);
+			}
+		}
+
+		// Sync aria-expanded from the popover's toggle event (capture phase, since toggle does not bubble)
+		document.addEventListener(
+			'toggle',
+			(ev) => {
+				const target = ev.target as HTMLElement | null;
+				if (!target || !target.id || !target.classList.contains('dddu-tip__pop')) return;
+				const isOpen = (ev as ToggleEvent).newState === 'open';
+				document
+					.querySelectorAll<HTMLButtonElement>(`.dddu-tip__btn[popovertarget="${CSS.escape(target.id)}"]`)
+					.forEach((btn) => btn.setAttribute('aria-expanded', String(isOpen)));
+			},
+			true
+		);
+	}
+</script>
+
+<style is:global>
+	.dddu-tip {
+		display: inline-flex;
+		align-items: center;
+		vertical-align: middle;
+		margin-inline-start: 0.3rem;
+	}
+
+	.dddu-tip__btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.05rem;
+		height: 1.05rem;
+		padding: 0;
+		margin: 0 !important;
+		border-radius: 50%;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.65rem;
+		font-weight: 700;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.dddu-tip__btn:hover,
+	.dddu-tip__btn:focus-visible,
+	.dddu-tip__btn[aria-expanded='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-tip__pop {
+		max-width: min(20rem, 90vw);
+		padding: 0.6rem 0.8rem;
+		border: 1px solid var(--dddu-accent);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-sans);
+		font-size: 0.78rem;
+		font-weight: 400;
+		line-height: 1.45;
+		text-transform: none;
+		letter-spacing: normal;
+		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+	}
+
+	@supports (position-area: block-start) {
+		.dddu-tip__pop {
+			inset: auto;
+			margin: 0 0 0.35rem 0;
+			position-area: block-start;
+			position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+		}
+	}
+</style>
