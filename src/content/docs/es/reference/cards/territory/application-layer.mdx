@@ -36,6 +36,16 @@ Al ser una *Territory card*, su **complejidad es 0**.
 - **Nunca depende de**: [User interface](/es/reference/cards/territory/user-interface/) (`Request`/`JsonResponse`), ni de implementaciones concretas en [Infrastructure layer](/es/reference/cards/territory/infrastructure-layer/) (SQL, ORM, RabbitMQ).
 - **Debe mantenerse delgada**: si un *Use case* tiene `if`/`else` complejos de negocio, esa regla pide a gritos bajar al *Aggregate root* o a un *Domain service*.
 
+### Cuando dos *Use cases* comparten lógica
+Evita crear «*Application Services*» auxiliares como cajón de sastre (en DDD clásico, *Application Service* es simplemente el sinónimo de *Use case*; usarlo como capa de *helpers* compartidos acaba vaciando `domain/`). Aplica esta regla de decisión:
+
+| ¿Qué está duplicado? | Dónde debe vivir |
+| --- | --- |
+| **Reglas de negocio** (deduplicación, precios, políticas de enrutamiento) | [Domain service](/es/reference/cards/primary/domain-service/) o *Policy* dentro de `domain/` |
+| **Pasos externos o técnicos** (emails, APIs de terceros, métricas) | Puerto [Ability](/es/reference/cards/ability/) + [Secondary adapter](/es/reference/cards/territory/secondary-adapters/) |
+| **Coordinación entre dos *Aggregate roots*** | [Domain event](/es/reference/cards/flow/domain-event/) + [Event consumer](/es/reference/cards/primary/event-consumer/) (*Process Manager*) — un agregado por transacción |
+| **Paso intermedio en migración legacy** *(excepción temporal)* | Un colaborador interno en `application/` es aceptable **solo** para eliminar duplicación real sin cambiar todavía el comportamiento transaccional — documéntalo como paso transitorio hacia una de las filas anteriores |
+
 Se **relaciona** con [User interface](/es/reference/cards/territory/user-interface/) (que la invoca) y con [Domain layer](/es/reference/cards/territory/domain-layer/) (a quien delega las reglas de negocio).
 
 ## Practica con IA

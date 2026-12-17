@@ -36,6 +36,16 @@ As a *Territory card*, its **complexity is 0**.
 - **Must never depend on**: [User interface](/reference/cards/territory/user-interface/) (`Request`/`JsonResponse`), nor concrete implementations in [Infrastructure layer](/reference/cards/territory/infrastructure-layer/) (SQL, ORM, RabbitMQ).
 - **Stay thin**: when a *Use case* grows complex business `if`/`else` branches, those rules belong down in the *Aggregate root* or a *Domain service*.
 
+### When two *Use cases* share logic
+Resist the temptation to create a catch-all helper *Application Service* (in classic DDD, *Application Service* is just another name for *Use case* — turning it into a shared helper layer quickly drains business logic out of `domain/`). Use this decision rule instead:
+
+| What is duplicated? | Where it belongs |
+| --- | --- |
+| **Business rules** (deduplication, pricing, routing policies) | [Domain service](/reference/cards/primary/domain-service/) or *Policy* inside `domain/` |
+| **External / technical steps** (emails, third-party APIs, metrics) | [Ability](/reference/cards/ability/) port + [Secondary adapter](/reference/cards/territory/secondary-adapters/) |
+| **Coordinating two *Aggregate roots*** | [Domain event](/reference/cards/flow/domain-event/) + [Event consumer](/reference/cards/primary/event-consumer/) (*Process Manager*) — one aggregate per transaction |
+| **Legacy migration step** *(temporary exception)* | An internal collaborator in `application/` is acceptable **only** to eliminate real duplication without altering transactional behavior yet — document it as a transitional step toward one of the rows above |
+
 It is **related to** [User interface](/reference/cards/territory/user-interface/) (which calls it) and [Domain layer](/reference/cards/territory/domain-layer/) (where business rules live).
 
 ## Practice with AI
