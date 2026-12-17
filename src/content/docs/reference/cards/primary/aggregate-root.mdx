@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-01
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 03-entities-and-aggregates
 reviewNotes: "Replaced deprecated Aggregate child references with Entity, added CodeExamples (Order) and AggregateRootActivity EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import AggregateRootActivity from '../../../../../components/AggregateRootActivity.astro';
+import EntityAggregateCardQuestionnaire from '../../../../../components/EntityAggregateCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="The board map highlighting where Aggregate root lives" title="Aggregate root" description="The Aggregate root is the largest unit representing an entity. On its own it represents a complete unit of information." level="middle" tag="primary-cards" />
 
@@ -219,6 +220,10 @@ When your *Aggregate root* lifecycle involves multiple states or richer transiti
 Next we will see code examples and decide whether each one is an Aggregate root or not.
 
 <AggregateRootActivity lang="en" syncGroup="ar-lang" />
+
+## Shape your team's Aggregate root conventions
+
+<EntityAggregateCardQuestionnaire lang="en" focus="aggregate-root" idPrefix="eacq-ar-en" />
 
 ## Practice with AI
 

@@ -59,12 +59,38 @@ export interface ValueObjectBlueprint {
 	updatedAt?: string;
 }
 
+export interface EntityAggregateBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	fileNaming: 'kebab' | 'kebab-entity' | 'pascal';
+	blockInfraApp: boolean;
+	noRawPrimitives: boolean;
+	idStrategy: 'uuid-v7' | 'uuid-v4' | 'ulid' | 'opaque-vo';
+	exceptionsFolder: string;
+	eventsFolder: string;
+	valueObjectsFolder: string;
+	construction: 'private-factory' | 'public-ctor';
+	mutationStyle: 'behavior-methods' | 'immutable-return';
+	domainEvents: 'record-pull' | 'return-events' | 'none';
+	inheritance: 'aggregate-root-base' | 'standalone';
+	errorHandling: 'domain-error' | 'result';
+	requireToPrimitives: boolean;
+	requireIdEquals: boolean;
+	scenarios: string[];
+	promptStyles: string[];
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
 	boundedContext?: BoundedContextBlueprint;
 	module?: ModuleBlueprint;
 	valueObject?: ValueObjectBlueprint;
+	entityAggregate?: EntityAggregateBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -118,7 +144,9 @@ export function updateBlueprintLanguage(language: BlueprintLanguage): Architectu
 	return next;
 }
 
-export function updateBlueprintSlice<K extends 'boundedContext' | 'module' | 'valueObject'>(
+export type BlueprintSliceKey = 'boundedContext' | 'module' | 'valueObject' | 'entityAggregate';
+
+export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
 	value: NonNullable<ArchitectureBlueprint[K]>
 ): ArchitectureBlueprint {
@@ -132,7 +160,7 @@ export function updateBlueprintSlice<K extends 'boundedContext' | 'module' | 'va
 	return next;
 }
 
-export function clearBlueprintSlice<K extends 'boundedContext' | 'module' | 'valueObject'>(
+export function clearBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K
 ): ArchitectureBlueprint {
 	const current = readBlueprint();
@@ -185,5 +213,84 @@ export function deriveValueObjectContext(bp: ArchitectureBlueprint): DerivedValu
 		folderGlob,
 		exceptionsFolder,
 		summary: `${bc}/ · ${mod.domainTypes ? `${domainDir}/${voDir}/` : `${domainDir}/ (flat)`}`,
+	};
+}
+
+export interface DerivedEntityAggregateContext {
+	inheritedFromModule: boolean;
+	inheritedFromVo: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	domainTypes: boolean;
+	folderGlob: string;
+	exceptionsFolder: string;
+	eventsFolder: string;
+	valueObjectsFolder: string;
+	fileNaming: 'kebab' | 'kebab-entity' | 'pascal';
+	construction: 'private-factory' | 'public-ctor';
+	errorHandling: 'domain-error' | 'result';
+	summary: string;
+}
+
+export function deriveEntityAggregateContext(bp: ArchitectureBlueprint): DerivedEntityAggregateContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const domainDir = formatFolderName('domain', language);
+	const entDir = formatFolderName('entities', language);
+	const voDir = formatFolderName('value-objects', language);
+	const excDir = formatFolderName('exceptions', language);
+	const evtDir = formatFolderName('events', language);
+
+	const voNaming: 'kebab' | 'kebab-entity' | 'pascal' =
+		vo?.fileNaming === 'pascal' ? 'pascal' : vo?.fileNaming === 'kebab-vo' ? 'kebab-entity' : 'kebab';
+	const construction = vo?.construction ?? 'private-factory';
+	const errorHandling = vo?.errorHandling ?? 'domain-error';
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			inheritedFromVo: Boolean(vo),
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			domainTypes: true,
+			folderGlob: `**/${domainDir}/${entDir}/**`,
+			exceptionsFolder: `../${excDir}/`,
+			eventsFolder: `../${evtDir}/`,
+			valueObjectsFolder: `../${voDir}/`,
+			fileNaming: voNaming,
+			construction,
+			errorHandling,
+			summary: vo ? `Value Objects: ${vo.construction} · ${vo.errorHandling}` : '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const folderGlob = mod.domainTypes
+		? `**/${bc}/**/${domainDir}/${entDir}/**`
+		: `**/${bc}/**/${domainDir}/**`;
+	const exceptionsFolder = mod.domainTypes ? `../${excDir}/` : './';
+	const eventsFolder = mod.domainTypes ? `../${evtDir}/` : './';
+	const valueObjectsFolder = mod.domainTypes ? `../${voDir}/` : './';
+
+	const summaryParts = [
+		`${bc}/ · ${mod.domainTypes ? `${domainDir}/${entDir}/` : `${domainDir}/ (flat)`}`,
+		vo ? `VO: ${vo.construction}, ${vo.errorHandling}` : '',
+	].filter(Boolean);
+
+	return {
+		inheritedFromModule: true,
+		inheritedFromVo: Boolean(vo),
+		language,
+		bcName: bc,
+		domainTypes: mod.domainTypes,
+		folderGlob,
+		exceptionsFolder,
+		eventsFolder,
+		valueObjectsFolder,
+		fileNaming: voNaming,
+		construction,
+		errorHandling,
+		summary: summaryParts.join(' · '),
 	};
 }

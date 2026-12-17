@@ -1,0 +1,1190 @@
+---
+/**
+ * EntityAggregateSpecBuilder — interactive Entity & Aggregate Root contract,
+ * JSONL dataset prompt, and TypeScript AST architecture test generator (EN & ES).
+ * Pure Astro + vanilla JS, styled with --dddu-* design tokens.
+ * Syncs with the shared Architecture Blueprint (dddu.blueprint.v1) so choices
+ * made in ModuleQuestionnaire and ValueObjectSpecBuilder flow in automatically.
+ */
+import {
+	DEFAULT_ENTITY_SPEC,
+	generateEntityArchTestTsArchUnit,
+	generateEntityDatasetPrompt,
+	generateEntitySignaturePreview,
+	sampleEntityFilePath,
+} from '../utils/entityAggregateSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'easb' } = Astro.props;
+const isEs = lang === 'es';
+const moduleHref = isEs
+	? '/es/07-ai-ddd/executable-specs/01-module-structure/'
+	: '/07-ai-ddd/executable-specs/01-module-structure/';
+const voHref = isEs
+	? '/es/07-ai-ddd/executable-specs/02-value-objects/'
+	: '/07-ai-ddd/executable-specs/02-value-objects/';
+
+const copy = isEs
+	? {
+			badge: 'Generador de contrato + dataset',
+			heading: 'Define tus Entities y Aggregate Roots en TypeScript',
+			intro:
+				'Configura dónde viven tus Entities y Aggregate Roots, cómo gestionan identidad, invariantes y eventos de dominio, y genera en vivo la firma, el prompt JSONL para un modelo grande y el test de arquitectura AST.',
+			resetLabel: 'Restablecer',
+			jumpLabel: 'Ver salidas ↓',
+			syncBannerEmpty:
+				'Las decisiones de Module y Value Objects se heredan aquí automáticamente cuando las configuras.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkVo: 'Value Objects →',
+			syncBannerInheritedPrefix: 'Heredado del Blueprint:',
+			syncBannerCustomSuffix: '(ruta personalizada)',
+			block1Title: '1. Ubicación, identidad y colaboradores',
+			folderLabel: 'Carpeta / glob de Entities y Aggregate Roots',
+			folderHint: 'Define sobre qué archivos se aplican las reglas AST.',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Estándar',
+			presetMonorepo: 'Monorepo',
+			presetFlat: 'domain/ plano',
+			namingLegend: 'Naming de archivos',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'order.ts' },
+				{ value: 'kebab-entity', title: 'kebab + sufijo', desc: 'order.entity.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'Order.ts' },
+			],
+			idLegend: 'Estrategia de identidad',
+			idOpts: [
+				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Ordenable por tiempo, generado en cliente.' },
+				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Estándar aleatorio sin acoplar a BD.' },
+				{ value: 'ulid', title: 'ULID', desc: 'Compacto y ordenable lexicográficamente.' },
+				{ value: 'opaque-vo', title: 'VO opaco', desc: 'Tipo de dominio propio (OrderId).' },
+			],
+			boundariesLegend: 'Guardrails de pureza del dominio',
+			noPrimitivesLabel: 'Prohibir primitivos crudos en el constructor y propiedades',
+			noPrimitivesDesc: 'Fuerza el uso de tus Value Objects (OrderId, Money, OrderStatus).',
+			block2Title: '2. Firma interna, encapsulación y eventos (AST)',
+			constructionLegend: 'Construcción y reconstitución',
+			constructionOpts: [
+				{
+					value: 'private-factory',
+					title: 'private constructor + create() / fromPrimitives()',
+					desc: 'Separa creación de negocio (con eventos) de reconstitución desde BD (sin eventos).',
+				},
+				{
+					value: 'public-ctor',
+					title: 'public constructor',
+					desc: 'Instanciación directa con validación en el constructor.',
+				},
+			],
+			mutationLegend: 'Mutación y encapsulación (cero setters)',
+			mutationOpts: [
+				{
+					value: 'behavior-methods',
+					title: 'Métodos de comportamiento (Tell, don\'t ask)',
+					desc: 'Muta estado interno solo mediante métodos con lenguaje ubicuo (confirm(), cancel()).',
+				},
+				{
+					value: 'immutable-return',
+					title: 'Inmutable (devuelve nueva instancia)',
+					desc: 'Propiedades private readonly; cada transición devuelve un nuevo Aggregate.',
+				},
+			],
+			eventsLegend: 'Registro de Domain Events',
+			eventsOpts: [
+				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Acumula eventos y el Use Case los extrae tras persistir.' },
+				{ value: 'return-events', title: 'Devolver eventos en el retorno', desc: 'Estilo funcional: cada operación retorna los eventos.' },
+				{ value: 'none', title: 'Sin eventos en la entidad', desc: 'Los eventos se emiten fuera del Aggregate.' },
+			],
+			inheritanceLegend: 'Clase base / herencia',
+			inheritanceOpts: [
+				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Comparte record() y pullDomainEvents() en una clase base.' },
+				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria; estado de eventos autocontenido.' },
+			],
+			errorLegend: 'Gestión de invariantes violadas',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza una excepción específica del negocio.' },
+				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin lanzar throw.' },
+			],
+			extraContractsLegend: 'Contratos adicionales',
+			toPrimitivesLabel: 'Exigir método toPrimitives() para persistencia',
+			toPrimitivesDesc: 'Permite mapear a BD sin añadir getters públicos por cada atributo.',
+			idEqualsLabel: 'Exigir equals(other): boolean por identidad',
+			idEqualsDesc: 'Dos Entities son iguales si comparten tipo e ID, aunque cambien sus datos.',
+			block3Title: '3. Cobertura del dataset (Fine-tuning)',
+			scenariosLegend: 'Escenarios tácticos a cubrir en el dataset',
+			scenarioItems: [
+				{ value: 'lifecycle', label: 'Máquina de estados' },
+				{ value: 'child-entities', label: 'Entities hijas (Order -> OrderLine)' },
+				{ value: 'invariants', label: 'Invariantes multi-campo' },
+				{ value: 'domain-events', label: 'Domain Events en pasado' },
+				{ value: 'reconstitution', label: 'fromPrimitives() sin eventos' },
+				{ value: 'id-equality', label: 'Igualdad por ID' },
+			],
+			promptStylesLegend: 'Variedad de prompts de entrada',
+			promptStyleItems: [
+				{ value: 'direct', label: 'Petición directa' },
+				{ value: 'spec', label: 'Spec BR-* / INV-*' },
+				{ value: 'refactor', label: 'Refactor desde entidad ORM anémica' },
+			],
+			unitTestsLabel: 'Pedir tests unitarios Vitest junto a cada Entity / Aggregate',
+			unitTestsDesc: 'Verifica invariantes, transiciones inválidas y eventos registrados.',
+			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
+			tabsAriaLabel: 'Salidas generadas',
+			tabPreview: 'Firma (Preview)',
+			tabPrompt: 'Prompt Dataset (JSONL)',
+			tabArch: 'Test de Arquitectura (.ts)',
+			testModeLabel: 'Formato del script:',
+			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
+			testModeFilter: 'Filtro de Dataset (TS Compiler API standalone)',
+			copyLabel: 'Copiar',
+			downloadLabel: 'Descargar',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+		}
+	: {
+			badge: 'Contract + dataset builder',
+			heading: 'Define your TypeScript Entities & Aggregate Roots',
+			intro:
+				'Configure where Entities and Aggregate Roots live, how they enforce invariants, identity, and domain events, and preview the live contract, JSONL teacher prompt, and AST architecture test.',
+			resetLabel: 'Reset',
+			jumpLabel: 'Jump to outputs ↓',
+			syncBannerEmpty:
+				'Decisions from Module and Value Objects flow in here automatically once configured.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkVo: 'Value Objects →',
+			syncBannerInheritedPrefix: 'Inherited from Blueprint:',
+			syncBannerCustomSuffix: '(custom path)',
+			block1Title: '1. Placement, identity & collaborators',
+			folderLabel: 'Entities & Aggregate Roots folder glob',
+			folderHint: 'Scope where AST architecture rules are enforced.',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Standard',
+			presetMonorepo: 'Monorepo',
+			presetFlat: 'Flat domain/',
+			namingLegend: 'File naming convention',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'order.ts' },
+				{ value: 'kebab-entity', title: 'kebab + suffix', desc: 'order.entity.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'Order.ts' },
+			],
+			idLegend: 'Identity strategy',
+			idOpts: [
+				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Time-ordered, client-generated.' },
+				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Standard random UUID, DB-agnostic.' },
+				{ value: 'ulid', title: 'ULID', desc: 'Compact, lexicographically sortable.' },
+				{ value: 'opaque-vo', title: 'Opaque VO', desc: 'Dedicated domain ID type (OrderId).' },
+			],
+			boundariesLegend: 'Domain purity guardrails',
+			noPrimitivesLabel: 'Forbid raw primitives in constructor & properties',
+			noPrimitivesDesc: 'Enforces using your Value Objects (OrderId, Money, OrderStatus).',
+			block2Title: '2. Internal signature, encapsulation & events (AST)',
+			constructionLegend: 'Construction & reconstitution',
+			constructionOpts: [
+				{
+					value: 'private-factory',
+					title: 'private constructor + create() / fromPrimitives()',
+					desc: 'Separates business creation (records events) from persistence reconstitution (no events).',
+				},
+				{
+					value: 'public-ctor',
+					title: 'public constructor',
+					desc: 'Direct instantiation with invariant checks in the constructor.',
+				},
+			],
+			mutationLegend: 'Mutation & encapsulation (zero setters)',
+			mutationOpts: [
+				{
+					value: 'behavior-methods',
+					title: 'Behavior methods (Tell, don\'t ask)',
+					desc: 'Mutates internal state only through ubiquitous-language methods (confirm(), cancel()).',
+				},
+				{
+					value: 'immutable-return',
+					title: 'Immutable (returns new instance)',
+					desc: 'private readonly fields; every state transition returns a new Aggregate.',
+				},
+			],
+			eventsLegend: 'Domain Event recording',
+			eventsOpts: [
+				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Buffers events internally; Use Case pulls & publishes after save.' },
+				{ value: 'return-events', title: 'Return events from methods', desc: 'Functional style: each behavior method returns emitted events.' },
+				{ value: 'none', title: 'No events on entity', desc: 'Events are created outside the Aggregate.' },
+			],
+			inheritanceLegend: 'Base class / inheritance',
+			inheritanceOpts: [
+				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Shares record() and pullDomainEvents() in a base class.' },
+				{ value: 'standalone', title: 'Standalone class', desc: 'No mandatory base class; self-contained event buffer.' },
+			],
+			errorLegend: 'Invariant violation handling',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws a specific business error.' },
+				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing.' },
+			],
+			extraContractsLegend: 'Additional contracts',
+			toPrimitivesLabel: 'Require toPrimitives() for persistence mapping',
+			toPrimitivesDesc: 'Allows repository hydration without exposing public getters for every field.',
+			idEqualsLabel: 'Require identity-based equals(other): boolean',
+			idEqualsDesc: 'Two Entities are equal when they share type and ID, regardless of mutable attributes.',
+			block3Title: '3. Dataset coverage (Fine-tuning)',
+			scenariosLegend: 'Tactical scenarios to cover in the dataset',
+			scenarioItems: [
+				{ value: 'lifecycle', label: 'State machine transitions' },
+				{ value: 'child-entities', label: 'Child Entities (Order -> OrderLine)' },
+				{ value: 'invariants', label: 'Multi-field invariants' },
+				{ value: 'domain-events', label: 'Past-tense Domain Events' },
+				{ value: 'reconstitution', label: 'fromPrimitives() without events' },
+				{ value: 'id-equality', label: 'Identity equality' },
+			],
+			promptStylesLegend: 'Input prompt variety',
+			promptStyleItems: [
+				{ value: 'direct', label: 'Direct request' },
+				{ value: 'spec', label: 'BR-* / INV-* spec' },
+				{ value: 'refactor', label: 'Refactor from anemic ORM entity' },
+			],
+			unitTestsLabel: 'Ask teacher model for Vitest unit tests alongside each Entity',
+			unitTestsDesc: 'Verifies invariants, invalid transitions, and recorded events.',
+			datasetSizeLabel: 'Target examples in prompt',
+			tabsAriaLabel: 'Generated outputs',
+			tabPreview: 'Signature (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Architecture Test (.ts)',
+			testModeLabel: 'Script format:',
+			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
+			testModeFilter: 'Dataset Filter (standalone TS Compiler API)',
+			copyLabel: 'Copy',
+			downloadLabel: 'Download',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+		};
+
+const initialPath = sampleEntityFilePath(DEFAULT_ENTITY_SPEC);
+const initialPreview = generateEntitySignaturePreview(DEFAULT_ENTITY_SPEC, lang);
+const initialPrompt = generateEntityDatasetPrompt(DEFAULT_ENTITY_SPEC, lang);
+const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
+---
+
+<section
+	class="dddu-easb not-content"
+	data-easb-root
+	data-lang={lang}
+	data-inherited-prefix={copy.syncBannerInheritedPrefix}
+	data-custom-suffix={copy.syncBannerCustomSuffix}
+	data-copied={copy.copiedMsg}
+	data-failed={copy.failedMsg}
+	aria-labelledby={`${idPrefix}-heading`}
+>
+	<div class="dddu-easb__head">
+		<div class="dddu-easb__head-left">
+			<span class="dddu-easb__badge">❖ {copy.badge}</span>
+			<code class="dddu-easb__live-path" data-easb-live-path>{initialPath}</code>
+		</div>
+		<div class="dddu-easb__head-actions">
+			<a href={`#${idPrefix}-outputs`} class="dddu-easb__btn dddu-easb__btn--ghost">{copy.jumpLabel}</a>
+			<button type="button" class="dddu-easb__btn" data-easb-reset>{copy.resetLabel}</button>
+		</div>
+	</div>
+
+	<div class="dddu-easb__body">
+		<h3 id={`${idPrefix}-heading`} class="dddu-easb__title">{copy.heading}</h3>
+		<p class="dddu-easb__intro">{copy.intro}</p>
+
+		<div class="dddu-easb__sync" data-easb-sync>
+			<span data-easb-sync-text>{copy.syncBannerEmpty}</span>
+			<span class="dddu-easb__sync-links">
+				<a href={moduleHref}>{copy.syncBannerLinkMod}</a>
+				<a href={voHref}>{copy.syncBannerLinkVo}</a>
+			</span>
+		</div>
+
+		<form class="dddu-easb__form" data-easb-form>
+			{/* BLOCK 1 */}
+			<div class="dddu-easb__section">
+				<h4 class="dddu-easb__section-title">{copy.block1Title}</h4>
+
+				<div class="dddu-easb__field">
+					<label for={`${idPrefix}-folder`} class="dddu-easb__label">{copy.folderLabel}</label>
+					<span class="dddu-easb__hint">{copy.folderHint}</span>
+					<input
+						type="text"
+						id={`${idPrefix}-folder`}
+						name="folderGlob"
+						value={DEFAULT_ENTITY_SPEC.folderGlob}
+						autocomplete="off"
+						spellcheck="false"
+						class="dddu-easb__input"
+					/>
+					<div class="dddu-easb__presets">
+						<span class="dddu-easb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-easb__chip" data-easb-preset="**/domain/entities/**">
+							{copy.presetStandard}
+						</button>
+						<button type="button" class="dddu-easb__chip" data-easb-preset="packages/modules/*/src/domain/entities/**">
+							{copy.presetMonorepo}
+						</button>
+						<button type="button" class="dddu-easb__chip" data-easb-preset="**/domain/**">
+							{copy.presetFlat}
+						</button>
+					</div>
+				</div>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.namingLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--3">
+						{copy.namingOpts.map((opt) => (
+							<label class="dddu-easb__option" for={`${idPrefix}-naming-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-naming-${opt.value}`}
+									name="fileNaming"
+									value={opt.value}
+									checked={opt.value === DEFAULT_ENTITY_SPEC.fileNaming}
+								/>
+								<span class="dddu-easb__opt-text">
+									<strong>{opt.title}</strong>
+									<code>{opt.desc}</code>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.idLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--2">
+						{copy.idOpts.map((opt) => (
+							<label class="dddu-easb__option" for={`${idPrefix}-id-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-id-${opt.value}`}
+									name="idStrategy"
+									value={opt.value}
+									checked={opt.value === DEFAULT_ENTITY_SPEC.idStrategy}
+								/>
+								<span class="dddu-easb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.boundariesLegend}</legend>
+					<label class="dddu-easb__option" for={`${idPrefix}-no-primitives`}>
+						<input
+							type="checkbox"
+							id={`${idPrefix}-no-primitives`}
+							name="noRawPrimitives"
+							value="1"
+							checked={DEFAULT_ENTITY_SPEC.noRawPrimitives}
+						/>
+						<span class="dddu-easb__opt-text">
+							<strong>{copy.noPrimitivesLabel}</strong>
+							<span>{copy.noPrimitivesDesc}</span>
+						</span>
+					</label>
+				</fieldset>
+			</div>
+
+			{/* BLOCK 2 */}
+			<div class="dddu-easb__section">
+				<h4 class="dddu-easb__section-title">{copy.block2Title}</h4>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.constructionLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--2">
+						{copy.constructionOpts.map((opt) => (
+							<label class="dddu-easb__option" for={`${idPrefix}-ctor-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-ctor-${opt.value}`}
+									name="construction"
+									value={opt.value}
+									checked={opt.value === DEFAULT_ENTITY_SPEC.construction}
+								/>
+								<span class="dddu-easb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.mutationLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--2">
+						{copy.mutationOpts.map((opt) => (
+							<label class="dddu-easb__option" for={`${idPrefix}-mut-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-mut-${opt.value}`}
+									name="mutationStyle"
+									value={opt.value}
+									checked={opt.value === DEFAULT_ENTITY_SPEC.mutationStyle}
+								/>
+								<span class="dddu-easb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.eventsLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--3">
+						{copy.eventsOpts.map((opt) => (
+							<label class="dddu-easb__option" for={`${idPrefix}-evt-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-evt-${opt.value}`}
+									name="domainEvents"
+									value={opt.value}
+									checked={opt.value === DEFAULT_ENTITY_SPEC.domainEvents}
+								/>
+								<span class="dddu-easb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.inheritanceLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--2">
+						{copy.inheritanceOpts.map((opt) => (
+							<label class="dddu-easb__option" for={`${idPrefix}-inh-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-inh-${opt.value}`}
+									name="inheritance"
+									value={opt.value}
+									checked={opt.value === DEFAULT_ENTITY_SPEC.inheritance}
+								/>
+								<span class="dddu-easb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.errorLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--2">
+						{copy.errorOpts.map((opt) => (
+							<label class="dddu-easb__option" for={`${idPrefix}-err-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-err-${opt.value}`}
+									name="errorHandling"
+									value={opt.value}
+									checked={opt.value === DEFAULT_ENTITY_SPEC.errorHandling}
+								/>
+								<span class="dddu-easb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.extraContractsLegend}</legend>
+					<div class="dddu-easb__options dddu-easb__options--2">
+						<label class="dddu-easb__option" for={`${idPrefix}-toprim`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-toprim`}
+								name="requireToPrimitives"
+								value="1"
+								checked={DEFAULT_ENTITY_SPEC.requireToPrimitives}
+							/>
+							<span class="dddu-easb__opt-text">
+								<strong>{copy.toPrimitivesLabel}</strong>
+								<span>{copy.toPrimitivesDesc}</span>
+							</span>
+						</label>
+						<label class="dddu-easb__option" for={`${idPrefix}-ideq`}>
+							<input
+								type="checkbox"
+								id={`${idPrefix}-ideq`}
+								name="requireIdEquals"
+								value="1"
+								checked={DEFAULT_ENTITY_SPEC.requireIdEquals}
+							/>
+							<span class="dddu-easb__opt-text">
+								<strong>{copy.idEqualsLabel}</strong>
+								<span>{copy.idEqualsDesc}</span>
+							</span>
+						</label>
+					</div>
+				</fieldset>
+			</div>
+
+			{/* BLOCK 3 */}
+			<div class="dddu-easb__section">
+				<h4 class="dddu-easb__section-title">{copy.block3Title}</h4>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.scenariosLegend}</legend>
+					<div class="dddu-easb__chips-row">
+						{copy.scenarioItems.map((item) => (
+							<label class="dddu-easb__check-chip" for={`${idPrefix}-sc-${item.value}`}>
+								<input
+									type="checkbox"
+									id={`${idPrefix}-sc-${item.value}`}
+									name="scenarios"
+									value={item.value}
+									checked={DEFAULT_ENTITY_SPEC.scenarios.includes(item.value)}
+								/>
+								<span>{item.label}</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-easb__group">
+					<legend class="dddu-easb__legend">{copy.promptStylesLegend}</legend>
+					<div class="dddu-easb__chips-row">
+						{copy.promptStyleItems.map((item) => (
+							<label class="dddu-easb__check-chip" for={`${idPrefix}-ps-${item.value}`}>
+								<input
+									type="checkbox"
+									id={`${idPrefix}-ps-${item.value}`}
+									name="promptStyles"
+									value={item.value}
+									checked={DEFAULT_ENTITY_SPEC.promptStyles.includes(item.value)}
+								/>
+								<span>{item.label}</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<div class="dddu-easb__row-split">
+					<label class="dddu-easb__option" for={`${idPrefix}-tests`}>
+						<input
+							type="checkbox"
+							id={`${idPrefix}-tests`}
+							name="includeUnitTests"
+							value="1"
+							checked={DEFAULT_ENTITY_SPEC.includeUnitTests}
+						/>
+						<span class="dddu-easb__opt-text">
+							<strong>{copy.unitTestsLabel}</strong>
+							<span>{copy.unitTestsDesc}</span>
+						</span>
+					</label>
+
+					<div class="dddu-easb__field dddu-easb__field--compact">
+						<label for={`${idPrefix}-size`} class="dddu-easb__label">{copy.datasetSizeLabel}</label>
+						<select id={`${idPrefix}-size`} name="datasetSize" class="dddu-easb__select">
+							<option value="100">100</option>
+							<option value="250">250</option>
+							<option value="500" selected>500</option>
+							<option value="1000">1000</option>
+						</select>
+					</div>
+				</div>
+			</div>
+		</form>
+
+		{/* OUTPUTS */}
+		<div id={`${idPrefix}-outputs`} class="dddu-easb__outputs">
+			<div class="dddu-easb__tabs" role="tablist" aria-label={copy.tabsAriaLabel}>
+				<button type="button" role="tab" class="dddu-easb__tab" aria-selected="true" data-easb-tab="preview">
+					{copy.tabPreview}
+				</button>
+				<button type="button" role="tab" class="dddu-easb__tab" aria-selected="false" data-easb-tab="prompt">
+					{copy.tabPrompt}
+				</button>
+				<button type="button" role="tab" class="dddu-easb__tab" aria-selected="false" data-easb-tab="arch">
+					{copy.tabArch}
+				</button>
+			</div>
+
+			<div class="dddu-easb__panel" data-easb-panel="preview">
+				<div class="dddu-easb__panel-bar">
+					<code data-easb-preview-path>{initialPath}</code>
+					<div class="dddu-easb__panel-actions">
+						<button type="button" class="dddu-easb__btn" data-easb-copy="preview">{copy.copyLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-easb__code"><code data-easb-code-preview>{initialPreview}</code></pre>
+			</div>
+
+			<div class="dddu-easb__panel" data-easb-panel="prompt" hidden>
+				<div class="dddu-easb__panel-bar">
+					<span>entity-aggregate-dataset-prompt.md</span>
+					<div class="dddu-easb__panel-actions">
+						<button type="button" class="dddu-easb__btn" data-easb-copy="prompt">{copy.copyLabel}</button>
+						<button type="button" class="dddu-easb__btn" data-easb-download="prompt" data-filename="entity-aggregate-dataset-prompt.md">
+							{copy.downloadLabel}
+						</button>
+					</div>
+				</div>
+				<pre class="dddu-easb__code"><code data-easb-code-prompt>{initialPrompt}</code></pre>
+			</div>
+
+			<div class="dddu-easb__panel" data-easb-panel="arch" hidden>
+				<div class="dddu-easb__panel-bar dddu-easb__panel-bar--wrap">
+					<div class="dddu-easb__mode-toggle">
+						<span class="dddu-easb__hint">{copy.testModeLabel}</span>
+						<button type="button" class="dddu-easb__chip" aria-pressed="true" data-easb-test-mode="ts-archunit">
+							{copy.testModeArchUnit}
+						</button>
+						<button type="button" class="dddu-easb__chip" aria-pressed="false" data-easb-test-mode="dataset-filter">
+							{copy.testModeFilter}
+						</button>
+					</div>
+					<div class="dddu-easb__panel-actions">
+						<button type="button" class="dddu-easb__btn" data-easb-copy="arch">{copy.copyLabel}</button>
+						<button type="button" class="dddu-easb__btn" data-easb-download="arch" data-easb-arch-download data-filename="entities-and-aggregates.arch.test.ts">
+							{copy.downloadLabel}
+						</button>
+					</div>
+				</div>
+				<pre class="dddu-easb__code"><code data-easb-code-arch>{initialArch}</code></pre>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		clearBlueprintSlice,
+		deriveEntityAggregateContext,
+		readBlueprint,
+		updateBlueprintSlice,
+	} from '../utils/architectureBlueprint';
+	import {
+		DEFAULT_ENTITY_SPEC,
+		generateEntityArchTestTsArchUnit,
+		generateEntityDatasetFilterScript,
+		generateEntityDatasetPrompt,
+		generateEntitySignaturePreview,
+		sampleEntityFilePath,
+		type EntityAggregateSpecConfig,
+	} from '../utils/entityAggregateSpecGenerator';
+
+	function initEntityAggregateSpecBuilders() {
+		document.querySelectorAll<HTMLElement>('[data-easb-root]').forEach((root) => {
+			if (root.dataset.easbReady === '1') return;
+			root.dataset.easbReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-easb-form]');
+			const livePathEl = root.querySelector<HTMLElement>('[data-easb-live-path]');
+			const previewPathEl = root.querySelector<HTMLElement>('[data-easb-preview-path]');
+			const syncTextEl = root.querySelector<HTMLElement>('[data-easb-sync-text]');
+			const previewEl = root.querySelector<HTMLElement>('[data-easb-code-preview]');
+			const promptEl = root.querySelector<HTMLElement>('[data-easb-code-prompt]');
+			const archEl = root.querySelector<HTMLElement>('[data-easb-code-arch]');
+			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-easb-arch-download]');
+			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-easb-test-mode]'));
+			const lang = root.dataset.lang || 'en';
+
+			if (!form || !previewEl || !promptEl || !archEl) return;
+
+			let folderCustom = false;
+			let testMode: EntityAggregateSpecConfig['testMode'] = 'ts-archunit';
+
+			const readConfigFromForm = (): EntityAggregateSpecConfig => {
+				const data = new FormData(form);
+				const derived = deriveEntityAggregateContext(readBlueprint());
+				const scenarios = data.getAll('scenarios').map(String);
+				const promptStyles = data.getAll('promptStyles').map(String);
+
+				return {
+					folderGlob: String(data.get('folderGlob') || DEFAULT_ENTITY_SPEC.folderGlob).trim() || DEFAULT_ENTITY_SPEC.folderGlob,
+					folderCustom,
+					fileNaming: String(data.get('fileNaming') || 'kebab') as EntityAggregateSpecConfig['fileNaming'],
+					blockInfraApp: true,
+					noRawPrimitives: data.get('noRawPrimitives') === '1',
+					idStrategy: String(data.get('idStrategy') || 'uuid-v7') as EntityAggregateSpecConfig['idStrategy'],
+					exceptionsFolder: derived.exceptionsFolder,
+					eventsFolder: derived.eventsFolder,
+					valueObjectsFolder: derived.valueObjectsFolder,
+					construction: String(data.get('construction') || 'private-factory') as EntityAggregateSpecConfig['construction'],
+					mutationStyle: String(data.get('mutationStyle') || 'behavior-methods') as EntityAggregateSpecConfig['mutationStyle'],
+					domainEvents: String(data.get('domainEvents') || 'record-pull') as EntityAggregateSpecConfig['domainEvents'],
+					inheritance: String(data.get('inheritance') || 'aggregate-root-base') as EntityAggregateSpecConfig['inheritance'],
+					errorHandling: String(data.get('errorHandling') || 'domain-error') as EntityAggregateSpecConfig['errorHandling'],
+					requireToPrimitives: data.get('requireToPrimitives') === '1',
+					requireIdEquals: data.get('requireIdEquals') === '1',
+					scenarios: scenarios.length ? scenarios : ['lifecycle'],
+					promptStyles: promptStyles.length ? promptStyles : ['direct'],
+					includeUnitTests: data.get('includeUnitTests') === '1',
+					datasetSize: String(data.get('datasetSize') || '500'),
+					testMode,
+				};
+			};
+
+			const applyConfigToForm = (cfg: EntityAggregateSpecConfig) => {
+				const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (folderInput) folderInput.value = cfg.folderGlob;
+
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				setRadio('fileNaming', cfg.fileNaming);
+				setRadio('idStrategy', cfg.idStrategy);
+				setRadio('construction', cfg.construction);
+				setRadio('mutationStyle', cfg.mutationStyle);
+				setRadio('domainEvents', cfg.domainEvents);
+				setRadio('inheritance', cfg.inheritance);
+				setRadio('errorHandling', cfg.errorHandling);
+
+				const setBool = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+				setBool('noRawPrimitives', cfg.noRawPrimitives);
+				setBool('requireToPrimitives', cfg.requireToPrimitives);
+				setBool('requireIdEquals', cfg.requireIdEquals);
+				setBool('includeUnitTests', cfg.includeUnitTests);
+
+				const setMulti = (name: string, vals: string[]) => {
+					form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((el) => {
+						el.checked = vals.includes(el.value);
+					});
+				};
+				setMulti('scenarios', cfg.scenarios);
+				setMulti('promptStyles', cfg.promptStyles);
+
+				const sizeSel = form.querySelector<HTMLSelectElement>('select[name="datasetSize"]');
+				if (sizeSel) sizeSel.value = cfg.datasetSize;
+
+				testMode = cfg.testMode;
+				modeBtns.forEach((btn) => {
+					btn.setAttribute('aria-pressed', String(btn.dataset.easbTestMode === testMode));
+				});
+			};
+
+			const updateSyncBanner = () => {
+				const derived = deriveEntityAggregateContext(readBlueprint());
+				if (syncTextEl && (derived.inheritedFromModule || derived.inheritedFromVo)) {
+					const prefix = root.dataset.inheritedPrefix || 'Inherited from Blueprint:';
+					const suffix = folderCustom ? ` ${root.dataset.customSuffix || '(custom path)'}` : '';
+					syncTextEl.textContent = `${prefix} ${derived.summary}${suffix}`;
+				}
+			};
+
+			const render = (persist = true) => {
+				const cfg = readConfigFromForm();
+				if (persist) {
+					updateBlueprintSlice('entityAggregate', cfg);
+				}
+
+				const pathStr = sampleEntityFilePath(cfg);
+				if (livePathEl) livePathEl.textContent = pathStr;
+				if (previewPathEl) previewPathEl.textContent = pathStr;
+
+				previewEl.textContent = generateEntitySignaturePreview(cfg, lang);
+				promptEl.textContent = generateEntityDatasetPrompt(cfg, lang);
+				archEl.textContent =
+					cfg.testMode === 'ts-archunit'
+						? generateEntityArchTestTsArchUnit(cfg, lang)
+						: generateEntityDatasetFilterScript(cfg, lang);
+
+				if (archDownloadBtn) {
+					archDownloadBtn.dataset.filename =
+						cfg.testMode === 'ts-archunit'
+							? 'entities-and-aggregates.arch.test.ts'
+							: 'filter-entity-dataset.ts';
+				}
+				updateSyncBanner();
+			};
+
+			// Hydrate from Blueprint (saved slice OR derived defaults from Module + Value Objects)
+			const bp = readBlueprint();
+			const derived = deriveEntityAggregateContext(bp);
+			if (bp.entityAggregate) {
+				folderCustom = Boolean(bp.entityAggregate.folderCustom);
+				const merged: EntityAggregateSpecConfig = {
+					...DEFAULT_ENTITY_SPEC,
+					...bp.entityAggregate,
+					folderGlob: folderCustom ? bp.entityAggregate.folderGlob : derived.folderGlob,
+				};
+				applyConfigToForm(merged);
+			} else if (derived.inheritedFromModule || derived.inheritedFromVo) {
+				applyConfigToForm({
+					...DEFAULT_ENTITY_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+					construction: derived.construction,
+					errorHandling: derived.errorHandling,
+				});
+			}
+			render(false);
+
+			form.addEventListener('input', (e) => {
+				const target = e.target as HTMLElement | null;
+				if (target instanceof HTMLInputElement && target.name === 'folderGlob') {
+					folderCustom = true;
+				}
+				render(true);
+			});
+			form.addEventListener('change', () => render(true));
+
+			root.querySelectorAll<HTMLButtonElement>('[data-easb-preset]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+					if (input && btn.dataset.easbPreset) {
+						input.value = btn.dataset.easbPreset;
+						folderCustom = true;
+						render(true);
+					}
+				});
+			});
+
+			modeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.easbTestMode as EntityAggregateSpecConfig['testMode'];
+					if (!next) return;
+					testMode = next;
+					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(true);
+				});
+			});
+
+			// Tabs
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-easb-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-easb-panel]'));
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const name = tab.dataset.easbTab;
+					tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+					panels.forEach((p) => {
+						p.hidden = p.dataset.easbPanel !== name;
+					});
+				});
+			});
+
+			// Copy & download
+			const getCode = (which: string) =>
+				which === 'preview' ? previewEl.textContent || '' : which === 'prompt' ? promptEl.textContent || '' : archEl.textContent || '';
+
+			root.querySelectorAll<HTMLButtonElement>('[data-easb-copy]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const which = btn.dataset.easbCopy || 'preview';
+					const orig = btn.textContent || '';
+					try {
+						await navigator.clipboard.writeText(getCode(which));
+						btn.textContent = root.dataset.copied || 'Copied';
+					} catch {
+						btn.textContent = root.dataset.failed || 'Failed';
+					}
+					window.setTimeout(() => {
+						btn.textContent = orig;
+					}, 1800);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-easb-download]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const which = btn.dataset.easbDownload || 'arch';
+					const filename = btn.dataset.filename || 'spec.txt';
+					const blob = new Blob([getCode(which) + '\n'], { type: 'text/plain;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = filename;
+					a.click();
+					URL.revokeObjectURL(url);
+				});
+			});
+
+			// Reset
+			root.querySelector<HTMLButtonElement>('[data-easb-reset]')?.addEventListener('click', () => {
+				clearBlueprintSlice('entityAggregate');
+				folderCustom = false;
+				const fresh = deriveEntityAggregateContext(readBlueprint());
+				applyConfigToForm({
+					...DEFAULT_ENTITY_SPEC,
+					folderGlob: fresh.folderGlob,
+					fileNaming: fresh.fileNaming,
+					construction: fresh.construction,
+					errorHandling: fresh.errorHandling,
+				});
+				render(false);
+			});
+		});
+	}
+
+	initEntityAggregateSpecBuilders();
+	document.addEventListener('astro:page-load', initEntityAggregateSpecBuilders);
+</script>
+
+<style>
+	.dddu-easb {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.25));
+		border-radius: 14px;
+		background: var(--sl-color-bg-nav, rgba(128, 128, 128, 0.04));
+		overflow: hidden;
+	}
+	.dddu-easb__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.85rem 1.2rem;
+		border-bottom: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.2));
+		background: var(--sl-color-bg-sidebar, rgba(128, 128, 128, 0.05));
+	}
+	.dddu-easb__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.dddu-easb__badge {
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--sl-color-accent-high, #f59e0b);
+	}
+	.dddu-easb__live-path {
+		font-size: 0.78rem;
+		padding: 0.15rem 0.5rem;
+		border-radius: 6px;
+		background: var(--sl-color-bg, rgba(0, 0, 0, 0.12));
+		color: var(--sl-color-text);
+	}
+	.dddu-easb__head-actions {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.dddu-easb__body {
+		padding: 1.25rem;
+	}
+	.dddu-easb__title {
+		margin: 0 0 0.4rem;
+		font-size: 1.2rem;
+	}
+	.dddu-easb__intro {
+		margin: 0 0 1rem;
+		font-size: 0.92rem;
+		color: var(--sl-color-gray-2);
+	}
+	.dddu-easb__sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding: 0.65rem 0.9rem;
+		margin-bottom: 1.25rem;
+		border-radius: 10px;
+		border: 1px dashed var(--sl-color-accent, #f59e0b);
+		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 8%, transparent);
+		font-size: 0.84rem;
+	}
+	.dddu-easb__sync-links {
+		display: flex;
+		gap: 0.85rem;
+		font-weight: 600;
+	}
+	.dddu-easb__section {
+		padding: 1rem 0;
+		border-top: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.18));
+	}
+	.dddu-easb__section-title {
+		margin: 0 0 0.85rem;
+		font-size: 0.95rem;
+		color: var(--sl-color-accent-high, #f59e0b);
+	}
+	.dddu-easb__field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin-bottom: 1rem;
+	}
+	.dddu-easb__field--compact {
+		min-width: 150px;
+	}
+	.dddu-easb__label {
+		font-weight: 600;
+		font-size: 0.88rem;
+	}
+	.dddu-easb__hint {
+		font-size: 0.8rem;
+		color: var(--sl-color-gray-3);
+	}
+	.dddu-easb__input,
+	.dddu-easb__select {
+		padding: 0.5rem 0.7rem;
+		border-radius: 8px;
+		border: 1px solid var(--sl-color-gray-5, #555);
+		background: var(--sl-color-bg);
+		color: var(--sl-color-text);
+		font-family: var(--sl-font-mono);
+		font-size: 0.85rem;
+	}
+	.dddu-easb__presets,
+	.dddu-easb__chips-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
+		margin-top: 0.25rem;
+	}
+	.dddu-easb__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 1rem;
+	}
+	.dddu-easb__legend {
+		font-weight: 600;
+		font-size: 0.86rem;
+		margin-bottom: 0.45rem;
+	}
+	.dddu-easb__options {
+		display: grid;
+		gap: 0.55rem;
+	}
+	.dddu-easb__options--2 {
+		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	}
+	.dddu-easb__options--3 {
+		grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+	}
+	.dddu-easb__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		padding: 0.65rem 0.75rem;
+		border-radius: 10px;
+		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.25));
+		background: var(--sl-color-bg);
+		cursor: pointer;
+	}
+	.dddu-easb__option:has(input:checked) {
+		border-color: var(--sl-color-accent, #f59e0b);
+		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 8%, var(--sl-color-bg));
+	}
+	.dddu-easb__option input {
+		margin-top: 0.2rem;
+	}
+	.dddu-easb__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.82rem;
+	}
+	.dddu-easb__opt-text strong {
+		font-size: 0.86rem;
+	}
+	.dddu-easb__opt-text span {
+		color: var(--sl-color-gray-3);
+		line-height: 1.35;
+	}
+	.dddu-easb__check-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.35rem 0.65rem;
+		border-radius: 999px;
+		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.28));
+		background: var(--sl-color-bg);
+		font-size: 0.8rem;
+		cursor: pointer;
+	}
+	.dddu-easb__check-chip:has(input:checked) {
+		border-color: var(--sl-color-accent, #f59e0b);
+		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 12%, var(--sl-color-bg));
+	}
+	.dddu-easb__row-split {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.85rem;
+		align-items: flex-start;
+	}
+	.dddu-easb__row-split > .dddu-easb__option {
+		flex: 1 1 280px;
+	}
+	.dddu-easb__btn,
+	.dddu-easb__chip {
+		padding: 0.35rem 0.7rem;
+		border-radius: 8px;
+		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.35));
+		background: var(--sl-color-bg);
+		color: var(--sl-color-text);
+		font-size: 0.8rem;
+		font-weight: 600;
+		cursor: pointer;
+		text-decoration: none;
+	}
+	.dddu-easb__chip[aria-pressed='true'] {
+		border-color: var(--sl-color-accent, #f59e0b);
+		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 14%, var(--sl-color-bg));
+	}
+	.dddu-easb__outputs {
+		margin-top: 1rem;
+		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.25));
+		border-radius: 12px;
+		overflow: hidden;
+		background: var(--sl-color-bg);
+	}
+	.dddu-easb__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.22));
+		background: var(--sl-color-bg-sidebar, rgba(128, 128, 128, 0.05));
+	}
+	.dddu-easb__tab {
+		padding: 0.65rem 1rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--sl-color-gray-2);
+		font-weight: 600;
+		font-size: 0.84rem;
+		cursor: pointer;
+	}
+	.dddu-easb__tab[aria-selected='true'] {
+		color: var(--sl-color-accent-high, #f59e0b);
+		border-bottom-color: var(--sl-color-accent, #f59e0b);
+	}
+	.dddu-easb__panel-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.6rem 0.9rem;
+		border-bottom: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.16));
+		font-size: 0.8rem;
+	}
+	.dddu-easb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+	.dddu-easb__mode-toggle,
+	.dddu-easb__panel-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.dddu-easb__code {
+		margin: 0;
+		padding: 1rem;
+		overflow-x: auto;
+		font-size: 0.8rem;
+		line-height: 1.5;
+		max-height: 520px;
+	}
+</style>

@@ -6,7 +6,7 @@ cards:
 level: beginner
 reviewStatus: reviewed
 reviewedAt: 2026-12-01
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 03-entities-and-aggregates
 reviewNotes: "Fixed Aggregate root relationship, switched to CodeExamples (Subscription) and added EntityActivity with progressive hints EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import EntityActivity from '../../../../../components/EntityActivity.astro';
+import EntityAggregateCardQuestionnaire from '../../../../../components/EntityAggregateCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="The board map highlighting where Entity lives" title="Entity" description="The 'Entity' is the center of the business: a piece with its own identity, lifecycle, and events." level="beginner" tag="primary-cards" />
 
@@ -212,6 +213,10 @@ When an `Entity` grows to multiple states with strict transition rules, model it
 Next we will see code examples and decide whether each one is an Entity or not.
 
 <EntityActivity lang="en" syncGroup="entity-lang" />
+
+## Shape your team's Entity conventions
+
+<EntityAggregateCardQuestionnaire lang="en" focus="entity" idPrefix="eacq-entity-en" />
 
 ## Practice with AI
 

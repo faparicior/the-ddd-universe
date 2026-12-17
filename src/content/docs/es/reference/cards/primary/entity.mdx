@@ -6,7 +6,7 @@ cards:
 level: beginner
 reviewStatus: reviewed
 reviewedAt: 2026-12-01
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 03-entities-and-aggregates
 reviewNotes: "Relación con Aggregate root corregida, CodeExamples (Subscription) y EntityActivity con pistas añadidos EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardHero from '../../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import EntityActivity from '../../../../../../components/EntityActivity.astro';
+import EntityAggregateCardQuestionnaire from '../../../../../../components/EntityAggregateCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="El mapa del tablero con la posición de Entity" title="Entity" description="La 'Entity' es el centro del negocio: una pieza con identidad propia, ciclo de vida y eventos." level="beginner" tag="primary-cards" />
 
@@ -213,6 +214,10 @@ Cuando una `Entity` acumula varios estados con reglas estrictas de transición, 
 A continuación veremos ejemplos con código y decidiremos si es una Entity o no.
 
 <EntityActivity lang="es" syncGroup="entity-lang" />
+
+## Define el estilo de tus Entities
+
+<EntityAggregateCardQuestionnaire lang="es" focus="entity" idPrefix="eacq-entity-es" />
 
 ## Practica con IA
 

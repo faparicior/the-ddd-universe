@@ -30,10 +30,10 @@ const copy = isEs
 			station1Empty: 'Sin configurar aún (usando valores por defecto).',
 			station2Title: '02 · Value Objects (TypeScript)',
 			station2Empty: 'Sin configurar aún (heredará la ruta de Module).',
-			station3Title: '03 · Commands, Queries y Responses',
-			station3Desc: 'Heredará CQRS y subcarpetas por caso de uso desde Module.',
-			station4Title: '04 · Entities y Aggregate Roots',
-			station4Desc: 'Heredará la prohibición de primitivos crudos y tus Value Objects.',
+			station3Title: '03 · Entities y Aggregate Roots (TypeScript)',
+			station3Empty: 'Sin configurar aún (heredará Module y Value Objects).',
+			station4Title: '04 · Commands, Queries y Responses',
+			station4Desc: 'Heredará CQRS y subcarpetas por caso de uso desde Module.',
 			warnMismatch:
 				'Incoherencia detectada: en Module desactivaste subcarpetas por tipo en domain/, pero en Value Objects tu glob personalizado apunta a value-objects/.',
 			importOk: 'Blueprint importado correctamente.',
@@ -56,10 +56,10 @@ const copy = isEs
 			station1Empty: 'Not configured yet (using defaults).',
 			station2Title: '02 · Value Objects (TypeScript)',
 			station2Empty: 'Not configured yet (will inherit folder path from Module).',
-			station3Title: '03 · Commands, Queries & Responses',
-			station3Desc: 'Will inherit CQRS and per-use-case subfolders from Module.',
-			station4Title: '04 · Entities & Aggregate Roots',
-			station4Desc: 'Will inherit primitive-obsession guardrails and your Value Objects.',
+			station3Title: '03 · Entities & Aggregate Roots (TypeScript)',
+			station3Empty: 'Not configured yet (will inherit Module & Value Objects).',
+			station4Title: '04 · Commands, Queries & Responses',
+			station4Desc: 'Will inherit CQRS and per-use-case subfolders from Module.',
 			warnMismatch:
 				'Consistency warning: Module has domain/ type subfolders disabled, but Value Objects uses a custom glob pointing to value-objects/.',
 			importOk: 'Blueprint imported successfully.',
@@ -76,6 +76,7 @@ const copy = isEs
 	data-not-configured={copy.notConfigured}
 	data-s1-empty={copy.station1Empty}
 	data-s2-empty={copy.station2Empty}
+	data-s3-empty={copy.station3Empty}
 	data-warn-mismatch={copy.warnMismatch}
 	data-import-ok={copy.importOk}
 	data-import-err={copy.importErr}
@@ -125,12 +126,13 @@ const copy = isEs
 				<a class="dddu-bpd__link" href={`${base}/02-value-objects/`}>{copy.openStation}</a>
 			</div>
 
-			<div class="dddu-bpd__card dddu-bpd__card--planned">
+			<div class="dddu-bpd__card" data-bpd-card="entityAggregate">
 				<div class="dddu-bpd__card-top">
 					<strong>{copy.station3Title}</strong>
-					<span class="dddu-bpd__pill dddu-bpd__pill--muted">{copy.planned}</span>
+					<span class="dddu-bpd__pill" data-bpd-pill="entityAggregate">{copy.notConfigured}</span>
 				</div>
-				<p class="dddu-bpd__summary">{copy.station3Desc}</p>
+				<p class="dddu-bpd__summary" data-bpd-summary="entityAggregate">{copy.station3Empty}</p>
+				<a class="dddu-bpd__link" href={`${base}/03-entities-and-aggregates/`}>{copy.openStation}</a>
 			</div>
 
 			<div class="dddu-bpd__card dddu-bpd__card--planned">
@@ -161,6 +163,8 @@ const copy = isEs
 			const modSummary = root.querySelector<HTMLElement>('[data-bpd-summary="module"]');
 			const voPill = root.querySelector<HTMLElement>('[data-bpd-pill="valueObject"]');
 			const voSummary = root.querySelector<HTMLElement>('[data-bpd-summary="valueObject"]');
+			const eaPill = root.querySelector<HTMLElement>('[data-bpd-pill="entityAggregate"]');
+			const eaSummary = root.querySelector<HTMLElement>('[data-bpd-summary="entityAggregate"]');
 			const warnEl = root.querySelector<HTMLElement>('[data-bpd-warn]');
 			const feedbackEl = root.querySelector<HTMLElement>('[data-bpd-feedback]');
 			const exportBtn = root.querySelector<HTMLButtonElement>('[data-bpd-export]');
@@ -241,10 +245,32 @@ const copy = isEs
 					if (voSummary) voSummary.textContent = root.dataset.s2Empty || '';
 				}
 
+				if (bp.entityAggregate) {
+					if (eaPill) {
+						eaPill.textContent = configuredLabel;
+						eaPill.setAttribute('data-active', '1');
+					}
+					if (eaSummary) {
+						eaSummary.textContent = [
+							bp.entityAggregate.folderGlob,
+							bp.entityAggregate.idStrategy,
+							bp.entityAggregate.domainEvents,
+							`${bp.entityAggregate.datasetSize} JSONL`,
+						].join(' · ');
+					}
+				} else {
+					if (eaPill) {
+						eaPill.textContent = defaultLabel;
+						eaPill.removeAttribute('data-active');
+					}
+					if (eaSummary) eaSummary.textContent = root.dataset.s3Empty || '';
+				}
+
 				const hasMismatch = Boolean(
 					bp.module &&
 						!bp.module.domainTypes &&
-						bp.valueObject?.folderGlob.includes('value-objects')
+						(bp.valueObject?.folderGlob.includes('value-objects') ||
+							bp.entityAggregate?.folderGlob.includes('entities'))
 				);
 				if (warnEl) {
 					warnEl.hidden = !hasMismatch;

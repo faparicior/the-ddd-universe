@@ -5,7 +5,7 @@ cards:
   - primary/aggregate-root
 reviewStatus: reviewed
 reviewedAt: 2026-12-01
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 03-entities-and-aggregates
 reviewNotes: "Referencias a Aggregate reemplazadas por Entity, CodeExamples (Order) y AggregateRootActivity añadidos EN/ES"
 sidebar:
@@ -19,6 +19,7 @@ import CardHero from '../../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import AggregateRootActivity from '../../../../../../components/AggregateRootActivity.astro';
+import EntityAggregateCardQuestionnaire from '../../../../../../components/EntityAggregateCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="El mapa del tablero con la posición de Aggregate root" title="Aggregate root" description="El 'Aggregate root' es la unidad más grande que representa una entidad. En sí misma representa una unidad de información completa." tag="primary-cards" />
 
@@ -205,6 +206,10 @@ Si el ciclo de vida de tu *Aggregate root* tiene varios estados o reglas complej
 A continuación veremos ejemplos con código y decidiremos si es un Aggregate root o no.
 
 <AggregateRootActivity lang="es" syncGroup="ar-lang" />
+
+## Define el estilo de tus Aggregate roots
+
+<EntityAggregateCardQuestionnaire lang="es" focus="aggregate-root" idPrefix="eacq-ar-es" />
 
 ## Practica con IA
 

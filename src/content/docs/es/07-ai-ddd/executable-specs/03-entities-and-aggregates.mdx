@@ -1,0 +1,25 @@
+---
+title: "03 · Entities y Aggregate Roots (TypeScript)"
+description: "Define el contrato de tus Entities y Aggregate Roots, genera un prompt de dataset JSONL y exporta tests de arquitectura AST reutilizables en CI y entrenamiento de modelos."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 4
+estMinutes: 15
+aiPractice: true
+cards:
+  - primary/entity
+  - primary/aggregate-root
+sidebar:
+  label: "03 · Entities y Aggregates"
+  order: 4
+---
+import EntityAggregateSpecBuilder from '../../../../../components/EntityAggregateSpecBuilder.astro';
+
+Define la ubicación de carpetas, estrategia de identidad, encapsulación y registro de eventos de dominio para tus **Entities** y **Aggregate Roots** en TypeScript. Las convenciones elegidas en [01 · Modules y carpetas](/es/07-ai-ddd/executable-specs/01-module-structure/) y [02 · Value Objects](/es/07-ai-ddd/executable-specs/02-value-objects/) se heredan automáticamente salvo que las personalices aquí.
+
+<EntityAggregateSpecBuilder lang="es" idPrefix="easb-es" />
+
+## Cómo trabajan juntos los dos formatos de script
+
+- **ADR / CI (`@nielspeter/ts-archunit` + Vitest):** listo para meter en `tests/unit/architecture/` y proteger tu repositorio frente a modelos anémicos, decoradores de ORM dentro de `domain/` y primitivos crudos.
+- **Filtro de Dataset (TypeScript Compiler API):** sin dependencias AST extra — ejecútalo sobre el `.jsonl` generado por el modelo grande para separar `verified.jsonl` y `rejected.jsonl` con el código exacto de cada regla (`ENT-000` a `ENT-008`).

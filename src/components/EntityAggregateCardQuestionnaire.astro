@@ -1,0 +1,515 @@
+---
+/**
+ * EntityAggregateCardQuestionnaire — compact, focused decision card embedded in
+ * `primary/entity.mdx` (focus="entity") and `primary/aggregate-root.mdx`
+ * (focus="aggregate-root"). Both read/write the shared `entityAggregate` slice
+ * in `dddu.blueprint.v1` without overwriting sibling fields, keeping each card
+ * post focused while feeding the Executable Specs Studio.
+ */
+import { DEFAULT_ENTITY_SPEC } from '../utils/entityAggregateSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	focus: 'entity' | 'aggregate-root';
+	idPrefix?: string;
+}
+
+const { lang = 'en', focus, idPrefix = `eacq-${focus}` } = Astro.props;
+const isEs = lang === 'es';
+const isEntity = focus === 'entity';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/03-entities-and-aggregates/'
+	: '/07-ai-ddd/executable-specs/03-entities-and-aggregates/';
+
+const copy = isEs
+	? {
+			badge: isEntity ? 'Estilo de tu equipo · Entity' : 'Estilo de tu equipo · Aggregate root',
+			savedLabel: 'Guardado en Blueprint ✓',
+			title: isEntity
+				? '¿Cómo modelas tus Entities en tu proyecto?'
+				: '¿Cómo gestionas eventos e invariantes en tus Aggregate roots?',
+			intro: isEntity
+				? 'Elige las convenciones de identidad y encapsulación de tu equipo. Se guardan automáticamente en tu Architecture Blueprint.'
+				: 'Elige cómo registran eventos y protegen invariantes tus Aggregate roots. Se combinan con tus decisiones de Entity en el Blueprint.',
+			studioCta: 'Ver contrato completo, tests AST y dataset en el Estudio →',
+			idLegend: 'Estrategia de identidad',
+			idOpts: [
+				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Ordenable por tiempo' },
+				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Estándar aleatorio' },
+				{ value: 'ulid', title: 'ULID', desc: 'Compacto y ordenable' },
+				{ value: 'opaque-vo', title: 'VO opaco', desc: 'Tipo propio (OrderId)' },
+			],
+			constructionLegend: 'Construcción y reconstitución',
+			constructionOpts: [
+				{ value: 'private-factory', title: 'private + create() / fromPrimitives()', desc: 'Separa creación de reconstitución' },
+				{ value: 'public-ctor', title: 'public constructor', desc: 'Instanciación directa' },
+			],
+			mutationLegend: 'Mutación y encapsulación',
+			mutationOpts: [
+				{ value: 'behavior-methods', title: 'Tell, don\'t ask (0 setters)', desc: 'Métodos con lenguaje ubicuo' },
+				{ value: 'immutable-return', title: 'Inmutable', desc: 'Devuelve nueva instancia' },
+			],
+			noPrimitivesLabel: 'Prohibir primitivos crudos en propiedades y constructor',
+			idEqualsLabel: 'Exigir equals(other) comparando solo por ID',
+			eventsLegend: 'Registro de Domain Events',
+			eventsOpts: [
+				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Acumula y el Use Case los extrae' },
+				{ value: 'return-events', title: 'Retornar eventos', desc: 'Cada operación devuelve los eventos' },
+				{ value: 'none', title: 'Sin eventos en la entidad', desc: 'Se emiten fuera del Aggregate' },
+			],
+			inheritanceLegend: 'Clase base / herencia',
+			inheritanceOpts: [
+				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Comparte record() y pullDomainEvents()' },
+				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria' },
+			],
+			errorLegend: 'Gestión de invariantes violadas',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Lanza error tipado de negocio' },
+				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...)' },
+			],
+			toPrimitivesLabel: 'Exigir toPrimitives() para mapear a persistencia sin getters públicos',
+		}
+	: {
+			badge: isEntity ? 'Team conventions · Entity' : 'Team conventions · Aggregate root',
+			savedLabel: 'Saved to Blueprint ✓',
+			title: isEntity
+				? 'How does your team model Entities?'
+				: 'How do your Aggregate roots handle events & invariants?',
+			intro: isEntity
+				? 'Pick your team identity and encapsulation conventions. Choices are saved automatically to your Architecture Blueprint.'
+				: 'Pick how your Aggregate roots record events and enforce invariants. Choices merge with your Entity settings in the Blueprint.',
+			studioCta: 'See full contract, AST tests & dataset in the Studio →',
+			idLegend: 'Identity strategy',
+			idOpts: [
+				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Time-ordered' },
+				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Standard random' },
+				{ value: 'ulid', title: 'ULID', desc: 'Compact & sortable' },
+				{ value: 'opaque-vo', title: 'Opaque VO', desc: 'Dedicated type (OrderId)' },
+			],
+			constructionLegend: 'Construction & reconstitution',
+			constructionOpts: [
+				{ value: 'private-factory', title: 'private + create() / fromPrimitives()', desc: 'Separates creation from reconstitution' },
+				{ value: 'public-ctor', title: 'public constructor', desc: 'Direct instantiation' },
+			],
+			mutationLegend: 'Mutation & encapsulation',
+			mutationOpts: [
+				{ value: 'behavior-methods', title: 'Tell, don\'t ask (0 setters)', desc: 'Ubiquitous-language methods' },
+				{ value: 'immutable-return', title: 'Immutable', desc: 'Returns new instance' },
+			],
+			noPrimitivesLabel: 'Forbid raw primitives in properties & constructor',
+			idEqualsLabel: 'Require identity-based equals(other)',
+			eventsLegend: 'Domain Event recording',
+			eventsOpts: [
+				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Buffers internally; Use Case pulls' },
+				{ value: 'return-events', title: 'Return events', desc: 'Each method returns emitted events' },
+				{ value: 'none', title: 'No events on entity', desc: 'Emitted outside the Aggregate' },
+			],
+			inheritanceLegend: 'Base class / inheritance',
+			inheritanceOpts: [
+				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Shares record() & pullDomainEvents()' },
+				{ value: 'standalone', title: 'Standalone class', desc: 'No mandatory base class' },
+			],
+			errorLegend: 'Invariant violation handling',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws typed business error' },
+				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...)' },
+			],
+			toPrimitivesLabel: 'Require toPrimitives() for persistence hydration without public getters',
+		};
+---
+
+<section class="dddu-eacq not-content" data-eacq-root data-focus={focus} aria-labelledby={`${idPrefix}-title`}>
+	<div class="dddu-eacq__head">
+		<span class="dddu-eacq__badge">❖ {copy.badge}</span>
+		<span class="dddu-eacq__saved" data-eacq-saved hidden>{copy.savedLabel}</span>
+	</div>
+
+	<div class="dddu-eacq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-eacq__title">{copy.title}</h3>
+		<p class="dddu-eacq__intro">{copy.intro}</p>
+
+		<form class="dddu-eacq__form" data-eacq-form>
+			{isEntity ? (
+				<>
+					<fieldset class="dddu-eacq__group">
+						<legend class="dddu-eacq__legend">{copy.idLegend}</legend>
+						<div class="dddu-eacq__options dddu-eacq__options--4">
+							{copy.idOpts.map((opt) => (
+								<label class="dddu-eacq__option" for={`${idPrefix}-id-${opt.value}`}>
+									<input
+										type="radio"
+										id={`${idPrefix}-id-${opt.value}`}
+										name="idStrategy"
+										value={opt.value}
+										checked={opt.value === DEFAULT_ENTITY_SPEC.idStrategy}
+									/>
+									<span class="dddu-eacq__opt-text">
+										<strong>{opt.title}</strong>
+										<span>{opt.desc}</span>
+									</span>
+								</label>
+							))}
+						</div>
+					</fieldset>
+
+					<div class="dddu-eacq__split">
+						<fieldset class="dddu-eacq__group">
+							<legend class="dddu-eacq__legend">{copy.constructionLegend}</legend>
+							<div class="dddu-eacq__options">
+								{copy.constructionOpts.map((opt) => (
+									<label class="dddu-eacq__option" for={`${idPrefix}-ctor-${opt.value}`}>
+										<input
+											type="radio"
+											id={`${idPrefix}-ctor-${opt.value}`}
+											name="construction"
+											value={opt.value}
+											checked={opt.value === DEFAULT_ENTITY_SPEC.construction}
+										/>
+										<span class="dddu-eacq__opt-text">
+											<strong>{opt.title}</strong>
+											<span>{opt.desc}</span>
+										</span>
+									</label>
+								))}
+							</div>
+						</fieldset>
+
+						<fieldset class="dddu-eacq__group">
+							<legend class="dddu-eacq__legend">{copy.mutationLegend}</legend>
+							<div class="dddu-eacq__options">
+								{copy.mutationOpts.map((opt) => (
+									<label class="dddu-eacq__option" for={`${idPrefix}-mut-${opt.value}`}>
+										<input
+											type="radio"
+											id={`${idPrefix}-mut-${opt.value}`}
+											name="mutationStyle"
+											value={opt.value}
+											checked={opt.value === DEFAULT_ENTITY_SPEC.mutationStyle}
+										/>
+										<span class="dddu-eacq__opt-text">
+											<strong>{opt.title}</strong>
+											<span>{opt.desc}</span>
+										</span>
+									</label>
+								))}
+							</div>
+						</fieldset>
+					</div>
+
+					<div class="dddu-eacq__checks">
+						<label class="dddu-eacq__check" for={`${idPrefix}-noprim`}>
+							<input type="checkbox" id={`${idPrefix}-noprim`} name="noRawPrimitives" value="1" checked={DEFAULT_ENTITY_SPEC.noRawPrimitives} />
+							<span>{copy.noPrimitivesLabel}</span>
+						</label>
+						<label class="dddu-eacq__check" for={`${idPrefix}-ideq`}>
+							<input type="checkbox" id={`${idPrefix}-ideq`} name="requireIdEquals" value="1" checked={DEFAULT_ENTITY_SPEC.requireIdEquals} />
+							<span>{copy.idEqualsLabel}</span>
+						</label>
+					</div>
+				</>
+			) : (
+				<>
+					<fieldset class="dddu-eacq__group">
+						<legend class="dddu-eacq__legend">{copy.eventsLegend}</legend>
+						<div class="dddu-eacq__options dddu-eacq__options--3">
+							{copy.eventsOpts.map((opt) => (
+								<label class="dddu-eacq__option" for={`${idPrefix}-evt-${opt.value}`}>
+									<input
+										type="radio"
+										id={`${idPrefix}-evt-${opt.value}`}
+										name="domainEvents"
+										value={opt.value}
+										checked={opt.value === DEFAULT_ENTITY_SPEC.domainEvents}
+									/>
+									<span class="dddu-eacq__opt-text">
+										<strong>{opt.title}</strong>
+										<span>{opt.desc}</span>
+									</span>
+								</label>
+							))}
+						</div>
+					</fieldset>
+
+					<div class="dddu-eacq__split">
+						<fieldset class="dddu-eacq__group">
+							<legend class="dddu-eacq__legend">{copy.inheritanceLegend}</legend>
+							<div class="dddu-eacq__options">
+								{copy.inheritanceOpts.map((opt) => (
+									<label class="dddu-eacq__option" for={`${idPrefix}-inh-${opt.value}`}>
+										<input
+											type="radio"
+											id={`${idPrefix}-inh-${opt.value}`}
+											name="inheritance"
+											value={opt.value}
+											checked={opt.value === DEFAULT_ENTITY_SPEC.inheritance}
+										/>
+										<span class="dddu-eacq__opt-text">
+											<strong>{opt.title}</strong>
+											<span>{opt.desc}</span>
+										</span>
+									</label>
+								))}
+							</div>
+						</fieldset>
+
+						<fieldset class="dddu-eacq__group">
+							<legend class="dddu-eacq__legend">{copy.errorLegend}</legend>
+							<div class="dddu-eacq__options">
+								{copy.errorOpts.map((opt) => (
+									<label class="dddu-eacq__option" for={`${idPrefix}-err-${opt.value}`}>
+										<input
+											type="radio"
+											id={`${idPrefix}-err-${opt.value}`}
+											name="errorHandling"
+											value={opt.value}
+											checked={opt.value === DEFAULT_ENTITY_SPEC.errorHandling}
+										/>
+										<span class="dddu-eacq__opt-text">
+											<strong>{opt.title}</strong>
+											<span>{opt.desc}</span>
+										</span>
+									</label>
+								))}
+							</div>
+						</fieldset>
+					</div>
+
+					<div class="dddu-eacq__checks">
+						<label class="dddu-eacq__check" for={`${idPrefix}-toprim`}>
+							<input type="checkbox" id={`${idPrefix}-toprim`} name="requireToPrimitives" value="1" checked={DEFAULT_ENTITY_SPEC.requireToPrimitives} />
+							<span>{copy.toPrimitivesLabel}</span>
+						</label>
+					</div>
+				</>
+			)}
+		</form>
+
+		<div class="dddu-eacq__foot">
+			<a class="dddu-eacq__link" href={studioHref}>{copy.studioCta}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveEntityAggregateContext,
+		readBlueprint,
+		updateBlueprintSlice,
+		type EntityAggregateBlueprint,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_ENTITY_SPEC } from '../utils/entityAggregateSpecGenerator';
+
+	function initEntityAggregateCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-eacq-root]').forEach((root) => {
+			if (root.dataset.eacqReady === '1') return;
+			root.dataset.eacqReady = '1';
+
+			const focus = root.dataset.focus as 'entity' | 'aggregate-root';
+			const form = root.querySelector<HTMLFormElement>('[data-eacq-form]');
+			const savedEl = root.querySelector<HTMLElement>('[data-eacq-saved]');
+			if (!form) return;
+
+			const getBaseConfig = (): EntityAggregateBlueprint => {
+				const bp = readBlueprint();
+				const derived = deriveEntityAggregateContext(bp);
+				return {
+					...DEFAULT_ENTITY_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+					construction: derived.construction,
+					errorHandling: derived.errorHandling,
+					exceptionsFolder: derived.exceptionsFolder,
+					eventsFolder: derived.eventsFolder,
+					valueObjectsFolder: derived.valueObjectsFolder,
+					...(bp.entityAggregate ?? {}),
+				};
+			};
+
+			const applyToForm = (cfg: EntityAggregateBlueprint) => {
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				const setBool = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+
+				if (focus === 'entity') {
+					setRadio('idStrategy', cfg.idStrategy);
+					setRadio('construction', cfg.construction);
+					setRadio('mutationStyle', cfg.mutationStyle);
+					setBool('noRawPrimitives', cfg.noRawPrimitives);
+					setBool('requireIdEquals', cfg.requireIdEquals);
+				} else {
+					setRadio('domainEvents', cfg.domainEvents);
+					setRadio('inheritance', cfg.inheritance);
+					setRadio('errorHandling', cfg.errorHandling);
+					setBool('requireToPrimitives', cfg.requireToPrimitives);
+				}
+			};
+
+			applyToForm(getBaseConfig());
+
+			let hideTimer: number | undefined;
+			const persist = () => {
+				const data = new FormData(form);
+				const current = getBaseConfig();
+				const next: EntityAggregateBlueprint =
+					focus === 'entity'
+						? {
+								...current,
+								idStrategy: String(data.get('idStrategy') || current.idStrategy) as EntityAggregateBlueprint['idStrategy'],
+								construction: String(data.get('construction') || current.construction) as EntityAggregateBlueprint['construction'],
+								mutationStyle: String(data.get('mutationStyle') || current.mutationStyle) as EntityAggregateBlueprint['mutationStyle'],
+								noRawPrimitives: data.get('noRawPrimitives') === '1',
+								requireIdEquals: data.get('requireIdEquals') === '1',
+							}
+						: {
+								...current,
+								domainEvents: String(data.get('domainEvents') || current.domainEvents) as EntityAggregateBlueprint['domainEvents'],
+								inheritance: String(data.get('inheritance') || current.inheritance) as EntityAggregateBlueprint['inheritance'],
+								errorHandling: String(data.get('errorHandling') || current.errorHandling) as EntityAggregateBlueprint['errorHandling'],
+								requireToPrimitives: data.get('requireToPrimitives') === '1',
+							};
+
+				updateBlueprintSlice('entityAggregate', next);
+				if (savedEl) {
+					savedEl.hidden = false;
+					window.clearTimeout(hideTimer);
+					hideTimer = window.setTimeout(() => {
+						savedEl.hidden = true;
+					}, 2200);
+				}
+			};
+
+			form.addEventListener('change', persist);
+		});
+	}
+
+	initEntityAggregateCardQuestionnaires();
+	document.addEventListener('astro:page-load', initEntityAggregateCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-eacq {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.25));
+		border-radius: 12px;
+		background: var(--sl-color-bg-nav, rgba(128, 128, 128, 0.04));
+		overflow: hidden;
+	}
+	.dddu-eacq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.18));
+		background: var(--sl-color-bg-sidebar, rgba(128, 128, 128, 0.05));
+	}
+	.dddu-eacq__badge {
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--sl-color-accent-high, #f59e0b);
+	}
+	.dddu-eacq__saved {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: #22c55e;
+	}
+	.dddu-eacq__body {
+		padding: 1rem 1.1rem;
+	}
+	.dddu-eacq__title {
+		margin: 0 0 0.3rem;
+		font-size: 1.02rem;
+	}
+	.dddu-eacq__intro {
+		margin: 0 0 0.9rem;
+		font-size: 0.86rem;
+		color: var(--sl-color-gray-2);
+	}
+	.dddu-eacq__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 0.85rem;
+	}
+	.dddu-eacq__legend {
+		font-weight: 600;
+		font-size: 0.82rem;
+		margin-bottom: 0.4rem;
+	}
+	.dddu-eacq__split {
+		display: grid;
+		gap: 0.85rem;
+		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	}
+	.dddu-eacq__options {
+		display: grid;
+		gap: 0.45rem;
+	}
+	.dddu-eacq__options--3 {
+		grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	}
+	.dddu-eacq__options--4 {
+		grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+	}
+	.dddu-eacq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.45rem;
+		padding: 0.5rem 0.65rem;
+		border-radius: 8px;
+		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.24));
+		background: var(--sl-color-bg);
+		cursor: pointer;
+	}
+	.dddu-eacq__option:has(input:checked) {
+		border-color: var(--sl-color-accent, #f59e0b);
+		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 8%, var(--sl-color-bg));
+	}
+	.dddu-eacq__option input {
+		margin-top: 0.18rem;
+	}
+	.dddu-eacq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+	}
+	.dddu-eacq__opt-text strong {
+		font-size: 0.82rem;
+	}
+	.dddu-eacq__opt-text span {
+		color: var(--sl-color-gray-3);
+	}
+	.dddu-eacq__checks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.25rem;
+		margin-top: 0.25rem;
+	}
+	.dddu-eacq__check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.82rem;
+		cursor: pointer;
+	}
+	.dddu-eacq__foot {
+		margin-top: 0.9rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.18));
+		font-size: 0.82rem;
+	}
+	.dddu-eacq__link {
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.dddu-eacq__link:hover {
+		text-decoration: underline;
+	}
+</style>
