@@ -17,7 +17,7 @@ const isEs = lang === 'es';
 
 const copy = isEs
 	? {
-			badge: 'Cuestionario interactivo',
+			badge: 'Blueprint · Contrato + Test AST',
 			heading: 'Diseña la estructura de tus Modules',
 			intro:
 				'Responde a estas cuatro decisiones para ver el árbol de carpetas resultante, las reglas que debes vigilar y un prompt listo para usar con IA.',
@@ -160,11 +160,11 @@ const copy = isEs
 			glossaryLabel: 'Test de navegación del glosario:',
 			glossaryText:
 				'pregunta a alguien del dominio «¿dónde están las reglas de precio?». Si llega por nombre de carpeta, ganó el modelo; si acaba en una carpeta de framework, ganó el eje físico.',
-			resetLabel: 'Restablecer por defecto',
+			resetLabel: 'Restablecer',
 			jumpLabel: 'Ver resultado ↓',
 		}
 	: {
-			badge: 'Interactive questionnaire',
+			badge: 'Blueprint · Contract + AST',
 			heading: 'Shape your Module folder structure',
 			intro:
 				'Answer these four decisions to preview the resulting folder tree, the guardrails to enforce, and a tailored prompt ready for AI.',
@@ -307,7 +307,7 @@ const copy = isEs
 			glossaryLabel: 'Glossary navigation test:',
 			glossaryText:
 				'ask a domain expert "where are the pricing rules?". If they find them by folder name, the model survived; if the answer starts with a framework folder, the physical axis won.',
-			resetLabel: 'Reset defaults',
+			resetLabel: 'Reset',
 			jumpLabel: 'Jump to result ↓',
 		};
 
@@ -413,7 +413,7 @@ const defaultLiveSummary = isEs
 ---
 
 <section
-	class="dddu-mq"
+	class="dddu-mq not-content"
 	data-mq-root
 	data-lang={lang}
 	data-copied-msg={copy.copiedMsg}
@@ -1628,15 +1628,19 @@ Justify what each Module owns and which CI or build rules you would add.`;
 	}
 
 	.dddu-mq__lang-switch {
+		margin: 0 !important;
 		display: inline-flex;
+		align-items: center;
 		gap: 0.25rem;
 	}
 
 	.dddu-mq__lang-btn {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.72rem;
 		font-weight: 600;
-		padding: 0.22rem 0.55rem;
+		line-height: 1.2;
+		padding: 0.25rem 0.55rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 3px;
 		background: var(--dddu-surface);
@@ -1780,14 +1784,14 @@ Justify what each Module owns and which CI or build rules you would add.`;
 	}
 
 	.dddu-mq__title {
-		margin-block: 0 0.35rem !important;
-		font-size: 1.15rem !important;
+		margin-block: 0 0.4rem !important;
+		font-size: 1.2rem !important;
 		color: var(--dddu-text);
 	}
 
 	.dddu-mq__intro {
 		margin-block: 0 1.25rem !important;
-		font-size: 0.95rem;
+		font-size: 0.9rem;
 		color: var(--dddu-muted);
 	}
 

@@ -28,7 +28,7 @@ const moduleHref = isEs
 
 const copy = isEs
 	? {
-			badge: 'Generador de contrato + dataset',
+			badge: 'Blueprint · Contrato + Test AST',
 			heading: 'Define tu Value Object ideal',
 			intro:
 				'Configura dónde viven tus Value Objects, sus colaboradores y su firma interna. Obtendrás en vivo un ejemplo de firma, un prompt JSONL para un modelo grande y el test de arquitectura reutilizable en CI y en el filtrado del dataset en el lenguaje de tu Blueprint.',
@@ -134,7 +134,7 @@ const copy = isEs
 			failedMsg: 'Error al copiar',
 		}
 	: {
-			badge: 'Contract + dataset builder',
+			badge: 'Blueprint · Contract + AST',
 			heading: 'Define your ideal Value Object',
 			intro:
 				'Configure where Value Objects live, their collaborators, and their internal class signature. Preview the contract live and export both a JSONL teacher-model prompt and an AST architecture test reusable in CI and dataset filtering in your Blueprint language.',
@@ -1102,6 +1102,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 
 	.dddu-vosb__head {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
@@ -1236,9 +1237,10 @@ const archCodeId = `${idPrefix}-code-arch`;
 
 	.dddu-vosb__section-title {
 		margin: 0 0 0.85rem !important;
-		font-size: 0.92rem;
-		font-family: var(--dddu-font-mono);
-		color: var(--dddu-accent);
+		font-size: 0.85rem !important;
+		font-weight: 700 !important;
+		font-family: var(--dddu-font-mono) !important;
+		color: var(--dddu-accent) !important;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 	}
@@ -1576,12 +1578,26 @@ const archCodeId = `${idPrefix}-code-arch`;
 
 	.dddu-vosb__lang-switch {
 		display: inline-flex;
+		align-items: center;
 		gap: 0.25rem;
 	}
 
+	.dddu-vosb__lang-switch .dddu-vosb__chip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		line-height: 1.2;
+		padding: 0.25rem 0.55rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+	}
+
 	.dddu-vosb__lang-switch .dddu-vosb__chip[aria-pressed='true'] {
-		border-color: var(--dddu-accent, var(--sl-color-accent));
-		background: color-mix(in srgb, var(--dddu-accent, #f59e0b) 16%, transparent);
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
 		font-weight: 700;
 	}
 </style>

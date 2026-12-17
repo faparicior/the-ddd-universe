@@ -30,7 +30,7 @@ const voHref = isEs
 
 const copy = isEs
 	? {
-			badge: 'Generador de contrato + dataset',
+			badge: 'Blueprint · Contrato + Test AST',
 			heading: 'Define tus Entities y Aggregate Roots',
 			intro:
 				'Configura dónde viven tus Entities y Aggregate Roots, cómo gestionan identidad, invariantes y eventos de dominio, y genera en vivo la firma, el prompt JSONL para un modelo grande y el test de arquitectura AST en el lenguaje de tu Blueprint.',
@@ -145,7 +145,7 @@ const copy = isEs
 			failedMsg: 'Error al copiar',
 		}
 	: {
-			badge: 'Contract + dataset builder',
+			badge: 'Blueprint · Contract + AST',
 			heading: 'Define your Entities & Aggregate Roots',
 			intro:
 				'Configure where Entities and Aggregate Roots live, how they enforce invariants, identity, and domain events, and preview the live contract, JSONL teacher prompt, and AST architecture test in your Blueprint language.',
@@ -285,7 +285,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				<button type="button" class="dddu-easb__chip" aria-pressed="false" data-easb-lang="kotlin">Kotlin</button>
 			</div>
 		</div>
-		<button type="button" class="dddu-easb__btn" data-easb-reset>{copy.resetLabel}</button>
+		<button type="button" class="dddu-easb__reset" data-easb-reset>{copy.resetLabel}</button>
 	</div>
 
 	<div class="dddu-easb__sticky">
@@ -1001,11 +1001,12 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 
 <style>
 	.dddu-easb {
-		margin-block: 1.5rem;
+		margin-block: 1.75rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		background: var(--dddu-surface);
 		overflow: clip;
+		accent-color: var(--dddu-accent);
 	}
 	.dddu-easb__head {
 		display: flex;
@@ -1025,7 +1026,27 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 	}
 	.dddu-easb__lang-switch {
 		display: inline-flex;
+		align-items: center;
 		gap: 0.25rem;
+	}
+	.dddu-easb__lang-switch .dddu-easb__chip {
+		line-height: 1.2;
+		padding: 0.25rem 0.55rem;
+	}
+	.dddu-easb__reset {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 400;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-easb__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
 	}
 	.dddu-easb__badge {
 		font-family: var(--dddu-font-mono);
@@ -1129,9 +1150,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 	}
 	.dddu-easb__section-title {
 		margin: 0 0 0.85rem !important;
-		font-size: 0.92rem;
-		font-family: var(--dddu-font-mono);
-		color: var(--dddu-accent);
+		font-size: 0.85rem !important;
+		font-weight: 700 !important;
+		font-family: var(--dddu-font-mono) !important;
+		color: var(--dddu-accent) !important;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 	}
