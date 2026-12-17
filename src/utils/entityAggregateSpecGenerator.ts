@@ -42,7 +42,7 @@ const ID_STRATEGY_LABEL: Record<EntityAggregateSpecConfig['idStrategy'], { en: s
 	'uuid-v7': { en: 'UUIDv7 (time-ordered, client-generated)', es: 'UUIDv7 (ordenable por tiempo, generado en aplicación/dominio)' },
 	'uuid-v4': { en: 'UUIDv4 (random, client-generated)', es: 'UUIDv4 (aleatorio, generado en aplicación/dominio)' },
 	ulid: { en: 'ULID (lexicographically sortable)', es: 'ULID (ordenable lexicográficamente)' },
-	'opaque-vo': { en: 'Opaque domain Value Object ID (OrderId)', es: 'Value Object opaco de dominio (OrderId)' },
+	'custom-id': { en: 'Natural business key or DB sequence (e.g. ORD-2026-0042)', es: 'ID natural de negocio o secuencia de BD (ej. ORD-2026-0042)' },
 };
 
 export function sampleEntityFilePath(cfg: EntityAggregateSpecConfig): string {

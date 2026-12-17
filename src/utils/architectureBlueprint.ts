@@ -65,7 +65,7 @@ export interface EntityAggregateBlueprint {
 	fileNaming: 'kebab' | 'kebab-entity' | 'pascal';
 	blockInfraApp: boolean;
 	noRawPrimitives: boolean;
-	idStrategy: 'uuid-v7' | 'uuid-v4' | 'ulid' | 'opaque-vo';
+	idStrategy: 'uuid-v7' | 'uuid-v4' | 'ulid' | 'custom-id';
 	exceptionsFolder: string;
 	eventsFolder: string;
 	valueObjectsFolder: string;
