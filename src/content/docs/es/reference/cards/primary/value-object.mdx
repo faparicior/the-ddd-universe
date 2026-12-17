@@ -15,12 +15,15 @@ sidebar:
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import ValueObjectActivity from '../../../../../../components/ValueObjectActivity.astro';
 
-<CardHero src="/img/cards/primary/value-object/primary-value-object-header.webp" srcEn="/img/cards/primary/value-object/primary-value-object-header-en.webp" alt="El mapa del tablero con la posición de Value object" title="Value object" description="El 'Value object' es la pieza más pequeña del 'Domain'." tag="primary-cards" />
+<CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="El mapa del tablero con la posición de Value object" title="Value object" description="El 'Value object' es la pieza más pequeña del 'Domain'." tag="primary-cards" />
 
 ## Especificaciones
+
+<CardSpread front="/img/cards/primary/value-object/primary-value-object.webp" frontEn="/img/cards/primary/value-object/primary-value-object.en.webp" reverse="/img/cards/primary/value-object/primary-value-object-reverse.webp" reverseEn="/img/cards/primary/value-object/primary-value-object-reverse.en.webp" alt="Value object" />
 
 Suele tener una complejidad baja salvo excepciones muy puntuales, ya que sólo valida que su información es consistente y alguna operación de negocio que devuelva un nuevo valor. Pero como actúan como imanes de lógica de negocio, le subimos un punto la complejidad, con lo que le damos una **complejidad de 2**.
 

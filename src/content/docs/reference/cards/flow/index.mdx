@@ -14,22 +14,22 @@ Flow cards are the messages that move *sideways* through your architecture — t
 
 ## The witnesses of failure
 
-Every error has exactly one home layer — the card you play names it. Three exceptions, three territories, three escalation rules.
+Every error has a clear home layer — the card you play names it. Two exceptions, two territories, clear escalation rules.
 
 <CardGallery
   items={[
     { src: '/img/cards/flow/flow-domain-exception.webp', srcEn: '/img/cards/flow/flow-domain-exception.en.webp', href: '/reference/cards/flow/domain-exception/', alt: 'Domain exception card' },
-    { src: '/img/cards/flow/flow-application-exception.webp', srcEn: '/img/cards/flow/flow-application-exception.en.webp', href: '/reference/cards/flow/application-exception/', alt: 'Application exception card' },
     { src: '/img/cards/flow/flow-infrastructure-exception.webp', srcEn: '/img/cards/flow/flow-infrastructure-exception.en.webp', href: '/reference/cards/flow/infrastructure-exception/', alt: 'Infrastructure exception card' },
   ]}
 />
 
-## The special card: Domain event
+## The events
 
-A *Domain event* card would fill a book of its own; here we keep it brief. Its **main objective** is to attest that a change has occurred in the *Domain* — changes that the *Aggregate root* itself generates and stores for later processing in other layers.
+A *Domain event* attests that a meaningful change happened inside the *Domain* (in-process within a *Bounded context*). An *Integration event* carries that fact asynchronously across *Bounded contexts* through a message queue.
 
 <CardGallery
   items={[
     { src: '/img/cards/flow/flow-domain-event.webp', srcEn: '/img/cards/flow/flow-domain-event.en.webp', href: '/reference/cards/flow/domain-event/', alt: 'Domain event card' },
+    { src: '/img/cards/flow/integration-event/flow-integration-event.webp', srcEn: '/img/cards/flow/integration-event/flow-integration-event.en.webp', href: '/reference/cards/flow/integration-event/', alt: 'Integration event card' },
   ]}
 />

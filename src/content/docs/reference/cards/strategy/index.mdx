@@ -25,20 +25,24 @@ How the *Persistence* port talks to the database.
 <CardGallery
   items={[
     { src: '/img/cards/strategy/persistence-sql/strategy-persistence-sql.webp', srcEn: '/img/cards/strategy/persistence-sql/strategy-persistence-sql.en.webp', href: '/reference/cards/strategy/persistence-sql/', alt: 'Persistence strategy SQL card' },
-    { src: '/img/cards/strategy/persistence-orm/strategy-persistence-orm.webp', href: '/reference/cards/strategy/persistence-orm/', alt: 'Persistence strategy ORM card' },
+    { src: '/img/cards/strategy/persistence-orm/strategy-persistence-orm.webp', srcEn: '/img/cards/strategy/persistence-orm/strategy-persistence-orm.en.webp', href: '/reference/cards/strategy/persistence-orm/', alt: 'Persistence strategy ORM card' },
     { src: '/img/cards/strategy/persistence-nosql/strategy-persistence-nosql.webp', srcEn: '/img/cards/strategy/persistence-nosql/strategy-persistence-nosql.en.webp', href: '/reference/cards/strategy/persistence-nosql/', alt: 'Persistence strategy NoSQL card' },
     { src: '/img/cards/strategy/persistence-key/strategy-persistence-key.webp', srcEn: '/img/cards/strategy/persistence-key/strategy-persistence-key.en.webp', href: '/reference/cards/strategy/persistence-key/', alt: 'Persistence strategy Key card' },
     { src: '/img/cards/strategy/persistence-odm/strategy-persistence-odm.webp', srcEn: '/img/cards/strategy/persistence-odm/strategy-persistence-odm.en.webp', href: '/reference/cards/strategy/persistence-odm/', alt: 'Persistence strategy ODM card' },
-  ]}/>
+    { src: '/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem.webp', srcEn: '/img/cards/strategy/persistence-filesystem/strategy-persistence-filesystem.en.webp', href: '/reference/cards/strategy/persistence-filesystem/', alt: 'Persistence strategy Filesystem card' },
+  ]}
+/>
 
-- [Persistence strategy — Filesystem](/reference/cards/strategy/persistence-filesystem/) *(draft — artwork pending)* — local disk or Object Storage (S3, GCS, Azure Blob, MinIO) behind a clean storage port.
-
-## Event strategies *(artwork pending)*
+## Event strategies
 
 Payload and reliability decisions behind the [Event bus](/reference/cards/ability/event-bus/) port.
 
-- [Event strategy — Slim event](/reference/cards/strategy/slim-event/) — minimal *Event Notification* payload (`eventId`, `aggregateId`, no PII).
-- [Event strategy — Full event](/reference/cards/strategy/full-event/) — *Event-Carried State Transfer* (ECST) for autonomous consumers and historical snapshots.
-- [Event strategy — Transactional Outbox](/reference/cards/strategy/transactional-outbox/) *(draft)* — atomic, zero-dual-write publishing persisted in the same DB transaction as the *Aggregate root*.
+<CardGallery
+  items={[
+    { src: '/img/cards/strategy/slim-event/strategy-slim-domain-event.webp', srcEn: '/img/cards/strategy/slim-event/strategy-slim-domain-event.en.webp', href: '/reference/cards/strategy/slim-event/', alt: 'Event strategy Slim event card' },
+    { src: '/img/cards/strategy/full-event/strategy-full-domain-event.webp', srcEn: '/img/cards/strategy/full-event/strategy-full-domain-event.en.webp', href: '/reference/cards/strategy/full-event/', alt: 'Event strategy Full event card' },
+    { src: '/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.webp', srcEn: '/img/cards/strategy/transactional-outbox/strategy-transactional-outbox.en.webp', href: '/reference/cards/strategy/transactional-outbox/', alt: 'Event strategy Transactional Outbox card' },
+  ]}
+/>
 
 Ability tells you *what* the domain needs; Strategy tells you *with what*. The concrete product — the PostgreSQL or RabbitMQ sitting behind it — is then pinned by an [Implementation card](/reference/cards/implementation/).

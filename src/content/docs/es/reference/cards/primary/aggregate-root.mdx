@@ -15,12 +15,15 @@ sidebar:
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import AggregateRootActivity from '../../../../../../components/AggregateRootActivity.astro';
 
-<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.webp" srcEn="/img/cards/primary/aggregate-root/primary-aggregate-root-header-en.webp" alt="El mapa del tablero con la posición de Aggregate root" title="Aggregate root" description="El 'Aggregate root' es la unidad más grande que representa una entidad. En sí misma representa una unidad de información completa." tag="primary-cards" />
+<CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="El mapa del tablero con la posición de Aggregate root" title="Aggregate root" description="El 'Aggregate root' es la unidad más grande que representa una entidad. En sí misma representa una unidad de información completa." tag="primary-cards" />
 
 ## Especificaciones
+
+<CardSpread front="/img/cards/primary/aggregate-root/primary-aggregate-root.webp" frontEn="/img/cards/primary/aggregate-root/primary-aggregate-root.en.webp" reverse="/img/cards/primary/aggregate-root/primary-aggregate-root-reverse.webp" reverseEn="/img/cards/primary/aggregate-root/primary-aggregate-root-reverse.en.webp" alt="Aggregate root" />
 
 Ya que engloba otras *Entities* y *Value objects*, no debería ser más complejo que la suma de sus invariantes, con lo que le damos una **complejidad de 3**. Aunque puede subir de complejidad si la gestión de los eventos también lo es.
 

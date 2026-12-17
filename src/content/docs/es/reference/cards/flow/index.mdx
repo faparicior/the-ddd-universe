@@ -14,22 +14,22 @@ Las cartas de flujo son los mensajes que se mueven *en horizontal* por tu arquit
 
 ## Los testigos del error
 
-Cada error tiene exactamente una capa de origen — la carta que juegas la nombra. Tres excepciones, tres territorios, tres reglas de escalado.
+Cada error tiene una capa de origen clara — la carta que juegas la nombra. Dos excepciones, dos territorios, reglas claras de escalado.
 
 <CardGallery
   items={[
     { src: '/img/cards/flow/flow-domain-exception.webp', srcEn: '/img/cards/flow/flow-domain-exception.en.webp', href: '/es/reference/cards/flow/domain-exception/', alt: 'Carta Domain exception' },
-    { src: '/img/cards/flow/flow-application-exception.webp', srcEn: '/img/cards/flow/flow-application-exception.en.webp', href: '/es/reference/cards/flow/application-exception/', alt: 'Carta Application exception' },
     { src: '/img/cards/flow/flow-infrastructure-exception.webp', srcEn: '/img/cards/flow/flow-infrastructure-exception.en.webp', href: '/es/reference/cards/flow/infrastructure-exception/', alt: 'Carta Infrastructure exception' },
   ]}
 />
 
-## La carta especial: Domain event
+## Los eventos
 
-La carta de *Domain event* por sí sola abarcaría un libro entero; aquí solo la comentamos brevemente. Su **objetivo principal** es atestiguar que se ha producido un cambio en el *Domain* — cambios que el propio *Aggregate root* genera y guarda para su procesado posterior en otras capas.
+Un *Domain event* atestigua que se ha producido un cambio relevante en el *Domain* (*in-process* dentro de un *Bounded context*). Un *Integration event* lleva ese hecho de forma asíncrona hacia otros *Bounded contexts* a través de una cola de mensajes.
 
 <CardGallery
   items={[
     { src: '/img/cards/flow/flow-domain-event.webp', srcEn: '/img/cards/flow/flow-domain-event.en.webp', href: '/es/reference/cards/flow/domain-event/', alt: 'Carta Domain event' },
+    { src: '/img/cards/flow/integration-event/flow-integration-event.webp', srcEn: '/img/cards/flow/integration-event/flow-integration-event.en.webp', href: '/es/reference/cards/flow/integration-event/', alt: 'Carta Integration event' },
   ]}
 />

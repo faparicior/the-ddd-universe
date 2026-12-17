@@ -16,12 +16,15 @@ sidebar:
 
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import AggregateRootActivity from '../../../../../components/AggregateRootActivity.astro';
 
-<CardHero src="/img/cards/primary/aggregate-root/primary-aggregate-root-header.webp" srcEn="/img/cards/primary/aggregate-root/primary-aggregate-root-header-en.webp" alt="The board map highlighting where Aggregate root lives" title="Aggregate root" description="The Aggregate root is the largest unit representing an entity. On its own it represents a complete unit of information." level="middle" tag="primary-cards" />
+<CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="The board map highlighting where Aggregate root lives" title="Aggregate root" description="The Aggregate root is the largest unit representing an entity. On its own it represents a complete unit of information." level="middle" tag="primary-cards" />
 
 ## Specifications
+
+<CardSpread front="/img/cards/primary/aggregate-root/primary-aggregate-root.webp" frontEn="/img/cards/primary/aggregate-root/primary-aggregate-root.en.webp" reverse="/img/cards/primary/aggregate-root/primary-aggregate-root-reverse.webp" reverseEn="/img/cards/primary/aggregate-root/primary-aggregate-root-reverse.en.webp" alt="Aggregate root" />
 
 Since it encloses other *Entities* and *Value objects*, it should not be more
 complex than the invariants it guards, so we give it a **complexity of 3** —
