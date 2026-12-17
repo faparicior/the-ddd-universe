@@ -13,15 +13,18 @@ sidebar:
 ---
 
 import PromptBox from '../../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import DomainEventActivity from '../../../../../../components/DomainEventActivity.astro';
 
-<CardHero src="/img/cards/flow/flow-domain-event-header.webp" srcEn="/img/cards/flow/flow-domain-event-header-en.webp" alt="La carta Domain event: anverso y reverso" altEn="The Domain event card: front and back" title="Domain event" description="Un hecho inmutable y en pasado que atestigua que algo relevante para el negocio acaba de ocurrir en el dominio." level="middle" tag="flow-cards" />
+<CardHero src="/img/cards/flow/flow-domain-event-header.webp" alt="El mapa del tablero — Domain event" title="Domain event" description="Un hecho inmutable y en pasado que atestigua que algo relevante para el negocio acaba de ocurrir en el dominio." level="middle" tag="flow-cards" />
 
 La carta **Domain event** por sí sola abarcaría un libro entero. En el tablero es el puente que permite reaccionar a cambios de negocio de forma desacoplada — primero dentro del propio *Bounded context* y, cuando procede, hacia otros contextos.
 
 ## Especificaciones
+
+<CardSpread front="/img/cards/flow/domain-event/flow-domain-event.webp" frontEn="/img/cards/flow/domain-event/flow-domain-event.en.webp" reverse="/img/cards/flow/domain-event/flow-domain-event-reverse.webp" reverseEn="/img/cards/flow/domain-event/flow-domain-event-reverse.en.webp" alt="Domain event" />
 
 En sí, su estructura de datos no es compleja: es un objeto inmutable que registra un hecho. Por eso le damos una **complejidad de 1**.
 

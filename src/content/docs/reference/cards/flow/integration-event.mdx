@@ -13,6 +13,7 @@ sidebar:
 ---
 
 import PromptBox from '../../../../../components/PromptBox.astro';
+import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 
@@ -21,6 +22,8 @@ import CodeExamples from '../../../../../components/CodeExamples.astro';
 The moment a business fact needs to cross into another *Bounded context*, it stops being an internal domain affair and becomes a **public contract** (*Published Language*). That is where the **Integration event** card comes in.
 
 ## Specifications
+
+<CardSpread front="/img/cards/flow/integration-event/flow-integration-event.webp" frontEn="/img/cards/flow/integration-event/flow-integration-event.en.webp" reverse="/img/cards/flow/integration-event/flow-integration-event-reverse.webp" reverseEn="/img/cards/flow/integration-event/flow-integration-event-reverse.en.webp" alt="Integration event" />
 
 Crossing context boundaries introduces versioning, backward compatibility, boundary translation, and reliable delivery (*Transactional Outbox*). That is why we give it a **complexity of 2** (twice an internal *Domain event*).
 
