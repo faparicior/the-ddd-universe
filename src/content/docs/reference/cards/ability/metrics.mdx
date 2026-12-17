@@ -14,12 +14,7 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 
-{/* TODO: replace src with "/img/cards/ability/metrics/ability-metrics-header.webp" when artwork is ready */}
-<CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="The board map highlighting where Metrics lives" title="Metrics" description="Recording domain and business signals: the port decoupling business metrics from telemetry backends (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
-
-:::note[Draft — Artwork pending]
-The card text and port contract are ready; physical card artwork (`ability-metrics*.webp`) is pending.
-:::
+<CardHero src="/img/cards/ability/metrics/ability-metrics-header.webp" alt="The board map highlighting where Metrics lives" title="Metrics" description="Recording domain and business signals: the port decoupling business metrics from telemetry backends (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
 
 **Metrics** is the outbound port for **business and domain signals**: orders placed, payment declines, checkout conversions, stockouts, or SLA breaches. The application states **what business event happened and with which dimensions**; the adapter translates it into counters, histograms, or gauges for Datadog, Prometheus, OpenTelemetry, or StatsD.
 

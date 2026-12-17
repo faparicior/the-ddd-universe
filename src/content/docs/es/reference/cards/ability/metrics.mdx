@@ -14,12 +14,7 @@ import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 
-{/* TODO: sustituir src por "/img/cards/ability/metrics/ability-metrics-header.webp" cuando el arte esté listo */}
-<CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="El mapa del tablero con la posición de Metrics" title="Metrics" description="Registrar señales de dominio y negocio: el puerto que desacopla las métricas de negocio de los backends de telemetría (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
-
-:::note[Borrador — Arte pendiente]
-El texto y el contrato del puerto están listos; falta añadir las imágenes de la carta (`ability-metrics*.webp`).
-:::
+<CardHero src="/img/cards/ability/metrics/ability-metrics-header.webp" alt="El mapa del tablero con la posición de Metrics" title="Metrics" description="Registrar señales de dominio y negocio: el puerto que desacopla las métricas de negocio de los backends de telemetría (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
 
 **Metrics** es el puerto saliente para **señales de negocio y dominio**: pedidos confirmados, pagos rechazados, conversión de checkout, roturas de stock o incumplimientos de SLA. La aplicación expresa **qué hecho de negocio ha ocurrido y con qué dimensiones**; el adaptador lo traduce en contadores, histogramas o *gauges* para Datadog, Prometheus, OpenTelemetry o StatsD.
 

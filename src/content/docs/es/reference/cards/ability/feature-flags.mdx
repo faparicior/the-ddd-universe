@@ -14,12 +14,7 @@ import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 
-{/* TODO: sustituir src por "/img/cards/ability/feature-flags/ability-feature-flags-header.webp" cuando el arte esté listo */}
-<CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="El mapa del tablero con la posición de Feature flags" title="Feature flags" description="Controlar el comportamiento en tiempo de ejecución sin redesplegar: el puerto que desacopla despliegues progresivos y experimentos de los proveedores de flags y variables de entorno." level="middle" tag="ability-cards" />
-
-:::note[Borrador — Arte pendiente]
-El texto y el contrato del puerto están listos; falta añadir las imágenes de la carta (`ability-feature-flags*.webp`).
-:::
+<CardHero src="/img/cards/ability/feature-flags/ability-feature-flags-header.webp" alt="El mapa del tablero con la posición de Feature flags" title="Feature flags" description="Controlar el comportamiento en tiempo de ejecución sin redesplegar: el puerto que desacopla despliegues progresivos y experimentos de los proveedores de flags y variables de entorno." level="middle" tag="ability-cards" />
 
 **Feature flags** desacopla el despliegue del código de la activación de funcionalidades: *rollouts* progresivos, *kill switches*, capacidades por *tenant* o experimentos A/B. El dominio y la aplicación hacen una **pregunta semántica de negocio**; el adaptador la evalúa contra LaunchDarkly, Unleash, Flagsmith, Statsig o configuración estática.
 

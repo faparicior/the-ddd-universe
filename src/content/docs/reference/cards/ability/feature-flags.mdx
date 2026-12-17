@@ -14,12 +14,7 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 
-{/* TODO: replace src with "/img/cards/ability/feature-flags/ability-feature-flags-header.webp" when artwork is ready */}
-<CardHero src="/img/cards/ability/ability-reverse-header.webp" alt="The board map highlighting where Feature flags lives" title="Feature flags" description="Controlling runtime behavior without redeploying: the port decoupling rollout and experimentation decisions from flag providers and environment variables." level="middle" tag="ability-cards" />
-
-:::note[Draft — Artwork pending]
-The card text and port contract are ready; physical card artwork (`ability-feature-flags*.webp`) is pending.
-:::
+<CardHero src="/img/cards/ability/feature-flags/ability-feature-flags-header.webp" alt="The board map highlighting where Feature flags lives" title="Feature flags" description="Controlling runtime behavior without redeploying: the port decoupling rollout and experimentation decisions from flag providers and environment variables." level="middle" tag="ability-cards" />
 
 **Feature flags** decouple code deployment from feature release: gradual rollouts, kill switches, tenant-specific capabilities, or A/B experiments. The domain and application ask a **semantic business question**; the adapter evaluates it against LaunchDarkly, Unleash, Flagsmith, Statsig, or static configuration.
 
