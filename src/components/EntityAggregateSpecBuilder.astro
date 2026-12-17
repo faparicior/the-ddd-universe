@@ -335,7 +335,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					</div>
 				</div>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" data-ts-only>
 					<legend class="dddu-easb__legend">{copy.namingLegend}</legend>
 					<div class="dddu-easb__options dddu-easb__options--3">
 						{copy.namingOpts.map((opt) => (
@@ -355,6 +355,8 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 						))}
 					</div>
 				</fieldset>
+
+				<p class="dddu-easb__hint" data-easb-naming-note hidden></p>
 
 				<fieldset class="dddu-easb__group">
 					<legend class="dddu-easb__legend">{copy.idLegend}</legend>
@@ -711,6 +713,24 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 
 			const syncLangButtons = () => {
 				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.easbLang === codeLang)));
+				const isTs = codeLang === 'ts';
+				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
+					el.hidden = !isTs;
+				});
+				const noteEl = root.querySelector<HTMLElement>('[data-easb-naming-note]');
+				if (noteEl) {
+					noteEl.hidden = isTs;
+					if (!isTs) {
+						noteEl.textContent =
+							codeLang === 'php'
+								? lang === 'es'
+									? 'Naming de archivos: PSR-4 exige PascalCase coincidiendo con la clase (Order.php).'
+									: 'File naming: PSR-4 requires PascalCase matching the class name (Order.php).'
+								: lang === 'es'
+									? 'Naming de archivos: Kotlin usa PascalCase por convención (Order.kt).'
+									: 'File naming: Kotlin uses PascalCase by convention (Order.kt).';
+					}
+				}
 			};
 
 			const readConfigFromForm = (): EntityAggregateSpecConfig => {

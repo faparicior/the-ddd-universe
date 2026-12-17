@@ -325,7 +325,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</div>
 				</div>
 
-				<fieldset class="dddu-vosb__group">
+				<fieldset class="dddu-vosb__group" data-ts-only>
 					<legend class="dddu-vosb__legend">{copy.namingLegend}</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--3">
 						{copy.namingOpts.map((opt) => (
@@ -345,6 +345,8 @@ const archCodeId = `${idPrefix}-code-arch`;
 						))}
 					</div>
 				</fieldset>
+
+				<p class="dddu-vosb__hint" data-vosb-naming-note hidden></p>
 
 				<fieldset class="dddu-vosb__group">
 					<legend class="dddu-vosb__legend">{copy.boundariesLegend}</legend>
@@ -437,7 +439,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 				<fieldset class="dddu-vosb__group">
 					<legend class="dddu-vosb__legend">{copy.immLegend}</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
-						<label class="dddu-vosb__option" for={`${idPrefix}-freeze`}>
+						<label class="dddu-vosb__option" for={`${idPrefix}-freeze`} data-ts-only>
 							<input
 								type="checkbox"
 								id={`${idPrefix}-freeze`}
@@ -777,6 +779,24 @@ const archCodeId = `${idPrefix}-code-arch`;
 				if (livePillEl) {
 					livePillEl.textContent =
 						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
+				const isTs = codeLang === 'ts';
+				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
+					el.hidden = !isTs;
+				});
+				const noteEl = root.querySelector<HTMLElement>('[data-vosb-naming-note]');
+				if (noteEl) {
+					noteEl.hidden = isTs;
+					if (!isTs) {
+						noteEl.textContent =
+							codeLang === 'php'
+								? lang === 'es'
+									? 'Naming de archivos: PSR-4 exige PascalCase coincidiendo con la clase (ConferenceName.php).'
+									: 'File naming: PSR-4 requires PascalCase matching the class name (ConferenceName.php).'
+								: lang === 'es'
+									? 'Naming de archivos: Kotlin usa PascalCase por convención (ConferenceName.kt).'
+									: 'File naming: Kotlin uses PascalCase by convention (ConferenceName.kt).';
+					}
 				}
 			};
 
