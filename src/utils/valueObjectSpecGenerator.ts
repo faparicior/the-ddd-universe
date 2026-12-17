@@ -1,4 +1,5 @@
-import type { ValueObjectBlueprint } from './architectureBlueprint';
+import type { BlueprintLanguage, ValueObjectBlueprint } from './architectureBlueprint';
+import { getLanguageProfile } from './blueprintLanguages';
 
 export type ValueObjectSpecConfig = Omit<ValueObjectBlueprint, 'updatedAt'>;
 
@@ -752,6 +753,301 @@ if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1])))
   const rate = lines.length ? ((verified.length / lines.length) * 100).toFixed(1) : '0.0';
   console.log(\`Verified: \${verified.length}/\${lines.length} (\${rate}%) → \${verifiedPath}\`);
   console.log(\`Rejected: \${rejected.length} → \${rejectedPath}\`);
+}
+`;
+}
+
+export function voSampleFilePath(cfg: ValueObjectSpecConfig, codeLang: BlueprintLanguage = 'ts'): string {
+	if (codeLang === 'ts') return sampleFilePath(cfg);
+	const dir = cfg.folderGlob
+		.replace(/^\*\*\//, codeLang === 'kotlin' ? 'src/main/kotlin/com/acme/' : 'src/')
+		.replace(/\/\*\*$/, '')
+		.replace(/\*+/g, codeLang === 'php' ? 'Conference' : 'conference');
+	return `${dir}/${codeLang === 'php' ? 'ConferenceName.php' : 'ConferenceName.kt'}`;
+}
+
+export function voArchFilename(
+	testMode: ValueObjectSpecConfig['testMode'],
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	if (codeLang === 'php') {
+		return testMode === 'ts-archunit' ? 'ValueObjectsArchTest.php' : 'validate-vo-dataset.php';
+	}
+	if (codeLang === 'kotlin') {
+		return testMode === 'ts-archunit' ? 'ValueObjectsArchTest.kt' : 'ValidateVoDataset.kt';
+	}
+	return testMode === 'ts-archunit' ? 'value-object.arch.test.ts' : 'validate-vo-dataset.ts';
+}
+
+export function generateVoSignaturePreview(
+	cfg: ValueObjectSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	if (codeLang === 'ts') return generateSignaturePreview(cfg, lang);
+	const errClass = cfg.enforceErrorSuffix ? 'ConferenceNameTooShortError' : 'InvalidConferenceName';
+
+	if (codeLang === 'php') {
+		const pathHeader = `// ${voSampleFilePath(cfg, 'php')}`;
+		const ctorScope = cfg.construction === 'private-factory' ? 'private' : 'public';
+		const classDecl =
+			cfg.inheritance === 'base-class'
+				? 'final readonly class ConferenceName extends ValueObject'
+				: 'final readonly class ConferenceName';
+		const factoryBlock =
+			cfg.construction === 'private-factory'
+				? `    public static function create(string $raw): ${cfg.errorHandling === 'result' ? 'Result' : 'self'}
+    {
+        $trimmed = trim($raw);
+        if (mb_strlen($trimmed) < 3) {
+            ${cfg.errorHandling === 'result' ? `return Result::fail(new ${errClass}());` : `throw new ${errClass}();`}
+        }
+        return ${cfg.errorHandling === 'result' ? 'Result::ok(new self($trimmed))' : 'new self($trimmed)'};
+    }
+
+    public static function fromData(string $raw): self
+    {
+        return new self($raw);
+    }`
+				: '';
+		const equalsBlock = cfg.requireEquals
+			? `    public function equals(self $other): bool
+    {
+        return $this->value === $other->value;
+    }`
+			: '';
+		const primBlock =
+			cfg.stateAccess === 'primitives-too'
+				? `    public function toPrimitives(): string
+    {
+        return $this->value;
+    }`
+				: '';
+
+		return [
+			pathHeader,
+			`<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Conference\\Domain\\ValueObjects;\n\nuse App\\Conference\\Domain\\Exceptions\\${errClass};`,
+			`${classDecl}\n{\n    ${ctorScope} function __construct(\n        private string $value,\n    ) {}`,
+			factoryBlock,
+			`    public function value(): string\n    {\n        return $this->value;\n    }`,
+			primBlock,
+			equalsBlock,
+			'}',
+		]
+			.filter(Boolean)
+			.join('\n\n')
+			.replace(`${pathHeader}\n\n`, `${pathHeader}\n`);
+	}
+
+	// Kotlin
+	const pathHeader = `// ${voSampleFilePath(cfg, 'kotlin')}`;
+	const ctorMod = cfg.construction === 'private-factory' ? 'private constructor' : 'constructor';
+	const useInline = cfg.inheritance === 'standalone' && cfg.construction === 'private-factory';
+	const classDecl = useInline
+		? `@JvmInline\nvalue class ConferenceName ${ctorMod}(val value: String)`
+		: `data class ConferenceName ${ctorMod}(val value: String)${cfg.inheritance === 'base-class' ? ' : ValueObject<String>()' : ''}`;
+	const factoryBlock =
+		cfg.construction === 'private-factory'
+			? `    companion object {
+        fun create(raw: String): ${cfg.errorHandling === 'result' ? 'Result<ConferenceName>' : 'ConferenceName'} {
+            val trimmed = raw.trim()
+            if (trimmed.length < 3) ${cfg.errorHandling === 'result' ? `return Result.failure(${errClass}())` : `throw ${errClass}()`}
+            return ${cfg.errorHandling === 'result' ? 'Result.success(ConferenceName(trimmed))' : 'ConferenceName(trimmed)'}
+        }
+
+        fun fromData(raw: String): ConferenceName = ConferenceName(raw)
+    }`
+			: '';
+	const primBlock = cfg.stateAccess === 'primitives-too' ? '    fun toPrimitives(): String = value' : '';
+
+	return [
+		pathHeader,
+		`package com.acme.conference.domain.valueobjects\n\nimport com.acme.conference.domain.exceptions.${errClass}`,
+		`${classDecl} {`,
+		factoryBlock,
+		primBlock,
+		'}',
+	]
+		.filter(Boolean)
+		.join('\n\n')
+		.replace(`${pathHeader}\n\n`, `${pathHeader}\n`);
+}
+
+export function generateVoDatasetPrompt(
+	cfg: ValueObjectSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	if (codeLang === 'ts') return generateDatasetPrompt(cfg, lang);
+	const profile = getLanguageProfile(codeLang);
+	const samplePath = voSampleFilePath(cfg, codeLang);
+	const es = lang === 'es';
+
+	if (es) {
+		return `Eres un arquitecto DDD experto en **${profile.label}**. Genera un dataset sintético en formato JSONL (${cfg.datasetSize} ejemplos) para hacer fine-tuning de un modelo local especializado en **Value Objects**.
+
+## Contrato arquitectónico obligatorio (verificado con ${profile.archTestTool})
+- **Lenguaje y ubicación:** ${profile.label} en \`${cfg.folderGlob}\` (ej. \`${samplePath}\`).
+- **Inmutabilidad estricta:** ${codeLang === 'php' ? '`final readonly class` sin setters ni mutación.' : '`@JvmInline value class` / `data class` con propiedades `val`.'}
+- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas (`create`, `fromData`).' : '`public constructor` con validación de invariantes.'}
+- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result` sin lanzar excepciones.' : 'Lanzar excepciones de dominio tipadas.'}
+- **Fronteras:** CERO imports hacia infraestructura, aplicación, UI ni ORMs (${profile.forbiddenOrms}).${cfg.requireEquals ? '\n- **Igualdad:** Igualdad estructural por valor (`equals`).' : ''}${cfg.stateAccess === 'primitives-too' ? '\n- **Serialización:** Incluir `toPrimitives()`.' : ''}
+
+## Formato de salida (JSONL — 1 objeto JSON por línea)
+\`\`\`json
+{"messages":[{"role":"system","content":"..."},{"role":"user","content":"..."},{"role":"assistant","content":"\`\`\`${profile.fence}\\n// ${samplePath}\\n...\\n\`\`\`"}]${cfg.includeUnitTests ? `,"tests":"...${profile.unitTestRunner}..."` : ''}}
+\`\`\``;
+	}
+
+	return `You are a senior DDD **${profile.label}** architect. Generate a synthetic JSONL dataset (${cfg.datasetSize} examples) to fine-tune a local model specialized in **Value Objects**.
+
+## Mandatory Architectural Contract (verified with ${profile.archTestTool})
+- **Language & location:** ${profile.label} in \`${cfg.folderGlob}\` (e.g. \`${samplePath}\`).
+- **Strict immutability:** ${codeLang === 'php' ? '`final readonly class` with zero setters.' : '`@JvmInline value class` / `data class` with `val` properties only.'}
+- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories (`create`, `fromData`).' : '`public constructor` validating invariants.'}
+- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result` without throwing.' : 'Throw typed Domain Errors.'}
+- **Boundaries:** ZERO imports from infrastructure, application, UI, or ORMs (${profile.forbiddenOrms}).${cfg.requireEquals ? '\n- **Equality:** Value-based structural equality (`equals`).' : ''}${cfg.stateAccess === 'primitives-too' ? '\n- **Serialization:** Include `toPrimitives()`.' : ''}
+
+## Output format (JSONL — 1 JSON object per line)
+\`\`\`json
+{"messages":[{"role":"system","content":"..."},{"role":"user","content":"..."},{"role":"assistant","content":"\`\`\`${profile.fence}\\n// ${samplePath}\\n...\\n\`\`\`"}]${cfg.includeUnitTests ? `,"tests":"...${profile.unitTestRunner}..."` : ''}}
+\`\`\``;
+}
+
+export function generateVoArchTest(
+	cfg: ValueObjectSpecConfig,
+	testMode: ValueObjectSpecConfig['testMode'],
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	if (codeLang === 'ts') {
+		return testMode === 'ts-archunit' ? generateArchTestTsArchUnit(cfg) : generateDatasetFilterScript(cfg);
+	}
+
+	if (codeLang === 'php') {
+		if (testMode === 'ts-archunit') {
+			return `<?php
+// tests/Architecture/ValueObjectsArchTest.php (PHPat / PHPStan)
+declare(strict_types=1);
+
+namespace Tests\\Architecture;
+
+use PHPat\\Selector\\Selector;
+use PHPat\\Test\\Builder\\Rule;
+use PHPat\\Test\\PHPat;
+
+final class ValueObjectsArchTest
+{
+    public function testValueObjectsAreFinalAndReadonly(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\ValueObjects\\\\/'))
+            ->shouldBeFinal()
+            ->andClasses(Selector::inNamespace('/\\\\Domain\\\\ValueObjects\\\\/'))
+            ->shouldBeReadonly()
+            ->because('VO-003: Value objects must be strictly immutable.');
+    }
+
+    public function testValueObjectsDoNotDependOnOuterLayers(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\ValueObjects\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(
+                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|PrimaryAdapters|SecondaryAdapters)\\\\/'),
+                ${cfg.blockEntitiesRepos ? `Selector::inNamespace('/\\\\Domain\\\\(Entities|Repositories)\\\\/'),` : ''}
+            )
+            ->because('VO-001: Value objects must remain pure domain leaves.');
+    }
+}
+`;
+		}
+		return `<?php
+// scripts/validate-vo-dataset.php (nikic/php-parser standalone filter)
+declare(strict_types=1);
+require __DIR__ . '/../vendor/autoload.php';
+
+use PhpParser\\Node\\Stmt\\Class_;
+use PhpParser\\NodeFinder;
+use PhpParser\\ParserFactory;
+
+$parser = (new ParserFactory())->createForNewestSupportedVersion();
+$finder = new NodeFinder();
+foreach (file($argv[1] ?? 'php://stdin', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+    $row = json_decode($line, true);
+    $code = $row['messages'][2]['content'] ?? '';
+    if (!preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $code, $m)) continue;
+    $ast = $parser->parse($m[1]) ?? [];
+    /** @var Class_|null $cls */
+    $cls = $finder->findFirstInstanceOf($ast, Class_::class);
+    $ok = $cls && $cls->isFinal() && $cls->isReadonly();
+    echo ($ok ? 'PASS' : 'FAIL') . "\\n";
+}
+`;
+	}
+
+	// Kotlin (Konsist + JUnit 5)
+	if (testMode === 'ts-archunit') {
+		return `// src/test/kotlin/com/acme/architecture/ValueObjectsArchTest.kt (Konsist + JUnit 5)
+package com.acme.architecture
+
+import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.ext.list.withPackage
+import com.lemonappdev.konsist.api.verify.assertFalse
+import com.lemonappdev.konsist.api.verify.assertTrue
+import org.junit.jupiter.api.Test
+
+class ValueObjectsArchTest {
+    private val valueObjects = Konsist.scopeFromProduction()
+        .classes()
+        .withPackage("..domain.valueobjects..")
+
+    @Test
+    fun \`VO-001 value objects have zero outer-layer imports\`() {
+        valueObjects.assertFalse { cls ->
+            cls.containingFile.imports.any {
+                it.name.contains(".infrastructure.") || it.name.contains(".application.")
+            }
+        }
+    }
+
+    @Test
+    fun \`VO-003 value objects are strictly immutable (val only)\`() {
+        valueObjects.assertTrue { cls ->
+            cls.properties().none { it.hasVarModifier }
+        }
+    }
+${
+	cfg.construction === 'private-factory'
+		? `
+    @Test
+    fun \`VO-004 value objects use private constructor + companion factory\`() {
+        valueObjects.assertTrue { cls ->
+            cls.primaryConstructor?.hasPrivateModifier == true
+        }
+    }`
+		: ''
+}
+}
+`;
+	}
+
+	return `// scripts/ValidateVoDataset.kt (Konsist standalone filter)
+import com.lemonappdev.konsist.api.Konsist
+import java.io.File
+
+fun verifyKotlinValueObject(code: String): List<String> {
+    val tmp = File.createTempFile("vo-sample-", ".kt")
+    tmp.writeText(code)
+    val violations = mutableListOf<String>()
+    try {
+        val cls = Konsist.scopeFromFile(tmp.absolutePath).classes().firstOrNull()
+            ?: return listOf("VO-000: Missing class")
+        if (cls.properties().any { it.hasVarModifier }) violations += "VO-003: Mutable var detected"
+        ${cfg.construction === 'private-factory' ? `if (cls.primaryConstructor?.hasPrivateModifier != true) violations += "VO-004: Constructor must be private"` : ''}
+    } finally {
+        tmp.delete()
+    }
+    return violations
 }
 `;
 }

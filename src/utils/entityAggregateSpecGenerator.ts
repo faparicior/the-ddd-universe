@@ -1,4 +1,5 @@
-import type { EntityAggregateBlueprint } from './architectureBlueprint';
+import type { BlueprintLanguage, EntityAggregateBlueprint } from './architectureBlueprint';
+import { getLanguageProfile } from './blueprintLanguages';
 
 export type EntityAggregateSpecConfig = Omit<EntityAggregateBlueprint, 'updatedAt'>;
 
@@ -26,12 +27,6 @@ export const DEFAULT_ENTITY_SPEC: EntityAggregateSpecConfig = {
 	testMode: 'ts-archunit',
 };
 
-const FILE_NAMING_EXAMPLE: Record<EntityAggregateSpecConfig['fileNaming'], string> = {
-	kebab: 'order.ts',
-	'kebab-entity': 'order.entity.ts',
-	pascal: 'Order.ts',
-};
-
 const FILE_NAMING_REGEX_SRC: Record<EntityAggregateSpecConfig['fileNaming'], string> = {
 	kebab: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.ts$',
 	'kebab-entity': '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.(?:entity|aggregate)\\.ts$',
@@ -45,17 +40,286 @@ const ID_STRATEGY_LABEL: Record<EntityAggregateSpecConfig['idStrategy'], { en: s
 	'custom-id': { en: 'Natural business key or DB sequence (e.g. ORD-2026-0042)', es: 'ID natural de negocio o secuencia de BD (ej. ORD-2026-0042)' },
 };
 
-export function sampleEntityFilePath(cfg: EntityAggregateSpecConfig): string {
-	const dir = cfg.folderGlob
-		.replace(/^\*\*\//, 'src/')
-		.replace(/\/\*\*$/, '')
-		.replace(/\*+/g, 'ordering');
-	return `${dir}/${FILE_NAMING_EXAMPLE[cfg.fileNaming]}`;
+function entityFileName(cfg: EntityAggregateSpecConfig, codeLang: BlueprintLanguage): string {
+	if (codeLang === 'php') return 'Order.php';
+	if (codeLang === 'kotlin') return 'Order.kt';
+	if (cfg.fileNaming === 'pascal') return 'Order.ts';
+	if (cfg.fileNaming === 'kebab-entity') return 'order.entity.ts';
+	return 'order.ts';
 }
 
-export function generateEntitySignaturePreview(cfg: EntityAggregateSpecConfig, lang: string): string {
+export function sampleEntityFilePath(cfg: EntityAggregateSpecConfig, codeLang: BlueprintLanguage = 'ts'): string {
+	const dir = cfg.folderGlob
+		.replace(/^\*\*\//, codeLang === 'kotlin' ? 'src/main/kotlin/com/acme/' : 'src/')
+		.replace(/\/\*\*$/, '')
+		.replace(/\*+/g, codeLang === 'php' ? 'Ordering' : 'ordering');
+	return `${dir}/${entityFileName(cfg, codeLang)}`;
+}
+
+export function entityArchFilename(
+	testMode: EntityAggregateSpecConfig['testMode'],
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	if (codeLang === 'php') {
+		return testMode === 'ts-archunit' ? 'EntitiesAndAggregatesArchTest.php' : 'filter-entity-dataset.php';
+	}
+	if (codeLang === 'kotlin') {
+		return testMode === 'ts-archunit' ? 'EntitiesAndAggregatesArchTest.kt' : 'FilterEntityDataset.kt';
+	}
+	return testMode === 'ts-archunit' ? 'entities-and-aggregates.arch.test.ts' : 'filter-entity-dataset.ts';
+}
+
+function generatePhpEntityPreview(cfg: EntityAggregateSpecConfig, es: boolean): string {
+	const pathHeader = `// ${sampleEntityFilePath(cfg, 'php')}`;
+	const idType = cfg.noRawPrimitives ? 'OrderId' : 'string';
+	const statusType = cfg.noRawPrimitives ? 'OrderStatus' : 'string';
+	const totalType = cfg.noRawPrimitives ? 'Money' : 'int';
+	const idRead = cfg.noRawPrimitives ? '$this->id->value()' : '$this->id';
+	const statusRead = cfg.noRawPrimitives ? '$this->status->value()' : '$this->status';
+	const totalRead = cfg.noRawPrimitives ? '$this->total->amount()' : '$this->total';
+	const isDraftCheck = cfg.noRawPrimitives ? '!$this->status->isDraft()' : `$this->status !== 'draft'`;
+	const draftVal = cfg.noRawPrimitives ? 'OrderStatus::draft()' : `'draft'`;
+	const confirmedVal = cfg.noRawPrimitives ? 'OrderStatus::confirmed()' : `'confirmed'`;
+	const readonlyKw = cfg.mutationStyle === 'immutable-return' ? 'readonly ' : '';
+	const ctorScope = cfg.construction === 'private-factory' ? 'private' : 'public';
+	const classDecl =
+		cfg.inheritance === 'aggregate-root-base'
+			? `final ${readonlyKw}class Order extends AggregateRoot`
+			: `final ${readonlyKw}class Order`;
+
+	const uses: string[] = [];
+	if (cfg.inheritance === 'aggregate-root-base') uses.push('use App\\Shared\\Domain\\AggregateRoot;');
+	if (cfg.noRawPrimitives) {
+		uses.push('use App\\Ordering\\Domain\\ValueObjects\\OrderId;');
+		uses.push('use App\\Ordering\\Domain\\ValueObjects\\OrderStatus;');
+		uses.push('use App\\Ordering\\Domain\\ValueObjects\\Money;');
+	}
+	uses.push('use App\\Ordering\\Domain\\Exceptions\\OrderCannotBeConfirmedError;');
+	if (cfg.domainEvents !== 'none') {
+		uses.push('use App\\Shared\\Domain\\DomainEvent;');
+		uses.push('use App\\Ordering\\Domain\\Events\\OrderConfirmed;');
+	}
+
+	const eventsField =
+		cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+			? '    /** @var list<DomainEvent> */\n    private array $domainEvents = [];\n\n'
+			: '';
+
+	const createBlock =
+		cfg.construction === 'private-factory'
+			? `    public static function create(${idType} $id, ${totalType} $total): self
+    {
+        return new self($id, ${draftVal}, $total);
+    }
+
+    // ${es ? 'Reconstitución desde persistencia: NUNCA emite eventos' : 'Reconstitution from persistence: NEVER records events'}
+    public static function fromPrimitives(array $data): self
+    {
+        return new self(
+            ${cfg.noRawPrimitives ? 'OrderId::fromString($data[\'id\'])' : '$data[\'id\']'},
+            ${cfg.noRawPrimitives ? 'OrderStatus::fromString($data[\'status\'])' : '$data[\'status\']'},
+            ${cfg.noRawPrimitives ? 'Money::fromCents($data[\'total\'])' : '$data[\'total\']'},
+        );
+    }`
+			: '';
+
+	let confirmBlock = '';
+	if (cfg.mutationStyle === 'immutable-return') {
+		const recordLine =
+			cfg.domainEvents === 'record-pull' ? '\n        $next->record(new OrderConfirmed($this->id));' : '';
+		confirmBlock = `    public function confirm(): self
+    {
+        if (${isDraftCheck}) {
+            ${cfg.errorHandling === 'result' ? `return Result::fail(new OrderCannotBeConfirmedError(${idRead}));` : `throw new OrderCannotBeConfirmedError(${idRead});`}
+        }
+        $next = new self($this->id, ${confirmedVal}, $this->total);${recordLine}
+        return $next;
+    }`;
+	} else {
+		const retType = cfg.domainEvents === 'return-events' ? 'array' : 'void';
+		const eventStmt =
+			cfg.domainEvents === 'record-pull'
+				? '\n        $this->record(new OrderConfirmed($this->id));'
+				: cfg.domainEvents === 'return-events'
+					? '\n        return [new OrderConfirmed($this->id)];'
+					: '';
+		confirmBlock = `    public function confirm(): ${cfg.errorHandling === 'result' ? 'Result' : retType}
+    {
+        if (${isDraftCheck}) {
+            ${cfg.errorHandling === 'result' ? `return Result::fail(new OrderCannotBeConfirmedError(${idRead}));` : `throw new OrderCannotBeConfirmedError(${idRead});`}
+        }
+        $this->status = ${confirmedVal};${eventStmt}${cfg.errorHandling === 'result' ? '\n        return Result::ok();' : ''}
+    }`;
+	}
+
+	const pullBlock =
+		cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+			? `    protected function record(DomainEvent $event): void
+    {
+        $this->domainEvents[] = $event;
+    }
+
+    /** @return list<DomainEvent> */
+    public function pullDomainEvents(): array
+    {
+        $events = $this->domainEvents;
+        $this->domainEvents = [];
+        return $events;
+    }`
+			: '';
+
+	const equalsBlock = cfg.requireIdEquals
+		? `    public function equals(self $other): bool
+    {
+        return ${cfg.noRawPrimitives ? '$this->id->equals($other->id)' : '$this->id === $other->id'};
+    }`
+		: '';
+
+	const toPrimitivesBlock = cfg.requireToPrimitives
+		? `    public function toPrimitives(): array
+    {
+        return ['id' => ${idRead}, 'status' => ${statusRead}, 'total' => ${totalRead}];
+    }`
+		: '';
+
+	return [
+		pathHeader,
+		'<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Ordering\\Domain\\Entities;',
+		uses.join('\n'),
+		`${classDecl}\n{\n${eventsField}    ${ctorScope} function __construct(\n        private readonly ${idType} $id,\n        private ${readonlyKw}${statusType} $status,\n        private readonly ${totalType} $total,\n    ) {}`,
+		createBlock,
+		confirmBlock,
+		pullBlock,
+		equalsBlock,
+		toPrimitivesBlock,
+		'}',
+	]
+		.filter(Boolean)
+		.join('\n\n')
+		.replace(`${pathHeader}\n\n`, `${pathHeader}\n`);
+}
+
+function generateKotlinEntityPreview(cfg: EntityAggregateSpecConfig, es: boolean): string {
+	const pathHeader = `// ${sampleEntityFilePath(cfg, 'kotlin')}`;
+	const idType = cfg.noRawPrimitives ? 'OrderId' : 'String';
+	const statusType = cfg.noRawPrimitives ? 'OrderStatus' : 'String';
+	const totalType = cfg.noRawPrimitives ? 'Money' : 'Long';
+	const idRead = cfg.noRawPrimitives ? 'id.value' : 'id';
+	const statusRead = cfg.noRawPrimitives ? 'status.value' : 'status';
+	const totalRead = cfg.noRawPrimitives ? 'total.amount' : 'total';
+	const isDraftCheck = cfg.noRawPrimitives ? '!status.isDraft()' : `status != "draft"`;
+	const draftVal = cfg.noRawPrimitives ? 'OrderStatus.DRAFT' : `"draft"`;
+	const confirmedVal = cfg.noRawPrimitives ? 'OrderStatus.CONFIRMED' : `"confirmed"`;
+	const ctorMod = cfg.construction === 'private-factory' ? 'private constructor' : 'constructor';
+	const statusMut = cfg.mutationStyle === 'immutable-return' ? 'val' : 'var';
+	const superDecl = cfg.inheritance === 'aggregate-root-base' ? ' : AggregateRoot()' : '';
+
+	const imports: string[] = [];
+	if (cfg.inheritance === 'aggregate-root-base') imports.push('import com.acme.shared.domain.AggregateRoot');
+	if (cfg.noRawPrimitives) {
+		imports.push('import com.acme.ordering.domain.valueobjects.OrderId');
+		imports.push('import com.acme.ordering.domain.valueobjects.OrderStatus');
+		imports.push('import com.acme.ordering.domain.valueobjects.Money');
+	}
+	imports.push('import com.acme.ordering.domain.exceptions.OrderCannotBeConfirmedError');
+	if (cfg.domainEvents !== 'none') {
+		imports.push('import com.acme.shared.domain.DomainEvent');
+		imports.push('import com.acme.ordering.domain.events.OrderConfirmed');
+	}
+
+	const eventsField =
+		cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+			? '    private val domainEvents = mutableListOf<DomainEvent>()'
+			: '';
+
+	const companionBlock =
+		cfg.construction === 'private-factory'
+			? `    companion object {
+        fun create(id: ${idType}, total: ${totalType}): Order =
+            Order(id, ${draftVal}, total)
+
+        // ${es ? 'Reconstitución desde persistencia: NUNCA emite eventos' : 'Reconstitution from persistence: NEVER records events'}
+        fun fromPrimitives(id: String, status: String, total: Long): Order =
+            Order(${cfg.noRawPrimitives ? 'OrderId.fromData(id)' : 'id'}, ${cfg.noRawPrimitives ? 'OrderStatus.fromData(status)' : 'status'}, ${cfg.noRawPrimitives ? 'Money.fromCents(total)' : 'total'})
+    }`
+			: '';
+
+	let confirmBlock = '';
+	if (cfg.mutationStyle === 'immutable-return') {
+		const recordLine =
+			cfg.domainEvents === 'record-pull' ? '\n        next.record(OrderConfirmed(id))' : '';
+		confirmBlock = `    fun confirm(): ${cfg.errorHandling === 'result' ? 'Result<Order>' : 'Order'} {
+        if (${isDraftCheck}) ${cfg.errorHandling === 'result' ? `return Result.failure(OrderCannotBeConfirmedError(${idRead}))` : `throw OrderCannotBeConfirmedError(${idRead})`}
+        val next = Order(id, ${confirmedVal}, total)${recordLine}
+        return ${cfg.errorHandling === 'result' ? 'Result.success(next)' : 'next'}
+    }`;
+	} else {
+		const retType =
+			cfg.errorHandling === 'result'
+				? 'Result<Unit>'
+				: cfg.domainEvents === 'return-events'
+					? 'List<DomainEvent>'
+					: 'Unit';
+		const eventStmt =
+			cfg.domainEvents === 'record-pull'
+				? '\n        record(OrderConfirmed(id))'
+				: cfg.domainEvents === 'return-events'
+					? '\n        return listOf(OrderConfirmed(id))'
+					: '';
+		confirmBlock = `    fun confirm(): ${retType} {
+        if (${isDraftCheck}) ${cfg.errorHandling === 'result' ? `return Result.failure(OrderCannotBeConfirmedError(${idRead}))` : `throw OrderCannotBeConfirmedError(${idRead})`}
+        status = ${confirmedVal}${eventStmt}${cfg.errorHandling === 'result' ? '\n        return Result.success(Unit)' : ''}
+    }`;
+	}
+
+	const pullBlock =
+		cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+			? `    private fun record(event: DomainEvent) { domainEvents += event }
+
+    fun pullDomainEvents(): List<DomainEvent> =
+        domainEvents.toList().also { domainEvents.clear() }`
+			: '';
+
+	const equalsBlock = cfg.requireIdEquals
+		? `    override fun equals(other: Any?): Boolean =
+        this === other || (other is Order && id == other.id)
+
+    override fun hashCode(): Int = id.hashCode()`
+		: '';
+
+	const toPrimitivesBlock = cfg.requireToPrimitives
+		? `    fun toPrimitives(): Map<String, Any> =
+        mapOf("id" to ${idRead}, "status" to ${statusRead}, "total" to ${totalRead})`
+		: '';
+
+	return [
+		pathHeader,
+		'package com.acme.ordering.domain.entities',
+		imports.join('\n'),
+		`class Order ${ctorMod}(\n    private val id: ${idType},\n    private ${statusMut} status: ${statusType},\n    private val total: ${totalType},\n)${superDecl} {`,
+		eventsField,
+		companionBlock,
+		confirmBlock,
+		pullBlock,
+		equalsBlock,
+		toPrimitivesBlock,
+		'}',
+	]
+		.filter(Boolean)
+		.join('\n\n')
+		.replace(`${pathHeader}\n\n`, `${pathHeader}\n`);
+}
+
+export function generateEntitySignaturePreview(
+	cfg: EntityAggregateSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
 	const es = lang === 'es';
-	const pathHeader = `// ${sampleEntityFilePath(cfg)}`;
+	if (codeLang === 'php') return generatePhpEntityPreview(cfg, es);
+	if (codeLang === 'kotlin') return generateKotlinEntityPreview(cfg, es);
+
+	const pathHeader = `// ${sampleEntityFilePath(cfg, 'ts')}`;
 	const voBase = cfg.valueObjectsFolder.endsWith('/') ? cfg.valueObjectsFolder : `${cfg.valueObjectsFolder}/`;
 	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
 	const evtBase = cfg.eventsFolder.endsWith('/') ? cfg.eventsFolder : `${cfg.eventsFolder}/`;
@@ -239,8 +503,16 @@ export function generateEntitySignaturePreview(cfg: EntityAggregateSpecConfig, l
 	return parts.join('\n\n').replace(`${pathHeader}\n\n`, `${pathHeader}\n`);
 }
 
-export function generateEntityDatasetPrompt(cfg: EntityAggregateSpecConfig, lang: string): string {
+export function generateEntityDatasetPrompt(
+	cfg: EntityAggregateSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
 	const es = lang === 'es';
+	const profile = getLanguageProfile(codeLang);
+	const samplePath = sampleEntityFilePath(cfg, codeLang);
+	const sampleFile = entityFileName(cfg, codeLang);
+
 	const scenarioCatalog: Record<string, { en: string; es: string }> = {
 		lifecycle: {
 			en: 'State machine transitions (Draft -> Confirmed -> Shipped -> Cancelled with guarded transitions)',
@@ -275,7 +547,7 @@ export function generateEntityDatasetPrompt(cfg: EntityAggregateSpecConfig, lang
 	const styleMap: Record<string, { en: string; es: string }> = {
 		direct: { en: 'Direct implementation request', es: 'Petición directa de implementación' },
 		spec: { en: 'Business Rule (BR-*) & Invariant (INV-*) specification', es: 'Especificación con Reglas de Negocio (BR-*) e Invariantes (INV-*)' },
-		refactor: { en: 'Refactor from anemic ORM entity (TypeORM/Prisma class with setters)', es: 'Refactor desde entidad anémica de ORM (clase TypeORM/Prisma con setters)' },
+		refactor: { en: `Refactor from anemic ORM entity (${profile.forbiddenOrms})`, es: `Refactor desde entidad anémica de ORM (${profile.forbiddenOrms})` },
 	};
 	const activeStyles = (cfg.promptStyles.length ? cfg.promptStyles : ['direct', 'spec'])
 		.map((s) => `- ${styleMap[s]?.[es ? 'es' : 'en'] ?? s}`)
@@ -284,18 +556,18 @@ export function generateEntityDatasetPrompt(cfg: EntityAggregateSpecConfig, lang
 	const idDesc = ID_STRATEGY_LABEL[cfg.idStrategy][es ? 'es' : 'en'];
 
 	if (es) {
-		return `Eres un arquitecto DDD experto en TypeScript. Genera un dataset sintético en formato JSONL (${cfg.datasetSize} ejemplos) para hacer fine-tuning de un modelo local especializado en **Entities y Aggregate Roots**.
+		return `Eres un arquitecto DDD experto en **${profile.label}**. Genera un dataset sintético en formato JSONL (${cfg.datasetSize} ejemplos) para hacer fine-tuning de un modelo local especializado en **Entities y Aggregate Roots**.
 
-## Contrato arquitectónico obligatorio (verificado por AST)
-- **Ubicación:** \`${cfg.folderGlob}\` (naming: \`${cfg.fileNaming}\`, ej. \`${FILE_NAMING_EXAMPLE[cfg.fileNaming]}\`).
-- **Fronteras de imports:** CERO imports desde \`infrastructure/\`, \`application/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\` ni \`repositories/\`.
-- **Identidad:** ${idDesc}.
+## Contrato arquitectónico obligatorio (verificado con ${profile.archTestTool})
+- **Lenguaje y ubicación:** ${profile.label} en \`${cfg.folderGlob}\` (ej. \`${sampleFile}\`).
+- **Fronteras de imports:** CERO dependencias hacia \`infrastructure/\`, \`application/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\` ni \`repositories/\`.
+- **Identidad:** ${idDesc} — envuelta en un Value Object de identidad.
 - **Primitivos crudos:** ${cfg.noRawPrimitives ? 'PROHIBIDOS en propiedades y parámetros del constructor — usar Value Objects dedicados.' : 'Permitidos solo en atributos internos si se validan en la frontera.'}
 - **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas `create()` y `fromPrimitives()` (esta última NUNCA registra eventos).' : '`public constructor` con validación de invariantes.'}
-- **Mutación y encapsulación:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — CERO setters públicos (`set ...`); solo métodos de comportamiento con lenguaje ubicuo.' : 'Estilo inmutable — los métodos de comportamiento devuelven una nueva instancia y las propiedades son `private readonly`.'}
-- **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Registrar eventos con `record(event)` y exponer `pullDomainEvents(): DomainEvent[]` que vacía la cola.' : cfg.domainEvents === 'return-events' ? 'Devolver los eventos junto al resultado de cada operación de negocio.' : 'Sin emisión de eventos desde la entidad.'}
+- **Mutación y encapsulación:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — CERO setters públicos; solo métodos de comportamiento con lenguaje ubicuo.' : 'Estilo inmutable — los métodos de comportamiento devuelven una nueva instancia.'}
+- **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Registrar eventos con `record(event)` y exponer `pullDomainEvents()` vaciando la cola.' : cfg.domainEvents === 'return-events' ? 'Devolver los eventos junto al resultado de cada operación.' : 'Sin emisión de eventos desde la entidad.'}
 - **Herencia:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extender `AggregateRoot`.' : 'Clase independiente sin herencia obligatoria.'}
-- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result<T, DomainError>` sin lanzar `throw`.' : 'Lanzar excepciones tipadas de dominio (`throw new ...Error()`).'}${cfg.requireToPrimitives ? '\n- **Serialización:** Exigir `toPrimitives()` para hidratar persistencia sin exponer estado mutable.' : ''}${cfg.requireIdEquals ? '\n- **Igualdad:** Exigir `equals(other): boolean` comparando únicamente identidad.' : ''}
+- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result` sin lanzar excepciones.' : 'Lanzar excepciones tipadas de dominio.'}${cfg.requireToPrimitives ? '\n- **Serialización:** Exigir `toPrimitives()` para hidratar persistencia sin exponer estado mutable.' : ''}${cfg.requireIdEquals ? '\n- **Igualdad:** Exigir `equals()` comparando únicamente identidad.' : ''}
 
 ## Escenarios a cubrir
 ${activeScenarios}
@@ -305,28 +577,28 @@ ${activeStyles}
 
 ## Anti-patrones estrictamente prohibidos
 - Modelos anémicos con getters/setters públicos para cada propiedad.
-- Decoradores de ORM (\`@Entity()\`, \`@Column()\`, Prisma types) dentro de \`domain/\`.
+- Dependencias o anotaciones de ORM (${profile.forbiddenOrms}) dentro de \`domain/\`.
 - Emitir Domain Events dentro de \`fromPrimitives()\`.
-- Exponer arrays mutables de entidades hijas (devolver copia o \`ReadonlyArray\`).
+- Exponer colecciones mutables de entidades hijas.
 
 ## Formato de salida (JSONL — 1 objeto JSON por línea)
 \`\`\`json
-{"messages":[{"role":"system","content":"..."},{"role":"user","content":"..."},{"role":"assistant","content":"\`\`\`ts\\n// ${sampleEntityFilePath(cfg)}\\n...\\n\`\`\`"}]${cfg.includeUnitTests ? ',"tests":"...vitest..."' : ''}}
+{"messages":[{"role":"system","content":"..."},{"role":"user","content":"..."},{"role":"assistant","content":"\`\`\`${profile.fence}\\n// ${samplePath}\\n...\\n\`\`\`"}]${cfg.includeUnitTests ? `,"tests":"...${profile.unitTestRunner}..."` : ''}}
 \`\`\``;
 	}
 
-	return `You are a senior DDD TypeScript architect. Generate a synthetic JSONL dataset (${cfg.datasetSize} examples) to fine-tune a local model specialized in **Entities and Aggregate Roots**.
+	return `You are a senior DDD **${profile.label}** architect. Generate a synthetic JSONL dataset (${cfg.datasetSize} examples) to fine-tune a local model specialized in **Entities and Aggregate Roots**.
 
-## Mandatory Architectural Contract (AST-verified)
-- **Location:** \`${cfg.folderGlob}\` (naming: \`${cfg.fileNaming}\`, e.g. \`${FILE_NAMING_EXAMPLE[cfg.fileNaming]}\`).
-- **Import boundaries:** ZERO imports from \`infrastructure/\`, \`application/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\`, or \`repositories/\`.
-- **Identity:** ${idDesc}.
+## Mandatory Architectural Contract (verified with ${profile.archTestTool})
+- **Language & location:** ${profile.label} in \`${cfg.folderGlob}\` (e.g. \`${sampleFile}\`).
+- **Import boundaries:** ZERO dependencies on \`infrastructure/\`, \`application/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\`, or \`repositories/\`.
+- **Identity:** ${idDesc} — wrapped in an identity Value Object.
 - **Raw primitives:** ${cfg.noRawPrimitives ? 'FORBIDDEN in properties and constructor parameters — wrap in dedicated Value Objects.' : 'Allowed internally only when guarded at boundaries.'}
 - **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories `create()` and `fromPrimitives()` (reconstitution NEVER records events).' : '`public constructor` with invariant guards.'}
-- **Mutation & encapsulation:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — ZERO public setters (`set ...`); intent-revealing behavior methods only.' : 'Immutable style — behavior methods return a new instance and all fields are `private readonly`.'}
-- **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Record events via `record(event)` and expose `pullDomainEvents(): DomainEvent[]` clearing the buffer.' : cfg.domainEvents === 'return-events' ? 'Return emitted events alongside the method result.' : 'No event recording on the entity.'}
+- **Mutation & encapsulation:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — ZERO public setters; intent-revealing behavior methods only.' : 'Immutable style — behavior methods return a new instance.'}
+- **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Record events via `record(event)` and expose `pullDomainEvents()` clearing the buffer.' : cfg.domainEvents === 'return-events' ? 'Return emitted events alongside the method result.' : 'No event recording on the entity.'}
 - **Inheritance:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extend `AggregateRoot`.' : 'Standalone class without mandatory base class.'}
-- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result<T, DomainError>` instead of throwing.' : 'Throw typed Domain Errors (`throw new ...Error()`).'}${cfg.requireToPrimitives ? '\n- **Serialization:** Require `toPrimitives()` for persistence mapping without leaking mutable state.' : ''}${cfg.requireIdEquals ? '\n- **Equality:** Require identity-based `equals(other): boolean`.' : ''}
+- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result` instead of throwing.' : 'Throw typed Domain Errors.'}${cfg.requireToPrimitives ? '\n- **Serialization:** Require `toPrimitives()` for persistence mapping without leaking mutable state.' : ''}${cfg.requireIdEquals ? '\n- **Equality:** Require identity-based `equals()`.' : ''}
 
 ## Scenarios to cover
 ${activeScenarios}
@@ -336,18 +608,146 @@ ${activeStyles}
 
 ## Strictly forbidden anti-patterns
 - Anemic models with public setters for every property.
-- ORM decorators (\`@Entity()\`, \`@Column()\`, Prisma types) inside \`domain/\`.
+- ORM dependencies or attributes (${profile.forbiddenOrms}) inside \`domain/\`.
 - Recording Domain Events inside \`fromPrimitives()\`.
-- Exposing mutable child entity arrays (return a copy or \`ReadonlyArray\`).
+- Exposing mutable child entity collections.
 
 ## Output format (JSONL — 1 JSON object per line)
 \`\`\`json
-{"messages":[{"role":"system","content":"..."},{"role":"user","content":"..."},{"role":"assistant","content":"\`\`\`ts\\n// ${sampleEntityFilePath(cfg)}\\n...\\n\`\`\`"}]${cfg.includeUnitTests ? ',"tests":"...vitest..."' : ''}}
+{"messages":[{"role":"system","content":"..."},{"role":"user","content":"..."},{"role":"assistant","content":"\`\`\`${profile.fence}\\n// ${samplePath}\\n...\\n\`\`\`"}]${cfg.includeUnitTests ? `,"tests":"...${profile.unitTestRunner}..."` : ''}}
 \`\`\``;
 }
 
-export function generateEntityArchTestTsArchUnit(cfg: EntityAggregateSpecConfig, lang: string): string {
+function generatePhpArchTest(cfg: EntityAggregateSpecConfig, es: boolean): string {
+	return `<?php
+// tests/Architecture/EntitiesAndAggregatesArchTest.php
+// ${es ? 'ADR ejecutable para Entities y Aggregate Roots con PHPat (PHPStan Architecture Test)' : 'Executable ADR for Entities & Aggregate Roots with PHPat (PHPStan Architecture Test)'}
+declare(strict_types=1);
+
+namespace Tests\\Architecture;
+
+use PHPat\\Selector\\Selector;
+use PHPat\\Test\\Builder\\Rule;
+use PHPat\\Test\\PHPat;
+
+final class EntitiesAndAggregatesArchTest
+{
+    public function testEntitiesDoNotDependOnOuterLayersOrOrms(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\Entities\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(
+                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|PrimaryAdapters|SecondaryAdapters)\\\\/'),
+                Selector::inNamespace('Doctrine\\ORM'),
+                Selector::inNamespace('Illuminate\\Database\\Eloquent'),
+            )
+            ->because('ENT-001/ENT-004: Domain entities must stay framework- and ORM-free.');
+    }
+
+    public function testEntitiesAreFinal(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\Entities\\\\/'))
+            ->shouldBeFinal()
+            ->because('ENT-003: Prefer composition over inheritance in Domain entities.');
+    }
+${
+	cfg.inheritance === 'aggregate-root-base'
+		? `
+    public function testAggregateRootsExtendBaseClass(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\Entities\\\\/'))
+            ->shouldExtend()
+            ->classes(Selector::classname('App\\Shared\\Domain\\AggregateRoot'))
+            ->because('ENT-005: Aggregate roots share event recording via AggregateRoot.');
+    }`
+		: ''
+}
+}
+`;
+}
+
+function generateKotlinArchTest(cfg: EntityAggregateSpecConfig, es: boolean): string {
+	return `// src/test/kotlin/com/acme/architecture/EntitiesAndAggregatesArchTest.kt
+// ${es ? 'ADR ejecutable para Entities y Aggregate Roots con Konsist + JUnit 5' : 'Executable ADR for Entities & Aggregate Roots with Konsist + JUnit 5'}
+package com.acme.architecture
+
+import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.ext.list.withPackage
+import com.lemonappdev.konsist.api.verify.assertFalse
+import com.lemonappdev.konsist.api.verify.assertTrue
+import org.junit.jupiter.api.Test
+
+class EntitiesAndAggregatesArchTest {
+    private val entities = Konsist.scopeFromProduction()
+        .classes()
+        .withPackage("..domain.entities..")
+
+    @Test
+    fun \`ENT-001 & ENT-004 entities have no outer-layer or ORM imports\`() {
+        entities.assertFalse { cls ->
+            cls.containingFile.imports.any { imp ->
+                imp.name.contains(".infrastructure.") ||
+                    imp.name.contains(".application.") ||
+                    imp.name.startsWith("jakarta.persistence.") ||
+                    imp.name.startsWith("org.hibernate.")
+            }
+        }
+    }
+
+    @Test
+    fun \`ENT-003 entities expose zero public mutable properties (Tell, don't ask)\`() {
+        entities.assertTrue { cls ->
+            cls.properties().none { it.hasVarModifier && it.hasPublicOrDefaultModifier }
+        }
+    }
+${
+	cfg.construction === 'private-factory'
+		? `
+    @Test
+    fun \`ENT-005 entities use private constructor + companion factory\`() {
+        entities.assertTrue { cls ->
+            cls.primaryConstructor?.hasPrivateModifier == true
+        }
+    }`
+		: ''
+}${
+	cfg.noRawPrimitives
+		? `
+    @Test
+    fun \`ENT-006 constructor avoids raw primitives (use Value Objects)\`() {
+        val raw = setOf("String", "Int", "Long", "Double", "Boolean")
+        entities.assertTrue { cls ->
+            cls.primaryConstructor?.parameters?.none { it.type.name in raw } ?: true
+        }
+    }`
+		: ''
+}${
+	cfg.requireToPrimitives
+		? `
+    @Test
+    fun \`ENT-007 entities implement toPrimitives()\`() {
+        entities.assertTrue { cls ->
+            cls.functions().any { it.name == "toPrimitives" }
+        }
+    }`
+		: ''
+}
+}
+`;
+}
+
+export function generateEntityArchTestTsArchUnit(
+	cfg: EntityAggregateSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
 	const es = lang === 'es';
+	if (codeLang === 'php') return generatePhpArchTest(cfg, es);
+	if (codeLang === 'kotlin') return generateKotlinArchTest(cfg, es);
+
 	const fileRegex = FILE_NAMING_REGEX_SRC[cfg.fileNaming];
 
 	return `// tests/unit/architecture/entities-and-aggregates.arch.test.ts
@@ -438,8 +838,102 @@ ${
 `;
 }
 
-export function generateEntityDatasetFilterScript(cfg: EntityAggregateSpecConfig, lang: string): string {
+export function generateEntityDatasetFilterScript(
+	cfg: EntityAggregateSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
 	const es = lang === 'es';
+	if (codeLang === 'php') {
+		return `<?php
+// scripts/filter-entity-dataset.php
+// ${es ? 'Filtro AST standalone (nikic/php-parser) para validar JSONL PHP antes del fine-tuning' : 'Standalone AST filter (nikic/php-parser) to validate PHP JSONL before fine-tuning'}
+// Usage: php scripts/filter-entity-dataset.php raw.jsonl verified.jsonl rejected.jsonl
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use PhpParser\\Node\\Stmt\\Class_;
+use PhpParser\\NodeFinder;
+use PhpParser\\ParserFactory;
+
+$parser = (new ParserFactory())->createForNewestSupportedVersion();
+$finder = new NodeFinder();
+$lines = file($argv[1] ?? 'php://stdin', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+$verified = [];
+$rejected = [];
+
+foreach ($lines as $line) {
+    $row = json_decode($line, true);
+    $assistant = $row['messages'][2]['content'] ?? '';
+    if (!preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $assistant, $m)) {
+        $rejected[] = json_encode([...$row, 'violations' => ['ENT-000: No PHP code block']]);
+        continue;
+    }
+    $violations = [];
+    if (preg_match('/(Doctrine\\\\ORM|Illuminate\\\\Database|\\\\Infrastructure\\\\|\\\\Application\\\\)/', $m[1])) {
+        $violations[] = 'ENT-001/ENT-004: Forbidden outer-layer or ORM import';
+    }
+    try {
+        $ast = $parser->parse($m[1]) ?? [];
+        /** @var Class_|null $cls */
+        $cls = $finder->findFirstInstanceOf($ast, Class_::class);
+        if (!$cls) {
+            $violations[] = 'ENT-002: Missing class declaration';
+        } else {
+            foreach ($cls->getMethods() as $method) {
+                if (str_starts_with($method->name->toString(), 'set') && $method->isPublic()) {
+                    $violations[] = 'ENT-003: Public setter detected';
+                }
+            }
+            ${cfg.construction === 'private-factory' ? `if ($cls->getMethod('__construct') && !$cls->getMethod('__construct')->isPrivate()) { $violations[] = 'ENT-005: Constructor must be private'; }` : ''}
+            ${cfg.requireToPrimitives ? `if (!$cls->getMethod('toPrimitives')) { $violations[] = 'ENT-007: Missing toPrimitives()'; }` : ''}
+            ${cfg.requireIdEquals ? `if (!$cls->getMethod('equals')) { $violations[] = 'ENT-008: Missing equals()'; }` : ''}
+        }
+    } catch (Throwable $e) {
+        $violations[] = 'ENT-000: Parse error — ' . $e->getMessage();
+    }
+    if ($violations === []) $verified[] = $line;
+    else $rejected[] = json_encode([...$row, 'violations' => $violations]);
+}
+
+file_put_contents($argv[2] ?? 'verified.jsonl', implode("\\n", $verified) . "\\n");
+file_put_contents($argv[3] ?? 'rejected.jsonl', implode("\\n", $rejected) . "\\n");
+echo 'Verified: ' . count($verified) . ' | Rejected: ' . count($rejected) . "\\n";
+`;
+	}
+
+	if (codeLang === 'kotlin') {
+		return `// scripts/FilterEntityDataset.kt
+// ${es ? 'Filtro AST standalone con Konsist para validar JSONL Kotlin antes del fine-tuning' : 'Standalone AST filter with Konsist to validate Kotlin JSONL before fine-tuning'}
+import com.lemonappdev.konsist.api.Konsist
+import java.io.File
+
+fun verifyKotlinEntity(code: String): List<String> {
+    val tmp = File.createTempFile("entity-sample-", ".kt")
+    tmp.writeText(code)
+    val violations = mutableListOf<String>()
+    try {
+        val file = Konsist.scopeFromFile(tmp.absolutePath).files.firstOrNull()
+        val cls = file?.classes()?.firstOrNull()
+        if (cls == null) return listOf("ENT-002: Missing class declaration")
+        if (file.imports.any { it.name.contains(".infrastructure.") || it.name.startsWith("jakarta.persistence.") }) {
+            violations += "ENT-001/ENT-004: Forbidden outer-layer or JPA import"
+        }
+        if (cls.properties().any { it.hasVarModifier && it.hasPublicOrDefaultModifier }) {
+            violations += "ENT-003: Public mutable var detected"
+        }
+${cfg.construction === 'private-factory' ? `        if (cls.primaryConstructor?.hasPrivateModifier != true) violations += "ENT-005: Constructor must be private"` : ''}
+${cfg.requireToPrimitives ? `        if (cls.functions().none { it.name == "toPrimitives" }) violations += "ENT-007: Missing toPrimitives()"` : ''}
+${cfg.requireIdEquals ? `        if (cls.functions().none { it.name == "equals" }) violations += "ENT-008: Missing equals()"` : ''}
+    } finally {
+        tmp.delete()
+    }
+    return violations
+}
+`;
+	}
+
 	return `// scripts/filter-entity-dataset.ts
 // ${es ? 'Filtro AST standalone (TypeScript Compiler API) para validar JSONL antes del fine-tuning' : 'Standalone AST filter (TypeScript Compiler API) to validate JSONL before fine-tuning'}
 // Usage: npx tsx scripts/filter-entity-dataset.ts raw.jsonl verified.jsonl rejected.jsonl

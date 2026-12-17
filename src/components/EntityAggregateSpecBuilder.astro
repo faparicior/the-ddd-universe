@@ -31,9 +31,9 @@ const voHref = isEs
 const copy = isEs
 	? {
 			badge: 'Generador de contrato + dataset',
-			heading: 'Define tus Entities y Aggregate Roots en TypeScript',
+			heading: 'Define tus Entities y Aggregate Roots',
 			intro:
-				'Configura dónde viven tus Entities y Aggregate Roots, cómo gestionan identidad, invariantes y eventos de dominio, y genera en vivo la firma, el prompt JSONL para un modelo grande y el test de arquitectura AST.',
+				'Configura dónde viven tus Entities y Aggregate Roots, cómo gestionan identidad, invariantes y eventos de dominio, y genera en vivo la firma, el prompt JSONL para un modelo grande y el test de arquitectura AST en el lenguaje de tu Blueprint.',
 			resetLabel: 'Restablecer',
 			jumpLabel: 'Ver salidas ↓',
 			syncBannerEmpty:
@@ -135,10 +135,10 @@ const copy = isEs
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
 			tabPrompt: 'Prompt Dataset (JSONL)',
-			tabArch: 'Test de Arquitectura (.ts)',
+			tabArch: 'Test de Arquitectura',
 			testModeLabel: 'Formato del script:',
-			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
-			testModeFilter: 'Filtro de Dataset (TS Compiler API standalone)',
+			testModeArchUnit: 'ADR / CI (nativo)',
+			testModeFilter: 'Filtro de Dataset (AST standalone)',
 			copyLabel: 'Copiar',
 			downloadLabel: 'Descargar',
 			copiedMsg: 'Copiado',
@@ -146,9 +146,9 @@ const copy = isEs
 		}
 	: {
 			badge: 'Contract + dataset builder',
-			heading: 'Define your TypeScript Entities & Aggregate Roots',
+			heading: 'Define your Entities & Aggregate Roots',
 			intro:
-				'Configure where Entities and Aggregate Roots live, how they enforce invariants, identity, and domain events, and preview the live contract, JSONL teacher prompt, and AST architecture test.',
+				'Configure where Entities and Aggregate Roots live, how they enforce invariants, identity, and domain events, and preview the live contract, JSONL teacher prompt, and AST architecture test in your Blueprint language.',
 			resetLabel: 'Reset',
 			jumpLabel: 'Jump to outputs ↓',
 			syncBannerEmpty:
@@ -250,10 +250,10 @@ const copy = isEs
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
 			tabPrompt: 'Dataset Prompt (JSONL)',
-			tabArch: 'Architecture Test (.ts)',
+			tabArch: 'Architecture Test',
 			testModeLabel: 'Script format:',
-			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
-			testModeFilter: 'Dataset Filter (standalone TS Compiler API)',
+			testModeArchUnit: 'ADR / CI (native)',
+			testModeFilter: 'Dataset Filter (standalone AST)',
 			copyLabel: 'Copy',
 			downloadLabel: 'Download',
 			copiedMsg: 'Copied',
@@ -279,6 +279,11 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 	<div class="dddu-easb__head">
 		<div class="dddu-easb__head-left">
 			<span class="dddu-easb__badge">❖ {copy.badge}</span>
+			<div class="dddu-easb__lang-switch" role="group" aria-label="Language">
+				<button type="button" class="dddu-easb__chip" aria-pressed="true" data-easb-lang="ts">TS</button>
+				<button type="button" class="dddu-easb__chip" aria-pressed="false" data-easb-lang="php">PHP</button>
+				<button type="button" class="dddu-easb__chip" aria-pressed="false" data-easb-lang="kotlin">Kotlin</button>
+			</div>
 			<code class="dddu-easb__live-path" data-easb-live-path>{initialPath}</code>
 		</div>
 		<div class="dddu-easb__head-actions">
@@ -666,10 +671,13 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		clearBlueprintSlice,
 		deriveEntityAggregateContext,
 		readBlueprint,
+		updateBlueprintLanguage,
 		updateBlueprintSlice,
+		type BlueprintLanguage,
 	} from '../utils/architectureBlueprint';
 	import {
 		DEFAULT_ENTITY_SPEC,
+		entityArchFilename,
 		generateEntityArchTestTsArchUnit,
 		generateEntityDatasetFilterScript,
 		generateEntityDatasetPrompt,
@@ -692,12 +700,18 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 			const archEl = root.querySelector<HTMLElement>('[data-easb-code-arch]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-easb-arch-download]');
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-easb-test-mode]'));
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-easb-lang]'));
 			const lang = root.dataset.lang || 'en';
 
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
 			let testMode: EntityAggregateSpecConfig['testMode'] = 'ts-archunit';
+			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+
+			const syncLangButtons = () => {
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.easbLang === codeLang)));
+			};
 
 			const readConfigFromForm = (): EntityAggregateSpecConfig => {
 				const data = new FormData(form);
@@ -767,7 +781,22 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				if (sizeSel) sizeSel.value = cfg.datasetSize;
 
 				testMode = cfg.testMode;
-				modeBtns.forEach((btn) => {
+				langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.easbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = deriveEntityAggregateContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
+				});
+			});
+
+			modeBtns.forEach((btn) => {
 					btn.setAttribute('aria-pressed', String(btn.dataset.easbTestMode === testMode));
 				});
 			};
@@ -787,23 +816,21 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					updateBlueprintSlice('entityAggregate', cfg);
 				}
 
-				const pathStr = sampleEntityFilePath(cfg);
+				const pathStr = sampleEntityFilePath(cfg, codeLang);
 				if (livePathEl) livePathEl.textContent = pathStr;
 				if (previewPathEl) previewPathEl.textContent = pathStr;
 
-				previewEl.textContent = generateEntitySignaturePreview(cfg, lang);
-				promptEl.textContent = generateEntityDatasetPrompt(cfg, lang);
+				previewEl.textContent = generateEntitySignaturePreview(cfg, lang, codeLang);
+				promptEl.textContent = generateEntityDatasetPrompt(cfg, lang, codeLang);
 				archEl.textContent =
 					cfg.testMode === 'ts-archunit'
-						? generateEntityArchTestTsArchUnit(cfg, lang)
-						: generateEntityDatasetFilterScript(cfg, lang);
+						? generateEntityArchTestTsArchUnit(cfg, lang, codeLang)
+						: generateEntityDatasetFilterScript(cfg, lang, codeLang);
 
 				if (archDownloadBtn) {
-					archDownloadBtn.dataset.filename =
-						cfg.testMode === 'ts-archunit'
-							? 'entities-and-aggregates.arch.test.ts'
-							: 'filter-entity-dataset.ts';
+					archDownloadBtn.dataset.filename = entityArchFilename(cfg.testMode, codeLang);
 				}
+				syncLangButtons();
 				updateSyncBanner();
 			};
 
@@ -846,6 +873,21 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 						folderCustom = true;
 						render(true);
 					}
+				});
+			});
+
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.easbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = deriveEntityAggregateContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
 				});
 			});
 
@@ -950,6 +992,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.6rem;
+	}
+	.dddu-easb__lang-switch {
+		display: inline-flex;
+		gap: 0.25rem;
 	}
 	.dddu-easb__badge {
 		font-size: 0.75rem;

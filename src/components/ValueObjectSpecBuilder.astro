@@ -29,9 +29,9 @@ const moduleHref = isEs
 const copy = isEs
 	? {
 			badge: 'Generador de contrato + dataset',
-			heading: 'Define tu Value Object ideal en TypeScript',
+			heading: 'Define tu Value Object ideal',
 			intro:
-				'Configura dónde viven tus Value Objects, sus colaboradores y su firma interna. Obtendrás en vivo un ejemplo de firma, un prompt JSONL para un modelo grande y el test de arquitectura reutilizable en CI y en el filtrado del dataset.',
+				'Configura dónde viven tus Value Objects, sus colaboradores y su firma interna. Obtendrás en vivo un ejemplo de firma, un prompt JSONL para un modelo grande y el test de arquitectura reutilizable en CI y en el filtrado del dataset en el lenguaje de tu Blueprint.',
 			resetLabel: 'Restablecer',
 			jumpLabel: 'Ver salidas ↓',
 			syncBannerEmpty: '¿Ya configuraste la estructura de carpetas en Module? Sus decisiones se heredan aquí automáticamente.',
@@ -124,10 +124,10 @@ const copy = isEs
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
 			tabPrompt: 'Prompt Dataset (JSONL)',
-			tabArch: 'Test de Arquitectura (.ts)',
+			tabArch: 'Test de Arquitectura',
 			testModeLabel: 'Formato del script:',
-			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
-			testModeFilter: 'Filtro de Dataset (TS Compiler API standalone)',
+			testModeArchUnit: 'ADR / CI (nativo)',
+			testModeFilter: 'Filtro de Dataset (AST standalone)',
 			copyLabel: 'Copiar',
 			downloadLabel: 'Descargar',
 			copiedMsg: 'Copiado',
@@ -135,9 +135,9 @@ const copy = isEs
 		}
 	: {
 			badge: 'Contract + dataset builder',
-			heading: 'Define your ideal TypeScript Value Object',
+			heading: 'Define your ideal Value Object',
 			intro:
-				'Configure where Value Objects live, their collaborators, and their internal class signature. Preview the contract live and export both a JSONL teacher-model prompt and an AST architecture test reusable in CI and dataset filtering.',
+				'Configure where Value Objects live, their collaborators, and their internal class signature. Preview the contract live and export both a JSONL teacher-model prompt and an AST architecture test reusable in CI and dataset filtering in your Blueprint language.',
 			resetLabel: 'Reset',
 			jumpLabel: 'Jump to outputs ↓',
 			syncBannerEmpty: 'Already configured folder conventions in Module? Your decisions flow in here automatically.',
@@ -266,7 +266,14 @@ const archCodeId = `${idPrefix}-code-arch`;
 	aria-labelledby={headingId}
 >
 	<div class="dddu-vosb__head">
-		<span class="dddu-vosb__badge">❖ {copy.badge}</span>
+		<div class="dddu-vosb__head-left">
+			<span class="dddu-vosb__badge">❖ {copy.badge}</span>
+			<div class="dddu-vosb__lang-switch" role="group" aria-label="Language">
+				<button type="button" class="dddu-vosb__chip" aria-pressed="true" data-vosb-lang="ts">TS</button>
+				<button type="button" class="dddu-vosb__chip" aria-pressed="false" data-vosb-lang="php">PHP</button>
+				<button type="button" class="dddu-vosb__chip" aria-pressed="false" data-vosb-lang="kotlin">Kotlin</button>
+			</div>
+		</div>
 		<button type="button" class="dddu-vosb__reset" data-vosb-reset>{copy.resetLabel}</button>
 	</div>
 
@@ -723,17 +730,19 @@ const archCodeId = `${idPrefix}-code-arch`;
 <script>
 	import {
 		readBlueprint,
+		updateBlueprintLanguage,
 		updateBlueprintSlice,
 		clearBlueprintSlice,
 		deriveValueObjectContext,
+		type BlueprintLanguage,
 	} from '../utils/architectureBlueprint';
 	import {
 		DEFAULT_VO_SPEC,
-		generateArchTestTsArchUnit,
-		generateDatasetFilterScript,
-		generateDatasetPrompt,
-		generateSignaturePreview,
-		sampleFilePath,
+		generateVoArchTest,
+		generateVoDatasetPrompt,
+		generateVoSignaturePreview,
+		voArchFilename,
+		voSampleFilePath,
 		type ValueObjectSpecConfig,
 	} from '../utils/valueObjectSpecGenerator';
 
@@ -752,13 +761,24 @@ const archCodeId = `${idPrefix}-code-arch`;
 			const promptEl = root.querySelector<HTMLElement>('[data-vosb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-vosb-code-arch]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-vosb-arch-download]');
+			const livePillEl = root.querySelector<HTMLElement>('[data-vosb-live-pill]');
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vosb-test-mode]'));
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vosb-lang]'));
 			const lang = root.dataset.lang || 'en';
 
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
 			let testMode: ValueObjectSpecConfig['testMode'] = 'ts-archunit';
+			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+
+			const syncLangUI = () => {
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vosbLang === codeLang)));
+				if (livePillEl) {
+					livePillEl.textContent =
+						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
+			};
 
 			const readConfigFromForm = (): ValueObjectSpecConfig => {
 				const data = new FormData(form);
@@ -850,22 +870,19 @@ const archCodeId = `${idPrefix}-code-arch`;
 					updateBlueprintSlice('valueObject', cfg);
 				}
 
-				const pathStr = sampleFilePath(cfg);
+				const pathStr = voSampleFilePath(cfg, codeLang);
 				if (livePathEl) livePathEl.textContent = pathStr;
 				if (previewPathEl) previewPathEl.textContent = pathStr;
 
-				previewEl.textContent = generateSignaturePreview(cfg, lang);
-				promptEl.textContent = generateDatasetPrompt(cfg, lang);
-				archEl.textContent =
-					cfg.testMode === 'ts-archunit'
-						? generateArchTestTsArchUnit(cfg)
-						: generateDatasetFilterScript(cfg);
+				previewEl.textContent = generateVoSignaturePreview(cfg, lang, codeLang);
+				promptEl.textContent = generateVoDatasetPrompt(cfg, lang, codeLang);
+				archEl.textContent = generateVoArchTest(cfg, cfg.testMode, codeLang);
 
 				if (archDownloadBtn) {
-					archDownloadBtn.dataset.vosbFilename =
-						cfg.testMode === 'ts-archunit' ? 'value-object.arch.test.ts' : 'validate-vo-dataset.ts';
+					archDownloadBtn.dataset.vosbFilename = voArchFilename(cfg.testMode, codeLang);
 				}
 
+				syncLangUI();
 				updateSyncBanner();
 			};
 
@@ -885,6 +902,22 @@ const archCodeId = `${idPrefix}-code-arch`;
 			}
 			applyConfigToForm(initialCfg);
 			render(false);
+
+			// Language switcher (syncs with shared Blueprint language)
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.vosbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = deriveValueObjectContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
+				});
+			});
 
 			// Presets
 			root.querySelectorAll<HTMLButtonElement>('[data-vosb-preset]').forEach((btn) => {
@@ -1512,5 +1545,23 @@ const archCodeId = `${idPrefix}-code-arch`;
 	.dddu-vosb__code--wrap {
 		white-space: pre-wrap;
 		word-break: break-word;
+	}
+
+	.dddu-vosb__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.65rem;
+	}
+
+	.dddu-vosb__lang-switch {
+		display: inline-flex;
+		gap: 0.25rem;
+	}
+
+	.dddu-vosb__lang-switch .dddu-vosb__chip[aria-pressed='true'] {
+		border-color: var(--dddu-accent, var(--sl-color-accent));
+		background: color-mix(in srgb, var(--dddu-accent, #f59e0b) 16%, transparent);
+		font-weight: 700;
 	}
 </style>
