@@ -164,6 +164,13 @@ data class Email private constructor(private val email: String) {
   ]}
 />
 
+:::tip[Standalone class or shared base class?]
+When implementing Value objects in a real codebase, teams usually choose between two styles:
+
+- **Standalone class** (like `Email` above): each Value object inherits from nothing. It stays flexible for composite Value objects (such as `Money` with `amount` + `currency`) and lets you use language features like Kotlin's `@JvmInline value class`.
+- **Shared base class** (`extends ValueObject<T>`, `StringValueObject`, `IntValueObject` in `shared/domain/`): centralizes `value()`, `equals()`, and `toString()` once so single-primitive Value objects have less boilerplate, at the cost of a shared inheritance hierarchy.
+:::
+
 ## Activity: Value object or not?
 
 Next we will see code examples and decide whether each one is a Value object or not.

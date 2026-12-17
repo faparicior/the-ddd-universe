@@ -148,6 +148,13 @@ data class Email private constructor(private val email: String) {
   ]}
 />
 
+:::tip[¿Clase independiente o clase base compartida?]
+Al llevar los Value objects a un proyecto real, los equipos suelen elegir entre dos estilos:
+
+- **Clase independiente** (como `Email` arriba): cada Value object no hereda de nada. Es más flexible para Value objects compuestos (como `Money` con `amount` + `currency`) y permite usar características del lenguaje como `@JvmInline value class` en Kotlin.
+- **Clase base compartida** (`extends ValueObject<T>`, `StringValueObject`, `IntValueObject` en `shared/domain/`): centraliza `value()`, `equals()` y `toString()` en un solo sitio para ahorrar boilerplate en Value objects de un único primitivo, a cambio de introducir una jerarquía de herencia común.
+:::
+
 ## Actividad: ¿Value object o no?
 
 A continuación veremos ejemplos con código y decidiremos si es un Value object o no.
