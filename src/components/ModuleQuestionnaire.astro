@@ -421,7 +421,14 @@ const defaultLiveSummary = isEs
 	aria-labelledby={headingId}
 >
 	<div class="dddu-mq__head">
-		<span class="dddu-mq__badge">❖ {copy.badge}</span>
+		<div class="dddu-mq__head-left">
+			<span class="dddu-mq__badge">❖ {copy.badge}</span>
+			<div class="dddu-mq__lang-switch" role="group" aria-label="Language">
+				<button type="button" class="dddu-mq__lang-btn" aria-pressed="true" data-mq-lang="ts">TS</button>
+				<button type="button" class="dddu-mq__lang-btn" aria-pressed="false" data-mq-lang="php">PHP</button>
+				<button type="button" class="dddu-mq__lang-btn" aria-pressed="false" data-mq-lang="kotlin">Kotlin</button>
+			</div>
+		</div>
 		<button type="button" class="dddu-mq__reset" data-mq-reset>
 			{copy.resetLabel}
 		</button>
@@ -462,26 +469,7 @@ const defaultLiveSummary = isEs
 				<span id={bcHelpId} class="dddu-mq__hint">{copy.bcHint}</span>
 			</div>
 
-			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.langLegend}</legend>
-				<div class="dddu-mq__options">
-					{copy.langOpts.map((opt, idx) => (
-						<label class="dddu-mq__option" for={`${idPrefix}-lang-${opt.value}`}>
-							<input
-								type="radio"
-								id={`${idPrefix}-lang-${opt.value}`}
-								name="codeLang"
-								value={opt.value}
-								checked={idx === 0}
-							/>
-							<span class="dddu-mq__opt-text">
-								<strong>{opt.title}</strong>
-								<span>{opt.desc}</span>
-							</span>
-						</label>
-					))}
-				</div>
-			</fieldset>
+			<input type="hidden" name="codeLang" value="ts" data-mq-lang-input />
 
 			<fieldset class="dddu-mq__group">
 				<legend class="dddu-mq__legend">{copy.outerNamingLegend}</legend>
@@ -1457,6 +1445,14 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				);
 			};
 
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-mq-lang]'));
+			const langInput = form.querySelector<HTMLInputElement>('[data-mq-lang-input]');
+
+			const setLangUI = (val: BlueprintLanguage) => {
+				if (langInput) langInput.value = val;
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mqLang === val)));
+			};
+
 			// Hydrate from shared Architecture Blueprint if previously configured.
 			const savedBp = readBlueprint();
 			const savedModule = savedBp.module;
@@ -1466,7 +1462,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
 					if (el) el.checked = true;
 				};
-				setRadio('codeLang', savedBp.language);
+				if (savedBp.language) setLangUI(savedBp.language);
 				if (savedModule) {
 					const bcInput = form.querySelector<HTMLInputElement>('input[name="bc"]');
 					if (bcInput && savedModule.bc) bcInput.value = savedModule.bc;
@@ -1490,6 +1486,15 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				render(false);
 			}
 
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.mqLang as BlueprintLanguage;
+					if (!next) return;
+					setLangUI(next);
+					render(true);
+				});
+			});
+
 			form.addEventListener('submit', (e) => e.preventDefault());
 			form.addEventListener('change', () => render(true));
 			form.addEventListener('input', (e) => {
@@ -1499,6 +1504,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 			resetBtn?.addEventListener('click', () => {
 				clearBlueprintSlice('module');
 				form.reset();
+				setLangUI(readBlueprint().language ?? 'ts');
 				render(false);
 			});
 
@@ -1612,6 +1618,42 @@ Justify what each Module owns and which CI or build rules you would add.`;
 		margin-block: 1.75rem;
 		overflow: clip;
 		accent-color: var(--dddu-accent);
+	}
+
+	.dddu-mq__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.65rem;
+	}
+
+	.dddu-mq__lang-switch {
+		display: inline-flex;
+		gap: 0.25rem;
+	}
+
+	.dddu-mq__lang-btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		padding: 0.22rem 0.55rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+
+	.dddu-mq__lang-btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+
+	.dddu-mq__lang-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
 	}
 
 	.dddu-mq__sticky {
