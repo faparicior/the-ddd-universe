@@ -32,6 +32,17 @@ export const collections = {
 				reviewedAt: z.coerce.date().optional(),
 				/** Interactive preferences/decision questionnaire status (internal tracking). */
 				questionnaire: z.enum(['done', 'pending', 'na']).optional(),
+				/** Candidate Executable Specs / ADR blueprint block (internal tracking, not rendered on the site). */
+				specBlueprintBlock: z.enum([
+					'01-module-structure',
+					'02-value-objects',
+					'03-entities-and-aggregates',
+					'04-use-cases-and-cqrs',
+					'05-events-and-reliability',
+					'06-error-handling',
+					'07-persistence-and-repositories',
+					'08-entry-points',
+				]).optional(),
 				/** Short internal note about what was reviewed or still pending. */
 				reviewNotes: z.string().optional(),
 			}),
