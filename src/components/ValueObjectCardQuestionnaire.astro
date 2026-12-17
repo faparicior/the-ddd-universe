@@ -1,0 +1,404 @@
+---
+/**
+ * ValueObjectCardQuestionnaire — compact decision card embedded in
+ * `primary/value-object.mdx`. Reads/writes the shared `valueObject` slice
+ * in `dddu.blueprint.v1` without overwriting Studio-only fields (globs,
+ * dataset size, prompt styles), keeping the card post focused while feeding
+ * the Executable Specs Studio.
+ */
+import { DEFAULT_VO_SPEC } from '../utils/valueObjectSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'vocq' } = Astro.props;
+const isEs = lang === 'es';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/02-value-objects/'
+	: '/07-ai-ddd/executable-specs/02-value-objects/';
+
+const copy = isEs
+	? {
+			badge: 'Estilo de tu equipo · Value object',
+			savedLabel: 'Guardado en Blueprint ✓',
+			title: '¿Cómo diseñas tus Value objects en tu proyecto?',
+			intro:
+				'Elige las convenciones de construcción, acceso e invariantes de tu equipo. Se guardan automáticamente en tu Architecture Blueprint.',
+			studioCta: 'Ver contrato completo, tests AST y dataset en el Estudio →',
+			constructionLegend: 'Construcción e instanciación',
+			constructionOpts: [
+				{ value: 'private-factory', title: 'private + static factory', desc: 'Factorías con nombre (create / fromData)' },
+				{ value: 'public-ctor', title: 'public constructor', desc: 'Validación directa en el constructor' },
+			],
+			errorLegend: 'Gestión de invariantes inválidas',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza error tipado de negocio' },
+				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin throw' },
+			],
+			stateLegend: 'Exposición del valor',
+			stateOpts: [
+				{ value: 'value-or-semantic', title: 'value() / getters semánticos', desc: 'Acceso directo al valor encapsulado' },
+				{ value: 'primitives-too', title: 'Getters + toPrimitives()', desc: 'Exige además toPrimitives()' },
+			],
+			inheritanceLegend: 'Herencia / contrato base',
+			inheritanceOpts: [
+				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria' },
+				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Comparte comportamiento en clase base' },
+			],
+			requireEqualsLabel: 'Exigir método equals(other) por valor',
+			enforceErrorSuffixLabel: 'Exigir sufijo *Error en excepciones de dominio',
+		}
+	: {
+			badge: 'Team conventions · Value object',
+			savedLabel: 'Saved to Blueprint ✓',
+			title: 'How does your team design Value objects?',
+			intro:
+				'Pick your team conventions for construction, state access, and invariants. Choices are saved automatically to your Architecture Blueprint.',
+			studioCta: 'See full contract, AST tests & dataset in the Studio →',
+			constructionLegend: 'Construction & instantiation',
+			constructionOpts: [
+				{ value: 'private-factory', title: 'private + static factory', desc: 'Named factories (create / fromData)' },
+				{ value: 'public-ctor', title: 'public constructor', desc: 'Direct validation in constructor' },
+			],
+			errorLegend: 'Invalid invariant handling',
+			errorOpts: [
+				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws typed business error' },
+				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing' },
+			],
+			stateLegend: 'Value exposure',
+			stateOpts: [
+				{ value: 'value-or-semantic', title: 'value() / semantic getters', desc: 'Direct access to encapsulated value' },
+				{ value: 'primitives-too', title: 'Getters + toPrimitives()', desc: 'Also requires toPrimitives()' },
+			],
+			inheritanceLegend: 'Inheritance / base contract',
+			inheritanceOpts: [
+				{ value: 'standalone', title: 'Standalone class', desc: 'No mandatory base class' },
+				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Shares behavior in a base class' },
+			],
+			requireEqualsLabel: 'Require value-based equals(other)',
+			enforceErrorSuffixLabel: 'Require *Error suffix on domain exceptions',
+		};
+---
+
+<section class="dddu-vocq not-content" data-vocq-root aria-labelledby={`${idPrefix}-title`}>
+	<div class="dddu-vocq__head">
+		<span class="dddu-vocq__badge">❖ {copy.badge}</span>
+		<span class="dddu-vocq__saved" data-vocq-saved hidden>{copy.savedLabel}</span>
+	</div>
+
+	<div class="dddu-vocq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-vocq__title">{copy.title}</h3>
+		<p class="dddu-vocq__intro">{copy.intro}</p>
+
+		<form class="dddu-vocq__form" data-vocq-form>
+			<div class="dddu-vocq__split">
+				<fieldset class="dddu-vocq__group">
+					<legend class="dddu-vocq__legend">{copy.constructionLegend}</legend>
+					<div class="dddu-vocq__options">
+						{copy.constructionOpts.map((opt) => (
+							<label class="dddu-vocq__option" for={`${idPrefix}-ctor-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-ctor-${opt.value}`}
+									name="construction"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.construction}
+								/>
+								<span class="dddu-vocq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vocq__group">
+					<legend class="dddu-vocq__legend">{copy.errorLegend}</legend>
+					<div class="dddu-vocq__options">
+						{copy.errorOpts.map((opt) => (
+							<label class="dddu-vocq__option" for={`${idPrefix}-err-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-err-${opt.value}`}
+									name="errorHandling"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.errorHandling}
+								/>
+								<span class="dddu-vocq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-vocq__split">
+				<fieldset class="dddu-vocq__group">
+					<legend class="dddu-vocq__legend">{copy.stateLegend}</legend>
+					<div class="dddu-vocq__options">
+						{copy.stateOpts.map((opt) => (
+							<label class="dddu-vocq__option" for={`${idPrefix}-state-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-state-${opt.value}`}
+									name="stateAccess"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.stateAccess}
+								/>
+								<span class="dddu-vocq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-vocq__group">
+					<legend class="dddu-vocq__legend">{copy.inheritanceLegend}</legend>
+					<div class="dddu-vocq__options">
+						{copy.inheritanceOpts.map((opt) => (
+							<label class="dddu-vocq__option" for={`${idPrefix}-inh-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-inh-${opt.value}`}
+									name="inheritance"
+									value={opt.value}
+									checked={opt.value === DEFAULT_VO_SPEC.inheritance}
+								/>
+								<span class="dddu-vocq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-vocq__checks">
+				<label class="dddu-vocq__check" for={`${idPrefix}-eq`}>
+					<input type="checkbox" id={`${idPrefix}-eq`} name="requireEquals" value="1" checked={DEFAULT_VO_SPEC.requireEquals} />
+					<span>{copy.requireEqualsLabel}</span>
+				</label>
+				<label class="dddu-vocq__check" for={`${idPrefix}-errsuf`}>
+					<input type="checkbox" id={`${idPrefix}-errsuf`} name="enforceErrorSuffix" value="1" checked={DEFAULT_VO_SPEC.enforceErrorSuffix} />
+					<span>{copy.enforceErrorSuffixLabel}</span>
+				</label>
+			</div>
+		</form>
+
+		<div class="dddu-vocq__foot">
+			<a class="dddu-vocq__link" href={studioHref}>{copy.studioCta}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveValueObjectContext,
+		readBlueprint,
+		updateBlueprintSlice,
+		type ValueObjectBlueprint,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_VO_SPEC } from '../utils/valueObjectSpecGenerator';
+
+	function initValueObjectCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-vocq-root]').forEach((root) => {
+			if (root.dataset.vocqReady === '1') return;
+			root.dataset.vocqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-vocq-form]');
+			const savedEl = root.querySelector<HTMLElement>('[data-vocq-saved]');
+			if (!form) return;
+
+			const getBaseConfig = (): ValueObjectBlueprint => {
+				const bp = readBlueprint();
+				const derived = deriveValueObjectContext(bp);
+				return {
+					...DEFAULT_VO_SPEC,
+					folderGlob: derived.folderGlob,
+					exceptionsFolder: derived.exceptionsFolder,
+					...(bp.valueObject ?? {}),
+				};
+			};
+
+			const applyToForm = (cfg: ValueObjectBlueprint) => {
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				const setBool = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+				setRadio('construction', cfg.construction);
+				setRadio('errorHandling', cfg.errorHandling);
+				setRadio('stateAccess', cfg.stateAccess);
+				setRadio('inheritance', cfg.inheritance);
+				setBool('requireEquals', cfg.requireEquals);
+				setBool('enforceErrorSuffix', cfg.enforceErrorSuffix);
+			};
+
+			applyToForm(getBaseConfig());
+
+			let hideTimer: number | undefined;
+			form.addEventListener('change', () => {
+				const data = new FormData(form);
+				const current = getBaseConfig();
+				const next: ValueObjectBlueprint = {
+					...current,
+					construction: String(data.get('construction') || current.construction) as ValueObjectBlueprint['construction'],
+					errorHandling: String(data.get('errorHandling') || current.errorHandling) as ValueObjectBlueprint['errorHandling'],
+					stateAccess: String(data.get('stateAccess') || current.stateAccess) as ValueObjectBlueprint['stateAccess'],
+					inheritance: String(data.get('inheritance') || current.inheritance) as ValueObjectBlueprint['inheritance'],
+					requireEquals: data.get('requireEquals') === '1',
+					enforceErrorSuffix: data.get('enforceErrorSuffix') === '1',
+				};
+				updateBlueprintSlice('valueObject', next);
+				if (savedEl) {
+					savedEl.hidden = false;
+					window.clearTimeout(hideTimer);
+					hideTimer = window.setTimeout(() => {
+						savedEl.hidden = true;
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initValueObjectCardQuestionnaires();
+	document.addEventListener('astro:page-load', initValueObjectCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-vocq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-vocq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-vocq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-vocq__saved {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--dddu-accent);
+	}
+	.dddu-vocq__body {
+		padding: 1.15rem;
+	}
+	.dddu-vocq__title {
+		margin: 0 0 0.35rem !important;
+		font-size: 1.05rem;
+		color: var(--dddu-text);
+	}
+	.dddu-vocq__intro {
+		margin: 0 0 0.95rem !important;
+		font-size: 0.86rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-vocq__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 0.85rem;
+	}
+	.dddu-vocq__legend {
+		font-weight: 700;
+		font-size: 0.82rem;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-vocq__split {
+		display: grid;
+		gap: 0.85rem;
+		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	}
+	.dddu-vocq__options {
+		display: grid;
+		gap: 0.45rem;
+	}
+	.dddu-vocq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.45rem;
+		padding: 0.5rem 0.65rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-vocq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-vocq__option input {
+		margin-top: 0.18rem;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-vocq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+	}
+	.dddu-vocq__opt-text strong {
+		font-size: 0.82rem;
+		color: var(--dddu-text);
+	}
+	.dddu-vocq__opt-text span {
+		color: var(--dddu-muted);
+	}
+	.dddu-vocq__checks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.25rem;
+		margin-top: 0.25rem;
+	}
+	.dddu-vocq__check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.82rem;
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-vocq__foot {
+		margin-top: 0.9rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+	}
+	.dddu-vocq__link {
+		font-weight: 600;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-vocq__link:hover {
+		text-decoration: underline;
+	}
+</style>

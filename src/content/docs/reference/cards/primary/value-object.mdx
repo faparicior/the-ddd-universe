@@ -5,7 +5,7 @@ cards:
   - primary/value-object
 reviewStatus: reviewed
 reviewedAt: 2026-12-01
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 02-value-objects
 reviewNotes: "Interactive activity, DDD accuracy, PHP/Kotlin/TS code examples fixed and synced EN/ES"
 sidebar:
@@ -19,6 +19,7 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import ValueObjectActivity from '../../../../../components/ValueObjectActivity.astro';
+import ValueObjectCardQuestionnaire from '../../../../../components/ValueObjectCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/primary-aggregates-vo-header.webp" alt="The board map highlighting where Value object lives" title="Value object" description="The 'Value object' is the smallest piece of the 'Domain'." tag="primary-cards" />
 
@@ -168,6 +169,10 @@ data class Email private constructor(private val email: String) {
 Next we will see code examples and decide whether each one is a Value object or not.
 
 <ValueObjectActivity lang="en" syncGroup="vo-lang" />
+
+## Shape your team's Value object conventions
+
+<ValueObjectCardQuestionnaire lang="en" idPrefix="vocq-en" />
 
 ## Practice with AI
 
