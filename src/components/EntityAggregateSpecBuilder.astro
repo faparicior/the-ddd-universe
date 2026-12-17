@@ -971,11 +971,11 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 
 <style>
 	.dddu-easb {
-		margin: 1.5rem 0;
-		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.25));
-		border-radius: 14px;
-		background: var(--sl-color-bg-nav, rgba(128, 128, 128, 0.04));
-		overflow: hidden;
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
 	}
 	.dddu-easb__head {
 		display: flex;
@@ -983,9 +983,9 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		padding: 0.85rem 1.2rem;
-		border-bottom: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.2));
-		background: var(--sl-color-bg-sidebar, rgba(128, 128, 128, 0.05));
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
 	}
 	.dddu-easb__head-left {
 		display: flex;
@@ -998,110 +998,129 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		gap: 0.25rem;
 	}
 	.dddu-easb__badge {
-		font-size: 0.75rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
 		font-weight: 700;
-		letter-spacing: 0.04em;
+		letter-spacing: 0.06em;
 		text-transform: uppercase;
-		color: var(--sl-color-accent-high, #f59e0b);
+		color: var(--dddu-accent);
 	}
 	.dddu-easb__live-path {
+		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
-		padding: 0.15rem 0.5rem;
-		border-radius: 6px;
-		background: var(--sl-color-bg, rgba(0, 0, 0, 0.12));
-		color: var(--sl-color-text);
+		padding: 0.14rem 0.48rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
 	}
 	.dddu-easb__head-actions {
 		display: flex;
-		gap: 0.5rem;
+		gap: 0.45rem;
 	}
 	.dddu-easb__body {
 		padding: 1.25rem;
 	}
 	.dddu-easb__title {
-		margin: 0 0 0.4rem;
+		margin: 0 0 0.4rem !important;
 		font-size: 1.2rem;
+		color: var(--dddu-text);
 	}
 	.dddu-easb__intro {
-		margin: 0 0 1rem;
-		font-size: 0.92rem;
-		color: var(--sl-color-gray-2);
+		margin: 0 0 1rem !important;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
 	}
 	.dddu-easb__sync {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.6rem;
-		padding: 0.65rem 0.9rem;
-		margin-bottom: 1.25rem;
-		border-radius: 10px;
-		border: 1px dashed var(--sl-color-accent, #f59e0b);
-		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 8%, transparent);
-		font-size: 0.84rem;
+		gap: 0.5rem;
+		padding: 0.55rem 0.85rem;
+		margin-bottom: 1.1rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		font-size: 0.78rem;
+		color: var(--dddu-muted);
 	}
 	.dddu-easb__sync-links {
 		display: flex;
 		gap: 0.85rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
 		font-weight: 600;
 	}
+	.dddu-easb__sync-links a {
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
 	.dddu-easb__section {
-		padding: 1rem 0;
-		border-top: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.18));
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+		background: var(--dddu-surface-strong);
 	}
 	.dddu-easb__section-title {
-		margin: 0 0 0.85rem;
-		font-size: 0.95rem;
-		color: var(--sl-color-accent-high, #f59e0b);
+		margin: 0 0 0.85rem !important;
+		font-size: 0.92rem;
+		font-family: var(--dddu-font-mono);
+		color: var(--dddu-accent);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
 	}
 	.dddu-easb__field {
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;
-		margin-bottom: 1rem;
+		margin-bottom: 0.9rem;
 	}
 	.dddu-easb__field--compact {
 		min-width: 150px;
 	}
-	.dddu-easb__label {
-		font-weight: 600;
-		font-size: 0.88rem;
+	.dddu-easb__label,
+	.dddu-easb__legend {
+		display: block;
+		font-size: 0.82rem;
+		font-weight: 700;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
 	}
 	.dddu-easb__hint {
-		font-size: 0.8rem;
-		color: var(--sl-color-gray-3);
+		font-size: 0.76rem;
+		color: var(--dddu-muted);
 	}
 	.dddu-easb__input,
 	.dddu-easb__select {
-		padding: 0.5rem 0.7rem;
-		border-radius: 8px;
-		border: 1px solid var(--sl-color-gray-5, #555);
-		background: var(--sl-color-bg);
-		color: var(--sl-color-text);
-		font-family: var(--sl-font-mono);
-		font-size: 0.85rem;
+		padding: 0.45rem 0.65rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.82rem;
 	}
 	.dddu-easb__presets,
 	.dddu-easb__chips-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.45rem;
+		gap: 0.4rem;
 		margin-top: 0.25rem;
 	}
 	.dddu-easb__group {
 		border: 0;
 		padding: 0;
-		margin: 0 0 1rem;
+		margin: 0 0 0.95rem;
 	}
-	.dddu-easb__legend {
-		font-weight: 600;
-		font-size: 0.86rem;
-		margin-bottom: 0.45rem;
+	.dddu-easb__group:last-child {
+		margin-bottom: 0;
 	}
 	.dddu-easb__options {
 		display: grid;
-		gap: 0.55rem;
+		gap: 0.5rem;
 	}
 	.dddu-easb__options--2 {
 		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -1113,46 +1132,57 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		display: flex;
 		align-items: flex-start;
 		gap: 0.55rem;
-		padding: 0.65rem 0.75rem;
-		border-radius: 10px;
-		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.25));
-		background: var(--sl-color-bg);
+		padding: 0.6rem 0.75rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
 		cursor: pointer;
 	}
 	.dddu-easb__option:has(input:checked) {
-		border-color: var(--sl-color-accent, #f59e0b);
-		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 8%, var(--sl-color-bg));
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
 	}
 	.dddu-easb__option input {
 		margin-top: 0.2rem;
+		accent-color: var(--dddu-accent);
 	}
 	.dddu-easb__opt-text {
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
-		font-size: 0.82rem;
+		font-size: 0.8rem;
 	}
 	.dddu-easb__opt-text strong {
-		font-size: 0.86rem;
+		font-size: 0.84rem;
+		color: var(--dddu-text);
 	}
 	.dddu-easb__opt-text span {
-		color: var(--sl-color-gray-3);
+		color: var(--dddu-muted);
 		line-height: 1.35;
+	}
+	.dddu-easb__opt-text code {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
 	}
 	.dddu-easb__check-chip {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
-		padding: 0.35rem 0.65rem;
-		border-radius: 999px;
-		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.28));
-		background: var(--sl-color-bg);
-		font-size: 0.8rem;
+		padding: 0.3rem 0.6rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		font-size: 0.78rem;
+		color: var(--dddu-text);
 		cursor: pointer;
 	}
+	.dddu-easb__check-chip input {
+		accent-color: var(--dddu-accent);
+	}
 	.dddu-easb__check-chip:has(input:checked) {
-		border-color: var(--sl-color-accent, #f59e0b);
-		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 12%, var(--sl-color-bg));
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
 	}
 	.dddu-easb__row-split {
 		display: flex;
@@ -1165,55 +1195,66 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 	}
 	.dddu-easb__btn,
 	.dddu-easb__chip {
-		padding: 0.35rem 0.7rem;
-		border-radius: 8px;
-		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.35));
-		background: var(--sl-color-bg);
-		color: var(--sl-color-text);
-		font-size: 0.8rem;
+		font-family: var(--dddu-font-mono);
+		padding: 0.25rem 0.6rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-size: 0.72rem;
 		font-weight: 600;
 		cursor: pointer;
 		text-decoration: none;
 	}
+	.dddu-easb__btn:hover,
+	.dddu-easb__chip:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
 	.dddu-easb__chip[aria-pressed='true'] {
-		border-color: var(--sl-color-accent, #f59e0b);
-		background: color-mix(in srgb, var(--sl-color-accent, #f59e0b) 14%, var(--sl-color-bg));
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
 	}
 	.dddu-easb__outputs {
 		margin-top: 1rem;
-		border: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.25));
-		border-radius: 12px;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
 		overflow: hidden;
-		background: var(--sl-color-bg);
+		background: var(--dddu-surface-strong);
 	}
 	.dddu-easb__tabs {
 		display: flex;
 		flex-wrap: wrap;
-		border-bottom: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.22));
-		background: var(--sl-color-bg-sidebar, rgba(128, 128, 128, 0.05));
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
 	}
 	.dddu-easb__tab {
-		padding: 0.65rem 1rem;
+		font-family: var(--dddu-font-mono);
+		padding: 0.6rem 1rem;
 		border: 0;
 		border-bottom: 2px solid transparent;
 		background: transparent;
-		color: var(--sl-color-gray-2);
+		color: var(--dddu-muted);
 		font-weight: 600;
-		font-size: 0.84rem;
+		font-size: 0.78rem;
 		cursor: pointer;
 	}
 	.dddu-easb__tab[aria-selected='true'] {
-		color: var(--sl-color-accent-high, #f59e0b);
-		border-bottom-color: var(--sl-color-accent, #f59e0b);
+		color: var(--dddu-accent);
+		border-bottom-color: var(--dddu-accent);
 	}
 	.dddu-easb__panel-bar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		padding: 0.6rem 0.9rem;
-		border-bottom: 1px solid var(--sl-color-hairline-light, rgba(128, 128, 128, 0.16));
-		font-size: 0.8rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-muted);
 	}
 	.dddu-easb__panel-bar--wrap {
 		flex-wrap: wrap;
@@ -1223,14 +1264,16 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.45rem;
+		gap: 0.4rem;
 	}
 	.dddu-easb__code {
 		margin: 0;
 		padding: 1rem;
-		overflow-x: auto;
-		font-size: 0.8rem;
+		overflow: auto;
+		max-height: 30rem;
+		background: var(--dddu-surface);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
 		line-height: 1.5;
-		max-height: 520px;
 	}
 </style>
