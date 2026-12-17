@@ -1,0 +1,184 @@
+---
+title: "Incremental Migration from Legacy to DDD"
+description: "Moving a living codebase into clean DDD Modules without Big Bang rewrites: Strangler Fig, Branch by Abstraction, Feature Flags, ACL, and an architectural ratchet."
+level: advanced
+module: "06-advanced"
+order: 14
+estMinutes: 11
+cards:
+  - "transversal/module"
+  - "territory/primary-adapters"
+  - "territory/secondary-adapters"
+  - "ability/feature-flags"
+  - "ability/metrics"
+  - "flow/domain-event"
+sidebar:
+  label: "Legacy to DDD migration"
+  order: 14
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-17
+questionnaire: na
+reviewNotes: "New 06-advanced guide on incremental legacy-to-DDD migration combining Strangler Fig, Branch by Abstraction, Feature Flags + Metrics, ACL, Architectural Ratchet, DB coexistence, and Decommission."
+---
+
+import PromptBox from '../../../components/PromptBox.astro';
+import CodeExamples from '../../../components/CodeExamples.astro';
+
+Most real-world DDD does not happen in greenfield repositories — it happens inside living systems that ship every week. Big Bang rewrites almost always fail because the legacy system keeps evolving while the rewrite tries to catch up.
+
+The alternative is **incremental migration**: carving out clean [Modules](/reference/cards/transversal/module/) one slice at a time while production stays healthy.
+
+## Rule #0: A structural migration does not change behavior
+
+The #1 mistake when migrating to DDD is mixing **structural refactoring** with **behavioral redesign** in the same PR — moving folders, rewriting business rules, breaking a two-aggregate `@Transactional` into async events, and changing HTTP `422`/`409` contracts all at once.
+
+Split the work into two distinct phases:
+
+1. **Phase A — Structural migration (zero behavior change):** lock current behavior with characterization tests, move the slice into clean layers (`primary-adapters/`, `application/`, `domain/`, `secondary-adapters/`), keep the same HTTP contract and transactional boundaries, and document any temporary compromises as **accepted risks with an explicit trigger**.
+2. **Phase B — Model evolution (separate tickets):** once the slice is isolated and covered by tests, extract *Domain services / Policies*, move flags behind a `FeatureFlags` port, or decouple cross-aggregate transactions into *Domain events* when the trigger actually fires.
+
+## Where to start slicing (the right order)
+
+A classic trap is attacking the biggest, most tangled aggregate on day one (15 foreign keys, 40 columns). Pick slices in a deliberate order instead:
+
+1. **Start at the leaves of the dependency graph (low fan-in):** pick a module that few other parts of the codebase import. It lets your team practice characterization tests, `Module` layout, `ArchUnit`/`Konsist`, and feature flags with a minimal blast radius.
+2. **Prioritize hotspots (high change frequency × pain):** stable legacy code that nobody has touched in two years **does not need migrating** — leave it behind an ACL. Focus where the team hurts every sprint.
+3. **Warm up on a small real slice, then tackle the painful Core:** once the first bounded slice is live and guarded in CI, move on to the Core flows that actually slow delivery down.
+4. **Always slice vertically, never horizontally:** never migrate *"all controllers"* or *"all repositories"*. Migrate one complete *Module* end to end and lock its CI ratchet before starting the next.
+
+## The 4 patterns (and where each one fits)
+
+| Pattern | Where it acts | What it solves during migration |
+| --- | --- | --- |
+| **Strangler Fig** | Edge ([Primary adapters](/reference/cards/territory/primary-adapters/) / router) | Routes one endpoint, consumer, or vertical slice to the new DDD *Module* while the rest of the system stays in legacy |
+| **Branch by Abstraction** | Inside the codebase (Port / interface) | Wraps legacy code behind an interface (`Legacy*`), builds the new DDD implementation in parallel on `main` (no long-lived Git branches), and switches wiring when ready |
+| **[Feature flags](/reference/cards/ability/feature-flags/) + [Metrics](/reference/cards/ability/metrics/)** | Runtime (*Ability* ports) | Enables gradual rollouts (1% → 10% → 100%), instant kill switches without redeploying, and *shadow comparisons* measuring discrepancies between legacy and DDD |
+| **Anti-Corruption Layer (ACL)** | Boundary (*Adapters*) | Translates messy legacy DTOs, 40-field tables, and anemic models into your ubiquitous language so legacy debt never leaks into the new `domain/` |
+
+### Combining Branch by Abstraction + Feature Flags
+
+Instead of maintaining a long-lived migration branch, keep both implementations behind one interface and switch traffic safely at runtime:
+
+<CodeExamples
+  badge="Branch by Abstraction + Feature flag router"
+  syncGroup="legacy-migration"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class StranglerOrderPromoter implements OrderPromoter
+{
+    public function __construct(
+        private OrderPromoter $legacy,
+        private OrderPromoter $dddModule,
+        private MigrationFeatureFlags $flags,
+        private MigrationMetrics $metrics,
+    ) {}
+
+    public function promote(ValuationId $id): PromoteResult
+    {
+        if (!$this->flags->useNewPromoter($id)) {
+            return $this->legacy->promote($id);
+        }
+
+        $this->metrics->recordDddPathExecuted('order_promoter');
+        return $this->dddModule->promote($id);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class StranglerOrderPromoter(
+    private val legacy: OrderPromoter,
+    private val dddModule: OrderPromoter,
+    private val flags: MigrationFeatureFlags,
+    private val metrics: MigrationMetrics,
+) : OrderPromoter {
+    override fun promote(id: ValuationId): PromoteResult {
+        if (!flags.useNewPromoter(id)) {
+            return legacy.promote(id)
+        }
+        metrics.recordDddPathExecuted("order_promoter")
+        return dddModule.promote(id)
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class StranglerOrderPromoter implements OrderPromoter {
+  constructor(
+    private readonly legacy: OrderPromoter,
+    private readonly dddModule: OrderPromoter,
+    private readonly flags: MigrationFeatureFlags,
+    private readonly metrics: MigrationMetrics,
+  ) {}
+
+  async promote(id: ValuationId): Promise<PromoteResult> {
+    if (!(await this.flags.useNewPromoter(id))) {
+      return this.legacy.promote(id);
+    }
+    this.metrics.recordDddPathExecuted('order_promoter');
+    return this.dddModule.promote(id);
+  }
+}`,
+    },
+  ]}
+/>
+
+## The architectural ratchet (stopping debt from growing back)
+
+Without guardrails, a half-migrated codebase quickly rots back into a monolith. Put three safety belts in place from day one:
+
+1. **Characterization tests first:** before moving a single class, write black-box tests capturing what the legacy code *actually* does today (edge cases, status codes, side effects).
+2. **Architecture tests with a tight whitelist:** enforce strict boundaries in CI (`ArchUnit`, `Konsist`, `Deptrac`, `dependency-cruiser`) for every migrated *Module*. For unavoidable temporary crossings (for example, a transitional collaborator touching two aggregates), whitelist **that exact class by name** — never open a blanket exception between modules.
+3. **Accepted risks with explicit triggers (ADR):** record every deliberate compromise (e.g., keeping a two-aggregate transaction because clients expect synchronous `422`/`409`, or leaving flags in a controller to limit PR scope) together with the concrete trigger that will justify paying it down later.
+
+## Coexisting with a shared database (4 progressive rungs)
+
+Splitting databases on day one stalls delivery for months; sharing a database with no rules rebuilds the monolith under prettier folder names. Progress through four explicit rungs:
+
+1. **Rung 1 — Same database, exclusive logical write ownership:** every table has **one single *Module* owning writes** (only its `secondary-adapters/persistence/` runs `INSERT/UPDATE/DELETE` on it). Its mappers act as a persistence ACL, translating legacy columns into clean *Aggregates* and *Value objects*.
+2. **Rung 2 — Break cross-module `JOIN`s and ORM relations:** on the **write side**, forbid `@ManyToOne` or `JOIN`s across *Module* boundaries — reference other modules strictly by ID (`ValuationId`, `CustomerId`). On the **read side**, move composite listings into a dedicated [Read model](/reference/cards/primary/read-model/) (a SQL view while sharing the DB, or an async projection / ECST index when preparing to split).
+3. **Rung 3 — Separate schemas or DB roles *(optional, high leverage in PostgreSQL)*:** moving a *Module*'s tables into its own `SCHEMA` (or restricting write permissions by DB role) enforces runtime isolation without operating a second cluster.
+4. **Rung 4 — Physical split (*Expand & Contract* + *Dual-Write* / CDC):** only when independent scaling, a different storage engine, or microservice extraction genuinely demands it: *Expand* (new table/store) → *Dual-Write* + backfill → *Shadow Read* comparing discrepancies with [Metrics](/reference/cards/ability/metrics/) → *Switch* via [Feature flags](/reference/cards/ability/feature-flags/) → *Contract* (*Decommission*).
+
+## The mandatory final step: Decommission
+
+A migration is **not done** when the feature flag reaches 100% — it is done when you:
+
+- Remove the release toggle from the codebase and flag provider.
+- Delete the `Legacy*` implementation and the router wrapper.
+- Remove the temporary class from your `ArchUnit` / `Konsist` / `Deptrac` whitelist.
+
+Skip this step and you end up maintaining two architectures forever.
+
+## Practice with AI
+
+<PromptBox
+  label="Try it with AI"
+  title="Plan an incremental DDD migration slice"
+  prompt="Given this legacy module/flow: [CODE]. Design a zero-behavior-change incremental migration plan into a DDD Module: 1) list the characterization tests to write first, 2) define the Branch by Abstraction port and ACL boundary, 3) specify the Feature flag rollout and Metrics signals, 4) list accepted risks with explicit triggers and the exact ArchUnit/Konsist/Deptrac whitelist needed, and 5) write the Decommission checklist (guide: 06-advanced/legacy-to-ddd-migration)."
+/>
+
+## Go deeper
+
+### In The DDD Universe
+
+- [Phase 4 · Evolution & Legacy Archaeology](/07-ai-ddd/sdlc-skills/04-evolution-legacy/) — AI-assisted `/reverse-engineer-domain` and `/decommission` workflows.
+- [Feature flags](/reference/cards/ability/feature-flags/) and [Metrics](/reference/cards/ability/metrics/) — controlling rollouts and verifying parity.
+- [Application layer](/reference/cards/territory/application-layer/) — decision rule for temporary collaborators during legacy migrations.
+- [Module](/reference/cards/transversal/module/) — target vertical-slice structure and architecture tests.
+
+### Recommended reading
+
+- **Martin Fowler** — [Strangler Fig Application](https://martinfowler.com/bliki/StranglerFigApplication.html) & [Branch by Abstraction](https://martinfowler.com/bliki/BranchByAbstraction.html).
+- **Michael Feathers** — *Working Effectively with Legacy Code* (characterization tests and seams).
+- **Adam Tornhill** — *Your Code as a Crime Scene* (using change frequency × complexity hotspots to decide what to refactor first).
+- **Sam Newman** — *Monolith to Microservices* (incremental migration patterns and database decomposition).
+- **Eric Evans** — *Getting Started with DDD When Surrounded by Legacy Systems* (*Bubble Context* and *Anti-Corruption Layer*).

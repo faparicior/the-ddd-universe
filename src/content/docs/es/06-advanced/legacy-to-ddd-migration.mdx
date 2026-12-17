@@ -1,0 +1,184 @@
+---
+title: "Migración incremental de legacy a DDD"
+description: "Llevar un código vivo hacia Modules DDD limpios sin reescrituras Big Bang: Strangler Fig, Branch by Abstraction, Feature Flags, ACL y trinquete arquitectónico."
+level: advanced
+module: "06-advanced"
+order: 14
+estMinutes: 11
+cards:
+  - "transversal/module"
+  - "territory/primary-adapters"
+  - "territory/secondary-adapters"
+  - "ability/feature-flags"
+  - "ability/metrics"
+  - "flow/domain-event"
+sidebar:
+  label: "Migración legacy a DDD"
+  order: 14
+aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-17
+questionnaire: na
+reviewNotes: "Nueva guía en 06-advanced sobre migración incremental de legacy a DDD combinando Strangler Fig, Branch by Abstraction, Feature Flags + Metrics, ACL, trinquete arquitectónico, convivencia de BD y Decommission."
+---
+
+import PromptBox from '../../../../components/PromptBox.astro';
+import CodeExamples from '../../../../components/CodeExamples.astro';
+
+La mayor parte del DDD real no ocurre en repositorios *greenfield*, sino en sistemas vivos que despliegan todas las semanas. Las reescrituras *Big Bang* casi siempre fracasan porque el sistema legacy sigue cambiando mientras la reescritura intenta alcanzarlo.
+
+La alternativa es la **migración incremental**: ir tallando [Modules](/es/reference/cards/transversal/module/) limpios corte a corte mientras producción sigue estable.
+
+## Regla #0: Una migración estructural no cambia comportamiento
+
+El error número uno al migrar a DDD es mezclar **refactorización estructural** con **rediseño de comportamiento** en el mismo PR: mover carpetas, reescribir reglas de negocio, romper un `@Transactional` de dos agregados en eventos asíncronos y cambiar contratos HTTP `422`/`409` todo a la vez.
+
+Separa el trabajo en dos fases explícitas:
+
+1. **Fase A — Migración estructural (cero cambio de comportamiento):** fija el comportamiento actual con tests de caracterización, mueve el corte a capas limpias (`primary-adapters/`, `application/`, `domain/`, `secondary-adapters/`), conserva el mismo contrato HTTP y las mismas fronteras transaccionales, y documenta cualquier compromiso temporal como **riesgo aceptado con disparador explícito**.
+2. **Fase B — Evolución del modelo (en tickets aparte):** una vez el corte está aislado y cubierto por tests, extrae *Domain services / Policies*, pasa los flags tras un puerto `FeatureFlags` o desacopla transacciones multi-agregado mediante *Domain events* cuando realmente salte su disparador.
+
+## Por dónde empezar a trocear (el orden correcto)
+
+Una trampa clásica es atacar el día 1 el agregado más grande y acoplado del sistema (15 *foreign keys*, 40 columnas). Elige los cortes con un orden deliberado:
+
+1. **Empieza por las «hojas» del grafo de dependencias (bajo *fan-in*):** elige un módulo que casi nadie importe desde fuera. Permite al equipo entrenar tests de caracterización, estructura de `Module`, `ArchUnit`/`Konsist` y *feature flags* con un radio de explosión mínimo.
+2. **Prioriza *hotspots* (alta frecuencia de cambio × dolor):** código legacy estable que nadie toca hace dos años **no se migra** — se deja detrás de un ACL. Invierte donde el equipo sufre en cada sprint.
+3. **Calienta con un corte pequeño y real; luego ataca el *Core* doloroso:** una vez el primer módulo acotado está en producción y protegido en CI, pasa a los flujos *Core* que realmente frenan la entrega.
+4. **Corta siempre en vertical, nunca en horizontal:** nunca migres *«todos los controllers»* ni *«todos los repositorios»*. Migra un *Module* completo de punta a punta y cierra su trinquete en CI antes de abrir el siguiente.
+
+## Los 4 patrones (y dónde encaja cada uno)
+
+| Patrón | Dónde actúa | Qué resuelve en la migración |
+| --- | --- | --- |
+| **Strangler Fig** | Borde ([Primary adapters](/es/reference/cards/territory/primary-adapters/) / router) | Desvía un endpoint, consumer o corte vertical hacia el nuevo *Module* DDD mientras el resto sigue en legacy |
+| **Branch by Abstraction** | Interior del código (Puerto / interfaz) | Envuelve el código legacy tras una interfaz (`Legacy*`), construye la implementación DDD en paralelo en `main` (sin ramas largas de Git) y cambia la inyección cuando está lista |
+| **[Feature flags](/es/reference/cards/ability/feature-flags/) + [Metrics](/es/reference/cards/ability/metrics/)** | Runtime (puertos *Ability*) | Permite *rollouts* progresivos (1 % → 10 % → 100 %), *kill switches* instantáneos sin redesplegar y comparaciones en *shadow* midiendo discrepancias |
+| **Anti-Corruption Layer (ACL)** | Frontera (*Adapters*) | Traduce DTOs legacy, tablas de 40 columnas y modelos anémicos a tu lenguaje ubicuo para que la deuda legacy nunca contamine el nuevo `domain/` |
+
+### Combinando Branch by Abstraction + Feature Flags
+
+En lugar de mantener una rama de migración durante semanas, convive con ambas implementaciones detrás de la misma interfaz y conmuta el tráfico de forma segura en tiempo de ejecución:
+
+<CodeExamples
+  badge="Branch by Abstraction + Router con Feature flag"
+  syncGroup="legacy-migration"
+  items={[
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `final readonly class StranglerOrderPromoter implements OrderPromoter
+{
+    public function __construct(
+        private OrderPromoter $legacy,
+        private OrderPromoter $dddModule,
+        private MigrationFeatureFlags $flags,
+        private MigrationMetrics $metrics,
+    ) {}
+
+    public function promote(ValuationId $id): PromoteResult
+    {
+        if (!$this->flags->useNewPromoter($id)) {
+            return $this->legacy->promote($id);
+        }
+
+        $this->metrics->recordDddPathExecuted('order_promoter');
+        return $this->dddModule->promote($id);
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `class StranglerOrderPromoter(
+    private val legacy: OrderPromoter,
+    private val dddModule: OrderPromoter,
+    private val flags: MigrationFeatureFlags,
+    private val metrics: MigrationMetrics,
+) : OrderPromoter {
+    override fun promote(id: ValuationId): PromoteResult {
+        if (!flags.useNewPromoter(id)) {
+            return legacy.promote(id)
+        }
+        metrics.recordDddPathExecuted("order_promoter")
+        return dddModule.promote(id)
+    }
+}`,
+    },
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `export class StranglerOrderPromoter implements OrderPromoter {
+  constructor(
+    private readonly legacy: OrderPromoter,
+    private readonly dddModule: OrderPromoter,
+    private readonly flags: MigrationFeatureFlags,
+    private readonly metrics: MigrationMetrics,
+  ) {}
+
+  async promote(id: ValuationId): Promise<PromoteResult> {
+    if (!(await this.flags.useNewPromoter(id))) {
+      return this.legacy.promote(id);
+    }
+    this.metrics.recordDddPathExecuted('order_promoter');
+    return this.dddModule.promote(id);
+  }
+}`,
+    },
+  ]}
+/>
+
+## El trinquete arquitectónico (*Architectural Ratchet*)
+
+Sin barandillas, un código a medio migrar vuelve rápidamente a enredarse. Coloca tres cinturones de seguridad desde el primer día:
+
+1. **Tests de caracterización primero:** antes de mover una sola clase, escribe tests de caja negra que capturen lo que el legacy hace *de verdad* hoy (casos límite, códigos HTTP, efectos secundarios).
+2. **Tests de arquitectura con *whitelist* quirúrgica:** impón fronteras estrictas en CI (`ArchUnit`, `Konsist`, `Deptrac`, `dependency-cruiser`) sobre cada *Module* migrado. Para cruces temporales inevitables (p. ej. un colaborador transitorio que toca dos agregados), añade a la *whitelist* **esa única clase por nombre** — nunca abras una excepción genérica entre módulos.
+3. **Riesgos aceptados con disparador explícito (ADR):** documenta cada compromiso deliberado (p. ej. mantener una transacción de dos agregados porque el cliente espera `422`/`409` síncronos, o dejar flags en un controller para acotar el PR) junto con el síntoma concreto que justificará resolverlo más adelante.
+
+## Convivencia con una base de datos compartida (4 peldaños progresivos)
+
+Partir la base de datos el día 1 suele bloquear meses; compartirla sin reglas reconstruye el monolito con carpetas más bonitas. Avanza por cuatro peldaños explícitos:
+
+1. **Peldaño 1 — Misma BD, propiedad lógica exclusiva de escritura:** cada tabla tiene **un único *Module* dueño de escritura** (solo su `secondary-adapters/persistence/` ejecuta `INSERT/UPDATE/DELETE` sobre ella). Sus *mappers* actúan de ACL de persistencia traduciendo columnas legacy a *Aggregates* y *Value objects* limpios.
+2. **Peldaño 2 — Romper `JOIN`s y relaciones ORM entre *Modules*:** en **escritura**, prohíbe `@ManyToOne` y `JOIN`s cruzando fronteras de *Module* — referencia otros módulos solo por ID (`ValuationId`, `CustomerId`). En **lectura**, lleva los listados compuestos a un [Read model](/es/reference/cards/primary/read-model/) dedicado (vista SQL mientras compartes BD, o proyección asíncrona / índice ECST cuando te prepares para separar).
+3. **Peldaño 3 — Esquemas o roles de BD separados *(opcional, gran palanca en PostgreSQL)*:** mover las tablas de un *Module* a su propio `SCHEMA` (o restringir permisos de escritura por rol) da aislamiento real en ejecución sin operar otro clúster.
+4. **Peldaño 4 — Separación física (*Expand & Contract* + *Dual-Write* / CDC):** solo cuando el escalado independiente, otro motor de almacenamiento o la extracción de microservicios lo exijan de verdad: *Expand* (tabla/BD nueva) → *Dual-Write* + *backfill* → *Shadow Read* comparando discrepancias con [Metrics](/es/reference/cards/ability/metrics/) → *Switch* con [Feature flags](/es/reference/cards/ability/feature-flags/) → *Contract* (*Decommission*).
+
+## El paso final obligatorio: *Decommission*
+
+Una migración **no termina** cuando el feature flag llega al 100 % — termina cuando:
+
+- Eliminas el *release toggle* del código y del proveedor de flags.
+- Borras la implementación `Legacy*` y el router intermedio.
+- Retiras la clase temporal de la *whitelist* de `ArchUnit` / `Konsist` / `Deptrac`.
+
+Si te saltas este cierre, acabas manteniendo dos arquitecturas para siempre.
+
+## Practica con IA
+
+<PromptBox
+  label="Pruébalo con IA"
+  title="Diseña un corte de migración incremental a DDD"
+  prompt={`Dado este módulo/flujo legacy: [CÓDIGO]. Diseña un plan de migración incremental sin cambio de comportamiento hacia un Module DDD: 1) lista los tests de caracterización previos, 2) define el puerto de Branch by Abstraction y la frontera ACL, 3) especifica el rollout con Feature flags y señales de Metrics, 4) detalla los riesgos aceptados con disparadores explícitos y la whitelist mínima de ArchUnit/Konsist/Deptrac, y 5) escribe el checklist de Decommission (guía: 06-advanced/legacy-to-ddd-migration).`}
+/>
+
+## Para profundizar más
+
+### En The DDD Universe
+
+- [Fase 4 · Evolución y arqueología legacy](/es/07-ai-ddd/sdlc-skills/04-evolution-legacy/) — flujos con IA `/reverse-engineer-domain` y `/decommission`.
+- [Feature flags](/es/reference/cards/ability/feature-flags/) y [Metrics](/es/reference/cards/ability/metrics/) — controlar despliegues y verificar paridad.
+- [Application layer](/es/reference/cards/territory/application-layer/) — regla de decisión para colaboradores temporales durante migraciones legacy.
+- [Module](/es/reference/cards/transversal/module/) — estructura objetivo en cortes verticales y tests de arquitectura.
+
+### Lecturas recomendadas
+
+- **Martin Fowler** — [Strangler Fig Application](https://martinfowler.com/bliki/StranglerFigApplication.html) y [Branch by Abstraction](https://martinfowler.com/bliki/BranchByAbstraction.html).
+- **Michael Feathers** — *Working Effectively with Legacy Code* (tests de caracterización y *seams*).
+- **Adam Tornhill** — *Your Code as a Crime Scene* (usar *hotspots* de frecuencia de cambio × complejidad para decidir qué refactorizar primero).
+- **Sam Newman** — *Monolith to Microservices* (patrones de migración incremental y descomposición de bases de datos).
+- **Eric Evans** — *Getting Started with DDD When Surrounded by Legacy Systems* (*Bubble Context* y *Anti-Corruption Layer*).
