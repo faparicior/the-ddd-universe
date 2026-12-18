@@ -53,7 +53,7 @@ Como **observación**: en arquitecturas CQRS, un *Domain service* rara vez se re
 
 - **Mantiene los agregados cohesionados**: evita acoplar dos *Aggregate roots* entre sí o inflar una entidad con reglas que dependen de múltiples conceptos externos (tarifas, promociones, impuestos).
 - **Evita duplicar lógica de dominio en casos de uso**: concentra la regla en un único lugar del *Domain* reutilizable por distintos *Command use cases*.
-- **100% testeable en memoria**: al ser *stateless* y sin I/O, sus tests unitarios son rápidos, deterministas y sin mocks de infraestructura.
+- **Tests rápidos en memoria**: por defecto, al ser *stateless* y sin I/O, sus tests unitarios son rápidos, deterministas y sin mocks de infraestructura.
 
 ## ¿Cómo se expresa esta carta en el mundo real?
 
@@ -131,7 +131,15 @@ Ejemplo clásico de *Domain service* (`OrderPricingService`): combina tres conce
   ]}
 />
 
-Si la regla requiere consultar una API o base de datos (`async` / I/O), resuelve esos datos antes en el *Command use case* y pásalos como valores puros al dominio — consulta [Máquinas de estados: Policies e I/O](/es/06-advanced/state-machines/). Y si dudas entre usar un *Domain service*, una *Policy*, una *Specification* o una *Factory*, revisa [Policy, Specification y Factory](/es/06-advanced/policy-specification-factory/).
+### ¿Puede un *Domain service* usar repositorios?
+
+En la literatura DDD conviven dos posturas legítimas (lo que Vladimir Khorikov llama el compromiso entre *Domain Model Purity vs. Completeness*):
+
+1. **Por defecto — Puro, sin repositorios (*Functional Core*):** para políticas, cálculos y reglas de decisión, resuelve todos los datos antes en el *Command use case* y pásalos como valores puros al *Domain service* (ver [Máquinas de estados: Policies e I/O](/es/06-advanced/state-machines/)). Mantiene los tests instantáneos y sin mocks.
+2. **Excepción legítima — Puertos de lectura del dominio (Evans / Vernon):** cuando una operación de dominio requiere **lecturas condicionales o encadenadas** (por ejemplo, comprobar unicidad o consultar cuotas/candidatos solo en ciertas ramas, donde precargar todo en `application/` obligaría a duplicar la lógica de decisión), el *Domain service* puede depender de **interfaces de lectura definidas en el dominio** — nunca de infraestructura concreta (SQL, HTTP, ORM).
+3. **Línea roja — Nunca `save()`, transacciones ni `Event bus`:** incluso en la escuela clásica de Evans y Vernon, persistir agregados (`repository.save()`), controlar la frontera transaccional y publicar eventos de dominio sigue siendo responsabilidad exclusiva del [Command use case](/es/reference/cards/primary/command-use-case/).
+
+Si dudas entre usar un *Domain service*, una *Policy*, una *Specification* o una *Factory*, revisa [Policy, Specification y Factory](/es/06-advanced/policy-specification-factory/).
 
 ## Ponlo en práctica
 
@@ -161,3 +169,4 @@ Si la regla requiere consultar una API o base de datos (`async` / I/O), resuelve
 - [Domain-Driven Design (Eric Evans): Chapter 5 — A Model Expressed in Software (Services)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
 - [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 7 — Services](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
 - [Patterns, Principles, and Practices of Domain-Driven Design (Scott Millett & Nick Tune): Chapter 17 — Domain Services](https://www.goodreads.com/book/show/18040560-patterns-principles-and-practices-of-domain-driven-design)
+- **Vladimir Khorikov** — *Unit Testing Principles, Practices, and Patterns* (capítulo 7: *Domain Model Purity vs. Completeness* — el compromiso del *Functional Core*).

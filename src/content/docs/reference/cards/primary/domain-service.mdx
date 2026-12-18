@@ -53,7 +53,7 @@ It is **related to**:
 
 - **Keeps aggregates cohesive**: avoids coupling two *Aggregate roots* directly or bloating an entity with rules involving external domain concepts (tiers, promotions, taxes).
 - **Avoids duplicating domain rules across use cases**: concentrates the business rule in one place inside the *Domain* so multiple *Command use cases* can reuse it.
-- **100% testable in memory**: being stateless and I/O-free, unit tests are fast, deterministic, and require zero infrastructure mocks.
+- **Fast in-memory tests**: by default, being stateless and I/O-free, unit tests are fast, deterministic, and require zero infrastructure mocks.
 
 ## How does this card manifest in the real world?
 
@@ -131,7 +131,15 @@ A classic *Domain service* (`OrderPricingService`): combines three domain concep
   ]}
 />
 
-If a rule requires querying an external API or database (`async` / I/O), resolve those facts beforehand in the *Command use case* and pass them as pure values into the domain — see [State machines: Policies and I/O](/06-advanced/state-machines/). And if you are deciding between a *Domain service*, *Policy*, *Specification*, or *Factory*, read [Policy, Specification, and Factory](/06-advanced/policy-specification-factory/).
+### Can a *Domain service* use repositories?
+
+There are two legitimate schools in DDD literature (what Vladimir Khorikov calls the *Domain Model Purity vs. Completeness* trade-off):
+
+1. **Default — Pure, no repositories (*Functional Core*):** for policies, calculations, and decision rules, resolve all required data beforehand in the *Command use case* and pass pure values into the *Domain service* (see [State machines: Policies and I/O](/06-advanced/state-machines/)). This keeps tests instant and mock-free.
+2. **Legitimate exception — Read-only domain ports (Evans / Vernon):** when a domain operation requires **conditional or chained lookups** (for example, checking uniqueness or querying quotas/candidates only on certain branches, where pre-loading everything in `application/` would duplicate branching logic), the *Domain service* may depend on **domain-defined read interfaces** — never concrete infrastructure (SQL, HTTP, ORM).
+3. **Hard boundary — Never `save()`, transactions, or `Event bus`:** even in the classic Evans/Vernon school, persisting aggregates (`repository.save()`), owning `@Transactional` boundaries, and publishing domain events remain strictly the responsibility of the [Command use case](/reference/cards/primary/command-use-case/).
+
+If you are deciding between a *Domain service*, *Policy*, *Specification*, or *Factory*, read [Policy, Specification, and Factory](/06-advanced/policy-specification-factory/).
 
 ## Put it into practice
 
@@ -161,3 +169,4 @@ If a rule requires querying an external API or database (`async` / I/O), resolve
 - [Domain-Driven Design (Eric Evans): Chapter 5 — A Model Expressed in Software (Services)](https://www.goodreads.com/book/show/179133.Domain_Driven_Design)
 - [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 7 — Services](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
 - [Patterns, Principles, and Practices of Domain-Driven Design (Scott Millett & Nick Tune): Chapter 17 — Domain Services](https://www.goodreads.com/book/show/18040560-patterns-principles-and-practices-of-domain-driven-design)
+- **Vladimir Khorikov** — *Unit Testing Principles, Practices, and Patterns* (Chapter 7: *Domain Model Purity vs. Completeness* — the Functional Core trade-off).
