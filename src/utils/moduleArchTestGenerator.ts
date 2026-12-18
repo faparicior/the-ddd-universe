@@ -26,7 +26,8 @@ export function generateModuleArchTest(
 	bc: string,
 	outerNaming: OuterFolderNaming,
 	codeLang: BlueprintLanguage = 'ts',
-	uiLang: string = 'en'
+	uiLang: string = 'en',
+	strictPrimaryAdapters: boolean = false
 ): string {
 	const es = uiLang === 'es';
 	const bcDir = formatFolderName(bc || 'ordering', codeLang);
@@ -35,6 +36,12 @@ export function generateModuleArchTest(
 	const { inbound, outbound } = outerDirs(outerNaming, codeLang);
 
 	if (codeLang === 'php') {
+		const inboundForbidden = strictPrimaryAdapters
+			? `Selector::inNamespace('/\\\\(${domDir}|${outbound})\\\\/'),`
+			: `Selector::inNamespace('/\\\\${outbound}\\\\/'),`;
+		const inboundReason = strictPrimaryAdapters
+			? 'MOD-003: Strict CQRS — Primary adapters depend only on Application (Commands/Queries/Responses), never Domain or Secondary adapters.'
+			: 'MOD-003: Primary adapters must go through Application use cases, never Secondary adapters directly.';
 		return `<?php
 // tests/Architecture/ModuleBoundariesArchTest.php
 // ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (PHPat / PHPStan)' : 'Executable ADR for hexagonal layers & Module isolation (PHPat / PHPStan)'}
@@ -72,21 +79,24 @@ final class ModuleBoundariesArchTest
             ->because('MOD-002: Application depends only on Domain ports, never on concrete adapters.');
     }
 
-    public function testInboundAdaptersDoNotBypassApplicationToSecondaryAdapters(): Rule
+    public function testInboundAdaptersRespectBoundaries(): Rule
     {
         return PHPat::rule()
             ->classes(Selector::inNamespace('/\\\\${bcDir}\\\\[^\\\\]+\\\\${inbound}\\\\/'))
             ->shouldNotDependOn()
             ->classes(
-                Selector::inNamespace('/\\\\${outbound}\\\\/'),
+                ${inboundForbidden}
             )
-            ->because('MOD-003: Primary adapters must go through Application use cases, never Secondary adapters directly.');
+            ->because('${inboundReason}');
     }
 }
 `;
 	}
 
 	if (codeLang === 'kotlin') {
+		const primaryRule = strictPrimaryAdapters
+			? 'primaryAdapters.dependsOn(application)'
+			: 'primaryAdapters.dependsOn(application, domain)';
 		return `// src/test/kotlin/com/acme/architecture/ModuleBoundariesArchTest.kt
 // ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (Konsist + JUnit 5)' : 'Executable ADR for hexagonal layers & Module isolation (Konsist + JUnit 5)'}
 package com.acme.architecture
@@ -107,13 +117,20 @@ class ModuleBoundariesArchTest {
 
             domain.dependsOnNothing()
             application.dependsOn(domain)
-            primaryAdapters.dependsOn(application, domain)
+            ${primaryRule}
             secondaryAdapters.dependsOn(domain, application)
         }
     }
 }
 `;
 	}
+
+	const tsInboundPattern = strictPrimaryAdapters
+		? `**/${bcDir}/**/(${domDir}|${outbound})/**`
+		: `**/${bcDir}/**/${outbound}/**`;
+	const tsInboundTitle = strictPrimaryAdapters
+		? `MOD-003: Strict CQRS — Primary adapters (${inbound}/) depend only on Application (never ${domDir}/ or ${outbound}/)`
+		: `MOD-003: Primary adapters (${inbound}/) never import Secondary adapters (${outbound}/) directly`;
 
 	return `// tests/unit/architecture/module-boundaries.arch.test.ts
 // ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (@nielspeter/ts-archunit + Vitest)' : 'Executable ADR for hexagonal layers & Module isolation (@nielspeter/ts-archunit + Vitest)'}
@@ -141,12 +158,12 @@ describe('Architecture ADR — ${bcDir}/ Module & Hexagonal Boundaries', () => {
     await expect(rule).toPassAsync();
   });
 
-  it('MOD-003: Primary adapters (${inbound}/) never import Secondary adapters (${outbound}/) directly', async () => {
+  it('${tsInboundTitle}', async () => {
     const rule = filesOfProject()
       .matchingPattern('**/${bcDir}/**/${inbound}/**')
       .shouldNot()
       .dependOnFiles()
-      .matchingPattern('**/${bcDir}/**/${outbound}/**');
+      .matchingPattern('${tsInboundPattern}');
 
     await expect(rule).toPassAsync();
   });

@@ -31,6 +31,8 @@ export interface ModuleBlueprint {
 	useCaseFolders: boolean;
 	domainTypes: boolean;
 	domainPorts?: boolean;
+	applicationPorts?: boolean;
+	strictPrimaryAdapters?: boolean;
 	uiByProtocol?: boolean;
 	secondaryByAbility?: boolean;
 	readModule?: boolean;

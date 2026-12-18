@@ -132,6 +132,16 @@ const copy = isEs
 					desc: 'Opcional: actívalo solo si superas ~4–5 contratos salientes (Repository, Checker, Gateway…) o quieres una regla de CI por carpeta.',
 				},
 				{
+					name: 'applicationPorts',
+					title: 'Agrupar puertos de aplicación en application/ports/',
+					desc: 'Opcional: por defecto los puertos compartidos (Metrics, FeatureFlags, Notifier) viven en la raíz de application/. Actívalo si superas ~4–5 contratos.',
+				},
+				{
+					name: 'strictPrimaryAdapters',
+					title: 'Prohibir que entrada importe domain/ (CQRS estricto)',
+					desc: 'Los adaptadores primarios dependen solo de application/ (Commands, Queries, Responses), nunca de Value Objects o entidades de domain/.',
+				},
+				{
 					name: 'uiByProtocol',
 					title: 'Subcarpetas por canal en entrada',
 					desc: 'http/, cli/, jobs/, consumers/ — separa HTTP, comandos CLI, crons/@Scheduled y consumidores de eventos.',
@@ -277,6 +287,16 @@ const copy = isEs
 					name: 'domainPorts',
 					title: 'Group outgoing interfaces in domain/ports/',
 					desc: 'Optional: enable only if a Module exceeds ~4–5 outgoing contracts (Repository, Checker, Gateway…) or you want a folder-based CI rule.',
+				},
+				{
+					name: 'applicationPorts',
+					title: 'Group application ports in application/ports/',
+					desc: 'Optional: by default shared ports (Metrics, FeatureFlags, Notifier) live at the root of application/. Enable if a Module exceeds ~4–5 contracts.',
+				},
+				{
+					name: 'strictPrimaryAdapters',
+					title: 'Forbid entry adapters from importing domain/ (strict CQRS)',
+					desc: 'Primary adapters depend strictly on application/ (Commands, Queries, Responses), never directly on Value Objects or entities in domain/.',
 				},
 				{
 					name: 'uiByProtocol',
@@ -745,6 +765,8 @@ const defaultLiveSummary = isEs
 		useCaseFolders: boolean,
 		domainTypes: boolean,
 		domainPorts: boolean,
+		applicationPorts: boolean,
+		strictPrimaryAdapters: boolean,
 		uiByProtocol: boolean,
 		secondaryByAbility: boolean,
 		readModule: boolean
@@ -837,8 +859,12 @@ const defaultLiveSummary = isEs
 					: '';
 			const readModelLine = cqrs ? `\n│       ├── OrderReadModelPostgres` : '';
 
+			const appPortsLine = applicationPorts
+				? `\n│   │   └── ${portsDir}/                    # OrderMetrics, CheckoutFeatureFlags`
+				: '';
+
 			const appBlock =
-				cqrs && useCaseFolders
+				(cqrs && useCaseFolders
 					? `│   ├── ${appDir}/                  # Application layer (CQRS + Screaming)
 │   │   ├── ${cmdDir}/                 # ${es ? 'escritura (void / ID)' : 'writes (void / ID)'}
 │   │   │   ├── ${placeOrderDir}/
@@ -876,7 +902,7 @@ const defaultLiveSummary = isEs
 								: `│   ├── ${appDir}/                  # Application layer
 │   │   ├── PlaceOrderUseCase
 │   │   ├── AddToCartUseCase
-│   │   └── CheckoutResponse          # Response (Presenter)`;
+│   │   └── CheckoutResponse          # Response (Presenter)`) + appPortsLine;
 
 			const portsLineFeature = domainPorts
 				? `│   │   └── ${portsDir}/                    # OrderRepository, CustomerStandingChecker`
@@ -1206,6 +1232,22 @@ ${lastMod}`;
 			);
 		}
 
+		if (applicationPorts) {
+			rules.push(
+				es
+					? `Puertos de aplicación agrupados en ${appDir}/${portsDir}/ (Metrics, FeatureFlags, Notifier): separa los contratos compartidos de las carpetas de intención de casos de uso.`
+					: `Application ports grouped in ${appDir}/${portsDir}/ (Metrics, FeatureFlags, Notifier): keeps shared ports separate from use-case intent folders.`
+			);
+		}
+
+		if (strictPrimaryAdapters) {
+			rules.push(
+				es
+					? `CQRS estricto en entrada: ${uiDir}/ depende únicamente de ${appDir}/ (Commands, Queries, Responses) y nunca importa Value Objects ni entidades de ${domDir}/.`
+					: `Strict CQRS on entry: ${uiDir}/ depends strictly on ${appDir}/ (Commands, Queries, Responses) and never imports Value Objects or entities from ${domDir}/.`
+			);
+		}
+
 		const modelDesc = es
 			? isAgg
 				? 'por Aggregate root'
@@ -1267,6 +1309,8 @@ ${lastMod}`;
 			useCaseFolders ? `- Screaming Architecture en ${appDir}/: una subcarpeta por caso de uso (${placeOrderDir}/, ${getOrderDir}/)` : '',
 			domainTypes ? `- Subcarpetas por tipo en ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/` : '',
 			domainPorts ? `- Interfaces salientes agrupadas en ${domDir}/${portsDir}/ (solo interfaces puras)` : `- Interfaces salientes directamente en la raíz de ${domDir}/ junto al Aggregate`,
+			applicationPorts ? `- Puertos de aplicación agrupados en ${appDir}/${portsDir}/ (Metrics, FeatureFlags, Notifier)` : `- Puertos de aplicación (Metrics, FeatureFlags, Notifier) directamente en la raíz de ${appDir}/`,
+			strictPrimaryAdapters ? `- CQRS estricto: ${uiDir}/ solo puede importar de ${appDir}/, nunca de ${domDir}/` : '',
 			uiByProtocol ? `- Subcarpetas por protocolo/canal en ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
 			secondaryByAbility ? `- Subcarpetas por Ability en ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/, ${flagsDir}/, ${metricsDir}/` : '',
 			readModule ? `- Read Module dedicado (${readModDir}/ sin ${domDir}/) para proyecciones compuestas (eventos internos + externos vía *Projector en ${uiDir}/${consumersDir}/ hacia ${secDir}/${searchDir}/)` : '',
@@ -1278,6 +1322,8 @@ ${lastMod}`;
 			useCaseFolders ? `- Screaming Architecture in ${appDir}/: one subfolder per use case (${placeOrderDir}/, ${getOrderDir}/)` : '',
 			domainTypes ? `- DDD-type subfolders in ${domDir}/: ${entDir}/, ${voDir}/, ${evtDir}/, ${excDir}/` : '',
 			domainPorts ? `- Outgoing interfaces grouped in ${domDir}/${portsDir}/ (pure interfaces only)` : `- Outgoing interfaces kept at the root of ${domDir}/ next to the Aggregate`,
+			applicationPorts ? `- Application ports grouped in ${appDir}/${portsDir}/ (Metrics, FeatureFlags, Notifier)` : `- Application ports (Metrics, FeatureFlags, Notifier) kept at the root of ${appDir}/`,
+			strictPrimaryAdapters ? `- Strict CQRS: ${uiDir}/ may import only from ${appDir}/, never from ${domDir}/` : '',
 			uiByProtocol ? `- Entry-channel subfolders in ${uiDir}/: ${httpDir}/, ${cliDir}/, ${jobsDir}/, ${consumersDir}/` : '',
 			secondaryByAbility ? `- Ability subfolders in ${secDir}/: ${persistDir}/, ${apiConnDir}/, ${busDir}/, ${notifDir}/, ${flagsDir}/, ${metricsDir}/` : '',
 			readModule ? `- Dedicated Read Module (${readModDir}/ with no ${domDir}/) for composite projections (internal + external events via *Projector consumers in ${uiDir}/${consumersDir}/ to ${secDir}/${searchDir}/)` : '',
@@ -1345,6 +1391,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const useCaseFolders = data.get('useCaseFolders') === '1';
 				const domainTypes = data.get('domainTypes') === '1';
 				const domainPorts = data.get('domainPorts') === '1';
+				const applicationPorts = data.get('applicationPorts') === '1';
+				const strictPrimaryAdapters = data.get('strictPrimaryAdapters') === '1';
 				const uiByProtocol = data.get('uiByProtocol') === '1';
 				const secondaryByAbility = data.get('secondaryByAbility') === '1';
 				const readModule = data.get('readModule') === '1';
@@ -1362,6 +1410,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 						useCaseFolders,
 						domainTypes,
 						domainPorts,
+						applicationPorts,
+						strictPrimaryAdapters,
 						uiByProtocol,
 						secondaryByAbility,
 						readModule,
@@ -1381,6 +1431,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					useCaseFolders,
 					domainTypes,
 					domainPorts,
+					applicationPorts,
+					strictPrimaryAdapters,
 					uiByProtocol,
 					secondaryByAbility,
 					readModule
@@ -1403,6 +1455,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					useCaseFolders ? 'Screaming' : '',
 					domainTypes ? (es ? 'Tipos domain/' : 'domain/ types') : '',
 					domainPorts ? 'domain/ports/' : '',
+					applicationPorts ? 'application/ports/' : '',
+					strictPrimaryAdapters ? (es ? 'Entrada estricta' : 'Strict entry') : '',
 					uiByProtocol ? (es ? `Canales ${inDir}/` : `${inDir}/ channels`) : '',
 					secondaryByAbility ? (es ? `Abilities ${outDir}/` : `${outDir}/ abilities`) : '',
 					readModule ? 'Read Module' : '',
@@ -1431,7 +1485,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const archEl = root.querySelector<HTMLElement>('[data-mq-arch]');
 				const archNameEl = root.querySelector<HTMLElement>('[data-mq-arch-name]');
 				const archDlBtn = root.querySelector<HTMLButtonElement>('[data-mq-arch-download]');
-				if (archEl) archEl.textContent = generateModuleArchTest(bc, outerNaming, codeLang, lang);
+				if (archEl) archEl.textContent = generateModuleArchTest(bc, outerNaming, codeLang, lang, strictPrimaryAdapters);
 				const archFile = moduleArchFilename(codeLang);
 				if (archNameEl) archNameEl.textContent = archFile;
 				if (archDlBtn) archDlBtn.dataset.filename = archFile;
@@ -1479,6 +1533,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					setCheck('useCaseFolders', savedModule.useCaseFolders);
 					setCheck('domainTypes', savedModule.domainTypes);
 					setCheck('domainPorts', savedModule.domainPorts);
+					setCheck('applicationPorts', savedModule.applicationPorts);
+					setCheck('strictPrimaryAdapters', savedModule.strictPrimaryAdapters);
 					setCheck('uiByProtocol', savedModule.uiByProtocol);
 					setCheck('secondaryByAbility', savedModule.secondaryByAbility);
 					setCheck('readModule', savedModule.readModule);
