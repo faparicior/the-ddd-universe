@@ -1099,19 +1099,22 @@ ${portsLineHex}`;
 │   │   └── PricingRule`
 				: `│   │   ├── ${agg2}                   # Aggregate root
 │   │   └── Category`;
+			const appPortsLineHex = applicationPorts
+				? `\n│   │   └── ${portsDir}/                    # OrderMetrics, CheckoutFeatureFlags`
+				: '';
 			const appM1Details =
-				cqrs && useCaseFolders
+				(cqrs && useCaseFolders
 					? `│   │   ├── ${cmdDir}/
 │   │   │   └── ${placeOrderDir}/          # PlaceOrderCommand, PlaceOrderUseCase
-│   │   └── ${qryDir}/
+│   │   ${applicationPorts ? '├──' : '└──'} ${qryDir}/
 │   │       └── ${getOrderDir}/            # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
 					: cqrs
 						? `│   │   ├── ${cmdDir}/                 # PlaceOrderUseCase
-│   │   └── ${qryDir}/                  # GetOrderUseCase, GetOrderResponse`
+│   │   ${applicationPorts ? '├──' : '└──'} ${qryDir}/                  # GetOrderUseCase, GetOrderResponse`
 						: useCaseFolders
 							? `│   │   ├── ${placeOrderDir}/              # PlaceOrderCommand, PlaceOrderUseCase
-│   │   └── ${getOrderDir}/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
-							: `│   │   └── PlaceOrderUseCase`;
+│   │   ${applicationPorts ? '├──' : '└──'} ${getOrderDir}/                # GetOrderQuery, GetOrderUseCase, GetOrderResponse`
+							: `│   │   ${applicationPorts ? '├──' : '└──'} PlaceOrderUseCase`) + appPortsLineHex;
 			const dbReadLine = cqrs ? `\n│   ├── OrderReadModelPostgres` : '';
 			const lastMod =
 				traffic === 'events'
