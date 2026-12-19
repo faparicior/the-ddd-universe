@@ -46,6 +46,10 @@ const copy = isEs
 			station9Empty: 'Sin configurar aún (heredará puertos y adaptadores de Module).',
 			station10Title: '10 · Entry Points (Primary Adapters)',
 			station10Empty: 'Sin configurar aún (heredará adaptadores primarios de Module).',
+			group1Title: 'Estructura base · Bounded Context y carpetas',
+			group2Title: 'Domain Model · Del interior hacia fuera',
+			group3Title: 'Application & Flow · Orquestación, eventos y errores',
+			group4Title: 'Adapters · Salida (Persistence) y Entrada (Entry Points)',
 			auditOk: '✓ Blueprint coherente: no se detectan contradicciones entre las estaciones configuradas.',
 			auditTitle: 'Desvíos de coherencia detectados',
 			alignAllBtn: 'Alinear todo con el Blueprint',
@@ -86,6 +90,10 @@ const copy = isEs
 			station9Empty: 'Not configured yet (will inherit ports & adapters from Module).',
 			station10Title: '10 · Entry Points (Primary Adapters)',
 			station10Empty: 'Not configured yet (will inherit primary adapters from Module).',
+			group1Title: 'Foundation · Bounded Context & folders',
+			group2Title: 'Domain Model · Inside-out core',
+			group3Title: 'Application & Flow · Orchestration, events & errors',
+			group4Title: 'Adapters · Exit (Persistence) & Entry (Entry Points)',
 			auditOk: '✓ Blueprint is consistent: no contradictions detected across configured stations.',
 			auditTitle: 'Consistency drift detected',
 			alignAllBtn: 'Align all with Blueprint',
@@ -146,95 +154,115 @@ const copy = isEs
 		<div class="dddu-bpd__ok" hidden data-bpd-ok></div>
 		<div class="dddu-bpd__warn" hidden data-bpd-warn></div>
 
-		<div class="dddu-bpd__grid">
-			<div class="dddu-bpd__card" data-bpd-card="module">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station1Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="module">{copy.notConfigured}</span>
+		<div class="dddu-bpd__groups">
+			<div class="dddu-bpd__group">
+				<div class="dddu-bpd__group-label">{copy.group1Title}</div>
+				<div class="dddu-bpd__grid dddu-bpd__grid--single">
+					<div class="dddu-bpd__card" data-bpd-card="module">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station1Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="module">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="module">{copy.station1Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/01-module-structure/`}>{copy.openStation}</a>
+					</div>
 				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="module">{copy.station1Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/01-module-structure/`}>{copy.openStation}</a>
 			</div>
 
-			<div class="dddu-bpd__card" data-bpd-card="valueObject">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station2Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="valueObject">{copy.notConfigured}</span>
+			<div class="dddu-bpd__group">
+				<div class="dddu-bpd__group-label">{copy.group2Title}</div>
+				<div class="dddu-bpd__grid">
+					<div class="dddu-bpd__card" data-bpd-card="valueObject">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station2Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="valueObject">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="valueObject">{copy.station2Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/02-value-objects/`}>{copy.openStation}</a>
+					</div>
+
+					<div class="dddu-bpd__card" data-bpd-card="entityAggregate">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station3Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="entityAggregate">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="entityAggregate">{copy.station3Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/03-entities-and-aggregates/`}>{copy.openStation}</a>
+					</div>
+
+					<div class="dddu-bpd__card" data-bpd-card="domainService">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station4Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="domainService">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="domainService">{copy.station4Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/04-domain-services/`}>{copy.openStation}</a>
+					</div>
 				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="valueObject">{copy.station2Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/02-value-objects/`}>{copy.openStation}</a>
 			</div>
 
-			<div class="dddu-bpd__card" data-bpd-card="entityAggregate">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station3Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="entityAggregate">{copy.notConfigured}</span>
+			<div class="dddu-bpd__group">
+				<div class="dddu-bpd__group-label">{copy.group3Title}</div>
+				<div class="dddu-bpd__grid">
+					<div class="dddu-bpd__card" data-bpd-card="useCaseCqrs">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station5Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="useCaseCqrs">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="useCaseCqrs">{copy.station5Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/05-use-cases-and-cqrs/`}>{copy.openStation}</a>
+					</div>
+
+					<div class="dddu-bpd__card" data-bpd-card="observability">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station6Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="observability">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="observability">{copy.station6Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/06-observability-and-flags/`}>{copy.openStation}</a>
+					</div>
+
+					<div class="dddu-bpd__card" data-bpd-card="eventsReliability">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station7Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="eventsReliability">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="eventsReliability">{copy.station7Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/07-events-and-reliability/`}>{copy.openStation}</a>
+					</div>
+
+					<div class="dddu-bpd__card" data-bpd-card="errorHandling">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station8Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="errorHandling">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="errorHandling">{copy.station8Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/08-error-handling/`}>{copy.openStation}</a>
+					</div>
 				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="entityAggregate">{copy.station3Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/03-entities-and-aggregates/`}>{copy.openStation}</a>
 			</div>
 
-			<div class="dddu-bpd__card" data-bpd-card="domainService">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station4Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="domainService">{copy.notConfigured}</span>
-				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="domainService">{copy.station4Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/04-domain-services/`}>{copy.openStation}</a>
-			</div>
+			<div class="dddu-bpd__group">
+				<div class="dddu-bpd__group-label">{copy.group4Title}</div>
+				<div class="dddu-bpd__grid">
+					<div class="dddu-bpd__card" data-bpd-card="persistence">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station9Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="persistence">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="persistence">{copy.station9Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/09-persistence-and-repositories/`}>{copy.openStation}</a>
+					</div>
 
-			<div class="dddu-bpd__card" data-bpd-card="useCaseCqrs">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station5Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="useCaseCqrs">{copy.notConfigured}</span>
+					<div class="dddu-bpd__card" data-bpd-card="entryPoints">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station10Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="entryPoints">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="entryPoints">{copy.station10Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/10-entry-points/`}>{copy.openStation}</a>
+					</div>
 				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="useCaseCqrs">{copy.station5Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/05-use-cases-and-cqrs/`}>{copy.openStation}</a>
-			</div>
-
-			<div class="dddu-bpd__card" data-bpd-card="observability">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station6Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="observability">{copy.notConfigured}</span>
-				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="observability">{copy.station6Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/06-observability-and-flags/`}>{copy.openStation}</a>
-			</div>
-
-			<div class="dddu-bpd__card" data-bpd-card="eventsReliability">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station7Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="eventsReliability">{copy.notConfigured}</span>
-				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="eventsReliability">{copy.station7Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/07-events-and-reliability/`}>{copy.openStation}</a>
-			</div>
-
-			<div class="dddu-bpd__card" data-bpd-card="errorHandling">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station8Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="errorHandling">{copy.notConfigured}</span>
-				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="errorHandling">{copy.station8Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/08-error-handling/`}>{copy.openStation}</a>
-			</div>
-
-			<div class="dddu-bpd__card" data-bpd-card="persistence">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station9Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="persistence">{copy.notConfigured}</span>
-				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="persistence">{copy.station9Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/09-persistence-and-repositories/`}>{copy.openStation}</a>
-			</div>
-
-			<div class="dddu-bpd__card" data-bpd-card="entryPoints">
-				<div class="dddu-bpd__card-top">
-					<strong>{copy.station10Title}</strong>
-					<span class="dddu-bpd__pill" data-bpd-pill="entryPoints">{copy.notConfigured}</span>
-				</div>
-				<p class="dddu-bpd__summary" data-bpd-summary="entryPoints">{copy.station10Empty}</p>
-				<a class="dddu-bpd__link" href={`${base}/10-entry-points/`}>{copy.openStation}</a>
 			</div>
 		</div>
 	</div>
@@ -880,6 +908,29 @@ const copy = isEs
 		color: #fde68a;
 	}
 
+	.dddu-bpd__groups {
+		display: flex;
+		flex-direction: column;
+		gap: 1.15rem;
+	}
+
+	.dddu-bpd__group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.dddu-bpd__group-label {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+		padding-bottom: 0.25rem;
+		border-bottom: 1px dashed var(--dddu-border);
+	}
+
 	.dddu-bpd__grid {
 		display: grid;
 		grid-template-columns: 1fr;
@@ -889,6 +940,9 @@ const copy = isEs
 	@media (min-width: 640px) {
 		.dddu-bpd__grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.dddu-bpd__grid--single {
+			grid-template-columns: 1fr;
 		}
 	}
 
