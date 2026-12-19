@@ -14,6 +14,8 @@ export type BlueprintLanguage = 'ts' | 'php' | 'kotlin';
 
 export type OuterFolderNaming = 'hexagonal' | 'ddd-layers' | 'driving-driven' | 'inbound-outbound';
 
+export type RepoLayout = 'modular-monolith' | 'monorepo' | 'single-service';
+
 export interface BoundedContextBlueprint {
 	name?: string;
 	classification?: 'core' | 'supporting' | 'generic';
@@ -22,6 +24,8 @@ export interface BoundedContextBlueprint {
 
 export interface ModuleBlueprint {
 	bc: string;
+	repoLayout?: RepoLayout;
+	scopeArchTestsToBc?: boolean;
 	outerNaming?: OuterFolderNaming;
 	model: 'aggregate' | 'capability';
 	packaging: 'feature' | 'component' | 'hexagonal';
@@ -228,6 +232,28 @@ export function clearBlueprintSlice<K extends BlueprintSliceKey>(
 	return next;
 }
 
+export function buildLayerGlob(
+	mod: ModuleBlueprint | undefined,
+	language: BlueprintLanguage,
+	layerSegments: string[]
+): string {
+	const subPath = layerSegments.map((s) => formatFolderName(s, language)).join('/');
+	const layout: RepoLayout = mod?.repoLayout ?? 'modular-monolith';
+	const scopeToBc = Boolean(mod?.scopeArchTestsToBc);
+	const bc = formatFolderName(mod?.bc || 'ordering', language);
+
+	if (layout === 'single-service') {
+		return `src/**/${subPath}/**`;
+	}
+	if (layout === 'monorepo') {
+		return scopeToBc
+			? `packages/${bc}/src/**/${subPath}/**`
+			: `packages/*/src/**/${subPath}/**`;
+	}
+	// modular-monolith (default)
+	return scopeToBc ? `src/${bc}/**/${subPath}/**` : `src/**/${subPath}/**`;
+}
+
 export interface DerivedValueObjectContext {
 	inheritedFromModule: boolean;
 	language: BlueprintLanguage;
@@ -251,7 +277,7 @@ export function deriveValueObjectContext(bp: ArchitectureBlueprint): DerivedValu
 			language,
 			bcName: bp.boundedContext?.name ?? null,
 			domainTypes: true,
-			folderGlob: `**/${domainDir}/${voDir}/**`,
+			folderGlob: buildLayerGlob(undefined, language, ['domain', 'value-objects']),
 			exceptionsFolder: `../${excDir}/`,
 			summary: '',
 		};
@@ -259,9 +285,10 @@ export function deriveValueObjectContext(bp: ArchitectureBlueprint): DerivedValu
 
 	const bc = formatFolderName(mod.bc || 'ordering', language);
 	const folderGlob = mod.domainTypes
-		? `**/${bc}/**/${domainDir}/${voDir}/**`
-		: `**/${bc}/**/${domainDir}/**`;
+		? buildLayerGlob(mod, language, ['domain', 'value-objects'])
+		: buildLayerGlob(mod, language, ['domain']);
 	const exceptionsFolder = mod.domainTypes ? `../${excDir}/` : './';
+	const scopeLabel = mod.scopeArchTestsToBc ? `${bc}/` : (mod.repoLayout === 'monorepo' ? 'packages/*/' : 'src/*');
 
 	return {
 		inheritedFromModule: true,
@@ -270,7 +297,7 @@ export function deriveValueObjectContext(bp: ArchitectureBlueprint): DerivedValu
 		domainTypes: mod.domainTypes,
 		folderGlob,
 		exceptionsFolder,
-		summary: `${bc}/ · ${mod.domainTypes ? `${domainDir}/${voDir}/` : `${domainDir}/ (flat)`}`,
+		summary: `${scopeLabel} · ${mod.domainTypes ? `${domainDir}/${voDir}/` : `${domainDir}/ (flat)`}`,
 	};
 }
 
@@ -312,7 +339,7 @@ export function deriveEntityAggregateContext(bp: ArchitectureBlueprint): Derived
 			language,
 			bcName: bp.boundedContext?.name ?? null,
 			domainTypes: true,
-			folderGlob: `**/${domainDir}/${entDir}/**`,
+			folderGlob: buildLayerGlob(undefined, language, ['domain', 'entities']),
 			exceptionsFolder: `../${excDir}/`,
 			eventsFolder: `../${evtDir}/`,
 			valueObjectsFolder: `../${voDir}/`,
@@ -325,14 +352,15 @@ export function deriveEntityAggregateContext(bp: ArchitectureBlueprint): Derived
 
 	const bc = formatFolderName(mod.bc || 'ordering', language);
 	const folderGlob = mod.domainTypes
-		? `**/${bc}/**/${domainDir}/${entDir}/**`
-		: `**/${bc}/**/${domainDir}/**`;
+		? buildLayerGlob(mod, language, ['domain', 'entities'])
+		: buildLayerGlob(mod, language, ['domain']);
 	const exceptionsFolder = mod.domainTypes ? `../${excDir}/` : './';
 	const eventsFolder = mod.domainTypes ? `../${evtDir}/` : './';
 	const valueObjectsFolder = mod.domainTypes ? `../${voDir}/` : './';
+	const scopeLabel = mod.scopeArchTestsToBc ? `${bc}/` : (mod.repoLayout === 'monorepo' ? 'packages/*/' : 'src/*');
 
 	const summaryParts = [
-		`${bc}/ · ${mod.domainTypes ? `${domainDir}/${entDir}/` : `${domainDir}/ (flat)`}`,
+		`${scopeLabel} · ${mod.domainTypes ? `${domainDir}/${entDir}/` : `${domainDir}/ (flat)`}`,
 		vo ? `VO: ${vo.construction}, ${vo.errorHandling}` : '',
 	].filter(Boolean);
 
@@ -377,7 +405,7 @@ export function deriveDomainServiceContext(bp: ArchitectureBlueprint): DerivedDo
 			language,
 			bcName: bp.boundedContext?.name ?? null,
 			domainTypes: true,
-			folderGlob: `**/${domainDir}/${svcDir}/**`,
+			folderGlob: buildLayerGlob(undefined, language, ['domain', 'services']),
 			fileNaming,
 			summary: '',
 		};
@@ -385,8 +413,9 @@ export function deriveDomainServiceContext(bp: ArchitectureBlueprint): DerivedDo
 
 	const bc = formatFolderName(mod.bc || 'ordering', language);
 	const folderGlob = mod.domainTypes
-		? `**/${bc}/**/${domainDir}/${svcDir}/**`
-		: `**/${bc}/**/${domainDir}/**`;
+		? buildLayerGlob(mod, language, ['domain', 'services'])
+		: buildLayerGlob(mod, language, ['domain']);
+	const scopeLabel = mod.scopeArchTestsToBc ? `${bc}/` : (mod.repoLayout === 'monorepo' ? 'packages/*/' : 'src/*');
 
 	return {
 		inheritedFromModule: true,
@@ -395,7 +424,7 @@ export function deriveDomainServiceContext(bp: ArchitectureBlueprint): DerivedDo
 		domainTypes: mod.domainTypes,
 		folderGlob,
 		fileNaming,
-		summary: `${bc}/ · ${mod.domainTypes ? `${domainDir}/${svcDir}/` : `${domainDir}/ (flat)`}`,
+		summary: `${scopeLabel} · ${mod.domainTypes ? `${domainDir}/${svcDir}/` : `${domainDir}/ (flat)`}`,
 	};
 }
 
@@ -424,14 +453,15 @@ export function deriveUseCaseCqrsContext(bp: ArchitectureBlueprint): DerivedUseC
 			bcName: bp.boundedContext?.name ?? null,
 			cqrs: true,
 			useCaseFolders: true,
-			folderGlob: `**/${appDir}/**`,
+			folderGlob: buildLayerGlob(undefined, language, ['application']),
 			fileNaming,
 			summary: '',
 		};
 	}
 
 	const bc = formatFolderName(mod.bc || 'ordering', language);
-	const folderGlob = `**/${bc}/**/${appDir}/**`;
+	const folderGlob = buildLayerGlob(mod, language, ['application']);
+	const scopeLabel = mod.scopeArchTestsToBc ? `${bc}/${appDir}/` : `${folderGlob.replace(/\/\*\*$/, '/')}`;
 	const extras = [mod.cqrs ? 'CQRS' : '', mod.useCaseFolders ? 'Screaming' : ''].filter(Boolean).join(' · ');
 
 	return {
@@ -442,7 +472,7 @@ export function deriveUseCaseCqrsContext(bp: ArchitectureBlueprint): DerivedUseC
 		useCaseFolders: mod.useCaseFolders,
 		folderGlob,
 		fileNaming,
-		summary: `${bc}/${appDir}/${extras ? ` · ${extras}` : ''}`,
+		summary: `${scopeLabel}${extras ? ` · ${extras}` : ''}`,
 	};
 }
 
@@ -470,7 +500,7 @@ export function deriveObservabilityContext(bp: ArchitectureBlueprint): DerivedOb
 			language,
 			bcName: bp.boundedContext?.name ?? null,
 			applicationPorts: false,
-			folderGlob: `**/${appDir}/**`,
+			folderGlob: buildLayerGlob(undefined, language, ['application']),
 			fileNaming,
 			summary: '',
 		};
@@ -479,8 +509,8 @@ export function deriveObservabilityContext(bp: ArchitectureBlueprint): DerivedOb
 	const bc = formatFolderName(mod.bc || 'ordering', language);
 	const usePortsDir = Boolean(mod.applicationPorts);
 	const folderGlob = usePortsDir
-		? `**/${bc}/**/${appDir}/${portsDir}/**`
-		: `**/${bc}/**/${appDir}/**`;
+		? buildLayerGlob(mod, language, ['application', 'ports'])
+		: buildLayerGlob(mod, language, ['application']);
 
 	return {
 		inheritedFromModule: true,
@@ -489,7 +519,7 @@ export function deriveObservabilityContext(bp: ArchitectureBlueprint): DerivedOb
 		applicationPorts: usePortsDir,
 		folderGlob,
 		fileNaming,
-		summary: `${bc}/${usePortsDir ? `${appDir}/${portsDir}/` : `${appDir}/`}`,
+		summary: folderGlob.replace(/\/\*\*$/, '/'),
 	};
 }
 

@@ -344,10 +344,7 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 					<label for={`${idPrefix}-folder`} class="dddu-obsb__label">{copy.folderLabel}</label>
 					<input type="text" id={`${idPrefix}-folder`} name="folderGlob" value={DEFAULT_OBSERVABILITY_SPEC.folderGlob} autocomplete="off" spellcheck="false" class="dddu-obsb__input" />
 					<div class="dddu-obsb__presets">
-						<span class="dddu-obsb__hint">{copy.presetsLabel}</span>
 						<button type="button" class="dddu-obsb__chip" data-obsb-preset-inherited>{copy.presetInherited}</button>
-						<button type="button" class="dddu-obsb__chip" data-obsb-preset="**/application/**">{copy.presetStandard}</button>
-						<button type="button" class="dddu-obsb__chip" data-obsb-preset="packages/modules/*/src/application/**">{copy.presetMonorepo}</button>
 					</div>
 				</div>
 

@@ -129,9 +129,6 @@ export interface ObservabilityBlueprint {
 
 ## Open Design Discussions
 
-### Folder Glob Strategy (`**/ordering/**/application/**` vs repo-wide / per-BC globs)
-- **Current behavior:** Stations `02`–`05` derive a glob from `01 · Module` using `**/${bc}/**/${layer}/**` (e.g. `**/ordering/**/application/**`).
-- **Questions to revisit in detail:**
-  1. Should generated architecture tests target **one specific Bounded Context** (`ordering`) or **all Bounded Contexts** (`**/application/**`, `src/*/application/**`, `packages/*/src/application/**`)?
-  2. Why the double wildcard `**` before and after `${bc}` (handles both `src/ordering/application/` and `packages/ordering/src/application/` or `src/ordering/orders/application/`), and is it too permissive or confusing compared to explicit repo layouts?
-  3. Should `01 · Module` explicitly model the **repo root style** (single-app `src/`, monorepo `packages/`, multi-module Gradle/Composer) so all downstream globs are exact instead of wildcard-padded?
+### Folder Glob Strategy (Resolved)
+- **Decision:** `01 · Module` now owns `repoLayout` (`modular-monolith` → `src/**/<layer>/**`, `monorepo` → `packages/*/src/**/<layer>/**`, `single-service` → `src/**/<layer>/**`) and an optional `scopeArchTestsToBc` toggle (defaults to `false` so CI tests cover all Bounded Contexts, while `bc` names the folder tree and code previews).
+- **Result:** Removed redundant `Standard` / `Monorepo` / `Flat` presets from stations `02`–`06`, keeping only `Inherited (Module)` plus manual override + consistency auditor warnings.

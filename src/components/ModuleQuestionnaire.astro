@@ -21,8 +21,29 @@ const copy = isEs
 			heading: 'Diseña la estructura de tus Modules',
 			intro:
 				'Responde a estas cuatro decisiones para ver el árbol de carpetas resultante, las reglas que debes vigilar y un prompt listo para usar con IA.',
-			bcLabel: 'Nombre de tu Bounded context',
-			bcHint: 'Minúsculas y guiones (por ejemplo: ordering, billing, catalog).',
+			bcLabel: 'Nombre de tu Bounded context (ejemplo)',
+			bcHint: 'Minúsculas y guiones (por ejemplo: ordering, billing, catalog). Se usa en el árbol y ejemplos de código.',
+			repoLayoutLegend: 'Estructura raíz del repositorio (globs AST)',
+			repoLayoutOpts: [
+				{
+					value: 'modular-monolith',
+					title: 'Monolito modular (src/<bc>/)',
+					desc: 'Varios Bounded Contexts bajo src/. Globs AST: src/**/domain/**.',
+				},
+				{
+					value: 'monorepo',
+					title: 'Monorepo (packages/<bc>/src/)',
+					desc: 'Cada BC en su workspace/paquete. Globs AST: packages/*/src/**/domain/**.',
+				},
+				{
+					value: 'single-service',
+					title: 'Microservicio / 1 BC (src/)',
+					desc: 'Un único servicio por repo sin carpeta <bc>. Globs AST: src/**/domain/**.',
+				},
+			],
+			scopeToBcTitle: 'Limitar los tests AST solo a este Bounded context',
+			scopeToBcDesc:
+				'Por defecto las reglas aplican a todos los BCs del repo. Actívalo solo si estás migrando un único BC desde legacy.',
 			langLegend: 'Lenguaje / convención de nombres de carpetas',
 			langOpts: [
 				{ value: 'ts', title: 'TypeScript', desc: 'kebab-case (value-objects/, place-order/)' },
@@ -178,8 +199,29 @@ const copy = isEs
 			heading: 'Shape your Module folder structure',
 			intro:
 				'Answer these four decisions to preview the resulting folder tree, the guardrails to enforce, and a tailored prompt ready for AI.',
-			bcLabel: 'Bounded context name',
-			bcHint: 'Lowercase kebab-case (for example: ordering, billing, catalog).',
+			bcLabel: 'Bounded context name (example)',
+			bcHint: 'Lowercase kebab-case (e.g. ordering, billing, catalog). Used for folder tree and code previews.',
+			repoLayoutLegend: 'Repository root layout (AST globs)',
+			repoLayoutOpts: [
+				{
+					value: 'modular-monolith',
+					title: 'Modular monolith (src/<bc>/)',
+					desc: 'Multiple Bounded Contexts under src/. AST globs: src/**/domain/**.',
+				},
+				{
+					value: 'monorepo',
+					title: 'Monorepo (packages/<bc>/src/)',
+					desc: 'One workspace/package per BC. AST globs: packages/*/src/**/domain/**.',
+				},
+				{
+					value: 'single-service',
+					title: 'Single-BC service (src/)',
+					desc: 'One microservice per repo without a <bc> folder. AST globs: src/**/domain/**.',
+				},
+			],
+			scopeToBcTitle: 'Scope AST tests to this Bounded context only',
+			scopeToBcDesc:
+				'By default rules apply repo-wide across all BCs. Enable only for incremental legacy migration of a single BC.',
 			langLegend: 'Language / folder naming convention',
 			langOpts: [
 				{ value: 'ts', title: 'TypeScript', desc: 'kebab-case (value-objects/, place-order/)' },
@@ -490,6 +532,34 @@ const defaultLiveSummary = isEs
 			</div>
 
 			<input type="hidden" name="codeLang" value="ts" data-mq-lang-input />
+
+			<fieldset class="dddu-mq__group">
+				<legend class="dddu-mq__legend">{copy.repoLayoutLegend}</legend>
+				<div class="dddu-mq__options dddu-mq__options--3">
+					{copy.repoLayoutOpts.map((opt, idx) => (
+						<label class="dddu-mq__option" for={`${idPrefix}-layout-${opt.value}`}>
+							<input
+								type="radio"
+								id={`${idPrefix}-layout-${opt.value}`}
+								name="repoLayout"
+								value={opt.value}
+								checked={idx === 0}
+							/>
+							<span class="dddu-mq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+				<label class="dddu-mq__check" for={`${idPrefix}-scope-bc`} style="margin-top: 0.5rem;">
+					<input type="checkbox" id={`${idPrefix}-scope-bc`} name="scopeArchTestsToBc" value="1" />
+					<span class="dddu-mq__opt-text">
+						<strong>{copy.scopeToBcTitle}</strong>
+						<span>{copy.scopeToBcDesc}</span>
+					</span>
+				</label>
+			</fieldset>
 
 			<fieldset class="dddu-mq__group">
 				<legend class="dddu-mq__legend">{copy.outerNamingLegend}</legend>
@@ -1385,6 +1455,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const data = new FormData(form);
 				const bc = sanitizeBc(String(data.get('bc') || 'ordering'));
 				const codeLang = String(data.get('codeLang') || 'ts') as BlueprintLanguage;
+				const repoLayout = String(data.get('repoLayout') || 'modular-monolith') as NonNullable<ModuleBlueprint['repoLayout']>;
+				const scopeArchTestsToBc = data.get('scopeArchTestsToBc') === '1';
 				const outerNaming = String(data.get('outerNaming') || 'hexagonal') as OuterFolderNaming;
 				const model = String(data.get('model') || 'aggregate') as ModuleBlueprint['model'];
 				const packaging = String(data.get('packaging') || 'feature') as ModuleBlueprint['packaging'];
@@ -1404,6 +1476,8 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					updateBlueprintLanguage(codeLang);
 					updateBlueprintSlice('module', {
 						bc,
+						repoLayout,
+						scopeArchTestsToBc,
 						outerNaming,
 						model,
 						packaging,
@@ -1488,7 +1562,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				const archEl = root.querySelector<HTMLElement>('[data-mq-arch]');
 				const archNameEl = root.querySelector<HTMLElement>('[data-mq-arch-name]');
 				const archDlBtn = root.querySelector<HTMLButtonElement>('[data-mq-arch-download]');
-				if (archEl) archEl.textContent = generateModuleArchTest(bc, outerNaming, codeLang, lang, strictPrimaryAdapters);
+				if (archEl) archEl.textContent = generateModuleArchTest(bc, outerNaming, codeLang, lang, strictPrimaryAdapters, repoLayout, scopeArchTestsToBc);
 				const archFile = moduleArchFilename(codeLang);
 				if (archNameEl) archNameEl.textContent = archFile;
 				if (archDlBtn) archDlBtn.dataset.filename = archFile;
@@ -1523,6 +1597,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				if (savedModule) {
 					const bcInput = form.querySelector<HTMLInputElement>('input[name="bc"]');
 					if (bcInput && savedModule.bc) bcInput.value = savedModule.bc;
+					setRadio('repoLayout', savedModule.repoLayout);
 					setRadio('outerNaming', savedModule.outerNaming);
 					setRadio('model', savedModule.model);
 					setRadio('packaging', savedModule.packaging);
@@ -1532,6 +1607,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 						const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
 						if (el && typeof val === 'boolean') el.checked = val;
 					};
+					setCheck('scopeArchTestsToBc', savedModule.scopeArchTestsToBc);
 					setCheck('cqrs', savedModule.cqrs);
 					setCheck('useCaseFolders', savedModule.useCaseFolders);
 					setCheck('domainTypes', savedModule.domainTypes);
