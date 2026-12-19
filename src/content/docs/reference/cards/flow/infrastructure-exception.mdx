@@ -8,7 +8,7 @@ sidebar:
   order: 21
 reviewStatus: reviewed
 reviewedAt: 2026-12-03
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 06-error-handling
 reviewNotes: "CardSpread ES/EN, precisión DDD (wrapping de drivers con cause, sin filtrar detalles técnicos, reintentos y diferencia con not found), enlace a error-handling-patterns y CodeExamples PHP/Kotlin/TS EN/ES"
 ---
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
+import ErrorHandlingCardQuestionnaire from '../../../../../components/ErrorHandlingCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/flow/flow-infrastructure-exception-header.webp" alt="The board map highlighting where Infrastructure exception lives" title="Infrastructure exception" description="A flow-break card representing a technical failure in a Secondary adapter (DB, network, broker, disk, or external API)." level="middle" tag="flow-cards" />
 
@@ -158,6 +159,8 @@ async save(order: Order): Promise<void> {
 />
 
 If you want to compare how **Custom/Generic Exceptions** stack up against **Result**, **`runCatching`**, or **Either** when modeling flow disruptions, see [Error-handling patterns: Exceptions vs. Result vs. Either](/06-advanced/error-handling-patterns/).
+
+<ErrorHandlingCardQuestionnaire lang="en" focus="infrastructure-exception" />
 
 ## Practice with AI
 

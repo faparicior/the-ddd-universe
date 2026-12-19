@@ -1,0 +1,25 @@
+---
+title: "08 · Error Handling y Exceptions"
+description: "Alinea Domain Exceptions vs Result<T, E>, aísla Infrastructure Exceptions en secondary adapters, mapea errores a HTTP/gRPC en el borde y genera reglas AST ejecutables."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 9
+estMinutes: 15
+aiPractice: true
+cards:
+  - flow/domain-exception
+  - flow/infrastructure-exception
+sidebar:
+  label: "08 · Error Handling"
+  order: 9
+---
+import ErrorHandlingSpecBuilder from '../../../../../components/ErrorHandlingSpecBuilder.astro';
+
+Configura cómo modela tu equipo las **Domain Exceptions** frente a **`Result<T, E>`**, cómo traduce fallos de drivers a **Infrastructure Exceptions** en `secondary-adapters/` y cómo mapea errores de negocio a códigos de transporte en `primary-adapters/`. Las convenciones de [01 · Module](/es/07-ai-ddd/executable-specs/01-module-structure/) y [02 · Value Objects](/es/07-ai-ddd/executable-specs/02-value-objects/) se heredan automáticamente.
+
+<ErrorHandlingSpecBuilder lang="es" idPrefix="ehsb-es" />
+
+## Cómo se complementan los dos formatos de script
+
+- **ADR / CI (nativo):** Vitest + TS AST (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `ERR-001 (no-http-status-in-domain)` y `ERR-002 (no-driver-exceptions-in-core)`.
+- **Filtro de Dataset (AST standalone):** verifica cada ejemplo JSONL antes del fine-tuning para que los errores de dominio generados nunca mezclen códigos HTTP ni excepciones de drivers de BD.

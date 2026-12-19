@@ -1,0 +1,353 @@
+---
+/**
+ * ErrorHandlingCardQuestionnaire — compact Blueprint form embedded in
+ * `flow/domain-exception.mdx` (`focus="domain-exception"`) and
+ * `flow/infrastructure-exception.mdx` (`focus="infrastructure-exception"`).
+ */
+import InfoTip from './InfoTip.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	focus?: 'domain-exception' | 'infrastructure-exception';
+	idPrefix?: string;
+}
+
+const { lang = 'en', focus = 'domain-exception', idPrefix = `ehcq-${focus}` } = Astro.props;
+const isEs = lang === 'es';
+const isDomain = focus === 'domain-exception';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/08-error-handling/'
+	: '/07-ai-ddd/executable-specs/08-error-handling/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · 08 Error Handling',
+			title: isDomain
+				? '¿Cómo expresa tu dominio las invariantes violadas?'
+				: '¿Cómo traduce tu equipo las Infrastructure Exceptions?',
+			intro:
+				'Guarda tu convención en el Blueprint compartido para los tests AST y el Studio de Executable Specs.',
+			styleLegend: 'Estilo de errores en domain/',
+			styleTip: 'Mantén coherencia con Value Objects y Entities para no mezclar throw y Result.',
+			styleOpts: [
+				{ value: 'domain-error', title: 'Excepciones de dominio', desc: 'Clases semánticas con throw.' },
+				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Errores tipados en el retorno.' },
+			],
+			infraLegend: 'Traducción en secondary-adapters/',
+			infraTip: 'Evita filtrar SQLException o timeouts HTTP hasta application/.',
+			infraOpts: [
+				{ value: 'adapter-translates', title: 'Traducir siempre en el adaptador', desc: 'Infrastructure Exceptions tipadas.' },
+				{ value: 'let-crash-technical', title: 'Solo conflictos recuperables', desc: 'Fallos críticos al handler global.' },
+			],
+			transportLegend: 'Mapeo a transporte (HTTP / gRPC)',
+			transportTip: 'Un ExceptionMapper central mantiene los controllers limpios y el dominio libre de códigos HTTP.',
+			transportOpts: [
+				{ value: 'central-error-mapper', title: 'Mapper centralizado', desc: 'Middleware -> HTTP 4xx / ProblemDetails.' },
+				{ value: 'controller-try-catch', title: 'Captura en controller', desc: 'Mapeo explícito por endpoint.' },
+			],
+			savedMsg: 'Guardado en tu Blueprint',
+			studioLink: 'Abrir Studio 08 (AST + JSONL) →',
+		}
+	: {
+			badge: 'Blueprint · 08 Error Handling',
+			title: isDomain
+				? 'How does your domain express violated invariants?'
+				: 'How does your team translate Infrastructure Exceptions?',
+			intro:
+				'Save your convention to the shared Blueprint for AST tests and the Executable Specs Studio.',
+			styleLegend: 'Error style in domain/',
+			styleTip: 'Keep aligned with Value Objects and Entities so domain/ never mixes throw and Result.',
+			styleOpts: [
+				{ value: 'domain-error', title: 'Domain Exceptions', desc: 'Semantic classes with throw.' },
+				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Typed return values.' },
+			],
+			infraLegend: 'Translation in secondary-adapters/',
+			infraTip: 'Prevent raw SQLException or HTTP timeouts from leaking into application/.',
+			infraOpts: [
+				{ value: 'adapter-translates', title: 'Always translate in adapter', desc: 'Typed Infrastructure Exceptions.' },
+				{ value: 'let-crash-technical', title: 'Recoverable conflicts only', desc: 'Critical failures bubble to global handler.' },
+			],
+			transportLegend: 'Transport mapping (HTTP / gRPC)',
+			transportTip: 'A central ExceptionMapper keeps controllers thin and domain/ free of HTTP codes.',
+			transportOpts: [
+				{ value: 'central-error-mapper', title: 'Centralized mapper', desc: 'Middleware -> HTTP 4xx / ProblemDetails.' },
+				{ value: 'controller-try-catch', title: 'Controller try/catch', desc: 'Explicit per-endpoint mapping.' },
+			],
+			savedMsg: 'Saved to your Blueprint',
+			studioLink: 'Open Studio 08 (AST + JSONL) →',
+		};
+---
+
+<section
+	class="dddu-ehcq not-content"
+	data-ehcq-root
+	data-focus={focus}
+	data-saved-msg={copy.savedMsg}
+	aria-labelledby={`${idPrefix}-title`}
+>
+	<div class="dddu-ehcq__head">
+		<span class="dddu-ehcq__badge">◈ {copy.badge}</span>
+		<span class="dddu-ehcq__status" role="status" data-ehcq-status></span>
+	</div>
+
+	<div class="dddu-ehcq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-ehcq__title">{copy.title}</h3>
+		<p class="dddu-ehcq__intro">{copy.intro}</p>
+
+		<form class="dddu-ehcq__form" data-ehcq-form>
+			{isDomain ? (
+				<fieldset class="dddu-ehcq__group">
+					<legend class="dddu-ehcq__legend">
+						{copy.styleLegend}
+						<InfoTip id={`${idPrefix}-tip-st`} label={copy.styleLegend} text={copy.styleTip} />
+					</legend>
+					<div class="dddu-ehcq__options dddu-ehcq__options--2">
+						{copy.styleOpts.map((opt) => (
+							<label class="dddu-ehcq__option" for={`${idPrefix}-st-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-st-${opt.value}`} name="domainErrorStyle" value={opt.value} />
+								<span class="dddu-ehcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			) : (
+				<fieldset class="dddu-ehcq__group">
+					<legend class="dddu-ehcq__legend">
+						{copy.infraLegend}
+						<InfoTip id={`${idPrefix}-tip-inf`} label={copy.infraLegend} text={copy.infraTip} />
+					</legend>
+					<div class="dddu-ehcq__options dddu-ehcq__options--2">
+						{copy.infraOpts.map((opt) => (
+							<label class="dddu-ehcq__option" for={`${idPrefix}-inf-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-inf-${opt.value}`} name="infraTranslation" value={opt.value} />
+								<span class="dddu-ehcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+
+			<fieldset class="dddu-ehcq__group">
+				<legend class="dddu-ehcq__legend">
+					{copy.transportLegend}
+					<InfoTip id={`${idPrefix}-tip-tr`} label={copy.transportLegend} text={copy.transportTip} />
+				</legend>
+				<div class="dddu-ehcq__options dddu-ehcq__options--2">
+					{copy.transportOpts.map((opt) => (
+						<label class="dddu-ehcq__option" for={`${idPrefix}-tr-${opt.value}`}>
+							<input type="radio" id={`${idPrefix}-tr-${opt.value}`} name="transportMapping" value={opt.value} />
+							<span class="dddu-ehcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+		</form>
+
+		<div class="dddu-ehcq__foot">
+			<a class="dddu-ehcq__link" href={studioHref}>{copy.studioLink}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveErrorHandlingContext,
+		readBlueprint,
+		updateBlueprintSlice,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_ERROR_HANDLING_SPEC } from '../utils/errorHandlingSpecGenerator';
+
+	function initErrorCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-ehcq-root]').forEach((root) => {
+			if (root.dataset.ehcqReady === '1') return;
+			root.dataset.ehcqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-ehcq-form]');
+			const statusEl = root.querySelector<HTMLElement>('[data-ehcq-status]');
+			const focus = root.dataset.focus || 'domain-exception';
+			if (!form) return;
+
+			const bp = readBlueprint();
+			const derived = deriveErrorHandlingContext(bp);
+			const current = bp.errorHandling ?? {
+				...DEFAULT_ERROR_HANDLING_SPEC,
+				folderGlob: derived.folderGlob,
+				domainErrorStyle: derived.domainErrorStyle,
+			};
+
+			const setRadio = (name: string, value: string) => {
+				form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+					r.checked = r.value === value;
+				});
+			};
+
+			if (focus === 'domain-exception') {
+				setRadio('domainErrorStyle', current.domainErrorStyle);
+			} else {
+				setRadio('infraTranslation', current.infraTranslation);
+			}
+			setRadio('transportMapping', current.transportMapping);
+
+			form.addEventListener('change', () => {
+				const latestBp = readBlueprint();
+				const d = deriveErrorHandlingContext(latestBp);
+				const existing = latestBp.errorHandling ?? {
+					...DEFAULT_ERROR_HANDLING_SPEC,
+					folderGlob: d.folderGlob,
+					domainErrorStyle: d.domainErrorStyle,
+					fileNaming: d.fileNaming,
+				};
+				const data = new FormData(form);
+				const updated = { ...existing };
+
+				if (focus === 'domain-exception') {
+					const val = data.get('domainErrorStyle');
+					if (val) updated.domainErrorStyle = String(val) as typeof existing.domainErrorStyle;
+				} else {
+					const val = data.get('infraTranslation');
+					if (val) updated.infraTranslation = String(val) as typeof existing.infraTranslation;
+				}
+				const tr = data.get('transportMapping');
+				if (tr) updated.transportMapping = String(tr) as typeof existing.transportMapping;
+
+				updateBlueprintSlice('errorHandling', updated);
+				if (statusEl) {
+					statusEl.textContent = `✓ ${root.dataset.savedMsg || 'Saved'}`;
+					window.setTimeout(() => {
+						if (statusEl.textContent?.includes(root.dataset.savedMsg || 'Saved')) {
+							statusEl.textContent = '';
+						}
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initErrorCardQuestionnaires();
+	document.addEventListener('astro:page-load', initErrorCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-ehcq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-ehcq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-ehcq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-ehcq__status {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-accent);
+	}
+	.dddu-ehcq__body {
+		padding: 1rem;
+	}
+	.dddu-ehcq__title {
+		margin: 0 0 0.25rem;
+		font-size: 1rem;
+	}
+	.dddu-ehcq__intro {
+		margin: 0 0 0.85rem;
+		font-size: 0.84rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-ehcq__form {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+	.dddu-ehcq__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-ehcq__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-ehcq__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.45rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-ehcq__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.dddu-ehcq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		padding: 0.55rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-ehcq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-ehcq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+		line-height: 1.3;
+	}
+	.dddu-ehcq__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-ehcq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.72rem;
+	}
+	.dddu-ehcq__foot {
+		margin-top: 0.85rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-ehcq__link {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-ehcq__link:hover {
+		text-decoration: underline;
+	}
+</style>

@@ -150,6 +150,21 @@ export interface EventsReliabilityBlueprint {
 	updatedAt?: string;
 }
 
+export interface ErrorHandlingBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	domainErrorStyle: 'domain-error' | 'result';
+	infraTranslation: 'adapter-translates' | 'let-crash-technical';
+	transportMapping: 'central-error-mapper' | 'controller-try-catch';
+	forbidHttpStatusInDomain: boolean;
+	requireErrorCode: boolean;
+	fileNaming: 'kebab' | 'pascal';
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
@@ -161,6 +176,7 @@ export interface ArchitectureBlueprint {
 	useCaseCqrs?: UseCaseCqrsBlueprint;
 	observability?: ObservabilityBlueprint;
 	eventsReliability?: EventsReliabilityBlueprint;
+	errorHandling?: ErrorHandlingBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -223,7 +239,8 @@ export type BlueprintSliceKey =
 	| 'domainService'
 	| 'useCaseCqrs'
 	| 'observability'
-	| 'eventsReliability';
+	| 'eventsReliability'
+	| 'errorHandling';
 
 export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
@@ -587,13 +604,73 @@ export function deriveEventsReliabilityContext(bp: ArchitectureBlueprint): Deriv
 	};
 }
 
+export interface DerivedErrorHandlingContext {
+	inheritedFromModule: boolean;
+	inheritedFromVo: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	domainTypes: boolean;
+	folderGlob: string;
+	domainErrorStyle: 'domain-error' | 'result';
+	fileNaming: 'kebab' | 'pascal';
+	summary: string;
+}
+
+export function deriveErrorHandlingContext(bp: ArchitectureBlueprint): DerivedErrorHandlingContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const domainDir = formatFolderName('domain', language);
+	const excDir = formatFolderName('exceptions', language);
+	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+	const domainErrorStyle: 'domain-error' | 'result' = vo?.errorHandling ?? 'domain-error';
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			inheritedFromVo: Boolean(vo),
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			domainTypes: true,
+			folderGlob: buildLayerGlob(undefined, language, ['domain', 'exceptions']),
+			domainErrorStyle,
+			fileNaming,
+			summary: vo ? `VO: ${domainErrorStyle}` : '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const folderGlob = mod.domainTypes
+		? buildLayerGlob(mod, language, ['domain', 'exceptions'])
+		: buildLayerGlob(mod, language, ['domain']);
+	const scopeLabel = mod.scopeArchTestsToBc ? `${bc}/` : (mod.repoLayout === 'monorepo' ? 'packages/*/' : 'src/*');
+
+	return {
+		inheritedFromModule: true,
+		inheritedFromVo: Boolean(vo),
+		language,
+		bcName: bc,
+		domainTypes: mod.domainTypes,
+		folderGlob,
+		domainErrorStyle,
+		fileNaming,
+		summary: [
+			`${scopeLabel} · ${mod.domainTypes ? `${domainDir}/${excDir}/` : `${domainDir}/ (flat)`}`,
+			vo ? `VO: ${domainErrorStyle}` : '',
+		]
+			.filter(Boolean)
+			.join(' · '),
+	};
+}
+
 export type BlueprintStationKey =
 	| 'valueObject'
 	| 'entityAggregate'
 	| 'domainService'
 	| 'useCaseCqrs'
 	| 'observability'
-	| 'eventsReliability';
+	| 'eventsReliability'
+	| 'errorHandling';
 
 export type ConsistencyIssueId =
 	| 'vo-folder-drift'
@@ -602,7 +679,9 @@ export type ConsistencyIssueId =
 	| 'uc-folder-drift'
 	| 'obs-folder-drift'
 	| 'evt-folder-drift'
+	| 'err-folder-drift'
 	| 'ea-error-drift'
+	| 'err-style-drift'
 	| 'ea-construction-drift'
 	| 'uc-error-drift'
 	| 'uc-read-module-drift'
@@ -610,7 +689,8 @@ export type ConsistencyIssueId =
 	| 'ds-ts-naming-drift'
 	| 'uc-ts-naming-drift'
 	| 'obs-ts-naming-drift'
-	| 'evt-ts-naming-drift';
+	| 'evt-ts-naming-drift'
+	| 'err-ts-naming-drift';
 
 export interface BlueprintConsistencyIssue {
 	id: ConsistencyIssueId;
@@ -762,6 +842,25 @@ export function auditBlueprintConsistency(
 				});
 			}
 		}
+
+		if (bp.errorHandling) {
+			const derived = deriveErrorHandlingContext(bp);
+			if (bp.errorHandling.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'err-folder-drift',
+					station: 'errorHandling',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '08 · Error Handling usa otra ruta distinta a 01 · Module'
+						: '08 · Error Handling uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 08 tienes "${bp.errorHandling.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 08 uses "${bp.errorHandling.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+		}
 	}
 
 	// 3. Domain error handling & construction alignment (02 · VO vs 03 · Entities)
@@ -798,6 +897,24 @@ export function auditBlueprintConsistency(
 				fixLabel: isEs ? 'Alinear 03 con 02 · VO' : 'Align 03 to 02 · VO',
 			});
 		}
+	}
+
+	// 3b. Error style alignment between 02 · VO and 08 · Error Handling
+	if (bp.valueObject && bp.errorHandling && bp.valueObject.errorHandling !== bp.errorHandling.domainErrorStyle) {
+		const targetLabel = bp.valueObject.errorHandling === 'result' ? 'Result<T, E>' : 'DomainError';
+		issues.push({
+			id: 'err-style-drift',
+			station: 'errorHandling',
+			sourceStation: 'valueObject',
+			severity: 'warn',
+			title: isEs
+				? 'Estilo de error distinto entre 02 · Value Objects y 08 · Error Handling'
+				: 'Error style differs between 02 · Value Objects and 08 · Error Handling',
+			detail: isEs
+				? `02 usa "${bp.valueObject.errorHandling}" mientras 08 usa "${bp.errorHandling.domainErrorStyle}".`
+				: `Station 02 uses "${bp.valueObject.errorHandling}" while 08 uses "${bp.errorHandling.domainErrorStyle}".`,
+			fixLabel: isEs ? `Alinear 08 a ${targetLabel}` : `Align 08 to ${targetLabel}`,
+		});
 	}
 
 	// 4. Result<T, E> in Domain vs Command return style in 05
@@ -906,6 +1023,22 @@ export function auditBlueprintConsistency(
 					? `02 usa "${bp.valueObject.fileNaming}" y 07 usa "${bp.eventsReliability.fileNaming}".`
 					: `Station 02 uses "${bp.valueObject.fileNaming}" while 07 uses "${bp.eventsReliability.fileNaming}".`,
 				fixLabel: isEs ? `Cambiar 07 a ${expectedSimple}` : `Switch 07 to ${expectedSimple}`,
+			});
+		}
+
+		if (bp.errorHandling && bp.errorHandling.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'err-ts-naming-drift',
+				station: 'errorHandling',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 08 · Error Handling'
+					: 'TypeScript file naming differs between 02 · VO and 08 · Error Handling',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 08 usa "${bp.errorHandling.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 08 uses "${bp.errorHandling.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 08 a ${expectedSimple}` : `Switch 08 to ${expectedSimple}`,
 			});
 		}
 	}
@@ -1116,6 +1249,41 @@ export function alignBlueprintIssues(
 						updatedAt: now,
 					};
 					touchedStations.add('eventsReliability');
+				}
+				break;
+			}
+			case 'err-folder-drift': {
+				if (next.errorHandling) {
+					const derived = deriveErrorHandlingContext(next);
+					next.errorHandling = {
+						...next.errorHandling,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						updatedAt: now,
+					};
+					touchedStations.add('errorHandling');
+				}
+				break;
+			}
+			case 'err-style-drift': {
+				if (next.errorHandling && next.valueObject) {
+					next.errorHandling = {
+						...next.errorHandling,
+						domainErrorStyle: next.valueObject.errorHandling,
+						updatedAt: now,
+					};
+					touchedStations.add('errorHandling');
+				}
+				break;
+			}
+			case 'err-ts-naming-drift': {
+				if (next.errorHandling && next.valueObject) {
+					next.errorHandling = {
+						...next.errorHandling,
+						fileNaming: next.valueObject.fileNaming === 'pascal' ? 'pascal' : 'kebab',
+						updatedAt: now,
+					};
+					touchedStations.add('errorHandling');
 				}
 				break;
 			}

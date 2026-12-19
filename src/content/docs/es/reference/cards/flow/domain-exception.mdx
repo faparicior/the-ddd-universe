@@ -8,7 +8,7 @@ sidebar:
   order: 20
 reviewStatus: reviewed
 reviewedAt: 2026-12-03
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 06-error-handling
 reviewNotes: "CardSpread ES/EN, precisión DDD (lenguaje ubicuo, sin HTTP), enlace a exception-handling y error-handling-patterns, CodeExamples PHP/Kotlin/TS y DomainExceptionActivity EN/ES"
 ---
@@ -18,6 +18,7 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import DomainExceptionActivity from '../../../../../../components/DomainExceptionActivity.astro';
+import ErrorHandlingCardQuestionnaire from '../../../../../../components/ErrorHandlingCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/flow/flow-domain-exception-header.webp" alt="El mapa del tablero con la posición de Domain exception" title="Domain exception" description="Carta de ruptura de flujo que señala la violación de una regla de negocio o invariante dentro del Domain." level="middle" tag="flow-cards" />
 
@@ -161,6 +162,8 @@ Si tu equipo se plantea modelar estas rupturas de flujo con **Result**, **`runCa
 ## Ponlo en práctica
 
 <DomainExceptionActivity lang="es" syncGroup="dex-lang" />
+
+<ErrorHandlingCardQuestionnaire lang="es" focus="domain-exception" />
 
 ## Practica con IA
 
