@@ -265,15 +265,9 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 			<div class="dddu-epsb__section">
 				<h4 class="dddu-epsb__section-title">{copy.block2Title}</h4>
 
-				<div class="dddu-epsb__checks">
-					<label class="dddu-epsb__check" for={`${idPrefix}-sec`}>
-						<input type="checkbox" id={`${idPrefix}-sec`} name="forbidSecondaryInPrimary" value="1" checked={DEFAULT_ENTRY_POINTS_SPEC.forbidSecondaryInPrimary} />
-						<span class="dddu-epsb__opt-text">
-							<strong>{copy.forbidSecLabel}</strong>
-							<span>{copy.forbidSecDesc}</span>
-						</span>
-					</label>
-				</div>
+				<p class="dddu-epsb__hint">
+					🔒 <strong>{copy.forbidSecLabel}:</strong> {copy.forbidSecDesc}
+				</p>
 
 				<div class="dddu-epsb__field">
 					<label for={`${idPrefix}-folder`} class="dddu-epsb__label">{copy.folderLabel}</label>
@@ -443,7 +437,7 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 					dispatchStyle: String(data.get('dispatchStyle') || 'direct-use-case') as EntryPointsSpecConfig['dispatchStyle'],
 					inputValidation: String(data.get('inputValidation') || 'schema-at-edge') as EntryPointsSpecConfig['inputValidation'],
 					consumerIdempotency: String(data.get('consumerIdempotency') || 'inbox-dedup-table') as EntryPointsSpecConfig['consumerIdempotency'],
-					forbidSecondaryInPrimary: data.get('forbidSecondaryInPrimary') === '1',
+					forbidSecondaryInPrimary: true,
 					fileNaming: String(data.get('fileNaming') || 'kebab') as EntryPointsSpecConfig['fileNaming'],
 					includeUnitTests: data.get('includeUnitTests') === '1',
 					datasetSize: String(data.get('datasetSize') || '300'),
@@ -470,7 +464,6 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 				setRadio('dispatchStyle', cfg.dispatchStyle);
 				setRadio('inputValidation', cfg.inputValidation);
 				setRadio('consumerIdempotency', cfg.consumerIdempotency);
-				setCheck('forbidSecondaryInPrimary', cfg.forbidSecondaryInPrimary);
 				setRadio('fileNaming', cfg.fileNaming);
 				setCheck('includeUnitTests', cfg.includeUnitTests);
 				setVal('datasetSize', cfg.datasetSize);

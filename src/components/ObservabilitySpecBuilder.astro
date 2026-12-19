@@ -330,15 +330,9 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 					</div>
 				</fieldset>
 
-				<div class="dddu-obsb__checks">
-					<label class="dddu-obsb__check" for={`${idPrefix}-sdks`}>
-						<input type="checkbox" id={`${idPrefix}-sdks`} name="forbidSdksInCore" value="1" checked={DEFAULT_OBSERVABILITY_SPEC.forbidSdksInCore} />
-						<span class="dddu-obsb__opt-text">
-							<strong>{copy.sdksLabel}</strong>
-							<span>{copy.sdksDesc}</span>
-						</span>
-					</label>
-				</div>
+				<p class="dddu-obsb__hint">
+					🔒 <strong>{copy.sdksLabel}:</strong> {copy.sdksDesc}
+				</p>
 
 				<div class="dddu-obsb__field">
 					<label for={`${idPrefix}-folder`} class="dddu-obsb__label">{copy.folderLabel}</label>
@@ -508,7 +502,7 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 					featureFlagsStyle: String(data.get('featureFlagsStyle') || 'application-port') as ObservabilitySpecConfig['featureFlagsStyle'],
 					metricsStyle: String(data.get('metricsStyle') || 'application-port-sync-and-events') as ObservabilitySpecConfig['metricsStyle'],
 					traceEnvelope: String(data.get('traceEnvelope') || 'message-envelope') as ObservabilitySpecConfig['traceEnvelope'],
-					forbidSdksInCore: data.get('forbidSdksInCore') === '1',
+					forbidSdksInCore: true,
 					fileNaming: String(data.get('fileNaming') || 'kebab') as ObservabilitySpecConfig['fileNaming'],
 					includeUnitTests: data.get('includeUnitTests') === '1',
 					datasetSize: String(data.get('datasetSize') || '300'),
@@ -535,7 +529,6 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 				setRadio('featureFlagsStyle', cfg.featureFlagsStyle);
 				setRadio('metricsStyle', cfg.metricsStyle);
 				setRadio('traceEnvelope', cfg.traceEnvelope);
-				setCheck('forbidSdksInCore', cfg.forbidSdksInCore);
 				setRadio('fileNaming', cfg.fileNaming);
 				setCheck('includeUnitTests', cfg.includeUnitTests);
 				setVal('datasetSize', cfg.datasetSize);

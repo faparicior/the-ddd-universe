@@ -369,19 +369,9 @@ const archCodeId = `${idPrefix}-code-arch`;
 				<fieldset class="dddu-vosb__group">
 					<legend class="dddu-vosb__legend">{copy.boundariesLegend}</legend>
 					<div class="dddu-vosb__options">
-						<label class="dddu-vosb__option" for={`${idPrefix}-block-er`}>
-							<input
-								type="checkbox"
-								id={`${idPrefix}-block-er`}
-								name="blockEntitiesRepos"
-								value="1"
-								checked={DEFAULT_VO_SPEC.blockEntitiesRepos}
-							/>
-							<span class="dddu-vosb__opt-text">
-								<strong>{copy.blockEntitiesLabel}</strong>
-								<span>{copy.blockEntitiesDesc}</span>
-							</span>
-						</label>
+						<p class="dddu-vosb__hint" style="margin: 0 0 0.45rem;">
+							🔒 <strong>{copy.blockEntitiesLabel}:</strong> {copy.blockEntitiesDesc}
+						</p>
 						<label class="dddu-vosb__option" for={`${idPrefix}-err-suffix`}>
 							<input
 								type="checkbox"
@@ -843,7 +833,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 					folderGlob: String(data.get('folderGlob') || DEFAULT_VO_SPEC.folderGlob).trim() || DEFAULT_VO_SPEC.folderGlob,
 					folderCustom,
 					fileNaming: (String(data.get('fileNaming') || 'kebab') as ValueObjectSpecConfig['fileNaming']),
-					blockEntitiesRepos: data.get('blockEntitiesRepos') === '1',
+					blockEntitiesRepos: true,
 					enforceErrorSuffix: data.get('enforceErrorSuffix') === '1',
 					exceptionsFolder: String(data.get('exceptionsFolder') || '../exceptions/').trim() || '../exceptions/',
 					construction: (String(data.get('construction') || 'private-factory') as ValueObjectSpecConfig['construction']),
@@ -881,7 +871,6 @@ const archCodeId = `${idPrefix}-code-arch`;
 					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
 					if (el) el.checked = val;
 				};
-				setBool('blockEntitiesRepos', cfg.blockEntitiesRepos);
 				setBool('enforceErrorSuffix', cfg.enforceErrorSuffix);
 				setBool('objectFreeze', cfg.objectFreeze);
 				setBool('requireEquals', cfg.requireEquals);

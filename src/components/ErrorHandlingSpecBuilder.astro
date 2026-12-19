@@ -318,14 +318,11 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 			<div class="dddu-ehsb__section">
 				<h4 class="dddu-ehsb__section-title">{copy.block2Title}</h4>
 
+				<p class="dddu-ehsb__hint">
+					🔒 <strong>{copy.httpLabel}:</strong> {copy.httpDesc}
+				</p>
+
 				<div class="dddu-ehsb__checks">
-					<label class="dddu-ehsb__check" for={`${idPrefix}-http`}>
-						<input type="checkbox" id={`${idPrefix}-http`} name="forbidHttpStatusInDomain" value="1" checked={DEFAULT_ERROR_HANDLING_SPEC.forbidHttpStatusInDomain} />
-						<span class="dddu-ehsb__opt-text">
-							<strong>{copy.httpLabel}</strong>
-							<span>{copy.httpDesc}</span>
-						</span>
-					</label>
 					<label class="dddu-ehsb__check" for={`${idPrefix}-code`}>
 						<input type="checkbox" id={`${idPrefix}-code`} name="requireErrorCode" value="1" checked={DEFAULT_ERROR_HANDLING_SPEC.requireErrorCode} />
 						<span class="dddu-ehsb__opt-text">
@@ -503,7 +500,7 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 					domainErrorStyle: String(data.get('domainErrorStyle') || 'domain-error') as ErrorHandlingSpecConfig['domainErrorStyle'],
 					infraTranslation: String(data.get('infraTranslation') || 'adapter-translates') as ErrorHandlingSpecConfig['infraTranslation'],
 					transportMapping: String(data.get('transportMapping') || 'central-error-mapper') as ErrorHandlingSpecConfig['transportMapping'],
-					forbidHttpStatusInDomain: data.get('forbidHttpStatusInDomain') === '1',
+					forbidHttpStatusInDomain: true,
 					requireErrorCode: data.get('requireErrorCode') === '1',
 					fileNaming: String(data.get('fileNaming') || 'kebab') as ErrorHandlingSpecConfig['fileNaming'],
 					includeUnitTests: data.get('includeUnitTests') === '1',
@@ -531,7 +528,6 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 				setRadio('domainErrorStyle', cfg.domainErrorStyle);
 				setRadio('infraTranslation', cfg.infraTranslation);
 				setRadio('transportMapping', cfg.transportMapping);
-				setCheck('forbidHttpStatusInDomain', cfg.forbidHttpStatusInDomain);
 				setCheck('requireErrorCode', cfg.requireErrorCode);
 				setRadio('fileNaming', cfg.fileNaming);
 				setCheck('includeUnitTests', cfg.includeUnitTests);

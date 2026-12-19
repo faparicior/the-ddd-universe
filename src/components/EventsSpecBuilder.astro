@@ -328,14 +328,11 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			<div class="dddu-evsb__section">
 				<h4 class="dddu-evsb__section-title">{copy.block2Title}</h4>
 
+				<p class="dddu-evsb__hint">
+					🔒 <strong>{copy.primitivesLabel}:</strong> {copy.primitivesDesc}
+				</p>
+
 				<div class="dddu-evsb__checks">
-					<label class="dddu-evsb__check" for={`${idPrefix}-prim`}>
-						<input type="checkbox" id={`${idPrefix}-prim`} name="payloadPrimitivesOnly" value="1" checked={DEFAULT_EVENTS_SPEC.payloadPrimitivesOnly} />
-						<span class="dddu-evsb__opt-text">
-							<strong>{copy.primitivesLabel}</strong>
-							<span>{copy.primitivesDesc}</span>
-						</span>
-					</label>
 					<label class="dddu-evsb__check" for={`${idPrefix}-ver`}>
 						<input type="checkbox" id={`${idPrefix}-ver`} name="requireEventVersioning" value="1" checked={DEFAULT_EVENTS_SPEC.requireEventVersioning} />
 						<span class="dddu-evsb__opt-text">
@@ -513,7 +510,7 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 					eventSplit: String(data.get('eventSplit') || 'separate-integration') as EventsReliabilitySpecConfig['eventSplit'],
 					payloadStrategy: String(data.get('payloadStrategy') || 'hybrid') as EventsReliabilitySpecConfig['payloadStrategy'],
 					deliveryGuarantee: String(data.get('deliveryGuarantee') || 'transactional-outbox') as EventsReliabilitySpecConfig['deliveryGuarantee'],
-					payloadPrimitivesOnly: data.get('payloadPrimitivesOnly') === '1',
+					payloadPrimitivesOnly: true,
 					requireEventVersioning: data.get('requireEventVersioning') === '1',
 					fileNaming: String(data.get('fileNaming') || 'kebab') as EventsReliabilitySpecConfig['fileNaming'],
 					includeUnitTests: data.get('includeUnitTests') === '1',
@@ -541,7 +538,6 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 				setRadio('eventSplit', cfg.eventSplit);
 				setRadio('payloadStrategy', cfg.payloadStrategy);
 				setRadio('deliveryGuarantee', cfg.deliveryGuarantee);
-				setCheck('payloadPrimitivesOnly', cfg.payloadPrimitivesOnly);
 				setCheck('requireEventVersioning', cfg.requireEventVersioning);
 				setRadio('fileNaming', cfg.fileNaming);
 				setCheck('includeUnitTests', cfg.includeUnitTests);

@@ -306,22 +306,12 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 			<div class="dddu-pesb__section">
 				<h4 class="dddu-pesb__section-title">{copy.block2Title}</h4>
 
-				<div class="dddu-pesb__checks">
-					<label class="dddu-pesb__check" for={`${idPrefix}-orm`}>
-						<input type="checkbox" id={`${idPrefix}-orm`} name="forbidOrmInDomain" value="1" checked={DEFAULT_PERSISTENCE_SPEC.forbidOrmInDomain} />
-						<span class="dddu-pesb__opt-text">
-							<strong>{copy.ormLabel}</strong>
-							<span>{copy.ormDesc}</span>
-						</span>
-					</label>
-					<label class="dddu-pesb__check" for={`${idPrefix}-one`}>
-						<input type="checkbox" id={`${idPrefix}-one`} name="enforceOneRepoPerAggregate" value="1" checked={DEFAULT_PERSISTENCE_SPEC.enforceOneRepoPerAggregate} />
-						<span class="dddu-pesb__opt-text">
-							<strong>{copy.oneRepoLabel}</strong>
-							<span>{copy.oneRepoDesc}</span>
-						</span>
-					</label>
-				</div>
+				<p class="dddu-pesb__hint">
+					🔒 <strong>{copy.ormLabel}:</strong> {copy.ormDesc}
+				</p>
+				<p class="dddu-pesb__hint">
+					🔒 <strong>{copy.oneRepoLabel}:</strong> {copy.oneRepoDesc}
+				</p>
 
 				<div class="dddu-pesb__field">
 					<label for={`${idPrefix}-folder`} class="dddu-pesb__label">{copy.folderLabel}</label>
@@ -492,8 +482,8 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 					persistenceStrategy: String(data.get('persistenceStrategy') || 'sql-query-builder') as PersistenceSpecConfig['persistenceStrategy'],
 					hydrationStyle: String(data.get('hydrationStyle') || 'primitives-snapshot') as PersistenceSpecConfig['hydrationStyle'],
 					collectionContract: String(data.get('collectionContract') || 'find-or-null') as PersistenceSpecConfig['collectionContract'],
-					forbidOrmInDomain: data.get('forbidOrmInDomain') === '1',
-					enforceOneRepoPerAggregate: data.get('enforceOneRepoPerAggregate') === '1',
+					forbidOrmInDomain: true,
+					enforceOneRepoPerAggregate: true,
 					fileNaming: String(data.get('fileNaming') || 'kebab') as PersistenceSpecConfig['fileNaming'],
 					includeUnitTests: data.get('includeUnitTests') === '1',
 					datasetSize: String(data.get('datasetSize') || '300'),
@@ -521,8 +511,6 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 				setRadio('persistenceStrategy', cfg.persistenceStrategy);
 				setRadio('hydrationStyle', cfg.hydrationStyle);
 				setRadio('collectionContract', cfg.collectionContract);
-				setCheck('forbidOrmInDomain', cfg.forbidOrmInDomain);
-				setCheck('enforceOneRepoPerAggregate', cfg.enforceOneRepoPerAggregate);
 				setRadio('fileNaming', cfg.fileNaming);
 				setCheck('includeUnitTests', cfg.includeUnitTests);
 				setVal('datasetSize', cfg.datasetSize);
