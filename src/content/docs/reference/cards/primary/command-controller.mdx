@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 08-entry-points
 reviewNotes: "Fixed relations (Command bus), layer precision, EN card spread, PromptBox translation, CodeExamples (PHP/Kotlin/TS), CommandControllerActivity with hints, and Go deeper"
 sidebar:
@@ -20,6 +20,7 @@ import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import CommandControllerActivity from '../../../../../components/CommandControllerActivity.astro';
+import EntryPointsCardQuestionnaire from '../../../../../components/EntryPointsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/controller/primary-command-controller-header.webp" alt="The board map highlighting where Command controller lives" title="Command controller" description="Entry point that turns the request from a User or External system into a Command for the Application layer." level="middle" tag="primary-cards" />
 
@@ -142,6 +143,8 @@ Notice this controller **has no `try/catch` blocks**: the standard approach is t
 Next we will see code examples and decide whether each one is a properly designed Command controller or not.
 
 <CommandControllerActivity lang="en" syncGroup="cmd-ctrl-lang" />
+
+<EntryPointsCardQuestionnaire lang="en" focus="http" />
 
 ## Practice with AI
 

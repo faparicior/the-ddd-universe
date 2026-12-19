@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 08-entry-points
 reviewNotes: "New Primary card for async event-consuming primary adapter (complexity 2), idempotency, ACL for Integration events, ACK/retry/DLQ, CodeExamples PHP 8.3/Kotlin/TS, ES/EN artwork wired, and separated further reading EN/ES"
 sidebar:
@@ -19,6 +19,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
+import EntryPointsCardQuestionnaire from '../../../../../components/EntryPointsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/event-consumer/primary-event-consumers-header.webp" srcEn="/img/cards/primary/event-consumer/primary-event-consumers-header.webp" alt="The board map highlighting where Event consumer lives" title="Event consumer" description="Primary adapter for asynchronous messaging: listens to events on queues or streams, ensures idempotency, and dispatches a Command or projector." level="middle" tag="primary-cards" />
 
@@ -163,6 +164,8 @@ Notice how the consumer deserializes the broker message, enforces idempotency wi
     },
   ]}
 />
+
+<EntryPointsCardQuestionnaire lang="en" focus="async" />
 
 ## Practice with AI
 

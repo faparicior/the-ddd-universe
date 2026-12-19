@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 08-entry-points
 reviewNotes: "CardSpread ES/EN, Primary adapter precision (exit codes, batch orchestration without business logic, idempotency/--dry-run), CodeExamples PHP 8.3/Kotlin/TS, ConsoleCommandActivity, and separated further reading EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardHero from '../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import ConsoleCommandActivity from '../../../../../components/ConsoleCommandActivity.astro';
+import EntryPointsCardQuestionnaire from '../../../../../components/EntryPointsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/controller/primary-console-command-header.webp" alt="The board map highlighting where Console command lives" title="Console command" description="CLI entry point for privileged operators or scheduled processes: data repairs, synchronizations, and batch jobs." level="middle" tag="primary-cards" />
 
@@ -192,6 +193,8 @@ export class ExpirePendingOrdersConsoleCommand {
 ## Test yourself
 
 <ConsoleCommandActivity lang="en" syncGroup="console-command" />
+
+<EntryPointsCardQuestionnaire lang="en" focus="http" />
 
 ## Practice with AI
 

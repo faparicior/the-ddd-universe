@@ -1,0 +1,28 @@
+---
+title: "10 · Entry Points (Primary Adapters)"
+description: "Mantén controllers HTTP, comandos CLI, tareas programadas y event consumers delgados, garantiza idempotencia y genera reglas AST ejecutables."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 11
+estMinutes: 15
+aiPractice: true
+cards:
+  - primary/command-controller
+  - primary/query-controller
+  - primary/console-command
+  - primary/event-consumer
+  - primary/scheduled-task
+sidebar:
+  label: "10 · Entry Points"
+  order: 11
+---
+import EntryPointsSpecBuilder from '../../../../../components/EntryPointsSpecBuilder.astro';
+
+Configura cómo los **Primary Adapters** (controllers HTTP, comandos CLI, tareas programadas y consumidores de eventos) validan el transporte, despachan hacia `application/` y garantizan idempotencia ante entregas *at-least-once*. Las convenciones de [01 · Module](/es/07-ai-ddd/executable-specs/01-module-structure/) se heredan automáticamente.
+
+<EntryPointsSpecBuilder lang="es" idPrefix="epsb-es" />
+
+## Cómo se complementan los dos formatos de script
+
+- **ADR / CI (nativo):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `EP-001 (no-secondary-in-primary)` y, si está activo, `EP-002 (strict-cqrs-entry)`.
+- **Filtro de Dataset (AST standalone):** verifica cada ejemplo JSONL antes del fine-tuning para que controllers, jobs y consumers permanezcan delgados y nunca salten `application/`.

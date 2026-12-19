@@ -181,6 +181,21 @@ export interface PersistenceBlueprint {
 	updatedAt?: string;
 }
 
+export interface EntryPointsBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	dispatchStyle: 'direct-use-case' | 'command-query-bus';
+	inputValidation: 'schema-at-edge' | 'domain-only';
+	consumerIdempotency: 'inbox-dedup-table' | 'idempotent-handler';
+	strictCqrsBoundary: boolean;
+	forbidSecondaryInPrimary: boolean;
+	fileNaming: 'kebab' | 'pascal';
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
@@ -194,6 +209,7 @@ export interface ArchitectureBlueprint {
 	eventsReliability?: EventsReliabilityBlueprint;
 	errorHandling?: ErrorHandlingBlueprint;
 	persistence?: PersistenceBlueprint;
+	entryPoints?: EntryPointsBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -258,7 +274,8 @@ export type BlueprintSliceKey =
 	| 'observability'
 	| 'eventsReliability'
 	| 'errorHandling'
-	| 'persistence';
+	| 'persistence'
+	| 'entryPoints';
 
 export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
@@ -738,6 +755,61 @@ export function derivePersistenceContext(bp: ArchitectureBlueprint): DerivedPers
 	};
 }
 
+export interface DerivedEntryPointsContext {
+	inheritedFromModule: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	inboundDir: string;
+	strictCqrsBoundary: boolean;
+	folderGlob: string;
+	fileNaming: 'kebab' | 'pascal';
+	summary: string;
+}
+
+export function deriveEntryPointsContext(bp: ArchitectureBlueprint): DerivedEntryPointsContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+	const inboundKey =
+		mod?.outerNaming === 'ddd-layers'
+			? 'ui'
+			: mod?.outerNaming === 'driving-driven'
+				? 'driving'
+				: mod?.outerNaming === 'inbound-outbound'
+					? 'inbound'
+					: 'primary-adapters';
+	const inboundDir = formatFolderName(inboundKey, language);
+	const strictCqrsBoundary = Boolean(mod?.strictPrimaryAdapters);
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			inboundDir,
+			strictCqrsBoundary,
+			folderGlob: buildLayerGlob(undefined, language, ['primary-adapters']),
+			fileNaming,
+			summary: '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const folderGlob = buildLayerGlob(mod, language, [inboundKey]);
+
+	return {
+		inheritedFromModule: true,
+		language,
+		bcName: bc,
+		inboundDir,
+		strictCqrsBoundary,
+		folderGlob,
+		fileNaming,
+		summary: `${folderGlob.replace(/\/\*\*$/, '/')}${strictCqrsBoundary ? ' · Strict CQRS' : ''}`,
+	};
+}
+
 export type BlueprintStationKey =
 	| 'valueObject'
 	| 'entityAggregate'
@@ -746,7 +818,8 @@ export type BlueprintStationKey =
 	| 'observability'
 	| 'eventsReliability'
 	| 'errorHandling'
-	| 'persistence';
+	| 'persistence'
+	| 'entryPoints';
 
 export type ConsistencyIssueId =
 	| 'vo-folder-drift'
@@ -758,6 +831,8 @@ export type ConsistencyIssueId =
 	| 'err-folder-drift'
 	| 'per-folder-drift'
 	| 'per-port-drift'
+	| 'ep-folder-drift'
+	| 'ep-strict-drift'
 	| 'ea-error-drift'
 	| 'err-style-drift'
 	| 'ea-construction-drift'
@@ -769,7 +844,8 @@ export type ConsistencyIssueId =
 	| 'obs-ts-naming-drift'
 	| 'evt-ts-naming-drift'
 	| 'err-ts-naming-drift'
-	| 'per-ts-naming-drift';
+	| 'per-ts-naming-drift'
+	| 'ep-ts-naming-drift';
 
 export interface BlueprintConsistencyIssue {
 	id: ConsistencyIssueId;
@@ -975,6 +1051,41 @@ export function auditBlueprintConsistency(
 				});
 			}
 		}
+
+		if (bp.entryPoints) {
+			const derived = deriveEntryPointsContext(bp);
+			if (bp.entryPoints.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'ep-folder-drift',
+					station: 'entryPoints',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '10 · Entry Points usa otra ruta distinta a 01 · Module'
+						: '10 · Entry Points uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 10 tienes "${bp.entryPoints.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 10 uses "${bp.entryPoints.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+
+			if (bp.entryPoints.strictCqrsBoundary !== derived.strictCqrsBoundary) {
+				issues.push({
+					id: 'ep-strict-drift',
+					station: 'entryPoints',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? 'Frontera estricta de Primary Adapters distinta a 01 · Module'
+						: 'Strict Primary Adapter boundary differs from 01 · Module',
+					detail: isEs
+						? `En 01 · Module tienes entrada estricta ${derived.strictCqrsBoundary ? 'activada' : 'desactivada'}, pero en 10 está ${bp.entryPoints.strictCqrsBoundary ? 'activada' : 'desactivada'}.`
+						: `In 01 · Module strict entry is ${derived.strictCqrsBoundary ? 'enabled' : 'disabled'}, while 10 has it ${bp.entryPoints.strictCqrsBoundary ? 'enabled' : 'disabled'}.`,
+					fixLabel: isEs ? 'Alinear con 01 · Module' : 'Align with 01 · Module',
+				});
+			}
+		}
 	}
 
 	// 3. Domain error handling & construction alignment (02 · VO vs 03 · Entities)
@@ -1169,6 +1280,22 @@ export function auditBlueprintConsistency(
 					? `02 usa "${bp.valueObject.fileNaming}" y 09 usa "${bp.persistence.fileNaming}".`
 					: `Station 02 uses "${bp.valueObject.fileNaming}" while 09 uses "${bp.persistence.fileNaming}".`,
 				fixLabel: isEs ? `Cambiar 09 a ${expectedSimple}` : `Switch 09 to ${expectedSimple}`,
+			});
+		}
+
+		if (bp.entryPoints && bp.entryPoints.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'ep-ts-naming-drift',
+				station: 'entryPoints',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 10 · Entry Points'
+					: 'TypeScript file naming differs between 02 · VO and 10 · Entry Points',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 10 usa "${bp.entryPoints.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 10 uses "${bp.entryPoints.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 10 a ${expectedSimple}` : `Switch 10 to ${expectedSimple}`,
 			});
 		}
 	}
@@ -1450,6 +1577,42 @@ export function alignBlueprintIssues(
 						updatedAt: now,
 					};
 					touchedStations.add('persistence');
+				}
+				break;
+			}
+			case 'ep-folder-drift': {
+				if (next.entryPoints) {
+					const derived = deriveEntryPointsContext(next);
+					next.entryPoints = {
+						...next.entryPoints,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						updatedAt: now,
+					};
+					touchedStations.add('entryPoints');
+				}
+				break;
+			}
+			case 'ep-strict-drift': {
+				if (next.entryPoints) {
+					const derived = deriveEntryPointsContext(next);
+					next.entryPoints = {
+						...next.entryPoints,
+						strictCqrsBoundary: derived.strictCqrsBoundary,
+						updatedAt: now,
+					};
+					touchedStations.add('entryPoints');
+				}
+				break;
+			}
+			case 'ep-ts-naming-drift': {
+				if (next.entryPoints && next.valueObject) {
+					next.entryPoints = {
+						...next.entryPoints,
+						fileNaming: next.valueObject.fileNaming === 'pascal' ? 'pascal' : 'kebab',
+						updatedAt: now,
+					};
+					touchedStations.add('entryPoints');
 				}
 				break;
 			}

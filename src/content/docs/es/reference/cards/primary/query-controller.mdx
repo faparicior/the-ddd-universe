@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-05
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 08-entry-points
 reviewNotes: "CardSpread ES/EN, precisión de capa (Primary adapter), relaciones completas (Query bus opcional), CodeExamples (ListCustomerOrdersController PHP/Kotlin/TS), QueryControllerActivity con pistas y giro QueryBus, y lecturas recomendadas EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import QueryControllerActivity from '../../../../../../components/QueryControllerActivity.astro';
+import EntryPointsCardQuestionnaire from '../../../../../../components/EntryPointsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/controller/primary-query-controller-header.webp" alt="El mapa del tablero con la posición de Query controller" title="Query controller" description="Adaptador primario que traduce una petición de lectura en una Query y serializa la Response sin filtrar el dominio." level="middle" tag="primary-cards" />
 
@@ -145,6 +146,8 @@ Al igual que en `Command controller`, este controller **no repite bloques `try/c
 ## Ponlo en práctica
 
 <QueryControllerActivity lang="es" syncGroup="qc-lang" />
+
+<EntryPointsCardQuestionnaire lang="es" focus="http" />
 
 ## Practica con IA
 

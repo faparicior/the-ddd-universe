@@ -1,0 +1,28 @@
+---
+title: "10 · Entry Points (Primary Adapters)"
+description: "Keep HTTP controllers, CLI commands, scheduled tasks, and event consumers thin, enforce consumer idempotency, and generate executable AST guardrails."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 11
+estMinutes: 15
+aiPractice: true
+cards:
+  - primary/command-controller
+  - primary/query-controller
+  - primary/console-command
+  - primary/event-consumer
+  - primary/scheduled-task
+sidebar:
+  label: "10 · Entry Points"
+  order: 11
+---
+import EntryPointsSpecBuilder from '../../../../components/EntryPointsSpecBuilder.astro';
+
+Configure how **Primary Adapters** (HTTP controllers, CLI commands, scheduled jobs, and event consumers) validate transport payloads, dispatch to `application/`, and enforce idempotency under *at-least-once* delivery. Conventions from [01 · Module](/07-ai-ddd/executable-specs/01-module-structure/) flow in automatically.
+
+<EntryPointsSpecBuilder lang="en" idPrefix="epsb-en" />
+
+## How the two script formats work together
+
+- **ADR / CI (native):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP), or `Konsist` + JUnit 5 (Kotlin) — enforces `EP-001 (no-secondary-in-primary)` and, when enabled, `EP-002 (strict-cqrs-entry)`.
+- **Dataset Filter (standalone AST):** validates every JSONL example before fine-tuning so generated controllers, jobs, and consumers stay thin and never bypass `application/`.

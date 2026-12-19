@@ -1,0 +1,981 @@
+---
+/**
+ * EntryPointsSpecBuilder — interactive Entry Points (Primary Adapters) contract,
+ * JSONL dataset prompt, and multi-language AST architecture test generator (EN & ES).
+ * Covers HTTP Controllers, CLI, Scheduled Tasks, and Event Consumers.
+ */
+import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
+import InfoTip from './InfoTip.astro';
+import {
+	DEFAULT_ENTRY_POINTS_SPEC,
+	entryPointsArchFilename,
+	generateEntryPointsArchTest,
+	generateEntryPointsDatasetPrompt,
+	generateEntryPointsPreview,
+	sampleEntryPointFilePath,
+} from '../utils/entryPointsSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'epsb' } = Astro.props;
+const isEs = lang === 'es';
+const moduleHref = isEs
+	? '/es/07-ai-ddd/executable-specs/01-module-structure/'
+	: '/07-ai-ddd/executable-specs/01-module-structure/';
+const ucHref = isEs
+	? '/es/07-ai-ddd/executable-specs/05-use-cases-and-cqrs/'
+	: '/07-ai-ddd/executable-specs/05-use-cases-and-cqrs/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · Contrato + Test AST',
+			heading: 'Define Entry Points (Primary Adapters)',
+			intro:
+				'Configura cómo entran peticiones HTTP, comandos CLI, tareas programadas y Event Consumers hacia application/. Genera adaptadores delgados, el prompt JSONL y los tests AST en el lenguaje de tu Blueprint.',
+			resetLabel: 'Restablecer',
+			jumpLabel: 'Ver salidas ↓',
+			syncBannerEmpty:
+				'Las decisiones de Module y Use Cases se heredan aquí automáticamente cuando las configuras.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkUc: 'Use Cases →',
+			syncBannerInheritedPrefix: 'Heredado del Blueprint:',
+			syncBannerCustomSuffix: '(ruta personalizada)',
+			block1Title: '1. Despacho, validación de borde e idempotencia',
+			dispatchLegend: 'Despacho desde el Primary Adapter a application/',
+			dispatchTip:
+				'Inyectar el Use Case directamente maximiza trazabilidad en el IDE; usar CommandBus/QueryBus facilita middlewares transversales (transacciones, métricas, auditoría).',
+			dispatchOpts: [
+				{ value: 'direct-use-case', title: 'Inyección directa del Use Case', desc: 'PlaceOrderController -> PlaceOrderUseCase.' },
+				{ value: 'command-query-bus', title: 'Command / Query Bus', desc: 'Despacho desacoplado con middlewares.' },
+			],
+			validationLegend: 'Validación de entrada en el borde',
+			validationTip:
+				'Validar forma y tipos (JSON schema, Zod, Symfony Validator) en el borde rechaza peticiones malformadas antes de entrar al dominio; las invariantes de negocio siguen viviendo en Value Objects y Aggregates.',
+			validationOpts: [
+				{ value: 'schema-at-edge', title: 'Validación de esquema en el borde (Recomendado)', desc: 'Valida formato HTTP/CLI antes de crear el Command.' },
+				{ value: 'domain-only', title: 'Parseo mínimo (validar en dominio)', desc: 'Toda validación vive en Value Objects y Use Cases.' },
+			],
+			idempotencyLegend: 'Idempotencia en Event Consumers',
+			idempotencyTip:
+				'Con entrega at-least-once (Kafka, RabbitMQ, Transactional Outbox) los mensajes pueden llegar duplicados. Una tabla inbox/processed_events garantiza no ejecutar efectos secundarios dos veces.',
+			idempotencyOpts: [
+				{ value: 'inbox-dedup-table', title: 'Tabla Inbox / processed_events (Recomendado)', desc: 'Deduplica por eventId antes de ejecutar el Use Case.' },
+				{ value: 'idempotent-handler', title: 'Handler naturalmente idempotente', desc: 'El Aggregate/Use Case soporta reintentos sin efectos extra.' },
+			],
+			block2Title: '2. Contratos AST y ubicación',
+			forbidSecLabel: 'Prohibir imports de secondary-adapters/ y clientes de BD en primary-adapters/',
+			forbidSecDesc: 'Un controller, job o consumer nunca consulta la base de datos ni llama directamente a repositorios.',
+			strictLabel: 'CQRS estricto: prohibir que primary-adapters/ importe domain/',
+			strictDesc: 'Heredado de 01 · Module. Los adaptadores primarios dependen solo de application/ (Commands, Queries, Responses).',
+			folderLabel: 'Carpeta / glob de Primary Adapters',
+			presetInherited: 'Heredado (Module)',
+			namingLegend: 'Naming de archivos (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'place-order-controller.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'PlaceOrderController.ts' },
+			],
+			block3Title: '3. Cobertura del dataset (Fine-tuning)',
+			unitTestsLabel: 'Pedir al modelo tests de mapeo HTTP/CLI/Event y deduplicación de consumers',
+			unitTestsDesc: 'Verifica que el adaptador solo traduce transporte y delega al Use Case/Bus.',
+			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
+			tabsAriaLabel: 'Salidas generadas',
+			tabPreview: 'Firma (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Test de Arquitectura',
+			testModeLabel: 'Formato del script:',
+			testModeArchUnit: 'ADR / CI (nativo)',
+			testModeFilter: 'Filtro de Dataset (AST standalone)',
+			copyLabel: 'Copiar',
+			downloadLabel: 'Descargar',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+		}
+	: {
+			badge: 'Blueprint · Contract + AST',
+			heading: 'Define Entry Points (Primary Adapters)',
+			intro:
+				'Configure how HTTP controllers, CLI commands, scheduled tasks, and Event Consumers enter application/. Generate thin adapter contracts, the JSONL dataset prompt, and AST tests in your Blueprint language.',
+			resetLabel: 'Reset',
+			jumpLabel: 'Jump to outputs ↓',
+			syncBannerEmpty:
+				'Decisions from Module and Use Cases flow in automatically once configured.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkUc: 'Use Cases →',
+			syncBannerInheritedPrefix: 'Inherited from Blueprint:',
+			syncBannerCustomSuffix: '(custom path)',
+			block1Title: '1. Dispatch, Edge Validation & Idempotency',
+			dispatchLegend: 'Dispatch from Primary Adapter to application/',
+			dispatchTip:
+				'Injecting the Use Case directly maximizes IDE traceability; a CommandBus/QueryBus enables cross-cutting middlewares (transactions, metrics, auditing).',
+			dispatchOpts: [
+				{ value: 'direct-use-case', title: 'Direct Use Case injection', desc: 'PlaceOrderController -> PlaceOrderUseCase.' },
+				{ value: 'command-query-bus', title: 'Command / Query Bus', desc: 'Decoupled dispatch with middlewares.' },
+			],
+			validationLegend: 'Edge input validation',
+			validationTip:
+				'Validating payload shape at the edge (Zod, Symfony Validator, Bean Validation) rejects malformed transport requests early while keeping business invariants in domain/.',
+			validationOpts: [
+				{ value: 'schema-at-edge', title: 'Schema validation at the edge (Recommended)', desc: 'Validates HTTP/CLI shape before creating the Command.' },
+				{ value: 'domain-only', title: 'Minimal parsing (validate in domain)', desc: 'All validation lives inside Value Objects and Use Cases.' },
+			],
+			idempotencyLegend: 'Event Consumer idempotency',
+			idempotencyTip:
+				'Under at-least-once delivery (Kafka, RabbitMQ, Transactional Outbox), events can arrive more than once. An inbox/processed_events table prevents duplicate side effects.',
+			idempotencyOpts: [
+				{ value: 'inbox-dedup-table', title: 'Inbox / processed_events table (Recommended)', desc: 'Deduplicates by eventId before running the Use Case.' },
+				{ value: 'idempotent-handler', title: 'Naturally idempotent handler', desc: 'Aggregate/Use Case safely tolerates duplicate replays.' },
+			],
+			block2Title: '2. AST Contracts & Location',
+			forbidSecLabel: 'Forbid secondary-adapters/ and DB client imports in primary-adapters/',
+			forbidSecDesc: 'Controllers, jobs, and consumers never query databases or import concrete repositories directly.',
+			strictLabel: 'Strict CQRS: forbid primary-adapters/ from importing domain/',
+			strictDesc: 'Inherited from 01 · Module. Primary adapters depend solely on application/ (Commands, Queries, Responses).',
+			folderLabel: 'Primary Adapters folder glob',
+			presetInherited: 'Inherited (Module)',
+			namingLegend: 'File naming (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'place-order-controller.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'PlaceOrderController.ts' },
+			],
+			block3Title: '3. Dataset coverage (Fine-tuning)',
+			unitTestsLabel: 'Ask teacher model for HTTP/CLI/Event mapping & consumer dedup tests',
+			unitTestsDesc: 'Verifies adapters stay thin and only translate transport into Use Case/Bus calls.',
+			datasetSizeLabel: 'Target examples in prompt',
+			tabsAriaLabel: 'Generated outputs',
+			tabPreview: 'Signature (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Architecture Test',
+			testModeLabel: 'Script format:',
+			testModeArchUnit: 'ADR / CI (native)',
+			testModeFilter: 'Dataset Filter (standalone AST)',
+			copyLabel: 'Copy',
+			downloadLabel: 'Download',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+		};
+
+const initialPath = sampleEntryPointFilePath(DEFAULT_ENTRY_POINTS_SPEC);
+const initialPreview = generateEntryPointsPreview(DEFAULT_ENTRY_POINTS_SPEC, lang);
+const initialPrompt = generateEntryPointsDatasetPrompt(DEFAULT_ENTRY_POINTS_SPEC, lang);
+const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang);
+---
+
+<section
+	class="dddu-epsb not-content"
+	data-epsb-root
+	data-lang={lang}
+	data-inherited-prefix={copy.syncBannerInheritedPrefix}
+	data-custom-suffix={copy.syncBannerCustomSuffix}
+	data-copied={copy.copiedMsg}
+	data-failed={copy.failedMsg}
+	aria-labelledby={`${idPrefix}-heading`}
+>
+	<div class="dddu-epsb__head">
+		<div class="dddu-epsb__head-left">
+			<span class="dddu-epsb__badge">◈ {copy.badge}</span>
+			<div class="dddu-epsb__lang-switch" role="group" aria-label="Blueprint language">
+				<button type="button" class="dddu-epsb__chip" aria-pressed="true" data-epsb-lang="ts">TS</button>
+				<button type="button" class="dddu-epsb__chip" aria-pressed="false" data-epsb-lang="php">PHP</button>
+				<button type="button" class="dddu-epsb__chip" aria-pressed="false" data-epsb-lang="kotlin">Kotlin</button>
+			</div>
+		</div>
+		<button type="button" class="dddu-epsb__reset" data-epsb-reset>{copy.resetLabel}</button>
+	</div>
+
+	<div class="dddu-epsb__sticky">
+		<div class="dddu-epsb__sticky-row">
+			<div class="dddu-epsb__sticky-id">
+				<strong class="dddu-epsb__live-path" data-epsb-live-path>{initialPath}</strong>
+				<span class="dddu-epsb__pill" data-epsb-live-pill>TypeScript · AST</span>
+			</div>
+			<a href={`#${idPrefix}-outputs`} class="dddu-epsb__sticky-jump">{copy.jumpLabel}</a>
+		</div>
+		<div class="dddu-epsb__sync">
+			<span data-epsb-sync-text>{copy.syncBannerEmpty}</span>
+			<span class="dddu-epsb__sync-links">
+				<a href={moduleHref}>{copy.syncBannerLinkMod}</a>
+				<a href={ucHref}>{copy.syncBannerLinkUc}</a>
+			</span>
+		</div>
+	</div>
+
+	<div class="dddu-epsb__body">
+		<h3 id={`${idPrefix}-heading`} class="dddu-epsb__title">{copy.heading}</h3>
+		<p class="dddu-epsb__intro">{copy.intro}</p>
+		<BlueprintConsistencyBanner station="entryPoints" lang={lang} />
+
+		<form class="dddu-epsb__form" data-epsb-form>
+			<div class="dddu-epsb__section">
+				<h4 class="dddu-epsb__section-title">{copy.block1Title}</h4>
+
+				<fieldset class="dddu-epsb__group">
+					<legend class="dddu-epsb__legend">
+						{copy.dispatchLegend}
+						<InfoTip id={`${idPrefix}-tip-ds`} label={copy.dispatchLegend} text={copy.dispatchTip} />
+					</legend>
+					<div class="dddu-epsb__options dddu-epsb__options--2">
+						{copy.dispatchOpts.map((opt) => (
+							<label class="dddu-epsb__option" for={`${idPrefix}-ds-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-ds-${opt.value}`} name="dispatchStyle" value={opt.value} checked={opt.value === DEFAULT_ENTRY_POINTS_SPEC.dispatchStyle} />
+								<span class="dddu-epsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-epsb__group">
+					<legend class="dddu-epsb__legend">
+						{copy.validationLegend}
+						<InfoTip id={`${idPrefix}-tip-vl`} label={copy.validationLegend} text={copy.validationTip} />
+					</legend>
+					<div class="dddu-epsb__options dddu-epsb__options--2">
+						{copy.validationOpts.map((opt) => (
+							<label class="dddu-epsb__option" for={`${idPrefix}-vl-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-vl-${opt.value}`} name="inputValidation" value={opt.value} checked={opt.value === DEFAULT_ENTRY_POINTS_SPEC.inputValidation} />
+								<span class="dddu-epsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-epsb__group">
+					<legend class="dddu-epsb__legend">
+						{copy.idempotencyLegend}
+						<InfoTip id={`${idPrefix}-tip-id`} label={copy.idempotencyLegend} text={copy.idempotencyTip} />
+					</legend>
+					<div class="dddu-epsb__options dddu-epsb__options--2">
+						{copy.idempotencyOpts.map((opt) => (
+							<label class="dddu-epsb__option" for={`${idPrefix}-id-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-id-${opt.value}`} name="consumerIdempotency" value={opt.value} checked={opt.value === DEFAULT_ENTRY_POINTS_SPEC.consumerIdempotency} />
+								<span class="dddu-epsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-epsb__section">
+				<h4 class="dddu-epsb__section-title">{copy.block2Title}</h4>
+
+				<div class="dddu-epsb__checks">
+					<label class="dddu-epsb__check" for={`${idPrefix}-sec`}>
+						<input type="checkbox" id={`${idPrefix}-sec`} name="forbidSecondaryInPrimary" value="1" checked={DEFAULT_ENTRY_POINTS_SPEC.forbidSecondaryInPrimary} />
+						<span class="dddu-epsb__opt-text">
+							<strong>{copy.forbidSecLabel}</strong>
+							<span>{copy.forbidSecDesc}</span>
+						</span>
+					</label>
+					<label class="dddu-epsb__check" for={`${idPrefix}-strict`}>
+						<input type="checkbox" id={`${idPrefix}-strict`} name="strictCqrsBoundary" value="1" checked={DEFAULT_ENTRY_POINTS_SPEC.strictCqrsBoundary} />
+						<span class="dddu-epsb__opt-text">
+							<strong>{copy.strictLabel}</strong>
+							<span>{copy.strictDesc}</span>
+						</span>
+					</label>
+				</div>
+
+				<div class="dddu-epsb__field">
+					<label for={`${idPrefix}-folder`} class="dddu-epsb__label">{copy.folderLabel}</label>
+					<input type="text" id={`${idPrefix}-folder`} name="folderGlob" value={DEFAULT_ENTRY_POINTS_SPEC.folderGlob} autocomplete="off" spellcheck="false" class="dddu-epsb__input" />
+					<div class="dddu-epsb__presets">
+						<button type="button" class="dddu-epsb__chip" data-epsb-preset-inherited>{copy.presetInherited}</button>
+					</div>
+				</div>
+
+				<fieldset class="dddu-epsb__group" data-ts-only>
+					<legend class="dddu-epsb__legend">{copy.namingLegend}</legend>
+					<div class="dddu-epsb__options dddu-epsb__options--2">
+						{copy.namingOpts.map((opt) => (
+							<label class="dddu-epsb__option" for={`${idPrefix}-n-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-n-${opt.value}`} name="fileNaming" value={opt.value} checked={opt.value === DEFAULT_ENTRY_POINTS_SPEC.fileNaming} />
+								<span class="dddu-epsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+				<p class="dddu-epsb__hint" data-epsb-naming-note hidden></p>
+			</div>
+
+			<div class="dddu-epsb__section">
+				<h4 class="dddu-epsb__section-title">{copy.block3Title}</h4>
+				<div class="dddu-epsb__checks">
+					<label class="dddu-epsb__check" for={`${idPrefix}-ut`}>
+						<input type="checkbox" id={`${idPrefix}-ut`} name="includeUnitTests" value="1" checked={DEFAULT_ENTRY_POINTS_SPEC.includeUnitTests} />
+						<span class="dddu-epsb__opt-text">
+							<strong>{copy.unitTestsLabel}</strong>
+							<span>{copy.unitTestsDesc}</span>
+						</span>
+					</label>
+				</div>
+				<div class="dddu-epsb__field dddu-epsb__field--inline">
+					<label for={`${idPrefix}-size`} class="dddu-epsb__label">{copy.datasetSizeLabel}</label>
+					<select id={`${idPrefix}-size`} name="datasetSize" class="dddu-epsb__select">
+						<option value="150">150</option>
+						<option value="300" selected>300</option>
+						<option value="500">500</option>
+						<option value="1000">1000</option>
+					</select>
+				</div>
+			</div>
+		</form>
+
+		<div class="dddu-epsb__outputs" id={`${idPrefix}-outputs`}>
+			<div class="dddu-epsb__tabs" role="tablist" aria-label={copy.tabsAriaLabel}>
+				<button type="button" role="tab" aria-selected="true" class="dddu-epsb__tab" data-epsb-tab="preview">{copy.tabPreview}</button>
+				<button type="button" role="tab" aria-selected="false" class="dddu-epsb__tab" data-epsb-tab="prompt">{copy.tabPrompt}</button>
+				<button type="button" role="tab" aria-selected="false" class="dddu-epsb__tab" data-epsb-tab="arch">{copy.tabArch}</button>
+			</div>
+
+			<div class="dddu-epsb__panel" data-epsb-panel="preview">
+				<div class="dddu-epsb__panel-bar">
+					<span class="dddu-epsb__panel-file" data-epsb-preview-path>{initialPath}</span>
+					<button type="button" class="dddu-epsb__btn" data-epsb-copy="preview">{copy.copyLabel}</button>
+				</div>
+				<pre class="dddu-epsb__pre"><code data-epsb-code-preview>{initialPreview}</code></pre>
+			</div>
+
+			<div class="dddu-epsb__panel" data-epsb-panel="prompt" hidden>
+				<div class="dddu-epsb__panel-bar">
+					<span class="dddu-epsb__panel-file">entry-points-dataset-prompt.md</span>
+					<div class="dddu-epsb__panel-actions">
+						<button type="button" class="dddu-epsb__btn" data-epsb-copy="prompt">{copy.copyLabel}</button>
+						<button type="button" class="dddu-epsb__btn" data-epsb-download="prompt" data-filename="entry-points-dataset-prompt.md">{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-epsb__pre"><code data-epsb-code-prompt>{initialPrompt}</code></pre>
+			</div>
+
+			<div class="dddu-epsb__panel" data-epsb-panel="arch" hidden>
+				<div class="dddu-epsb__panel-bar">
+					<div class="dddu-epsb__mode-group" role="group" aria-label={copy.testModeLabel}>
+						<button type="button" class="dddu-epsb__chip" aria-pressed="true" data-epsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+						<button type="button" class="dddu-epsb__chip" aria-pressed="false" data-epsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+					</div>
+					<div class="dddu-epsb__panel-actions">
+						<button type="button" class="dddu-epsb__btn" data-epsb-copy="arch">{copy.copyLabel}</button>
+						<button type="button" class="dddu-epsb__btn" data-epsb-download="arch" data-epsb-arch-download data-filename="entry-points.arch.spec.ts">{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-epsb__pre"><code data-epsb-code-arch>{initialArch}</code></pre>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		clearBlueprintSlice,
+		deriveEntryPointsContext,
+		readBlueprint,
+		updateBlueprintLanguage,
+		updateBlueprintSlice,
+		type BlueprintLanguage,
+	} from '../utils/architectureBlueprint';
+	import {
+		DEFAULT_ENTRY_POINTS_SPEC,
+		entryPointsArchFilename,
+		generateEntryPointsArchTest,
+		generateEntryPointsDatasetPrompt,
+		generateEntryPointsPreview,
+		sampleEntryPointFilePath,
+		type EntryPointsSpecConfig,
+	} from '../utils/entryPointsSpecGenerator';
+
+	function initEntryPointsSpecBuilders() {
+		document.querySelectorAll<HTMLElement>('[data-epsb-root]').forEach((root) => {
+			if (root.dataset.epsbReady === '1') return;
+			root.dataset.epsbReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-epsb-form]');
+			const livePathEl = root.querySelector<HTMLElement>('[data-epsb-live-path]');
+			const previewPathEl = root.querySelector<HTMLElement>('[data-epsb-preview-path]');
+			const syncTextEl = root.querySelector<HTMLElement>('[data-epsb-sync-text]');
+			const previewEl = root.querySelector<HTMLElement>('[data-epsb-code-preview]');
+			const promptEl = root.querySelector<HTMLElement>('[data-epsb-code-prompt]');
+			const archEl = root.querySelector<HTMLElement>('[data-epsb-code-arch]');
+			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-epsb-arch-download]');
+			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-epsb-test-mode]'));
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-epsb-lang]'));
+			const lang: 'en' | 'es' = root.dataset.lang === 'es' ? 'es' : 'en';
+
+			if (!form || !previewEl || !promptEl || !archEl) return;
+
+			let folderCustom = false;
+			let testMode: EntryPointsSpecConfig['testMode'] = 'ts-archunit';
+			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+
+			const syncLangUI = () => {
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.epsbLang === codeLang)));
+				const pillEl = root.querySelector<HTMLElement>('[data-epsb-live-pill]');
+				if (pillEl) {
+					pillEl.textContent =
+						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
+				const isTs = codeLang === 'ts';
+				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
+					el.hidden = !isTs;
+				});
+				const noteEl = root.querySelector<HTMLElement>('[data-epsb-naming-note]');
+				if (noteEl) {
+					noteEl.hidden = isTs;
+					if (!isTs) {
+						noteEl.textContent =
+							codeLang === 'php'
+								? lang === 'es'
+									? 'Naming de archivos: PSR-4 exige PascalCase coincidiendo con la clase (PlaceOrderController.php).'
+									: 'File naming: PSR-4 requires PascalCase matching the class name (PlaceOrderController.php).'
+								: lang === 'es'
+									? 'Naming de archivos: Kotlin usa PascalCase por convención (PlaceOrderController.kt).'
+									: 'File naming: Kotlin uses PascalCase by convention (PlaceOrderController.kt).';
+					}
+				}
+			};
+
+			const readConfig = (): EntryPointsSpecConfig => {
+				const data = new FormData(form);
+				return {
+					folderGlob: String(data.get('folderGlob') || DEFAULT_ENTRY_POINTS_SPEC.folderGlob).trim() || DEFAULT_ENTRY_POINTS_SPEC.folderGlob,
+					folderCustom,
+					dispatchStyle: String(data.get('dispatchStyle') || 'direct-use-case') as EntryPointsSpecConfig['dispatchStyle'],
+					inputValidation: String(data.get('inputValidation') || 'schema-at-edge') as EntryPointsSpecConfig['inputValidation'],
+					consumerIdempotency: String(data.get('consumerIdempotency') || 'inbox-dedup-table') as EntryPointsSpecConfig['consumerIdempotency'],
+					strictCqrsBoundary: data.get('strictCqrsBoundary') === '1',
+					forbidSecondaryInPrimary: data.get('forbidSecondaryInPrimary') === '1',
+					fileNaming: String(data.get('fileNaming') || 'kebab') as EntryPointsSpecConfig['fileNaming'],
+					includeUnitTests: data.get('includeUnitTests') === '1',
+					datasetSize: String(data.get('datasetSize') || '300'),
+					testMode,
+				};
+			};
+
+			const applyConfig = (cfg: EntryPointsSpecConfig) => {
+				const setVal = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+					if (el) el.value = val;
+				};
+				const setRadio = (name: string, val: string) => {
+					form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+						r.checked = r.value === val;
+					});
+				};
+				const setCheck = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+
+				setVal('folderGlob', cfg.folderGlob);
+				setRadio('dispatchStyle', cfg.dispatchStyle);
+				setRadio('inputValidation', cfg.inputValidation);
+				setRadio('consumerIdempotency', cfg.consumerIdempotency);
+				setCheck('strictCqrsBoundary', cfg.strictCqrsBoundary);
+				setCheck('forbidSecondaryInPrimary', cfg.forbidSecondaryInPrimary);
+				setRadio('fileNaming', cfg.fileNaming);
+				setCheck('includeUnitTests', cfg.includeUnitTests);
+				setVal('datasetSize', cfg.datasetSize);
+				testMode = cfg.testMode;
+				modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.epsbTestMode === testMode)));
+			};
+
+			const render = (persist: boolean) => {
+				const cfg = readConfig();
+				const path = sampleEntryPointFilePath(cfg, codeLang);
+				if (livePathEl) livePathEl.textContent = path;
+				if (previewPathEl) previewPathEl.textContent = path;
+				previewEl.textContent = generateEntryPointsPreview(cfg, lang, codeLang);
+				promptEl.textContent = generateEntryPointsDatasetPrompt(cfg, lang, codeLang);
+				archEl.textContent = generateEntryPointsArchTest(cfg, lang, codeLang);
+				if (archDownloadBtn) archDownloadBtn.dataset.filename = entryPointsArchFilename(cfg, codeLang);
+
+				syncLangUI();
+				if (persist) updateBlueprintSlice('entryPoints', cfg);
+
+				const derived = deriveEntryPointsContext(readBlueprint());
+				if (syncTextEl && derived.summary) {
+					const prefix = root.dataset.inheritedPrefix || 'Inherited:';
+					const suffix = folderCustom ? ` ${root.dataset.customSuffix || '(custom)'}` : '';
+					syncTextEl.textContent = `${prefix} ${derived.summary}${suffix}`;
+				}
+			};
+
+			// Hydrate from Blueprint
+			const bp = readBlueprint();
+			const derived = deriveEntryPointsContext(bp);
+			if (bp.entryPoints) {
+				folderCustom = Boolean(bp.entryPoints.folderCustom);
+				applyConfig({
+					...DEFAULT_ENTRY_POINTS_SPEC,
+					...bp.entryPoints,
+					folderGlob: folderCustom ? bp.entryPoints.folderGlob : derived.folderGlob,
+				});
+			} else if (derived.inheritedFromModule) {
+				applyConfig({
+					...DEFAULT_ENTRY_POINTS_SPEC,
+					folderGlob: derived.folderGlob,
+					strictCqrsBoundary: derived.strictCqrsBoundary,
+					fileNaming: derived.fileNaming,
+				});
+			}
+			render(false);
+
+			form.addEventListener('input', (e) => {
+				const target = e.target as HTMLElement | null;
+				if (target instanceof HTMLInputElement && target.name === 'folderGlob') folderCustom = true;
+				render(true);
+			});
+			form.addEventListener('change', () => render(true));
+
+			root.querySelector<HTMLButtonElement>('[data-epsb-preset-inherited]')?.addEventListener('click', () => {
+				const fresh = deriveEntryPointsContext(readBlueprint());
+				const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (input) input.value = fresh.folderGlob;
+				folderCustom = false;
+				render(true);
+			});
+
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.epsbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = deriveEntryPointsContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
+				});
+			});
+
+			modeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.epsbTestMode as EntryPointsSpecConfig['testMode'];
+					if (!next) return;
+					testMode = next;
+					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(true);
+				});
+			});
+
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-epsb-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-epsb-panel]'));
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const target = tab.dataset.epsbTab;
+					tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+					panels.forEach((p) => {
+						p.hidden = p.dataset.epsbPanel !== target;
+					});
+				});
+			});
+
+			const getCode = (which: string) =>
+				which === 'preview' ? previewEl.textContent || '' : which === 'prompt' ? promptEl.textContent || '' : archEl.textContent || '';
+
+			root.querySelectorAll<HTMLButtonElement>('[data-epsb-copy]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const orig = btn.textContent || '';
+					try {
+						await navigator.clipboard.writeText(getCode(btn.dataset.epsbCopy || 'preview'));
+						btn.textContent = root.dataset.copied || 'Copied';
+					} catch {
+						btn.textContent = root.dataset.failed || 'Failed';
+					}
+					window.setTimeout(() => {
+						btn.textContent = orig;
+					}, 1800);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-epsb-download]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const blob = new Blob([getCode(btn.dataset.epsbDownload || 'arch') + '\n'], { type: 'text/plain;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = btn.dataset.filename || 'spec.txt';
+					a.click();
+					URL.revokeObjectURL(url);
+				});
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-epsb-reset]')?.addEventListener('click', () => {
+				clearBlueprintSlice('entryPoints');
+				folderCustom = false;
+				const fresh = deriveEntryPointsContext(readBlueprint());
+				applyConfig({
+					...DEFAULT_ENTRY_POINTS_SPEC,
+					folderGlob: fresh.folderGlob,
+					strictCqrsBoundary: fresh.strictCqrsBoundary,
+					fileNaming: fresh.fileNaming,
+				});
+				render(false);
+			});
+
+			window.addEventListener('dddu:blueprint-aligned', (evt) => {
+				const detail = (evt as CustomEvent<{ stations?: string[] }>).detail;
+				if (!detail?.stations?.includes('entryPoints')) return;
+				const latest = readBlueprint();
+				if (latest.entryPoints) {
+					folderCustom = Boolean(latest.entryPoints.folderCustom);
+					applyConfig({ ...DEFAULT_ENTRY_POINTS_SPEC, ...latest.entryPoints });
+					render(false);
+				}
+			});
+		});
+	}
+
+	initEntryPointsSpecBuilders();
+	document.addEventListener('astro:page-load', initEntryPointsSpecBuilders);
+</script>
+
+<style>
+	.dddu-epsb {
+		margin-block: 1.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-epsb__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-epsb__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.dddu-epsb__lang-switch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.dddu-epsb__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-epsb__reset {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		line-height: 1.2;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-epsb__reset:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-epsb__sticky {
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.dddu-epsb__sticky-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.dddu-epsb__sticky-id {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.dddu-epsb__live-path {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+		word-break: break-all;
+	}
+	.dddu-epsb__pill {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		padding: 0.14rem 0.45rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-epsb__sticky-jump {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-epsb__sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-epsb__sync-links {
+		display: inline-flex;
+		gap: 0.65rem;
+	}
+	.dddu-epsb__sync-links a {
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-epsb__body {
+		padding: 1.15rem;
+	}
+	.dddu-epsb__title {
+		margin: 0 0 0.35rem;
+		font-size: 1.15rem;
+	}
+	.dddu-epsb__intro {
+		margin: 0 0 0.5rem;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-epsb__form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		margin-top: 1rem;
+	}
+	.dddu-epsb__section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-epsb__section-title {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono) !important;
+		font-size: 0.85rem !important;
+		font-weight: 700 !important;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+		color: var(--dddu-accent) !important;
+	}
+	.dddu-epsb__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-epsb__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.84rem;
+		font-weight: 600;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+	.dddu-epsb__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.5rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-epsb__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.dddu-epsb__option,
+	.dddu-epsb__check {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		padding: 0.65rem 0.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-epsb__option:has(input:checked),
+	.dddu-epsb__check:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-epsb__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.8rem;
+		line-height: 1.35;
+	}
+	.dddu-epsb__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-epsb__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.75rem;
+	}
+	.dddu-epsb__checks {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.dddu-epsb__field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.dddu-epsb__field--inline {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.dddu-epsb__label {
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+	}
+	.dddu-epsb__hint {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+		margin: 0;
+	}
+	.dddu-epsb__input,
+	.dddu-epsb__select {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-text);
+	}
+	.dddu-epsb__presets {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.dddu-epsb__chip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		line-height: 1.2;
+		padding: 0.25rem 0.55rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-epsb__chip[aria-pressed='true'],
+	.dddu-epsb__chip:hover {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-epsb__outputs {
+		margin-top: 1.35rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: clip;
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-epsb__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-epsb__tab {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		padding: 0.55rem 0.9rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-epsb__tab[aria-selected='true'] {
+		color: var(--dddu-accent);
+		border-bottom-color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-epsb__panel-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.5rem 0.85rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-epsb__panel-file {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-epsb__panel-actions,
+	.dddu-epsb__mode-group {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.dddu-epsb__btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.24rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-epsb__btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-epsb__pre {
+		margin: 0;
+		padding: 0.9rem 1rem;
+		overflow-x: auto;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		line-height: 1.5;
+		color: var(--dddu-text);
+		background: var(--dddu-surface-strong);
+	}
+</style>

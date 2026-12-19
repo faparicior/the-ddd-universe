@@ -5,7 +5,7 @@ cards:
   - primary/scheduled-task
 level: middle
 reviewStatus: draft
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 08-entry-points
 reviewNotes: "Draft Primary card (complexity 2, class in Primary adapters) for framework-integrated scheduled tasks (Spring Boot @Scheduled, NestJS @Cron, Symfony Scheduler). Pending physical card artwork (header, front/reverse ES & EN) — swap placeholder hero and uncomment CardSpread once images are ready."
 sidebar:
@@ -18,6 +18,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
+import EntryPointsCardQuestionnaire from '../../../../../components/EntryPointsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/scheduled-task/primary-scheduled-task-header.webp" alt="The board map highlighting where Scheduled task lives" title="Scheduled task" description="In-process primary adapter driven by a framework scheduler (@Scheduled, @Cron, Symfony Scheduler, Quartz): turns time ticks into domain Commands without going through a CLI." level="middle" tag="primary-cards" />
 
@@ -156,6 +157,8 @@ export class ExpirePendingOrdersScheduledTask {
     },
   ]}
 />
+
+<EntryPointsCardQuestionnaire lang="en" focus="async" />
 
 ## Practice with AI
 

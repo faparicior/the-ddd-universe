@@ -1,0 +1,346 @@
+---
+/**
+ * EntryPointsCardQuestionnaire — compact Blueprint form embedded in
+ * `primary/command-controller`, `query-controller`, `console-command` (`focus="http"`)
+ * and `event-consumer`, `scheduled-task` (`focus="async"`).
+ */
+import InfoTip from './InfoTip.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	focus?: 'http' | 'async';
+	idPrefix?: string;
+}
+
+const { lang = 'en', focus = 'http', idPrefix = `epcq-${focus}` } = Astro.props;
+const isEs = lang === 'es';
+const isHttp = focus === 'http';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/10-entry-points/'
+	: '/07-ai-ddd/executable-specs/10-entry-points/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · 10 Entry Points',
+			title: isHttp
+				? '¿Cómo despachan tus Controllers / CLI hacia application/?'
+				: '¿Cómo garantizan idempotencia tus Consumers y Jobs?',
+			intro:
+				'Guarda tu convención en el Blueprint compartido para los tests AST y el Studio de Executable Specs.',
+			dispatchLegend: 'Despacho a application/',
+			dispatchTip: 'Inyección directa del Use Case vs CommandBus/QueryBus con middlewares.',
+			dispatchOpts: [
+				{ value: 'direct-use-case', title: 'Inyección directa del Use Case', desc: 'Trazabilidad directa.' },
+				{ value: 'command-query-bus', title: 'Command / Query Bus', desc: 'Middlewares transversales.' },
+			],
+			validationLegend: 'Validación de entrada',
+			validationTip: 'Valida formato/esquema en el borde y deja las invariantes de negocio en domain/.',
+			validationOpts: [
+				{ value: 'schema-at-edge', title: 'Esquema en el borde', desc: 'Zod / Validator antes del Command.' },
+				{ value: 'domain-only', title: 'Validar en dominio', desc: 'Parseo mínimo en el borde.' },
+			],
+			idempotencyLegend: 'Idempotencia en Event Consumers',
+			idempotencyTip: 'Protege frente a entregas duplicadas at-least-once.',
+			idempotencyOpts: [
+				{ value: 'inbox-dedup-table', title: 'Tabla Inbox / processed_events', desc: 'Deduplicación por eventId.' },
+				{ value: 'idempotent-handler', title: 'Handler idempotente', desc: 'Seguro ante reintentos.' },
+			],
+			savedMsg: 'Guardado en tu Blueprint',
+			studioLink: 'Abrir Studio 10 (AST + JSONL) →',
+		}
+	: {
+			badge: 'Blueprint · 10 Entry Points',
+			title: isHttp
+				? 'How do your Controllers / CLI dispatch to application/?'
+				: 'How do your Consumers & Jobs guarantee idempotency?',
+			intro:
+				'Save your convention to the shared Blueprint for AST tests and the Executable Specs Studio.',
+			dispatchLegend: 'Dispatch to application/',
+			dispatchTip: 'Direct Use Case injection vs CommandBus/QueryBus with middlewares.',
+			dispatchOpts: [
+				{ value: 'direct-use-case', title: 'Direct Use Case injection', desc: 'Direct IDE traceability.' },
+				{ value: 'command-query-bus', title: 'Command / Query Bus', desc: 'Cross-cutting middlewares.' },
+			],
+			validationLegend: 'Edge input validation',
+			validationTip: 'Validate transport schema at the edge and keep business invariants in domain/.',
+			validationOpts: [
+				{ value: 'schema-at-edge', title: 'Schema at the edge', desc: 'Zod / Validator before Command.' },
+				{ value: 'domain-only', title: 'Validate in domain', desc: 'Minimal edge parsing.' },
+			],
+			idempotencyLegend: 'Event Consumer idempotency',
+			idempotencyTip: 'Protects against duplicate at-least-once deliveries.',
+			idempotencyOpts: [
+				{ value: 'inbox-dedup-table', title: 'Inbox / processed_events table', desc: 'Deduplication by eventId.' },
+				{ value: 'idempotent-handler', title: 'Idempotent handler', desc: 'Safe to replay.' },
+			],
+			savedMsg: 'Saved to your Blueprint',
+			studioLink: 'Open Studio 10 (AST + JSONL) →',
+		};
+---
+
+<section
+	class="dddu-epcq not-content"
+	data-epcq-root
+	data-focus={focus}
+	data-saved-msg={copy.savedMsg}
+	aria-labelledby={`${idPrefix}-title`}
+>
+	<div class="dddu-epcq__head">
+		<span class="dddu-epcq__badge">◈ {copy.badge}</span>
+		<span class="dddu-epcq__status" role="status" data-epcq-status></span>
+	</div>
+
+	<div class="dddu-epcq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-epcq__title">{copy.title}</h3>
+		<p class="dddu-epcq__intro">{copy.intro}</p>
+
+		<form class="dddu-epcq__form" data-epcq-form>
+			<fieldset class="dddu-epcq__group">
+				<legend class="dddu-epcq__legend">
+					{copy.dispatchLegend}
+					<InfoTip id={`${idPrefix}-tip-ds`} label={copy.dispatchLegend} text={copy.dispatchTip} />
+				</legend>
+				<div class="dddu-epcq__options dddu-epcq__options--2">
+					{copy.dispatchOpts.map((opt) => (
+						<label class="dddu-epcq__option" for={`${idPrefix}-ds-${opt.value}`}>
+							<input type="radio" id={`${idPrefix}-ds-${opt.value}`} name="dispatchStyle" value={opt.value} />
+							<span class="dddu-epcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			{isHttp ? (
+				<fieldset class="dddu-epcq__group">
+					<legend class="dddu-epcq__legend">
+						{copy.validationLegend}
+						<InfoTip id={`${idPrefix}-tip-vl`} label={copy.validationLegend} text={copy.validationTip} />
+					</legend>
+					<div class="dddu-epcq__options dddu-epcq__options--2">
+						{copy.validationOpts.map((opt) => (
+							<label class="dddu-epcq__option" for={`${idPrefix}-vl-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-vl-${opt.value}`} name="inputValidation" value={opt.value} />
+								<span class="dddu-epcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			) : (
+				<fieldset class="dddu-epcq__group">
+					<legend class="dddu-epcq__legend">
+						{copy.idempotencyLegend}
+						<InfoTip id={`${idPrefix}-tip-id`} label={copy.idempotencyLegend} text={copy.idempotencyTip} />
+					</legend>
+					<div class="dddu-epcq__options dddu-epcq__options--2">
+						{copy.idempotencyOpts.map((opt) => (
+							<label class="dddu-epcq__option" for={`${idPrefix}-id-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-id-${opt.value}`} name="consumerIdempotency" value={opt.value} />
+								<span class="dddu-epcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+		</form>
+
+		<div class="dddu-epcq__foot">
+			<a class="dddu-epcq__link" href={studioHref}>{copy.studioLink}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveEntryPointsContext,
+		readBlueprint,
+		updateBlueprintSlice,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_ENTRY_POINTS_SPEC } from '../utils/entryPointsSpecGenerator';
+
+	function initEntryPointsCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-epcq-root]').forEach((root) => {
+			if (root.dataset.epcqReady === '1') return;
+			root.dataset.epcqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-epcq-form]');
+			const statusEl = root.querySelector<HTMLElement>('[data-epcq-status]');
+			if (!form) return;
+
+			const bp = readBlueprint();
+			const derived = deriveEntryPointsContext(bp);
+			const current = bp.entryPoints ?? {
+				...DEFAULT_ENTRY_POINTS_SPEC,
+				folderGlob: derived.folderGlob,
+				strictCqrsBoundary: derived.strictCqrsBoundary,
+			};
+
+			const setRadio = (name: string, value: string) => {
+				form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+					r.checked = r.value === value;
+				});
+			};
+
+			setRadio('dispatchStyle', current.dispatchStyle);
+			setRadio('inputValidation', current.inputValidation);
+			setRadio('consumerIdempotency', current.consumerIdempotency);
+
+			form.addEventListener('change', () => {
+				const latestBp = readBlueprint();
+				const d = deriveEntryPointsContext(latestBp);
+				const existing = latestBp.entryPoints ?? {
+					...DEFAULT_ENTRY_POINTS_SPEC,
+					folderGlob: d.folderGlob,
+					strictCqrsBoundary: d.strictCqrsBoundary,
+					fileNaming: d.fileNaming,
+				};
+				const data = new FormData(form);
+				const updated = { ...existing };
+
+				const ds = data.get('dispatchStyle');
+				if (ds) updated.dispatchStyle = String(ds) as typeof existing.dispatchStyle;
+				const vl = data.get('inputValidation');
+				if (vl) updated.inputValidation = String(vl) as typeof existing.inputValidation;
+				const id = data.get('consumerIdempotency');
+				if (id) updated.consumerIdempotency = String(id) as typeof existing.consumerIdempotency;
+
+				updateBlueprintSlice('entryPoints', updated);
+				if (statusEl) {
+					statusEl.textContent = `✓ ${root.dataset.savedMsg || 'Saved'}`;
+					window.setTimeout(() => {
+						if (statusEl.textContent?.includes(root.dataset.savedMsg || 'Saved')) {
+							statusEl.textContent = '';
+						}
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initEntryPointsCardQuestionnaires();
+	document.addEventListener('astro:page-load', initEntryPointsCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-epcq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-epcq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-epcq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-epcq__status {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-accent);
+	}
+	.dddu-epcq__body {
+		padding: 1rem;
+	}
+	.dddu-epcq__title {
+		margin: 0 0 0.25rem;
+		font-size: 1rem;
+	}
+	.dddu-epcq__intro {
+		margin: 0 0 0.85rem;
+		font-size: 0.84rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-epcq__form {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+	.dddu-epcq__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-epcq__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-epcq__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.45rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-epcq__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.dddu-epcq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		padding: 0.55rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-epcq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-epcq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+		line-height: 1.3;
+	}
+	.dddu-epcq__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-epcq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.72rem;
+	}
+	.dddu-epcq__foot {
+		margin-top: 0.85rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-epcq__link {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-epcq__link:hover {
+		text-decoration: underline;
+	}
+</style>

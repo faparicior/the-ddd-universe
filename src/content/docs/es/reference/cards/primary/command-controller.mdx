@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 08-entry-points
 reviewNotes: "Relaciones corregidas (Command bus), precisión de capa, CodeExamples (PHP/Kotlin/TS), CommandControllerActivity con pistas y Para profundizar más añadidos EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import CommandControllerActivity from '../../../../../../components/CommandControllerActivity.astro';
+import EntryPointsCardQuestionnaire from '../../../../../../components/EntryPointsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/controller/primary-command-controller-header.webp" alt="El mapa del tablero con la posición de Command controller" title="Command controller" description="Punto de entrada que transforma la petición de un User o External system en un Command para la capa de Aplicación." level="middle" tag="primary-cards" />
 
@@ -142,6 +143,8 @@ Fíjate en que este controller **no tiene bloques `try/catch`**: lo habitual es 
 A continuación veremos ejemplos con código y decidiremos si es un Command controller bien diseñado o no.
 
 <CommandControllerActivity lang="es" syncGroup="cmd-ctrl-lang" />
+
+<EntryPointsCardQuestionnaire lang="es" focus="http" />
 
 ## Practica con IA
 

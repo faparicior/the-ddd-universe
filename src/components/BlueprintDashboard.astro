@@ -45,7 +45,7 @@ const copy = isEs
 			station9Title: '09 · Persistence y Repositories',
 			station9Empty: 'Sin configurar aún (heredará puertos y adaptadores de Module).',
 			station10Title: '10 · Entry Points (Primary Adapters)',
-			station10Desc: 'Controllers, CLI, Jobs y Event Consumers delgados sin lógica de negocio.',
+			station10Empty: 'Sin configurar aún (heredará adaptadores primarios de Module).',
 			auditOk: '✓ Blueprint coherente: no se detectan contradicciones entre las estaciones configuradas.',
 			auditTitle: 'Desvíos de coherencia detectados',
 			alignAllBtn: 'Alinear todo con el Blueprint',
@@ -85,7 +85,7 @@ const copy = isEs
 			station9Title: '09 · Persistence & Repositories',
 			station9Empty: 'Not configured yet (will inherit ports & adapters from Module).',
 			station10Title: '10 · Entry Points (Primary Adapters)',
-			station10Desc: 'Thin controllers, CLI, scheduled jobs, and idempotent event consumers.',
+			station10Empty: 'Not configured yet (will inherit primary adapters from Module).',
 			auditOk: '✓ Blueprint is consistent: no contradictions detected across configured stations.',
 			auditTitle: 'Consistency drift detected',
 			alignAllBtn: 'Align all with Blueprint',
@@ -111,6 +111,7 @@ const copy = isEs
 	data-s7-empty={copy.station7Empty}
 	data-s8-empty={copy.station8Empty}
 	data-s9-empty={copy.station9Empty}
+	data-s10-empty={copy.station10Empty}
 	data-audit-ok={copy.auditOk}
 	data-audit-title={copy.auditTitle}
 	data-align-all={copy.alignAllBtn}
@@ -227,12 +228,13 @@ const copy = isEs
 				<a class="dddu-bpd__link" href={`${base}/09-persistence-and-repositories/`}>{copy.openStation}</a>
 			</div>
 
-			<div class="dddu-bpd__card dddu-bpd__card--planned">
+			<div class="dddu-bpd__card" data-bpd-card="entryPoints">
 				<div class="dddu-bpd__card-top">
 					<strong>{copy.station10Title}</strong>
-					<span class="dddu-bpd__pill dddu-bpd__pill--muted">{copy.planned}</span>
+					<span class="dddu-bpd__pill" data-bpd-pill="entryPoints">{copy.notConfigured}</span>
 				</div>
-				<p class="dddu-bpd__summary">{copy.station10Desc}</p>
+				<p class="dddu-bpd__summary" data-bpd-summary="entryPoints">{copy.station10Empty}</p>
+				<a class="dddu-bpd__link" href={`${base}/10-entry-points/`}>{copy.openStation}</a>
 			</div>
 		</div>
 	</div>
@@ -271,6 +273,8 @@ const copy = isEs
 			const errSummary = root.querySelector<HTMLElement>('[data-bpd-summary="errorHandling"]');
 			const perPill = root.querySelector<HTMLElement>('[data-bpd-pill="persistence"]');
 			const perSummary = root.querySelector<HTMLElement>('[data-bpd-summary="persistence"]');
+			const epPill = root.querySelector<HTMLElement>('[data-bpd-pill="entryPoints"]');
+			const epSummary = root.querySelector<HTMLElement>('[data-bpd-summary="entryPoints"]');
 			const okEl = root.querySelector<HTMLElement>('[data-bpd-ok]');
 			const warnEl = root.querySelector<HTMLElement>('[data-bpd-warn]');
 			const feedbackEl = root.querySelector<HTMLElement>('[data-bpd-feedback]');
@@ -500,6 +504,26 @@ const copy = isEs
 					if (perSummary) perSummary.textContent = root.dataset.s9Empty || '';
 				}
 
+				if (bp.entryPoints) {
+					if (epPill) {
+						epPill.textContent = configuredLabel;
+						epPill.setAttribute('data-active', '1');
+					}
+					if (epSummary) {
+						epSummary.textContent = [
+							bp.entryPoints.dispatchStyle,
+							bp.entryPoints.inputValidation,
+							bp.entryPoints.consumerIdempotency,
+						].join(' · ');
+					}
+				} else {
+					if (epPill) {
+						epPill.textContent = defaultLabel;
+						epPill.removeAttribute('data-active');
+					}
+					if (epSummary) epSummary.textContent = root.dataset.s10Empty || '';
+				}
+
 				const uiLang = root.dataset.lang === 'es' ? 'es' : 'en';
 				const issues = auditBlueprintConsistency(bp, uiLang);
 				const configuredCount = [
@@ -512,6 +536,7 @@ const copy = isEs
 					bp.eventsReliability,
 					bp.errorHandling,
 					bp.persistence,
+					bp.entryPoints,
 				].filter(Boolean).length;
 
 				if (okEl) {
