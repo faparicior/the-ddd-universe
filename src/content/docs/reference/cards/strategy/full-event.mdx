@@ -6,7 +6,7 @@ cards:
 level: advanced
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 05-events-and-reliability
 reviewNotes: "Nueva carta Strategy para Event-Carried State Transfer (Full event), cuándo jugarla, trade-offs y CodeExamples PHP/Kotlin/TS EN/ES"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
+import EventsCardQuestionnaire from '../../../../../components/EventsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/strategy-event-payload-header.webp" alt="The DDD Universe blueprint — strategy" title="Event strategy — Full event" description="Carries the fact's data along (Event-Carried State Transfer): maximum consumer autonomy and an exact historical snapshot." level="advanced" tag="strategy-cards" />
 
@@ -111,6 +112,8 @@ data class OrderConfirmedFullV1(
     },
   ]}
 />
+
+<EventsCardQuestionnaire lang="en" focus="payload" />
 
 ## Practice with AI
 

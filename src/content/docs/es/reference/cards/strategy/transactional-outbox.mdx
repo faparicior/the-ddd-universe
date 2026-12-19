@@ -5,7 +5,7 @@ cards:
   - strategy/transactional-outbox
 level: advanced
 reviewStatus: draft
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 05-events-and-reliability
 reviewNotes: "Borrador de carta Strategy (complejidad 3) colgada de Event bus para publicación atómica y fiable de eventos (Transactional Outbox). Pendiente el arte físico — sustituir hero provisional y descomentar CardSpread cuando estén las imágenes."
 sidebar:
@@ -15,6 +15,7 @@ sidebar:
 import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
+import EventsCardQuestionnaire from '../../../../../../components/EventsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-header.webp" alt="El mapa del universo DDD — estrategia" title="Event strategy — Transactional Outbox" description="Publicación atómica de eventos sin dual-write: persiste los eventos en la misma transacción de base de datos que el Aggregate root y publícalos de forma fiable al broker." level="advanced" tag="strategy-cards" />
 
@@ -43,6 +44,8 @@ Su **idea principal**: *«Guarda el estado del agregado y sus eventos salientes 
 - **Señales *best-effort* / no críticas** (invalidación de caché con TTL corto, analítica no crítica) donde perder un evento ocasional es asumible y publicar directamente es más simple.
 - **Sin almacenamiento transaccional compartido con la escritura**: si tu motor de escritura no permite confirmar atómicamente el agregado junto con el registro de outbox, evalúa *Event Sourcing* u otra frontera de fiabilidad.
 - **Coste operativo**: exige monitorizar el *lag* del *relay*, gestionar concurrencia con `FOR UPDATE SKIP LOCKED` y purgar o particionar las filas ya publicadas.
+
+<EventsCardQuestionnaire lang="es" focus="outbox" />
 
 ## Practica con IA
 

@@ -1,0 +1,29 @@
+---
+title: "07 · Events y entrega fiable"
+description: "Separa Domain Events de Integration Events versionados, elige payloads Slim vs Full (ECST), exige Transactional Outbox y genera reglas AST EVT-001..003."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 8
+estMinutes: 15
+aiPractice: true
+cards:
+  - flow/domain-event
+  - flow/integration-event
+  - ability/event-bus
+  - strategy/transactional-outbox
+  - strategy/slim-event
+  - strategy/full-event
+sidebar:
+  label: "07 · Events y Fiabilidad"
+  order: 8
+---
+import EventsSpecBuilder from '../../../../../components/EventsSpecBuilder.astro';
+
+Configura cómo separa tu equipo los **Domain Events** de los **Integration Events**, el diseño de payloads (**Slim vs. Full / ECST**) y la garantía de entrega mediante **Transactional Outbox**. Las convenciones de lenguaje y carpetas de [01 · Module y carpetas](/es/07-ai-ddd/executable-specs/01-module-structure/) se heredan automáticamente.
+
+<EventsSpecBuilder lang="es" idPrefix="evsb-es" />
+
+## Cómo se complementan los dos formatos de script
+
+- **ADR / CI (nativo):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `EVT-001` (cero imports de brokers o `secondary-adapters/` en `domain/events/`) y `EVT-002` (propiedades 100 % inmutables sin incrustar Entities ni Aggregate Roots mutables).
+- **Filtro de Dataset (AST standalone):** verifica cada ejemplo JSONL antes del fine-tuning para que los eventos generados sean inmutables, en pasado y totalmente desacoplados de la infraestructura de mensajería.

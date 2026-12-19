@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 05-events-and-reliability
 reviewNotes: "Precisión Domain vs Integration event, Transactional Outbox, CodeExamples (OrderConfirmed PHP/Kotlin/TS), DomainEventActivity con pistas y lecturas recomendadas EN/ES"
 sidebar:
@@ -18,6 +18,7 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import DomainEventActivity from '../../../../../../components/DomainEventActivity.astro';
+import EventsCardQuestionnaire from '../../../../../../components/EventsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/flow/flow-domain-event-header.webp" alt="El mapa del tablero — Domain event" title="Domain event" description="Un hecho inmutable y en pasado que atestigua que algo relevante para el negocio acaba de ocurrir en el dominio." level="middle" tag="flow-cards" />
 
@@ -190,6 +191,8 @@ Fíjate en las dos últimas líneas (`save` seguido de `publish`): si te pregunt
 ## Ponlo en práctica
 
 <DomainEventActivity lang="es" syncGroup="de-lang" />
+
+<EventsCardQuestionnaire lang="es" focus="domain-event" />
 
 ## Practica con IA
 

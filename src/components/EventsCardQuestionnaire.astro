@@ -1,0 +1,363 @@
+---
+/**
+ * EventsCardQuestionnaire — compact Blueprint form embedded in event & reliability cards:
+ * `focus="domain-event"`, `focus="integration-event"`, `focus="outbox"`, or `focus="payload"`.
+ * Merges only its focused fields into `eventsReliability` in `dddu.blueprint.v1`.
+ */
+import InfoTip from './InfoTip.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	focus?: 'domain-event' | 'integration-event' | 'outbox' | 'payload';
+	idPrefix?: string;
+}
+
+const { lang = 'en', focus = 'domain-event', idPrefix = `evcq-${focus}` } = Astro.props;
+const isEs = lang === 'es';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/07-events-and-reliability/'
+	: '/07-ai-ddd/executable-specs/07-events-and-reliability/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · 07 Events & Reliability',
+			title:
+				focus === 'outbox'
+					? '¿Cómo garantiza tu equipo la entrega de eventos?'
+					: focus === 'payload'
+						? '¿Qué estrategia de payload usas en tus eventos?'
+						: '¿Cómo separa tu equipo Domain e Integration Events?',
+			intro:
+				'Guarda tu convención en el Blueprint compartido para los tests AST (EVT-001..003) y el generador de datasets.',
+			splitLegend: 'Frontera Domain vs Integration Events',
+			splitTip:
+				'Separar Integration Events versionados evita acoplar otros Bounded Contexts a tus cambios internos de dominio.',
+			splitOpts: [
+				{ value: 'separate-integration', title: 'Separar Integration Events', desc: 'Contratos públicos versionados hacia otros BCs.' },
+				{ value: 'domain-only', title: 'Solo Domain Events internos', desc: 'Mismo proceso / Bounded Context.' },
+			],
+			payloadLegend: 'Estrategia de payload',
+			payloadTip:
+				'Slim envía solo IDs; Full (ECST) incluye snapshot autocontenido; Híbrido usa Slim en Domain Events y Full en Integration Events.',
+			payloadOpts: [
+				{ value: 'hybrid', title: 'Híbrido (Slim + Full)', desc: 'Slim interno, ECST entre BCs.' },
+				{ value: 'slim-event', title: 'Slim Event', desc: 'Solo IDs + timestamp.' },
+				{ value: 'full-event', title: 'Full Event (ECST)', desc: 'Snapshot completo en primitivos.' },
+			],
+			deliveryLegend: 'Garantía de entrega',
+			deliveryTip:
+				'Transactional Outbox guarda Aggregate y evento en la misma transacción DB evitando pérdidas por dual-write.',
+			deliveryOpts: [
+				{ value: 'transactional-outbox', title: 'Transactional Outbox', desc: 'Misma transacción DB + relay at-least-once.' },
+				{ value: 'post-commit-best-effort', title: 'Post-commit best-effort', desc: 'Publicación directa tras save().' },
+			],
+			savedMsg: 'Guardado en tu Blueprint',
+			studioLink: 'Abrir Studio 07 (AST + JSONL) →',
+		}
+	: {
+			badge: 'Blueprint · 07 Events & Reliability',
+			title:
+				focus === 'outbox'
+					? 'How does your team guarantee event delivery?'
+					: focus === 'payload'
+						? 'Which payload strategy does your team use?'
+						: 'How does your team separate Domain & Integration Events?',
+			intro:
+				'Save your convention to the shared Blueprint for AST tests (EVT-001..003) and dataset generation.',
+			splitLegend: 'Domain vs Integration Events boundary',
+			splitTip:
+				'Separating versioned Integration Events prevents coupling external Bounded Contexts to internal domain refactors.',
+			splitOpts: [
+				{ value: 'separate-integration', title: 'Separate Integration Events', desc: 'Versioned public contracts for external BCs.' },
+				{ value: 'domain-only', title: 'Internal Domain Events only', desc: 'In-process within one Bounded Context.' },
+			],
+			payloadLegend: 'Payload strategy',
+			payloadTip:
+				'Slim sends IDs only; Full (ECST) sends a self-contained snapshot; Hybrid uses Slim internally and Full externally.',
+			payloadOpts: [
+				{ value: 'hybrid', title: 'Hybrid (Slim + Full)', desc: 'Slim internally, ECST across BCs.' },
+				{ value: 'slim-event', title: 'Slim Event', desc: 'IDs + timestamp only.' },
+				{ value: 'full-event', title: 'Full Event (ECST)', desc: 'Full primitive snapshot.' },
+			],
+			deliveryLegend: 'Delivery guarantee',
+			deliveryTip:
+				'Transactional Outbox saves Aggregate and event in the same DB transaction to eliminate dual-write data loss.',
+			deliveryOpts: [
+				{ value: 'transactional-outbox', title: 'Transactional Outbox', desc: 'Same DB transaction + at-least-once relay.' },
+				{ value: 'post-commit-best-effort', title: 'Post-commit best-effort', desc: 'Direct publish after save().' },
+			],
+			savedMsg: 'Saved to your Blueprint',
+			studioLink: 'Open Studio 07 (AST + JSONL) →',
+		};
+---
+
+<section
+	class="dddu-evcq not-content"
+	data-evcq-root
+	data-focus={focus}
+	data-saved-msg={copy.savedMsg}
+	aria-labelledby={`${idPrefix}-title`}
+>
+	<div class="dddu-evcq__head">
+		<span class="dddu-evcq__badge">◈ {copy.badge}</span>
+		<span class="dddu-evcq__status" role="status" data-evcq-status></span>
+	</div>
+
+	<div class="dddu-evcq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-evcq__title">{copy.title}</h3>
+		<p class="dddu-evcq__intro">{copy.intro}</p>
+
+		<form class="dddu-evcq__form" data-evcq-form>
+			{(focus === 'domain-event' || focus === 'integration-event') && (
+				<fieldset class="dddu-evcq__group">
+					<legend class="dddu-evcq__legend">
+						{copy.splitLegend}
+						<InfoTip id={`${idPrefix}-tip-split`} label={copy.splitLegend} text={copy.splitTip} />
+					</legend>
+					<div class="dddu-evcq__options dddu-evcq__options--2">
+						{copy.splitOpts.map((opt) => (
+							<label class="dddu-evcq__option" for={`${idPrefix}-sp-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-sp-${opt.value}`} name="eventSplit" value={opt.value} />
+								<span class="dddu-evcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+
+			{(focus === 'payload' || focus === 'integration-event') && (
+				<fieldset class="dddu-evcq__group">
+					<legend class="dddu-evcq__legend">
+						{copy.payloadLegend}
+						<InfoTip id={`${idPrefix}-tip-payload`} label={copy.payloadLegend} text={copy.payloadTip} />
+					</legend>
+					<div class="dddu-evcq__options dddu-evcq__options--3">
+						{copy.payloadOpts.map((opt) => (
+							<label class="dddu-evcq__option" for={`${idPrefix}-pl-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-pl-${opt.value}`} name="payloadStrategy" value={opt.value} />
+								<span class="dddu-evcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+
+			{(focus === 'outbox' || focus === 'domain-event') && (
+				<fieldset class="dddu-evcq__group">
+					<legend class="dddu-evcq__legend">
+						{copy.deliveryLegend}
+						<InfoTip id={`${idPrefix}-tip-del`} label={copy.deliveryLegend} text={copy.deliveryTip} />
+					</legend>
+					<div class="dddu-evcq__options dddu-evcq__options--2">
+						{copy.deliveryOpts.map((opt) => (
+							<label class="dddu-evcq__option" for={`${idPrefix}-dl-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-dl-${opt.value}`} name="deliveryGuarantee" value={opt.value} />
+								<span class="dddu-evcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+		</form>
+
+		<div class="dddu-evcq__foot">
+			<a class="dddu-evcq__link" href={studioHref}>{copy.studioLink}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveEventsReliabilityContext,
+		readBlueprint,
+		updateBlueprintSlice,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_EVENTS_SPEC } from '../utils/eventsSpecGenerator';
+
+	function initEventsCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-evcq-root]').forEach((root) => {
+			if (root.dataset.evcqReady === '1') return;
+			root.dataset.evcqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-evcq-form]');
+			const statusEl = root.querySelector<HTMLElement>('[data-evcq-status]');
+			if (!form) return;
+
+			const bp = readBlueprint();
+			const current = bp.eventsReliability ?? {
+				...DEFAULT_EVENTS_SPEC,
+				folderGlob: deriveEventsReliabilityContext(bp).folderGlob,
+			};
+
+			const setRadio = (name: string, value: string) => {
+				form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+					r.checked = r.value === value;
+				});
+			};
+
+			setRadio('eventSplit', current.eventSplit);
+			setRadio('payloadStrategy', current.payloadStrategy);
+			setRadio('deliveryGuarantee', current.deliveryGuarantee);
+
+			form.addEventListener('change', () => {
+				const latestBp = readBlueprint();
+				const derived = deriveEventsReliabilityContext(latestBp);
+				const existing = latestBp.eventsReliability ?? {
+					...DEFAULT_EVENTS_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+				};
+				const data = new FormData(form);
+				const updated = { ...existing };
+
+				const sp = data.get('eventSplit');
+				if (sp) updated.eventSplit = String(sp) as typeof existing.eventSplit;
+				const pl = data.get('payloadStrategy');
+				if (pl) updated.payloadStrategy = String(pl) as typeof existing.payloadStrategy;
+				const dl = data.get('deliveryGuarantee');
+				if (dl) updated.deliveryGuarantee = String(dl) as typeof existing.deliveryGuarantee;
+
+				updateBlueprintSlice('eventsReliability', updated);
+				if (statusEl) {
+					statusEl.textContent = `✓ ${root.dataset.savedMsg || 'Saved'}`;
+					window.setTimeout(() => {
+						if (statusEl.textContent?.includes(root.dataset.savedMsg || 'Saved')) {
+							statusEl.textContent = '';
+						}
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initEventsCardQuestionnaires();
+	document.addEventListener('astro:page-load', initEventsCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-evcq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-evcq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-evcq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-evcq__status {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-accent);
+	}
+	.dddu-evcq__body {
+		padding: 1rem;
+	}
+	.dddu-evcq__title {
+		margin: 0 0 0.25rem;
+		font-size: 1rem;
+	}
+	.dddu-evcq__intro {
+		margin: 0 0 0.85rem;
+		font-size: 0.84rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-evcq__form {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+	.dddu-evcq__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-evcq__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-evcq__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.45rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-evcq__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.dddu-evcq__options--3 {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+	.dddu-evcq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		padding: 0.55rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-evcq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-evcq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+		line-height: 1.3;
+	}
+	.dddu-evcq__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-evcq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.72rem;
+	}
+	.dddu-evcq__foot {
+		margin-top: 0.85rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-evcq__link {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-evcq__link:hover {
+		text-decoration: underline;
+	}
+</style>

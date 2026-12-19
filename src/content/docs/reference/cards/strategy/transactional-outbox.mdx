@@ -5,7 +5,7 @@ cards:
   - strategy/transactional-outbox
 level: advanced
 reviewStatus: draft
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 05-events-and-reliability
 reviewNotes: "Draft Strategy card (complexity 3) hanging off Event bus for reliable atomic event publishing (Transactional Outbox). Pending physical card artwork — swap placeholder hero and uncomment CardSpread once images are ready."
 sidebar:
@@ -15,6 +15,7 @@ sidebar:
 import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
+import EventsCardQuestionnaire from '../../../../../components/EventsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/transactional-outbox/strategy-transactional-outbox-header.webp" alt="The DDD Universe blueprint — strategy" title="Event strategy — Transactional Outbox" description="Atomic, zero-dual-write event publishing: persist events in the same database transaction as the Aggregate root and relay them reliably to the broker." level="advanced" tag="strategy-cards" />
 
@@ -43,6 +44,8 @@ Its **main idea**: *"Write the aggregate state and its outgoing events inside th
 - **Best-effort / non-critical signals** (e.g., cache invalidation with a short TTL or non-critical analytics) where occasional loss is acceptable and direct publishing is simpler.
 - **No transactional store shared with the write**: if your write store does not support atomic multi-row/multi-collection commits with an outbox record, evaluate event sourcing or a different reliability boundary.
 - **Operational overhead**: requires monitoring relay lag, handling `FOR UPDATE SKIP LOCKED` concurrency, and purging/partitioning published rows.
+
+<EventsCardQuestionnaire lang="en" focus="outbox" />
 
 ## Practice with AI
 

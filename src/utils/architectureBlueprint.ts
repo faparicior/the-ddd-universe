@@ -135,6 +135,21 @@ export interface ObservabilityBlueprint {
 	updatedAt?: string;
 }
 
+export interface EventsReliabilityBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	eventSplit: 'separate-integration' | 'domain-only';
+	payloadStrategy: 'slim-event' | 'full-event' | 'hybrid';
+	deliveryGuarantee: 'transactional-outbox' | 'post-commit-best-effort';
+	payloadPrimitivesOnly: boolean;
+	requireEventVersioning: boolean;
+	fileNaming: 'kebab' | 'pascal';
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
@@ -145,6 +160,7 @@ export interface ArchitectureBlueprint {
 	domainService?: DomainServiceBlueprint;
 	useCaseCqrs?: UseCaseCqrsBlueprint;
 	observability?: ObservabilityBlueprint;
+	eventsReliability?: EventsReliabilityBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -206,7 +222,8 @@ export type BlueprintSliceKey =
 	| 'entityAggregate'
 	| 'domainService'
 	| 'useCaseCqrs'
-	| 'observability';
+	| 'observability'
+	| 'eventsReliability';
 
 export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
@@ -523,12 +540,60 @@ export function deriveObservabilityContext(bp: ArchitectureBlueprint): DerivedOb
 	};
 }
 
+export interface DerivedEventsReliabilityContext {
+	inheritedFromModule: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	domainTypes: boolean;
+	folderGlob: string;
+	fileNaming: 'kebab' | 'pascal';
+	summary: string;
+}
+
+export function deriveEventsReliabilityContext(bp: ArchitectureBlueprint): DerivedEventsReliabilityContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const domainDir = formatFolderName('domain', language);
+	const evtDir = formatFolderName('events', language);
+	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			domainTypes: true,
+			folderGlob: buildLayerGlob(undefined, language, ['domain', 'events']),
+			fileNaming,
+			summary: '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const folderGlob = mod.domainTypes
+		? buildLayerGlob(mod, language, ['domain', 'events'])
+		: buildLayerGlob(mod, language, ['domain']);
+	const scopeLabel = mod.scopeArchTestsToBc ? `${bc}/` : (mod.repoLayout === 'monorepo' ? 'packages/*/' : 'src/*');
+
+	return {
+		inheritedFromModule: true,
+		language,
+		bcName: bc,
+		domainTypes: mod.domainTypes,
+		folderGlob,
+		fileNaming,
+		summary: `${scopeLabel} · ${mod.domainTypes ? `${domainDir}/${evtDir}/` : `${domainDir}/ (flat)`}`,
+	};
+}
+
 export type BlueprintStationKey =
 	| 'valueObject'
 	| 'entityAggregate'
 	| 'domainService'
 	| 'useCaseCqrs'
-	| 'observability';
+	| 'observability'
+	| 'eventsReliability';
 
 export type ConsistencyIssueId =
 	| 'vo-folder-drift'
@@ -536,6 +601,7 @@ export type ConsistencyIssueId =
 	| 'ds-folder-drift'
 	| 'uc-folder-drift'
 	| 'obs-folder-drift'
+	| 'evt-folder-drift'
 	| 'ea-error-drift'
 	| 'ea-construction-drift'
 	| 'uc-error-drift'
@@ -543,7 +609,8 @@ export type ConsistencyIssueId =
 	| 'ea-ts-naming-drift'
 	| 'ds-ts-naming-drift'
 	| 'uc-ts-naming-drift'
-	| 'obs-ts-naming-drift';
+	| 'obs-ts-naming-drift'
+	| 'evt-ts-naming-drift';
 
 export interface BlueprintConsistencyIssue {
 	id: ConsistencyIssueId;
@@ -676,6 +743,25 @@ export function auditBlueprintConsistency(
 				});
 			}
 		}
+
+		if (bp.eventsReliability) {
+			const derived = deriveEventsReliabilityContext(bp);
+			if (bp.eventsReliability.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'evt-folder-drift',
+					station: 'eventsReliability',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '07 · Events usa otra ruta distinta a 01 · Module'
+						: '07 · Events uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 07 tienes "${bp.eventsReliability.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 07 uses "${bp.eventsReliability.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+		}
 	}
 
 	// 3. Domain error handling & construction alignment (02 · VO vs 03 · Entities)
@@ -804,6 +890,22 @@ export function auditBlueprintConsistency(
 					? `02 usa "${bp.valueObject.fileNaming}" y 06 usa "${bp.observability.fileNaming}".`
 					: `Station 02 uses "${bp.valueObject.fileNaming}" while 06 uses "${bp.observability.fileNaming}".`,
 				fixLabel: isEs ? `Cambiar 06 a ${expectedSimple}` : `Switch 06 to ${expectedSimple}`,
+			});
+		}
+
+		if (bp.eventsReliability && bp.eventsReliability.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'evt-ts-naming-drift',
+				station: 'eventsReliability',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 07 · Events'
+					: 'TypeScript file naming differs between 02 · VO and 07 · Events',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 07 usa "${bp.eventsReliability.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 07 uses "${bp.eventsReliability.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 07 a ${expectedSimple}` : `Switch 07 to ${expectedSimple}`,
 			});
 		}
 	}
@@ -990,6 +1092,30 @@ export function alignBlueprintIssues(
 						updatedAt: now,
 					};
 					touchedStations.add('observability');
+				}
+				break;
+			}
+			case 'evt-folder-drift': {
+				if (next.eventsReliability) {
+					const derived = deriveEventsReliabilityContext(next);
+					next.eventsReliability = {
+						...next.eventsReliability,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						updatedAt: now,
+					};
+					touchedStations.add('eventsReliability');
+				}
+				break;
+			}
+			case 'evt-ts-naming-drift': {
+				if (next.eventsReliability && next.valueObject) {
+					next.eventsReliability = {
+						...next.eventsReliability,
+						fileNaming: next.valueObject.fileNaming === 'pascal' ? 'pascal' : 'kebab',
+						updatedAt: now,
+					};
+					touchedStations.add('eventsReliability');
 				}
 				break;
 			}

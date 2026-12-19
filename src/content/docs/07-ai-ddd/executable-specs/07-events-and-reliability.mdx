@@ -1,0 +1,29 @@
+---
+title: "07 · Events & Reliability"
+description: "Separate Domain Events from versioned Integration Events, choose Slim vs Full (ECST) payloads, enforce Transactional Outbox delivery, and generate EVT-001..003 AST rules."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 8
+estMinutes: 15
+aiPractice: true
+cards:
+  - flow/domain-event
+  - flow/integration-event
+  - ability/event-bus
+  - strategy/transactional-outbox
+  - strategy/slim-event
+  - strategy/full-event
+sidebar:
+  label: "07 · Events & Reliability"
+  order: 8
+---
+import EventsSpecBuilder from '../../../../components/EventsSpecBuilder.astro';
+
+Configure how your team separates **Domain Events** from **Integration Events**, designs **Slim vs. Full (ECST)** payloads, and guarantees reliable delivery via **Transactional Outbox**. Language and folder conventions from [01 · Module & folders](/07-ai-ddd/executable-specs/01-module-structure/) flow in automatically.
+
+<EventsSpecBuilder lang="en" idPrefix="evsb-en" />
+
+## How the two script formats work together
+
+- **ADR / CI (native):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP), or `Konsist` + JUnit 5 (Kotlin) — enforces `EVT-001` (zero broker SDKs or `secondary-adapters/` imports in `domain/events/`) and `EVT-002` (100% immutable properties, never embedding mutable Entities or Aggregate Roots).
+- **Dataset Filter (standalone AST):** validates every JSONL example before fine-tuning so generated events stay immutable, past-tense, and decoupled from messaging infrastructure.

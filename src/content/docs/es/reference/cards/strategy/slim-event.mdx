@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 05-events-and-reliability
 reviewNotes: "Nueva carta Strategy para Event Notification (Slim event), cuándo jugarla, trade-offs y CodeExamples PHP/Kotlin/TS EN/ES"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import EventsCardQuestionnaire from '../../../../../../components/EventsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/strategy-event-payload-header.webp" alt="El plano del universo DDD — estrategia" title="Estrategia de evento — Slim event" description="Solo aviso de que ocurrió (Event Notification): payload mínimo, sin duplicar datos ni exponer PII." level="middle" tag="strategy-cards" />
 
@@ -96,6 +97,8 @@ Su **idea principal**: *"Aviso de qué ha pasado y te doy el ID; si necesitas m�
     },
   ]}
 />
+
+<EventsCardQuestionnaire lang="es" focus="payload" />
 
 ## Practica con IA
 

@@ -6,7 +6,7 @@ cards:
 level: advanced
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 05-events-and-reliability
 reviewNotes: "Nueva carta Flow para separar eventos públicos entre Bounded contexts de Domain events internos, con CodeExamples PHP/Kotlin/TS y lecturas recomendadas EN/ES"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
+import EventsCardQuestionnaire from '../../../../../components/EventsCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/flow/flow-integration-event-header.webp" alt="The board map — Integration event" title="Integration event" description="A public, versioned contract that communicates meaningful facts across Bounded contexts without leaking the internal domain model." level="advanced" tag="flow-cards" />
 
@@ -161,6 +162,8 @@ export class PublishOrderConfirmedIntegrationEvent {
 />
 
 To decide whether this public contract should carry a *Slim* (*Event Notification*) or *Full* (*Event-Carried State Transfer*) payload, see [Domain events vs. Integration events (Slim vs. Full)](/06-advanced/domain-vs-integration-events/). And to guarantee no *Integration event* is lost between your database `COMMIT` and the broker without hurting latency, read [Transactional Outbox Pattern (and how to keep latency low)](/06-advanced/transactional-outbox/).
+
+<EventsCardQuestionnaire lang="en" focus="integration-event" />
 
 ## Practice with AI
 
