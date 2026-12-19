@@ -2,8 +2,8 @@
 /**
  * ArchRuleCatalogTable — official reference catalog of all AST rules generated
  * across Stations 01–10, rendered from the single source of truth `archRuleCatalog.ts`.
- * Uses full-width 2-line catalog rows (zero horizontal scroll) grouped by the
- * 4 Inside-Out rings (1 + 3 + 3 + 3), with live Blueprint status for configurable rules.
+ * Full-width 2-line rows grouped and filterable by the 4 Inside-Out rings (1 + 3 + 3 + 3),
+ * with bidirectional deep-links to each station's form section.
  */
 import { ARCH_RULE_CATALOG, type ArchRuleEntry } from '../utils/archRuleCatalog';
 
@@ -16,63 +16,61 @@ const isEs = lang === 'es';
 const base = isEs ? '/es/07-ai-ddd/executable-specs' : '/07-ai-ddd/executable-specs';
 
 const totalCount = ARCH_RULE_CATALOG.length;
-const fixedCount = ARCH_RULE_CATALOG.filter((r) => r.kind === 'fixed').length;
-const configCount = ARCH_RULE_CATALOG.filter((r) => r.kind === 'configurable').length;
 
 const copy = isEs
 	? {
 			badge: 'Catálogo oficial · Reglas AST',
 			title: 'Referencia de reglas ejecutables (01–10)',
 			intro:
-				'Los identificadores son inmutables (nunca se renumeran). Las reglas 🔒 Fijas DDD están siempre activas en los tests AST; las Configurables parten de un valor por defecto sensato que puedes adaptar en cada estación.',
+				'Los identificadores son inmutables (nunca se renumeran) y combinan un código corto para ADRs/CI con un slug semántico para LLMs y trazabilidad en rejected.jsonl.',
 			filterAll: `Todas (${totalCount})`,
-			filterFixed: `🔒 Fijas DDD (${fixedCount})`,
-			filterConfig: `Configurables (${configCount})`,
-			fixedState: '🔒 Siempre activa',
-			viewStationPrefix: 'Ver en',
-			configStationPrefix: '⚙ Configurar',
-			configDefaultState: 'Por defecto',
+			stationPrefix: 'Estación',
+			actionTitle: 'Ir directamente a esta regla en el formulario',
 			rings: [
-				{ id: 'foundation', label: 'Fundamento · 01', stations: ['01'] },
-				{ id: 'domain', label: 'Modelo de Dominio · 02–04', stations: ['02', '03', '04'] },
-				{ id: 'application', label: 'Aplicación y Flujo · 05–07', stations: ['05', '06', '07'] },
-				{ id: 'adapters', label: 'Adaptadores · 08–10', stations: ['08', '09', '10'] },
+				{ id: 'foundation', shortLabel: 'Fundamento', label: 'Fundamento · 01', stations: ['01'] },
+				{ id: 'domain', shortLabel: 'Dominio', label: 'Modelo de Dominio · 02–04', stations: ['02', '03', '04'] },
+				{ id: 'application', shortLabel: 'Aplicación', label: 'Aplicación y Flujo · 05–07', stations: ['05', '06', '07'] },
+				{ id: 'adapters', shortLabel: 'Adaptadores', label: 'Adaptadores · 08–10', stations: ['08', '09', '10'] },
 			],
 		}
 	: {
 			badge: 'Official Catalog · AST Rules',
 			title: 'Executable Rules Reference (01–10)',
 			intro:
-				'Rule IDs are append-only and immutable (never renumbered). 🔒 Fixed DDD rules are always active in generated AST tests; Configurable rules start with a sensible default that you can customize in each station.',
+				'Rule IDs are append-only and immutable (never renumbered), pairing a short ADR/CI code with a self-explanatory semantic slug for LLMs and rejected.jsonl diagnostics.',
 			filterAll: `All (${totalCount})`,
-			filterFixed: `🔒 Fixed DDD (${fixedCount})`,
-			filterConfig: `Configurable (${configCount})`,
-			fixedState: '🔒 Always active',
-			viewStationPrefix: 'View in',
-			configStationPrefix: '⚙ Configure',
-			configDefaultState: 'Default',
+			stationPrefix: 'Station',
+			actionTitle: 'Jump directly to this rule in the form',
 			rings: [
-				{ id: 'foundation', label: 'Foundation · 01', stations: ['01'] },
-				{ id: 'domain', label: 'Domain Model · 02–04', stations: ['02', '03', '04'] },
-				{ id: 'application', label: 'Application & Flow · 05–07', stations: ['05', '06', '07'] },
-				{ id: 'adapters', label: 'Adapters · 08–10', stations: ['08', '09', '10'] },
+				{ id: 'foundation', shortLabel: 'Foundation', label: 'Foundation · 01', stations: ['01'] },
+				{ id: 'domain', shortLabel: 'Domain', label: 'Domain Model · 02–04', stations: ['02', '03', '04'] },
+				{ id: 'application', shortLabel: 'Application', label: 'Application & Flow · 05–07', stations: ['05', '06', '07'] },
+				{ id: 'adapters', shortLabel: 'Adapters', label: 'Adapters · 08–10', stations: ['08', '09', '10'] },
 			],
 		};
 
-const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }> = copy.rings.map((ring) => ({
-	id: ring.id,
-	label: ring.label,
-	rules: ARCH_RULE_CATALOG.filter((rule) => ring.stations.includes(rule.station)),
-}));
+const groupedRings: Array<{ id: string; shortLabel: string; label: string; rules: ArchRuleEntry[] }> = copy.rings.map(
+	(ring) => ({
+		id: ring.id,
+		shortLabel: ring.shortLabel,
+		label: ring.label,
+		rules: ARCH_RULE_CATALOG.filter((rule) => ring.stations.includes(rule.station)),
+	})
+);
 ---
 
-<section class="dddu-rcat not-content" data-rcat-root data-lang={lang}>
+<section class="dddu-rcat not-content" data-rcat-root>
 	<div class="dddu-rcat__head">
 		<span class="dddu-rcat__badge">◈ {copy.badge} ({totalCount})</span>
-		<div class="dddu-rcat__filters" role="group" aria-label={isEs ? 'Filtrar reglas' : 'Filter rules'}>
-			<button type="button" class="dddu-rcat__chip" aria-pressed="true" data-rcat-filter="all">{copy.filterAll}</button>
-			<button type="button" class="dddu-rcat__chip" aria-pressed="false" data-rcat-filter="fixed">{copy.filterFixed}</button>
-			<button type="button" class="dddu-rcat__chip" aria-pressed="false" data-rcat-filter="configurable">{copy.filterConfig}</button>
+		<div class="dddu-rcat__filters" role="group" aria-label={isEs ? 'Filtrar por anillo' : 'Filter by ring'}>
+			<button type="button" class="dddu-rcat__chip" aria-pressed="true" data-rcat-filter="all">
+				{copy.filterAll}
+			</button>
+			{groupedRings.map((ring) => (
+				<button type="button" class="dddu-rcat__chip" aria-pressed="false" data-rcat-filter={ring.id}>
+					{ring.shortLabel} ({ring.rules.length})
+				</button>
+			))}
 		</div>
 	</div>
 
@@ -85,58 +83,26 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 				<div class="dddu-rcat__group" data-rcat-group={ring.id}>
 					<div class="dddu-rcat__ring-bar">
 						<span class="dddu-rcat__ring-label">{ring.label}</span>
-						<span class="dddu-rcat__ring-count" data-rcat-group-count>{ring.rules.length}</span>
+						<span class="dddu-rcat__ring-count">{ring.rules.length}</span>
 					</div>
 
 					<div class="dddu-rcat__rows">
 						{ring.rules.map((rule) => {
 							const href = `${base}/${rule.stationSlug}/?from=catalog&rule=${rule.id}#${rule.anchor}`;
-							const actionTitle =
-								rule.kind === 'configurable'
-									? isEs
-										? 'Ir directamente a configurar esta regla'
-										: 'Jump directly to configure this rule'
-									: isEs
-										? 'Ver dónde aplica esta regla fija en su estación'
-										: 'View where this fixed rule applies in its station';
 							return (
-								<article
-									id={`catalog-${rule.id.toLowerCase()}`}
-									class="dddu-rcat__row"
-									data-rcat-row
-									data-kind={rule.kind}
-								>
+								<article id={`catalog-${rule.id.toLowerCase()}`} class="dddu-rcat__row">
 									<div class="dddu-rcat__row-top">
 										<div class="dddu-rcat__ident">
-											<a class="dddu-rcat__id" href={href} title={actionTitle}>
+											<a class="dddu-rcat__id" href={href} title={copy.actionTitle}>
 												{rule.id}
 											</a>
 											<code class="dddu-rcat__slug">{rule.slug}</code>
 										</div>
 
-										<div class="dddu-rcat__meta">
-											{rule.kind === 'fixed' ? (
-												<>
-													<span class="dddu-rcat__fixed-tag">{copy.fixedState}</span>
-													<a class="dddu-rcat__station" href={href} title={actionTitle}>
-														{copy.viewStationPrefix} {rule.station} →
-													</a>
-												</>
-											) : (
-												<a class="dddu-rcat__config-btn" href={href} title={actionTitle}>
-													{copy.configStationPrefix} {rule.station} →
-												</a>
-											)}
-										</div>
+										<a class="dddu-rcat__btn" href={href} title={copy.actionTitle}>
+											{copy.stationPrefix} {rule.station} →
+										</a>
 									</div>
-
-									{rule.kind === 'configurable' && (
-										<div class="dddu-rcat__live-row">
-											<span class="dddu-rcat__state dddu-rcat__state--default" data-rcat-status={rule.id}>
-												○ {copy.configDefaultState}
-											</span>
-										</div>
-									)}
 
 									<div class="dddu-rcat__summary">{isEs ? rule.summaryEs : rule.summaryEn}</div>
 									<div class="dddu-rcat__why">{isEs ? rule.whyEs : rule.whyEn}</div>
@@ -151,116 +117,10 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 </section>
 
 <script>
-	import { readBlueprint, type ArchitectureBlueprint } from '../utils/architectureBlueprint';
-
-	type RuleStatus = {
-		text: string;
-		mode: 'default' | 'configured' | 'off';
-	};
-
-	function resolveConfigurableStatus(ruleId: string, bp: ArchitectureBlueprint, isEs: boolean): RuleStatus | null {
-		const prefix = (configured: boolean) =>
-			configured ? (isEs ? 'Tu config' : 'Your config') : isEs ? 'Por defecto' : 'Default';
-		const offLabel = isEs ? 'Desactivada' : 'Disabled';
-
-		switch (ruleId) {
-			case 'VO-003': {
-				const slice = bp.valueObject;
-				const ctor = (slice?.construction ?? 'private-factory') === 'private-factory' ? 'create()' : 'new()';
-				const err = (slice?.errorHandling ?? 'domain-error') === 'result' ? 'Result' : 'DomainError';
-				return {
-					text: `${prefix(Boolean(slice))} · ${ctor} + ${err}`,
-					mode: slice ? 'configured' : 'default',
-				};
-			}
-			case 'ENT-002': {
-				const slice = bp.entityAggregate;
-				if (slice && !slice.noRawPrimitives) {
-					return { text: `${prefix(true)} · ${offLabel}`, mode: 'off' };
-				}
-				const idMap: Record<string, string> = {
-					'uuid-v7': 'UUIDv7',
-					'uuid-v4': 'UUIDv4',
-					ulid: 'ULID',
-					'custom-id': isEs ? 'Opaco' : 'Opaque',
-				};
-				const idLabel = idMap[slice?.idStrategy ?? 'uuid-v7'] ?? 'UUIDv7';
-				return {
-					text: `${prefix(Boolean(slice))} · ID VO (${idLabel})`,
-					mode: slice ? 'configured' : 'default',
-				};
-			}
-			case 'DS-001': {
-				const slice = bp.domainService;
-				const access =
-					(slice?.repositoryAccess ?? 'pure-no-repos') === 'pure-no-repos'
-						? 'Functional Core'
-						: 'Read-only ports';
-				return {
-					text: `${prefix(Boolean(slice))} · ${access}`,
-					mode: slice ? 'configured' : 'default',
-				};
-			}
-			case 'APP-003': {
-				const slice = bp.useCaseCqrs;
-				const modeLabel =
-					(slice?.sharedCollaborators ?? 'forbidden') === 'forbidden'
-						? isEs
-							? 'Estricto'
-							: 'Strict'
-						: 'Legacy whitelist';
-				return {
-					text: `${prefix(Boolean(slice))} · ${modeLabel}`,
-					mode: slice ? 'configured' : 'default',
-				};
-			}
-			case 'EVT-003': {
-				const slice = bp.eventsReliability;
-				const active = slice?.requireEventVersioning ?? true;
-				if (!active) return { text: `${prefix(Boolean(slice))} · ${offLabel}`, mode: 'off' };
-				return {
-					text: `${prefix(Boolean(slice))} · schemaVersion`,
-					mode: slice ? 'configured' : 'default',
-				};
-			}
-			case 'ERR-003': {
-				const slice = bp.errorHandling;
-				const active = slice?.requireErrorCode ?? true;
-				if (!active) return { text: `${prefix(Boolean(slice))} · ${offLabel}`, mode: 'off' };
-				return {
-					text: `${prefix(Boolean(slice))} · error code`,
-					mode: slice ? 'configured' : 'default',
-				};
-			}
-			default:
-				return null;
-		}
-	}
-
 	function initArchRuleCatalogs() {
 		document.querySelectorAll<HTMLElement>('[data-rcat-root]').forEach((root) => {
-			const isEs = root.dataset.lang === 'es';
-
-			const syncStatuses = () => {
-				const bp = readBlueprint();
-				root.querySelectorAll<HTMLElement>('[data-rcat-status]').forEach((el) => {
-					const ruleId = el.dataset.rcatStatus || '';
-					const status = resolveConfigurableStatus(ruleId, bp, isEs);
-					if (!status) return;
-					const dot = status.mode === 'configured' ? '●' : '○';
-					el.textContent = `${dot} ${status.text}`;
-					el.classList.remove('dddu-rcat__state--default', 'dddu-rcat__state--configured', 'dddu-rcat__state--off');
-					el.classList.add(`dddu-rcat__state--${status.mode}`);
-				});
-			};
-
-			syncStatuses();
-
 			if (root.dataset.rcatReady === '1') return;
 			root.dataset.rcatReady = '1';
-
-			window.addEventListener('dddu:blueprint-updated', syncStatuses);
-			window.addEventListener('dddu:blueprint-aligned', syncStatuses);
 
 			const btns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-rcat-filter]'));
 			const groups = Array.from(root.querySelectorAll<HTMLElement>('[data-rcat-group]'));
@@ -270,16 +130,7 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 					const target = btn.dataset.rcatFilter || 'all';
 					btns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
 					groups.forEach((group) => {
-						const rows = Array.from(group.querySelectorAll<HTMLElement>('[data-rcat-row]'));
-						let visible = 0;
-						rows.forEach((row) => {
-							const hide = target !== 'all' && row.dataset.kind !== target;
-							row.hidden = hide;
-							if (!hide) visible += 1;
-						});
-						group.hidden = visible === 0;
-						const countEl = group.querySelector<HTMLElement>('[data-rcat-group-count]');
-						if (countEl) countEl.textContent = String(visible);
+						group.hidden = target !== 'all' && group.dataset.rcatGroup !== target;
 					});
 				});
 			});
@@ -393,7 +244,7 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.45rem 0.8rem;
-		margin-bottom: 0.35rem;
+		margin-bottom: 0.32rem;
 	}
 	.dddu-rcat__ident {
 		display: flex;
@@ -419,22 +270,10 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 		color: var(--dddu-muted);
 		overflow-wrap: anywhere;
 	}
-	.dddu-rcat__meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.65rem;
-		margin-left: auto;
-	}
-	.dddu-rcat__fixed-tag {
-		font-family: var(--dddu-font-mono);
-		font-size: 0.68rem;
-		color: var(--dddu-muted);
-		white-space: nowrap;
-	}
-	.dddu-rcat__config-btn {
+	.dddu-rcat__btn {
 		display: inline-flex;
 		align-items: center;
+		margin-left: auto;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.7rem;
 		font-weight: 700;
@@ -447,44 +286,10 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 		white-space: nowrap;
 		transition: background 0.15s ease, color 0.15s ease;
 	}
-	.dddu-rcat__config-btn:hover {
+	.dddu-rcat__btn:hover {
 		background: var(--dddu-accent);
 		color: #ffffff;
 		text-decoration: none;
-	}
-	.dddu-rcat__live-row {
-		margin: -0.1rem 0 0.32rem;
-	}
-	.dddu-rcat__state {
-		display: inline-block;
-		font-family: var(--dddu-font-mono);
-		font-size: 0.68rem;
-		line-height: 1.25;
-	}
-	.dddu-rcat__state--default {
-		color: #b45309;
-	}
-	:global([data-theme='dark']) .dddu-rcat__state--default {
-		color: #fbbf24;
-	}
-	.dddu-rcat__state--configured {
-		color: var(--dddu-accent);
-		font-weight: 600;
-	}
-	.dddu-rcat__state--off {
-		color: var(--dddu-muted);
-		text-decoration: line-through;
-	}
-	.dddu-rcat__station {
-		font-family: var(--dddu-font-mono);
-		font-size: 0.71rem;
-		color: var(--dddu-muted);
-		text-decoration: none;
-		white-space: nowrap;
-	}
-	.dddu-rcat__station:hover {
-		color: var(--dddu-accent);
-		text-decoration: underline;
 	}
 	.dddu-rcat__summary {
 		font-size: 0.82rem;
