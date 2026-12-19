@@ -42,6 +42,7 @@ const copy = isEs
 			folderLabel: 'Carpeta / glob de Value Objects',
 			folderHint: 'Define en qué carpetas se aplica el test de arquitectura.',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Heredado (Module)',
 			presetStandard: 'Estándar',
 			presetMonorepo: 'Monorepo',
 			presetFlat: 'domain/ plano',
@@ -148,6 +149,7 @@ const copy = isEs
 			folderLabel: 'Value Object folder glob',
 			folderHint: 'Scope where the architecture test enforces Value Object rules.',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Inherited (Module)',
 			presetStandard: 'Standard',
 			presetMonorepo: 'Monorepo',
 			presetFlat: 'Flat domain/',
@@ -313,6 +315,9 @@ const archCodeId = `${idPrefix}-code-arch`;
 					/>
 					<div class="dddu-vosb__presets">
 						<span class="dddu-vosb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-vosb__chip" data-vosb-preset-inherited>
+							{copy.presetInherited}
+						</button>
 						<button type="button" class="dddu-vosb__chip" data-vosb-preset="**/domain/value-objects/**">
 							{copy.presetStandard}
 						</button>
@@ -937,6 +942,17 @@ const archCodeId = `${idPrefix}-code-arch`;
 					}
 					render(true);
 				});
+			});
+
+			// Inherited (Module) preset
+			root.querySelector<HTMLButtonElement>('[data-vosb-preset-inherited]')?.addEventListener('click', () => {
+				const fresh = deriveValueObjectContext(readBlueprint());
+				const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				const excInput = form.querySelector<HTMLInputElement>('input[name="exceptionsFolder"]');
+				if (folderInput) folderInput.value = fresh.folderGlob;
+				if (excInput) excInput.value = fresh.exceptionsFolder;
+				folderCustom = false;
+				render(true);
 			});
 
 			// Presets

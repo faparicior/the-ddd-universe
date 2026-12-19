@@ -75,6 +75,7 @@ const copy = isEs
 			block2Title: '2. Ubicación y guardrails anti-anémicos (AST)',
 			folderLabel: 'Carpeta / glob de Domain Services',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Heredado (Module)',
 			presetStandard: 'Estándar',
 			presetMonorepo: 'Monorepo',
 			presetFlat: 'domain/ plano',
@@ -148,6 +149,7 @@ const copy = isEs
 			block2Title: '2. Placement & anti-anemic guardrails (AST)',
 			folderLabel: 'Domain Services folder glob',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Inherited (Module)',
 			presetStandard: 'Standard',
 			presetMonorepo: 'Monorepo',
 			presetFlat: 'Flat domain/',
@@ -294,6 +296,7 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 					/>
 					<div class="dddu-dssb__presets">
 						<span class="dddu-dssb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-dssb__chip" data-dssb-preset-inherited>{copy.presetInherited}</button>
 						<button type="button" class="dddu-dssb__chip" data-dssb-preset="**/domain/services/**">{copy.presetStandard}</button>
 						<button type="button" class="dddu-dssb__chip" data-dssb-preset="packages/modules/*/src/domain/services/**">{copy.presetMonorepo}</button>
 						<button type="button" class="dddu-dssb__chip" data-dssb-preset="**/domain/**">{copy.presetFlat}</button>
@@ -609,6 +612,14 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 					}
 					render(true);
 				});
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-dssb-preset-inherited]')?.addEventListener('click', () => {
+				const fresh = deriveDomainServiceContext(readBlueprint());
+				const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (input) input.value = fresh.folderGlob;
+				folderCustom = false;
+				render(true);
 			});
 
 			root.querySelectorAll<HTMLButtonElement>('[data-dssb-preset]').forEach((btn) => {

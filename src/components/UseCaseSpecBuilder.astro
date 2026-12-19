@@ -76,6 +76,7 @@ const copy = isEs
 			block2Title: '2. Higiene de application/ y Architectural Ratchet (AST)',
 			folderLabel: 'Carpeta / glob de Application Layer',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Heredado (Module)',
 			presetStandard: 'Estándar',
 			presetMonorepo: 'Monorepo',
 			collabLegend: 'Colaboradores compartidos entre Use Cases (APP-003)',
@@ -155,6 +156,7 @@ const copy = isEs
 			block2Title: '2. Application Hygiene & Architectural Ratchet (AST)',
 			folderLabel: 'Application Layer folder glob',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Inherited (Module)',
 			presetStandard: 'Standard',
 			presetMonorepo: 'Monorepo',
 			collabLegend: 'Shared collaborators between Use Cases (APP-003)',
@@ -322,6 +324,7 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 					<input type="text" id={`${idPrefix}-folder`} name="folderGlob" value={DEFAULT_USE_CASE_SPEC.folderGlob} autocomplete="off" spellcheck="false" class="dddu-ucsb__input" />
 					<div class="dddu-ucsb__presets">
 						<span class="dddu-ucsb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-ucsb__chip" data-ucsb-preset-inherited>{copy.presetInherited}</button>
 						<button type="button" class="dddu-ucsb__chip" data-ucsb-preset="**/application/**">{copy.presetStandard}</button>
 						<button type="button" class="dddu-ucsb__chip" data-ucsb-preset="packages/modules/*/src/application/**">{copy.presetMonorepo}</button>
 					</div>
@@ -609,6 +612,14 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 					}
 					render(true);
 				});
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-ucsb-preset-inherited]')?.addEventListener('click', () => {
+				const fresh = deriveUseCaseCqrsContext(readBlueprint());
+				const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (input) input.value = fresh.folderGlob;
+				folderCustom = false;
+				render(true);
 			});
 
 			root.querySelectorAll<HTMLButtonElement>('[data-ucsb-preset]').forEach((btn) => {

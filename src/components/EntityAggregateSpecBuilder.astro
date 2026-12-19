@@ -46,6 +46,7 @@ const copy = isEs
 			folderLabel: 'Carpeta / glob de Entities y Aggregate Roots',
 			folderHint: 'Define sobre qué archivos se aplican las reglas AST.',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Heredado (Module)',
 			presetStandard: 'Estándar',
 			presetMonorepo: 'Monorepo',
 			presetFlat: 'domain/ plano',
@@ -161,6 +162,7 @@ const copy = isEs
 			folderLabel: 'Entities & Aggregate Roots folder glob',
 			folderHint: 'Scope where AST architecture rules are enforced.',
 			presetsLabel: 'Presets:',
+			presetInherited: 'Inherited (Module)',
 			presetStandard: 'Standard',
 			presetMonorepo: 'Monorepo',
 			presetFlat: 'Flat domain/',
@@ -328,6 +330,9 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					/>
 					<div class="dddu-easb__presets">
 						<span class="dddu-easb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-easb__chip" data-easb-preset-inherited>
+							{copy.presetInherited}
+						</button>
 						<button type="button" class="dddu-easb__chip" data-easb-preset="**/domain/entities/**">
 							{copy.presetStandard}
 						</button>
@@ -894,6 +899,14 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				render(true);
 			});
 			form.addEventListener('change', () => render(true));
+
+			root.querySelector<HTMLButtonElement>('[data-easb-preset-inherited]')?.addEventListener('click', () => {
+				const fresh = deriveEntityAggregateContext(readBlueprint());
+				const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (input) input.value = fresh.folderGlob;
+				folderCustom = false;
+				render(true);
+			});
 
 			root.querySelectorAll<HTMLButtonElement>('[data-easb-preset]').forEach((btn) => {
 				btn.addEventListener('click', () => {
