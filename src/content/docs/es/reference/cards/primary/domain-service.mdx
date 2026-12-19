@@ -6,7 +6,8 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-03
-questionnaire: pending
+questionnaire: done
+specBlueprintBlock: 04-domain-services
 reviewNotes: "Movida a primary/, eliminadas referencias a Application services y Aggregate, precisión DDD (stateless, anti-anemic, diferencia con Use case), CodeExamples (OrderPricingService PHP/Kotlin/TS), DomainServiceActivity y lecturas verificadas EN/ES"
 sidebar:
   order: 22
@@ -19,6 +20,7 @@ import CardHero from '../../../../../../components/CardHero.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import DomainServiceActivity from '../../../../../../components/DomainServiceActivity.astro';
+import DomainServiceCardQuestionnaire from '../../../../../../components/DomainServiceCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/primary-domain-service-header.webp" alt="El mapa del tablero con la posición de Domain service" title="Domain service" description="Operaciones de negocio sin estado (stateless) que no pertenecen de forma natural a una sola Entity ni a un Value object." level="middle" tag="primary-cards" />
 
@@ -144,6 +146,10 @@ Si dudas entre usar un *Domain service*, una *Policy*, una *Specification* o una
 ## Ponlo en práctica
 
 <DomainServiceActivity lang="es" syncGroup="ds-lang" />
+
+## Define el estilo de tus Domain services
+
+<DomainServiceCardQuestionnaire lang="es" idPrefix="dscq-es" />
 
 ## Practica con IA
 

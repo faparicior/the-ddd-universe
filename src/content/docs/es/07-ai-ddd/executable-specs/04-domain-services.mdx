@@ -1,0 +1,24 @@
+---
+title: "04 · Domain Services y Policies"
+description: "Define las reglas de pureza (Functional Core vs puertos de lectura), statelessness y tests de arquitectura AST para Domain Services y Policies."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 5
+estMinutes: 12
+aiPractice: true
+cards:
+  - primary/domain-service
+sidebar:
+  label: "04 · Domain Services"
+  order: 5
+---
+import DomainServiceSpecBuilder from '../../../../../components/DomainServiceSpecBuilder.astro';
+
+Configura la pureza de tus **Domain Services** y **Policies** (*Functional Core* puro vs puertos de lectura en `domain/`), su organización de carpetas y las reglas anti-anémicas. Las convenciones de lenguaje y carpetas de [01 · Modules y carpetas](/es/07-ai-ddd/executable-specs/01-module-structure/) y [03 · Entities y Aggregates](/es/07-ai-ddd/executable-specs/03-entities-and-aggregates/) se heredan automáticamente.
+
+<DomainServiceSpecBuilder lang="es" idPrefix="dssb-es" />
+
+## Cómo trabajan juntos los dos formatos de script
+
+- **ADR / CI (nativo):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — protege tu repositorio real aplicando `DS-001`..`DS-004`.
+- **Filtro de Dataset (AST standalone):** valida cada ejemplo JSONL generado por el modelo grande antes del fine-tuning, rechazando nombres anémicos (`*Manager`/`*Helper`), propiedades mutables, `@Transactional`, `EventBus` o llamadas a `save()` dentro de `domain/`.

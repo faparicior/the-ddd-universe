@@ -1,0 +1,336 @@
+---
+/**
+ * DomainServiceCardQuestionnaire — compact decision card embedded in
+ * `primary/domain-service.mdx`. Syncs with `domainService` slice in `dddu.blueprint.v1`.
+ */
+import InfoTip from './InfoTip.astro';
+import { DEFAULT_DOMAIN_SERVICE_SPEC } from '../utils/domainServiceSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'dscq' } = Astro.props;
+const isEs = lang === 'es';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/04-domain-services/'
+	: '/07-ai-ddd/executable-specs/04-domain-services/';
+
+const copy = isEs
+	? {
+			badge: 'Estilo de tu equipo · Domain service',
+			savedLabel: 'Guardado en Blueprint ✓',
+			title: '¿Cómo regulas tus Domain services y Policies?',
+			intro:
+				'Define si tus Domain services pueden consultar puertos de lectura o si son 100% núcleo funcional puro. Se guarda en tu Architecture Blueprint.',
+			studioCta: 'Ver contrato completo, tests AST y dataset en el Estudio →',
+			repoLegend: 'Acceso a repositorios',
+			repoTip:
+				'Núcleo funcional puro (Khorikov): 0 I/O y tests sin mocks; el Use Case pasa todos los datos. Puertos de lectura (Evans/Vernon): permite *Finder/*Checker en domain/services/, nunca save() ni EventBus.',
+			repoOpts: [
+				{ value: 'pure-no-repos', title: 'Puro (0 repositorios)', desc: 'Núcleo funcional sin I/O' },
+				{ value: 'read-ports-only', title: 'Solo puertos de lectura', desc: '*Finder / *Checker en domain/' },
+			],
+			layoutLegend: 'Carpetas en domain/',
+			layoutTip:
+				'Separar domain/policies/ permite aplicar reglas AST aún más estrictas (siempre 0 repositorios) sobre las políticas de negocio.',
+			layoutOpts: [
+				{ value: 'services-and-policies', title: 'services/ + policies/', desc: 'Separa políticas puras' },
+				{ value: 'services-only', title: 'Solo services/', desc: 'Todo en domain/services/' },
+			],
+			statelessLabel: 'Exigir clases 100% stateless (solo readonly / val / final)',
+		}
+	: {
+			badge: 'Team conventions · Domain service',
+			savedLabel: 'Saved to Blueprint ✓',
+			title: 'How does your team constrain Domain services & Policies?',
+			intro:
+				'Decide whether Domain services may read from domain ports or stay 100% pure Functional Core. Saved automatically to your Architecture Blueprint.',
+			studioCta: 'See full contract, AST tests & dataset in the Studio →',
+			repoLegend: 'Repository access',
+			repoTip:
+				'Pure Functional Core (Khorikov): zero I/O and mock-free tests; the Use Case pre-loads facts. Read-only ports (Evans/Vernon): allows *Finder/*Checker in domain/services/, never save() or EventBus.',
+			repoOpts: [
+				{ value: 'pure-no-repos', title: 'Pure (0 repositories)', desc: 'Zero I/O Functional Core' },
+				{ value: 'read-ports-only', title: 'Read-only ports', desc: '*Finder / *Checker in domain/' },
+			],
+			layoutLegend: 'Folders in domain/',
+			layoutTip:
+				'Splitting domain/policies/ makes it easy to enforce stricter AST purity (always 0 repositories) on business policies.',
+			layoutOpts: [
+				{ value: 'services-and-policies', title: 'services/ + policies/', desc: 'Separate pure policies' },
+				{ value: 'services-only', title: 'services/ only', desc: 'All under domain/services/' },
+			],
+			statelessLabel: 'Enforce 100% stateless classes (readonly / val / final only)',
+		};
+---
+
+<section class="dddu-dscq not-content" data-dscq-root aria-labelledby={`${idPrefix}-title`}>
+	<div class="dddu-dscq__head">
+		<span class="dddu-dscq__badge">❖ {copy.badge}</span>
+		<span class="dddu-dscq__saved" data-dscq-saved hidden>{copy.savedLabel}</span>
+	</div>
+
+	<div class="dddu-dscq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-dscq__title">{copy.title}</h3>
+		<p class="dddu-dscq__intro">{copy.intro}</p>
+
+		<form class="dddu-dscq__form" data-dscq-form>
+			<div class="dddu-dscq__split">
+				<fieldset class="dddu-dscq__group">
+					<legend class="dddu-dscq__legend">
+						{copy.repoLegend}
+						<InfoTip id={`${idPrefix}-tip-repo`} label={copy.repoLegend} text={copy.repoTip} />
+					</legend>
+					<div class="dddu-dscq__options">
+						{copy.repoOpts.map((opt) => (
+							<label class="dddu-dscq__option" for={`${idPrefix}-repo-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-repo-${opt.value}`}
+									name="repositoryAccess"
+									value={opt.value}
+									checked={opt.value === DEFAULT_DOMAIN_SERVICE_SPEC.repositoryAccess}
+								/>
+								<span class="dddu-dscq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-dscq__group">
+					<legend class="dddu-dscq__legend">
+						{copy.layoutLegend}
+						<InfoTip id={`${idPrefix}-tip-layout`} label={copy.layoutLegend} text={copy.layoutTip} />
+					</legend>
+					<div class="dddu-dscq__options">
+						{copy.layoutOpts.map((opt) => (
+							<label class="dddu-dscq__option" for={`${idPrefix}-layout-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-layout-${opt.value}`}
+									name="folderLayout"
+									value={opt.value}
+									checked={opt.value === DEFAULT_DOMAIN_SERVICE_SPEC.folderLayout}
+								/>
+								<span class="dddu-dscq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-dscq__checks">
+				<label class="dddu-dscq__check" for={`${idPrefix}-stateless`}>
+					<input type="checkbox" id={`${idPrefix}-stateless`} name="requireStateless" value="1" checked={DEFAULT_DOMAIN_SERVICE_SPEC.requireStateless} />
+					<span>{copy.statelessLabel}</span>
+				</label>
+			</div>
+		</form>
+
+		<div class="dddu-dscq__foot">
+			<a class="dddu-dscq__link" href={studioHref}>{copy.studioCta}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveDomainServiceContext,
+		readBlueprint,
+		updateBlueprintSlice,
+		type DomainServiceBlueprint,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_DOMAIN_SERVICE_SPEC } from '../utils/domainServiceSpecGenerator';
+
+	function initDomainServiceCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-dscq-root]').forEach((root) => {
+			if (root.dataset.dscqReady === '1') return;
+			root.dataset.dscqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-dscq-form]');
+			const savedEl = root.querySelector<HTMLElement>('[data-dscq-saved]');
+			if (!form) return;
+
+			const getBase = (): DomainServiceBlueprint => {
+				const bp = readBlueprint();
+				const derived = deriveDomainServiceContext(bp);
+				return {
+					...DEFAULT_DOMAIN_SERVICE_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+					...(bp.domainService ?? {}),
+				};
+			};
+
+			const apply = (cfg: DomainServiceBlueprint) => {
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				setRadio('repositoryAccess', cfg.repositoryAccess);
+				setRadio('folderLayout', cfg.folderLayout);
+				const st = form.querySelector<HTMLInputElement>('input[name="requireStateless"]');
+				if (st) st.checked = cfg.requireStateless;
+			};
+
+			apply(getBase());
+
+			let hideTimer: number | undefined;
+			form.addEventListener('change', () => {
+				const data = new FormData(form);
+				const current = getBase();
+				const next: DomainServiceBlueprint = {
+					...current,
+					repositoryAccess: String(data.get('repositoryAccess') || current.repositoryAccess) as DomainServiceBlueprint['repositoryAccess'],
+					folderLayout: String(data.get('folderLayout') || current.folderLayout) as DomainServiceBlueprint['folderLayout'],
+					requireStateless: data.get('requireStateless') === '1',
+				};
+				updateBlueprintSlice('domainService', next);
+				if (savedEl) {
+					savedEl.hidden = false;
+					window.clearTimeout(hideTimer);
+					hideTimer = window.setTimeout(() => {
+						savedEl.hidden = true;
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initDomainServiceCardQuestionnaires();
+	document.addEventListener('astro:page-load', initDomainServiceCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-dscq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-dscq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-dscq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-dscq__saved {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--dddu-accent);
+	}
+	.dddu-dscq__body {
+		padding: 1.15rem;
+	}
+	.dddu-dscq__title {
+		margin: 0 0 0.35rem !important;
+		font-size: 1.05rem;
+		color: var(--dddu-text);
+	}
+	.dddu-dscq__intro {
+		margin: 0 0 0.95rem !important;
+		font-size: 0.86rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-dscq__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 0.85rem;
+	}
+	.dddu-dscq__legend {
+		font-weight: 700;
+		font-size: 0.82rem;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-dscq__split {
+		display: grid;
+		gap: 0.85rem;
+		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	}
+	.dddu-dscq__options {
+		display: grid;
+		gap: 0.45rem;
+	}
+	.dddu-dscq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.45rem;
+		padding: 0.5rem 0.65rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-dscq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-dscq__option input {
+		margin-top: 0.18rem;
+	}
+	.dddu-dscq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+	}
+	.dddu-dscq__opt-text strong {
+		font-size: 0.82rem;
+		color: var(--dddu-text);
+	}
+	.dddu-dscq__opt-text span {
+		color: var(--dddu-muted);
+	}
+	.dddu-dscq__checks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.25rem;
+		margin-top: 0.25rem;
+	}
+	.dddu-dscq__check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.82rem;
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-dscq__foot {
+		margin-top: 0.9rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+	}
+	.dddu-dscq__link {
+		font-weight: 600;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-dscq__link:hover {
+		text-decoration: underline;
+	}
+</style>

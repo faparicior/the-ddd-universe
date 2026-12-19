@@ -1,0 +1,1040 @@
+---
+/**
+ * DomainServiceSpecBuilder — interactive Domain Services & Policies contract,
+ * JSONL dataset prompt, and multi-language AST architecture test generator (EN & ES).
+ * Uses the shared --dddu-* design tokens and syncs with `dddu.blueprint.v1`.
+ */
+import InfoTip from './InfoTip.astro';
+import {
+	DEFAULT_DOMAIN_SERVICE_SPEC,
+	domainServiceArchFilename,
+	generateDomainServiceArchTest,
+	generateDomainServiceDatasetPrompt,
+	generateDomainServicePreview,
+	sampleDomainServiceFilePath,
+} from '../utils/domainServiceSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'dssb' } = Astro.props;
+const isEs = lang === 'es';
+const moduleHref = isEs
+	? '/es/07-ai-ddd/executable-specs/01-module-structure/'
+	: '/07-ai-ddd/executable-specs/01-module-structure/';
+const entitiesHref = isEs
+	? '/es/07-ai-ddd/executable-specs/03-entities-and-aggregates/'
+	: '/07-ai-ddd/executable-specs/03-entities-and-aggregates/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · Contrato + Test AST',
+			heading: 'Define tus Domain Services y Policies',
+			intro:
+				'Configura la pureza de tus Domain Services (núcleo funcional puro vs puertos de lectura), su organización en domain/ y las reglas anti-anémicas. Genera en vivo el contrato, el prompt JSONL y los tests AST en el lenguaje de tu Blueprint.',
+			resetLabel: 'Restablecer',
+			jumpLabel: 'Ver salidas ↓',
+			syncBannerEmpty: 'Las decisiones de Module y Entities se heredan aquí automáticamente.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkEnt: 'Entities →',
+			syncBannerInheritedPrefix: 'Heredado del Blueprint:',
+			syncBannerCustomSuffix: '(ruta personalizada)',
+			block1Title: '1. Pureza y acceso a repositorios',
+			repoLegend: 'Acceso a repositorios desde Domain Services',
+			repoTip:
+				'Khorikov (Cap. 7) defiende un núcleo funcional 100% puro sin I/O ni mocks. Evans y Vernon admiten puertos de lectura (find*/exists*) cuando precargar en application/ duplicaría lógica condicional. En ambos casos, save(), @Transactional y EventBus están siempre prohibidos.',
+			repoOpts: [
+				{
+					value: 'pure-no-repos',
+					title: 'Núcleo funcional puro (0 repositorios)',
+					desc: 'Recomendado. El Use Case carga todos los datos antes y pasa valores puros. Tests unitarios sin mocks.',
+				},
+				{
+					value: 'read-ports-only',
+					title: 'Solo puertos de lectura (Evans / Vernon)',
+					desc: 'Permite interfaces de lectura en domain/ (*Finder, *Checker) en services/, manteniendo policies/ 100% puro.',
+				},
+			],
+			layoutLegend: 'Organización dentro de domain/',
+			layoutTip:
+				'Separar domain/policies/ (reglas de decisión 100% puras) de domain/services/ hace trivial aplicar reglas AST más estrictas sobre las políticas de negocio.',
+			layoutOpts: [
+				{
+					value: 'services-and-policies',
+					title: 'domain/services/ + domain/policies/',
+					desc: 'Separa reglas de decisión puras (Policy / Specification) de operaciones multi-concepto.',
+				},
+				{
+					value: 'services-only',
+					title: 'Solo domain/services/',
+					desc: 'Todas las operaciones stateless de dominio conviven en una sola carpeta.',
+				},
+			],
+			block2Title: '2. Ubicación y guardrails anti-anémicos (AST)',
+			folderLabel: 'Carpeta / glob de Domain Services',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Estándar',
+			presetMonorepo: 'Monorepo',
+			presetFlat: 'domain/ plano',
+			namingLegend: 'Naming de archivos (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'order-pricing-policy.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'OrderPricingPolicy.ts' },
+			],
+			suffixesLegend: 'Sufijos semánticos permitidos (bloquea *Manager, *Helper, *Updater)',
+			statelessLabel: 'Exigir clases 100% stateless (solo campos readonly / val / final)',
+			statelessDesc: 'Prohíbe estado mutable entre llamadas en services/ y policies/.',
+			block3Title: '3. Cobertura del dataset (Fine-tuning)',
+			unitTestsLabel: 'Pedir tests unitarios junto a cada Domain Service / Policy',
+			unitTestsDesc: 'Verifica reglas de negocio y casos borde sin infraestructura.',
+			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
+			tabsAriaLabel: 'Salidas generadas',
+			tabPreview: 'Firma (Preview)',
+			tabPrompt: 'Prompt Dataset (JSONL)',
+			tabArch: 'Test de Arquitectura',
+			testModeLabel: 'Formato del script:',
+			testModeArchUnit: 'ADR / CI (nativo)',
+			testModeFilter: 'Filtro de Dataset (AST standalone)',
+			copyLabel: 'Copiar',
+			downloadLabel: 'Descargar',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+		}
+	: {
+			badge: 'Blueprint · Contract + AST',
+			heading: 'Define your Domain Services & Policies',
+			intro:
+				'Configure Domain Service purity (pure Functional Core vs read-only ports), folder layout inside domain/, and anti-anemic guardrails. Preview the contract, JSONL prompt, and AST architecture tests in your Blueprint language.',
+			resetLabel: 'Reset',
+			jumpLabel: 'Jump to outputs ↓',
+			syncBannerEmpty: 'Decisions from Module and Entities flow in here automatically.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkEnt: 'Entities →',
+			syncBannerInheritedPrefix: 'Inherited from Blueprint:',
+			syncBannerCustomSuffix: '(custom path)',
+			block1Title: '1. Purity & repository access',
+			repoLegend: 'Repository access inside Domain Services',
+			repoTip:
+				'Khorikov (Ch. 7) favors a 100% pure Functional Core with zero I/O or mocks. Evans & Vernon allow read-only domain ports (find*/exists*) when pre-loading in application/ would duplicate branching logic. In both cases, save(), @Transactional, and EventBus are strictly forbidden.',
+			repoOpts: [
+				{
+					value: 'pure-no-repos',
+					title: 'Pure Functional Core (0 repositories)',
+					desc: 'Recommended. The Use Case loads all facts beforehand and passes pure values. Instant mock-free tests.',
+				},
+				{
+					value: 'read-ports-only',
+					title: 'Read-only domain ports (Evans / Vernon)',
+					desc: 'Allows read-only interfaces in domain/ (*Finder, *Checker) in services/, keeping policies/ 100% pure.',
+				},
+			],
+			layoutLegend: 'Folder layout inside domain/',
+			layoutTip:
+				'Splitting domain/policies/ (100% pure decision rules) from domain/services/ makes it easy to enforce stricter AST purity rules on business policies.',
+			layoutOpts: [
+				{
+					value: 'services-and-policies',
+					title: 'domain/services/ + domain/policies/',
+					desc: 'Separates pure decision rules (Policy / Specification) from multi-concept operations.',
+				},
+				{
+					value: 'services-only',
+					title: 'domain/services/ only',
+					desc: 'All stateless domain operations live together in a single folder.',
+				},
+			],
+			block2Title: '2. Placement & anti-anemic guardrails (AST)',
+			folderLabel: 'Domain Services folder glob',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Standard',
+			presetMonorepo: 'Monorepo',
+			presetFlat: 'Flat domain/',
+			namingLegend: 'File naming (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'order-pricing-policy.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'OrderPricingPolicy.ts' },
+			],
+			suffixesLegend: 'Allowed semantic suffixes (forbids *Manager, *Helper, *Updater)',
+			statelessLabel: 'Enforce 100% stateless classes (readonly / val / final fields only)',
+			statelessDesc: 'Forbids mutable state between calls in services/ and policies/.',
+			block3Title: '3. Dataset coverage (Fine-tuning)',
+			unitTestsLabel: 'Ask teacher model for unit tests alongside each Domain Service / Policy',
+			unitTestsDesc: 'Verifies business rules and edge cases with zero infrastructure.',
+			datasetSizeLabel: 'Target examples in prompt',
+			tabsAriaLabel: 'Generated outputs',
+			tabPreview: 'Signature (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Architecture Test',
+			testModeLabel: 'Script format:',
+			testModeArchUnit: 'ADR / CI (native)',
+			testModeFilter: 'Dataset Filter (standalone AST)',
+			copyLabel: 'Copy',
+			downloadLabel: 'Download',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+		};
+
+const initialPath = sampleDomainServiceFilePath(DEFAULT_DOMAIN_SERVICE_SPEC, 'ts');
+const initialPreview = generateDomainServicePreview(DEFAULT_DOMAIN_SERVICE_SPEC, lang, 'ts');
+const initialPrompt = generateDomainServiceDatasetPrompt(DEFAULT_DOMAIN_SERVICE_SPEC, lang, 'ts');
+const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, lang, 'ts');
+---
+
+<section
+	class="dddu-dssb not-content"
+	data-dssb-root
+	data-lang={lang}
+	data-inherited-prefix={copy.syncBannerInheritedPrefix}
+	data-custom-suffix={copy.syncBannerCustomSuffix}
+	data-copied={copy.copiedMsg}
+	data-failed={copy.failedMsg}
+	aria-labelledby={`${idPrefix}-heading`}
+>
+	<div class="dddu-dssb__head">
+		<div class="dddu-dssb__head-left">
+			<span class="dddu-dssb__badge">❖ {copy.badge}</span>
+			<div class="dddu-dssb__lang-switch" role="group" aria-label="Language">
+				<button type="button" class="dddu-dssb__chip" aria-pressed="true" data-dssb-lang="ts">TS</button>
+				<button type="button" class="dddu-dssb__chip" aria-pressed="false" data-dssb-lang="php">PHP</button>
+				<button type="button" class="dddu-dssb__chip" aria-pressed="false" data-dssb-lang="kotlin">Kotlin</button>
+			</div>
+		</div>
+		<button type="button" class="dddu-dssb__reset" data-dssb-reset>{copy.resetLabel}</button>
+	</div>
+
+	<div class="dddu-dssb__sticky">
+		<div class="dddu-dssb__sticky-row">
+			<div class="dddu-dssb__sticky-id">
+				<strong class="dddu-dssb__live-path" data-dssb-live-path>{initialPath}</strong>
+				<span class="dddu-dssb__pill" data-dssb-live-pill>TypeScript · AST</span>
+			</div>
+			<a href={`#${idPrefix}-outputs`} class="dddu-dssb__sticky-jump">{copy.jumpLabel}</a>
+		</div>
+		<div class="dddu-dssb__sync">
+			<span data-dssb-sync-text>{copy.syncBannerEmpty}</span>
+			<span class="dddu-dssb__sync-links">
+				<a href={moduleHref}>{copy.syncBannerLinkMod}</a>
+				<a href={entitiesHref}>{copy.syncBannerLinkEnt}</a>
+			</span>
+		</div>
+	</div>
+
+	<div class="dddu-dssb__body">
+		<h3 id={`${idPrefix}-heading`} class="dddu-dssb__title">{copy.heading}</h3>
+		<p class="dddu-dssb__intro">{copy.intro}</p>
+
+		<form class="dddu-dssb__form" data-dssb-form>
+			<div class="dddu-dssb__section">
+				<h4 class="dddu-dssb__section-title">{copy.block1Title}</h4>
+
+				<fieldset class="dddu-dssb__group">
+					<legend class="dddu-dssb__legend">
+						{copy.repoLegend}
+						<InfoTip id={`${idPrefix}-tip-repo`} label={copy.repoLegend} text={copy.repoTip} />
+					</legend>
+					<div class="dddu-dssb__options dddu-dssb__options--2">
+						{copy.repoOpts.map((opt) => (
+							<label class="dddu-dssb__option" for={`${idPrefix}-repo-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-repo-${opt.value}`}
+									name="repositoryAccess"
+									value={opt.value}
+									checked={opt.value === DEFAULT_DOMAIN_SERVICE_SPEC.repositoryAccess}
+								/>
+								<span class="dddu-dssb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-dssb__group">
+					<legend class="dddu-dssb__legend">
+						{copy.layoutLegend}
+						<InfoTip id={`${idPrefix}-tip-layout`} label={copy.layoutLegend} text={copy.layoutTip} />
+					</legend>
+					<div class="dddu-dssb__options dddu-dssb__options--2">
+						{copy.layoutOpts.map((opt) => (
+							<label class="dddu-dssb__option" for={`${idPrefix}-layout-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-layout-${opt.value}`}
+									name="folderLayout"
+									value={opt.value}
+									checked={opt.value === DEFAULT_DOMAIN_SERVICE_SPEC.folderLayout}
+								/>
+								<span class="dddu-dssb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-dssb__section">
+				<h4 class="dddu-dssb__section-title">{copy.block2Title}</h4>
+
+				<div class="dddu-dssb__field">
+					<label for={`${idPrefix}-folder`} class="dddu-dssb__label">{copy.folderLabel}</label>
+					<input
+						type="text"
+						id={`${idPrefix}-folder`}
+						name="folderGlob"
+						value={DEFAULT_DOMAIN_SERVICE_SPEC.folderGlob}
+						autocomplete="off"
+						spellcheck="false"
+						class="dddu-dssb__input"
+					/>
+					<div class="dddu-dssb__presets">
+						<span class="dddu-dssb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-dssb__chip" data-dssb-preset="**/domain/services/**">{copy.presetStandard}</button>
+						<button type="button" class="dddu-dssb__chip" data-dssb-preset="packages/modules/*/src/domain/services/**">{copy.presetMonorepo}</button>
+						<button type="button" class="dddu-dssb__chip" data-dssb-preset="**/domain/**">{copy.presetFlat}</button>
+					</div>
+				</div>
+
+				<fieldset class="dddu-dssb__group" data-ts-only>
+					<legend class="dddu-dssb__legend">{copy.namingLegend}</legend>
+					<div class="dddu-dssb__options dddu-dssb__options--2">
+						{copy.namingOpts.map((opt) => (
+							<label class="dddu-dssb__option" for={`${idPrefix}-naming-${opt.value}`}>
+								<input
+									type="radio"
+									id={`${idPrefix}-naming-${opt.value}`}
+									name="fileNaming"
+									value={opt.value}
+									checked={opt.value === DEFAULT_DOMAIN_SERVICE_SPEC.fileNaming}
+								/>
+								<span class="dddu-dssb__opt-text">
+									<strong>{opt.title}</strong>
+									<code>{opt.desc}</code>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+				<p class="dddu-dssb__hint" data-dssb-naming-note hidden></p>
+
+				<fieldset class="dddu-dssb__group">
+					<legend class="dddu-dssb__legend">{copy.suffixesLegend}</legend>
+					<div class="dddu-dssb__chips-row">
+						{['Service', 'Policy', 'Specification', 'Calculator', 'Factory'].map((suf) => (
+							<label class="dddu-dssb__check-chip" for={`${idPrefix}-suf-${suf}`}>
+								<input
+									type="checkbox"
+									id={`${idPrefix}-suf-${suf}`}
+									name="namingSuffixes"
+									value={suf}
+									checked={DEFAULT_DOMAIN_SERVICE_SPEC.namingSuffixes.includes(suf)}
+								/>
+								<span>*{suf}</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<label class="dddu-dssb__option" for={`${idPrefix}-stateless`}>
+					<input
+						type="checkbox"
+						id={`${idPrefix}-stateless`}
+						name="requireStateless"
+						value="1"
+						checked={DEFAULT_DOMAIN_SERVICE_SPEC.requireStateless}
+					/>
+					<span class="dddu-dssb__opt-text">
+						<strong>{copy.statelessLabel}</strong>
+						<span>{copy.statelessDesc}</span>
+					</span>
+				</label>
+			</div>
+
+			<div class="dddu-dssb__section">
+				<h4 class="dddu-dssb__section-title">{copy.block3Title}</h4>
+				<div class="dddu-dssb__row-split">
+					<label class="dddu-dssb__option" for={`${idPrefix}-tests`}>
+						<input
+							type="checkbox"
+							id={`${idPrefix}-tests`}
+							name="includeUnitTests"
+							value="1"
+							checked={DEFAULT_DOMAIN_SERVICE_SPEC.includeUnitTests}
+						/>
+						<span class="dddu-dssb__opt-text">
+							<strong>{copy.unitTestsLabel}</strong>
+							<span>{copy.unitTestsDesc}</span>
+						</span>
+					</label>
+
+					<div class="dddu-dssb__field dddu-dssb__field--compact">
+						<label for={`${idPrefix}-size`} class="dddu-dssb__label">{copy.datasetSizeLabel}</label>
+						<select id={`${idPrefix}-size`} name="datasetSize" class="dddu-dssb__select">
+							<option value="100">100</option>
+							<option value="300" selected>300</option>
+							<option value="500">500</option>
+						</select>
+					</div>
+				</div>
+			</div>
+		</form>
+
+		<div id={`${idPrefix}-outputs`} class="dddu-dssb__outputs">
+			<div class="dddu-dssb__tabs" role="tablist" aria-label={copy.tabsAriaLabel}>
+				<button type="button" role="tab" class="dddu-dssb__tab" aria-selected="true" data-dssb-tab="preview">{copy.tabPreview}</button>
+				<button type="button" role="tab" class="dddu-dssb__tab" aria-selected="false" data-dssb-tab="prompt">{copy.tabPrompt}</button>
+				<button type="button" role="tab" class="dddu-dssb__tab" aria-selected="false" data-dssb-tab="arch">{copy.tabArch}</button>
+			</div>
+
+			<div class="dddu-dssb__panel" data-dssb-panel="preview">
+				<div class="dddu-dssb__panel-bar">
+					<code data-dssb-preview-path>{initialPath}</code>
+					<div class="dddu-dssb__panel-actions">
+						<button type="button" class="dddu-dssb__btn" data-dssb-copy="preview">{copy.copyLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-dssb__code"><code data-dssb-code-preview>{initialPreview}</code></pre>
+			</div>
+
+			<div class="dddu-dssb__panel" data-dssb-panel="prompt" hidden>
+				<div class="dddu-dssb__panel-bar">
+					<span>domain-service-dataset-prompt.md</span>
+					<div class="dddu-dssb__panel-actions">
+						<button type="button" class="dddu-dssb__btn" data-dssb-copy="prompt">{copy.copyLabel}</button>
+						<button type="button" class="dddu-dssb__btn" data-dssb-download="prompt" data-filename="domain-service-dataset-prompt.md">
+							{copy.downloadLabel}
+						</button>
+					</div>
+				</div>
+				<pre class="dddu-dssb__code"><code data-dssb-code-prompt>{initialPrompt}</code></pre>
+			</div>
+
+			<div class="dddu-dssb__panel" data-dssb-panel="arch" hidden>
+				<div class="dddu-dssb__panel-bar dddu-dssb__panel-bar--wrap">
+					<div class="dddu-dssb__mode-toggle">
+						<span class="dddu-dssb__hint">{copy.testModeLabel}</span>
+						<button type="button" class="dddu-dssb__chip" aria-pressed="true" data-dssb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+						<button type="button" class="dddu-dssb__chip" aria-pressed="false" data-dssb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+					</div>
+					<div class="dddu-dssb__panel-actions">
+						<button type="button" class="dddu-dssb__btn" data-dssb-copy="arch">{copy.copyLabel}</button>
+						<button type="button" class="dddu-dssb__btn" data-dssb-download="arch" data-dssb-arch-download data-filename={domainServiceArchFilename('ts-archunit', 'ts')}>
+							{copy.downloadLabel}
+						</button>
+					</div>
+				</div>
+				<pre class="dddu-dssb__code"><code data-dssb-code-arch>{initialArch}</code></pre>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		clearBlueprintSlice,
+		deriveDomainServiceContext,
+		readBlueprint,
+		updateBlueprintLanguage,
+		updateBlueprintSlice,
+		type BlueprintLanguage,
+	} from '../utils/architectureBlueprint';
+	import {
+		DEFAULT_DOMAIN_SERVICE_SPEC,
+		domainServiceArchFilename,
+		generateDomainServiceArchTest,
+		generateDomainServiceDatasetFilter,
+		generateDomainServiceDatasetPrompt,
+		generateDomainServicePreview,
+		sampleDomainServiceFilePath,
+		type DomainServiceSpecConfig,
+	} from '../utils/domainServiceSpecGenerator';
+
+	function initDomainServiceSpecBuilders() {
+		document.querySelectorAll<HTMLElement>('[data-dssb-root]').forEach((root) => {
+			if (root.dataset.dssbReady === '1') return;
+			root.dataset.dssbReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-dssb-form]');
+			const livePathEl = root.querySelector<HTMLElement>('[data-dssb-live-path]');
+			const previewPathEl = root.querySelector<HTMLElement>('[data-dssb-preview-path]');
+			const syncTextEl = root.querySelector<HTMLElement>('[data-dssb-sync-text]');
+			const previewEl = root.querySelector<HTMLElement>('[data-dssb-code-preview]');
+			const promptEl = root.querySelector<HTMLElement>('[data-dssb-code-prompt]');
+			const archEl = root.querySelector<HTMLElement>('[data-dssb-code-arch]');
+			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-dssb-arch-download]');
+			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dssb-test-mode]'));
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dssb-lang]'));
+			const lang = root.dataset.lang || 'en';
+			if (!form || !previewEl || !promptEl || !archEl) return;
+
+			let folderCustom = false;
+			let testMode: DomainServiceSpecConfig['testMode'] = 'ts-archunit';
+			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+
+			const syncLangUI = () => {
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.dssbLang === codeLang)));
+				const pillEl = root.querySelector<HTMLElement>('[data-dssb-live-pill]');
+				if (pillEl) {
+					pillEl.textContent =
+						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
+				const isTs = codeLang === 'ts';
+				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
+					el.hidden = !isTs;
+				});
+				const noteEl = root.querySelector<HTMLElement>('[data-dssb-naming-note]');
+				if (noteEl) {
+					noteEl.hidden = isTs;
+					if (!isTs) {
+						noteEl.textContent =
+							codeLang === 'php'
+								? lang === 'es'
+									? 'Naming de archivos: PSR-4 exige PascalCase (OrderPricingPolicy.php).'
+									: 'File naming: PSR-4 requires PascalCase (OrderPricingPolicy.php).'
+								: lang === 'es'
+									? 'Naming de archivos: Kotlin usa PascalCase (OrderPricingPolicy.kt).'
+									: 'File naming: Kotlin uses PascalCase (OrderPricingPolicy.kt).';
+					}
+				}
+			};
+
+			const readConfigFromForm = (): DomainServiceSpecConfig => {
+				const data = new FormData(form);
+				const suffixes = data.getAll('namingSuffixes').map(String);
+				return {
+					folderGlob: String(data.get('folderGlob') || DEFAULT_DOMAIN_SERVICE_SPEC.folderGlob).trim() || DEFAULT_DOMAIN_SERVICE_SPEC.folderGlob,
+					folderCustom,
+					folderLayout: String(data.get('folderLayout') || 'services-and-policies') as DomainServiceSpecConfig['folderLayout'],
+					repositoryAccess: String(data.get('repositoryAccess') || 'pure-no-repos') as DomainServiceSpecConfig['repositoryAccess'],
+					requireStateless: data.get('requireStateless') === '1',
+					forbidPersistenceAndBus: true,
+					namingSuffixes: suffixes.length ? suffixes : ['Service', 'Policy'],
+					fileNaming: String(data.get('fileNaming') || 'kebab') as DomainServiceSpecConfig['fileNaming'],
+					includeUnitTests: data.get('includeUnitTests') === '1',
+					datasetSize: String(data.get('datasetSize') || '300'),
+					testMode,
+				};
+			};
+
+			const applyConfigToForm = (cfg: DomainServiceSpecConfig) => {
+				const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (folderInput) folderInput.value = cfg.folderGlob;
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				setRadio('folderLayout', cfg.folderLayout);
+				setRadio('repositoryAccess', cfg.repositoryAccess);
+				setRadio('fileNaming', cfg.fileNaming);
+				const setBool = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+				setBool('requireStateless', cfg.requireStateless);
+				setBool('includeUnitTests', cfg.includeUnitTests);
+				form.querySelectorAll<HTMLInputElement>('input[name="namingSuffixes"]').forEach((el) => {
+					el.checked = cfg.namingSuffixes.includes(el.value);
+				});
+				const sizeSel = form.querySelector<HTMLSelectElement>('select[name="datasetSize"]');
+				if (sizeSel) sizeSel.value = cfg.datasetSize;
+				testMode = cfg.testMode;
+				modeBtns.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.dssbTestMode === testMode)));
+			};
+
+			const render = (persist = true) => {
+				const cfg = readConfigFromForm();
+				if (persist) updateBlueprintSlice('domainService', cfg);
+
+				const pathStr = sampleDomainServiceFilePath(cfg, codeLang);
+				if (livePathEl) livePathEl.textContent = pathStr;
+				if (previewPathEl) previewPathEl.textContent = pathStr;
+
+				previewEl.textContent = generateDomainServicePreview(cfg, lang, codeLang);
+				promptEl.textContent = generateDomainServiceDatasetPrompt(cfg, lang, codeLang);
+				archEl.textContent =
+					cfg.testMode === 'ts-archunit'
+						? generateDomainServiceArchTest(cfg, lang, codeLang)
+						: generateDomainServiceDatasetFilter(cfg, lang, codeLang);
+
+				if (archDownloadBtn) archDownloadBtn.dataset.filename = domainServiceArchFilename(cfg.testMode, codeLang);
+				syncLangUI();
+
+				const derived = deriveDomainServiceContext(readBlueprint());
+				if (syncTextEl && derived.inheritedFromModule) {
+					const prefix = root.dataset.inheritedPrefix || 'Inherited from Blueprint:';
+					const suffix = folderCustom ? ` ${root.dataset.customSuffix || '(custom path)'}` : '';
+					syncTextEl.textContent = `${prefix} ${derived.summary}${suffix}`;
+				}
+			};
+
+			const bp = readBlueprint();
+			const derived = deriveDomainServiceContext(bp);
+			if (bp.domainService) {
+				folderCustom = Boolean(bp.domainService.folderCustom);
+				applyConfigToForm({
+					...DEFAULT_DOMAIN_SERVICE_SPEC,
+					...bp.domainService,
+					folderGlob: folderCustom ? bp.domainService.folderGlob : derived.folderGlob,
+				});
+			} else if (derived.inheritedFromModule) {
+				applyConfigToForm({
+					...DEFAULT_DOMAIN_SERVICE_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+				});
+			}
+			render(false);
+
+			form.addEventListener('input', (e) => {
+				if (e.target instanceof HTMLInputElement && e.target.name === 'folderGlob') folderCustom = true;
+				render(true);
+			});
+			form.addEventListener('change', () => render(true));
+
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.dssbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = deriveDomainServiceContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-dssb-preset]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+					if (input && btn.dataset.dssbPreset) {
+						input.value = btn.dataset.dssbPreset;
+						folderCustom = true;
+						render(true);
+					}
+				});
+			});
+
+			modeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.dssbTestMode as DomainServiceSpecConfig['testMode'];
+					if (!next) return;
+					testMode = next;
+					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(true);
+				});
+			});
+
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dssb-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-dssb-panel]'));
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const name = tab.dataset.dssbTab;
+					tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+					panels.forEach((p) => {
+						p.hidden = p.dataset.dssbPanel !== name;
+					});
+				});
+			});
+
+			const getCode = (which: string) =>
+				which === 'preview' ? previewEl.textContent || '' : which === 'prompt' ? promptEl.textContent || '' : archEl.textContent || '';
+
+			root.querySelectorAll<HTMLButtonElement>('[data-dssb-copy]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const orig = btn.textContent || '';
+					try {
+						await navigator.clipboard.writeText(getCode(btn.dataset.dssbCopy || 'preview'));
+						btn.textContent = root.dataset.copied || 'Copied';
+					} catch {
+						btn.textContent = root.dataset.failed || 'Failed';
+					}
+					window.setTimeout(() => {
+						btn.textContent = orig;
+					}, 1800);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-dssb-download]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const blob = new Blob([getCode(btn.dataset.dssbDownload || 'arch') + '\n'], { type: 'text/plain;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = btn.dataset.filename || 'spec.txt';
+					a.click();
+					URL.revokeObjectURL(url);
+				});
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-dssb-reset]')?.addEventListener('click', () => {
+				clearBlueprintSlice('domainService');
+				folderCustom = false;
+				const fresh = deriveDomainServiceContext(readBlueprint());
+				applyConfigToForm({ ...DEFAULT_DOMAIN_SERVICE_SPEC, folderGlob: fresh.folderGlob, fileNaming: fresh.fileNaming });
+				render(false);
+			});
+		});
+	}
+
+	initDomainServiceSpecBuilders();
+	document.addEventListener('astro:page-load', initDomainServiceSpecBuilders);
+</script>
+
+<style>
+	.dddu-dssb {
+		margin-block: 1.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-dssb__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-dssb__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.dddu-dssb__lang-switch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.dddu-dssb__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-dssb__reset {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 400;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-dssb__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+	.dddu-dssb__sticky {
+		position: sticky;
+		top: var(--sl-nav-height, 3.5rem);
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding: 0.55rem 1rem;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-size: 0.8rem;
+	}
+	.dddu-dssb__sticky-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.dddu-dssb__sticky-id {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		min-inline-size: 0;
+	}
+	.dddu-dssb__live-path {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+		word-break: break-all;
+	}
+	.dddu-dssb__pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.14rem 0.48rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-dssb__sticky-jump {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.dddu-dssb__sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-dssb__sync-links {
+		display: flex;
+		gap: 0.85rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		font-weight: 600;
+	}
+	.dddu-dssb__sync-links a {
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-dssb__body {
+		padding: 1.25rem;
+	}
+	.dddu-dssb__title {
+		margin: 0 0 0.4rem !important;
+		font-size: 1.2rem;
+		color: var(--dddu-text);
+	}
+	.dddu-dssb__intro {
+		margin: 0 0 1.15rem !important;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-dssb__section {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-dssb__section-title {
+		margin: 0 0 0.85rem !important;
+		font-size: 0.85rem !important;
+		font-weight: 700 !important;
+		font-family: var(--dddu-font-mono) !important;
+		color: var(--dddu-accent) !important;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.dddu-dssb__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 0.95rem;
+	}
+	.dddu-dssb__group:last-child {
+		margin-bottom: 0;
+	}
+	.dddu-dssb__legend,
+	.dddu-dssb__label {
+		display: block;
+		font-size: 0.82rem;
+		font-weight: 700;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+	.dddu-dssb__field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin-bottom: 0.9rem;
+	}
+	.dddu-dssb__field--compact {
+		min-width: 150px;
+	}
+	.dddu-dssb__hint {
+		font-size: 0.76rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-dssb__input,
+	.dddu-dssb__select {
+		padding: 0.45rem 0.65rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.82rem;
+	}
+	.dddu-dssb__presets,
+	.dddu-dssb__chips-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		margin-top: 0.25rem;
+	}
+	.dddu-dssb__options {
+		display: grid;
+		gap: 0.5rem;
+	}
+	.dddu-dssb__options--2 {
+		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	}
+	.dddu-dssb__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		padding: 0.6rem 0.75rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		cursor: pointer;
+	}
+	.dddu-dssb__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-dssb__option input {
+		margin-top: 0.2rem;
+	}
+	.dddu-dssb__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.8rem;
+	}
+	.dddu-dssb__opt-text strong {
+		font-size: 0.84rem;
+		color: var(--dddu-text);
+	}
+	.dddu-dssb__opt-text span {
+		color: var(--dddu-muted);
+		line-height: 1.35;
+	}
+	.dddu-dssb__check-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.3rem 0.6rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-dssb__check-chip:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-dssb__row-split {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.85rem;
+		align-items: flex-start;
+	}
+	.dddu-dssb__row-split > .dddu-dssb__option {
+		flex: 1 1 280px;
+	}
+	.dddu-dssb__btn,
+	.dddu-dssb__chip {
+		font-family: var(--dddu-font-mono);
+		padding: 0.25rem 0.55rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-size: 0.72rem;
+		font-weight: 600;
+		line-height: 1.2;
+		cursor: pointer;
+		text-decoration: none;
+	}
+	.dddu-dssb__btn:hover,
+	.dddu-dssb__chip:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-dssb__chip[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-dssb__outputs {
+		margin-top: 1rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-dssb__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-dssb__tab {
+		font-family: var(--dddu-font-mono);
+		padding: 0.6rem 1rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--dddu-muted);
+		font-weight: 600;
+		font-size: 0.78rem;
+		cursor: pointer;
+	}
+	.dddu-dssb__tab[aria-selected='true'] {
+		color: var(--dddu-accent);
+		border-bottom-color: var(--dddu-accent);
+	}
+	.dddu-dssb__panel-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-dssb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+	.dddu-dssb__mode-toggle,
+	.dddu-dssb__panel-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.dddu-dssb__code {
+		margin: 0;
+		padding: 1rem;
+		overflow: auto;
+		max-height: 30rem;
+		background: var(--dddu-surface);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		line-height: 1.5;
+	}
+</style>

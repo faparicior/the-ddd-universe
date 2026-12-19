@@ -86,6 +86,21 @@ export interface EntityAggregateBlueprint {
 	updatedAt?: string;
 }
 
+export interface DomainServiceBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	folderLayout: 'services-only' | 'services-and-policies';
+	repositoryAccess: 'pure-no-repos' | 'read-ports-only';
+	requireStateless: boolean;
+	forbidPersistenceAndBus: boolean;
+	namingSuffixes: string[];
+	fileNaming: 'kebab' | 'pascal';
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
@@ -93,6 +108,7 @@ export interface ArchitectureBlueprint {
 	module?: ModuleBlueprint;
 	valueObject?: ValueObjectBlueprint;
 	entityAggregate?: EntityAggregateBlueprint;
+	domainService?: DomainServiceBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -146,7 +162,12 @@ export function updateBlueprintLanguage(language: BlueprintLanguage): Architectu
 	return next;
 }
 
-export type BlueprintSliceKey = 'boundedContext' | 'module' | 'valueObject' | 'entityAggregate';
+export type BlueprintSliceKey =
+	| 'boundedContext'
+	| 'module'
+	| 'valueObject'
+	| 'entityAggregate'
+	| 'domainService';
 
 export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
@@ -294,5 +315,51 @@ export function deriveEntityAggregateContext(bp: ArchitectureBlueprint): Derived
 		construction,
 		errorHandling,
 		summary: summaryParts.join(' · '),
+	};
+}
+
+export interface DerivedDomainServiceContext {
+	inheritedFromModule: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	domainTypes: boolean;
+	folderGlob: string;
+	fileNaming: 'kebab' | 'pascal';
+	summary: string;
+}
+
+export function deriveDomainServiceContext(bp: ArchitectureBlueprint): DerivedDomainServiceContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const domainDir = formatFolderName('domain', language);
+	const svcDir = formatFolderName('services', language);
+	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			domainTypes: true,
+			folderGlob: `**/${domainDir}/${svcDir}/**`,
+			fileNaming,
+			summary: '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const folderGlob = mod.domainTypes
+		? `**/${bc}/**/${domainDir}/${svcDir}/**`
+		: `**/${bc}/**/${domainDir}/**`;
+
+	return {
+		inheritedFromModule: true,
+		language,
+		bcName: bc,
+		domainTypes: mod.domainTypes,
+		folderGlob,
+		fileNaming,
+		summary: `${bc}/ · ${mod.domainTypes ? `${domainDir}/${svcDir}/` : `${domainDir}/ (flat)`}`,
 	};
 }

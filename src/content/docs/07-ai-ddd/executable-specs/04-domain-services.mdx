@@ -1,0 +1,24 @@
+---
+title: "04 · Domain Services & Policies"
+description: "Define purity rules (Functional Core vs read-only ports), statelessness, and anti-anemic AST architecture tests for Domain Services and Policies."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 5
+estMinutes: 12
+aiPractice: true
+cards:
+  - primary/domain-service
+sidebar:
+  label: "04 · Domain Services"
+  order: 5
+---
+import DomainServiceSpecBuilder from '../../../../components/DomainServiceSpecBuilder.astro';
+
+Configure repository-access purity (*Functional Core* vs *read-only domain ports*), folder layout inside `domain/`, and stateless anti-anemic guardrails for your **Domain Services** and **Policies**. Folder and language conventions from [01 · Module & folders](/07-ai-ddd/executable-specs/01-module-structure/) and [03 · Entities & Aggregates](/07-ai-ddd/executable-specs/03-entities-and-aggregates/) flow in automatically.
+
+<DomainServiceSpecBuilder lang="en" idPrefix="dssb-en" />
+
+## How the two script formats work together
+
+- **ADR / CI (native):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP), or `Konsist` + JUnit 5 (Kotlin) — enforces `DS-001`..`DS-004` directly on your repository.
+- **Dataset Filter (standalone AST):** validates every JSONL example produced by a teacher model before fine-tuning, rejecting anemic `*Manager`/`*Helper` names, mutable fields, `@Transactional`, `EventBus`, or `save()` calls inside `domain/`.

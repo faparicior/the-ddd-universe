@@ -1,4 +1,4 @@
-# Executable Specs Backlog (Studio 04 & 05)
+# Executable Specs Backlog (Studio 04, 05 & 06)
 
 Design blueprint and implementation instructions for the upcoming Executable Specs builders in `07-ai-ddd/executable-specs/`, preserving all architectural rules and edge cases refined across the cards and `06-advanced/` guides.
 
@@ -51,7 +51,7 @@ export interface DomainServiceBlueprint {
 
 - **DS-001 (Purity / Read-port rule):**
   - If `pure-no-repos`: classes in `domain/services/` and `domain/policies/` must NOT depend on `*Repository` or `domain/ports/`.
-  - If `read-ports-only`: classes in `domain/policies/` must remain `pure-no-repos`; classes in `domain/services/` may depend only on interfaces in `domain/` (never concrete classes in `secondary-adapters/` or `application/`), and must NOT invoke write/persistence/transaction/event-bus contracts.
+  - If `read-ports-only`: classes in `domain/policies/` must remain `pure-no-repos`; classes in `domain/services/` may depend only on read-only interfaces in `domain/` (`*Finder`, `*Checker`, `*QueryPort`, or `*Repository` interfaces verified via AST not to invoke `save`/`persist`/`delete`), never concrete classes in `secondary-adapters/` or `application/`.
 - **DS-002 (Stateless):** every class in `domain/services/` and `domain/policies/` has only immutable/injected constructor dependencies (no `var` in Kotlin, no non-`readonly` properties in PHP/TS).
 - **DS-003 (Zero infrastructure & no transactions):** no `@Transactional`, no `EventBus`, no framework/ORM imports.
 
@@ -62,23 +62,51 @@ export interface DomainServiceBlueprint {
 
 ---
 
-## 05 · Commands, Use Cases & Application Ports
+## 05 · Commands, Queries & Use Cases
 
 **Target pages & files:**
-- `src/content/docs/07-ai-ddd/executable-specs/05-use-cases-and-ports.mdx` (+ `es/` mirror)
-- `src/components/UseCasePortsSpecBuilder.astro`
-- `src/utils/useCasePortsSpecGenerator.ts`
-- Blueprint slice in `src/utils/architectureBlueprint.ts`: `useCasePorts?: UseCasePortsBlueprint`
+- `src/content/docs/07-ai-ddd/executable-specs/05-use-cases-and-cqrs.mdx` (+ `es/` mirror)
+- `src/components/UseCaseSpecBuilder.astro` + compact card questionnaires (`command-use-case.mdx`, `query-use-case.mdx`)
+- `src/utils/useCaseSpecGenerator.ts`
+- Blueprint slice in `src/utils/architectureBlueprint.ts`: `useCaseCqrs?: UseCaseCqrsBlueprint`
 
-### Blueprint interface (`UseCasePortsBlueprint`)
+### Blueprint interface (`UseCaseCqrsBlueprint`)
 
 ```ts
-export interface UseCasePortsBlueprint {
-  inheritModuleLayout: boolean;                              // Inherits cqrs, useCaseFolders, applicationPorts, strictPrimaryAdapters
+export interface UseCaseCqrsBlueprint {
+  inheritModuleLayout: boolean;                              // Inherits cqrs, useCaseFolders, applicationPorts
+  entryMethodName: 'execute' | 'handle' | '__invoke';        // Single public entry method on *UseCase
   commandReturnStyle: 'void' | 'id-only' | 'result-wrapper';
+  transactionBoundary: 'use-case' | 'bus-middleware' | 'unit-of-work';
+  queryReadStrategy: 'direct-read-model' | 'repository-port'; // Bypass domain for reads vs go through domain repo
   sharedCollaborators: 'forbidden' | 'legacy-whitelist';     // Decision rule from territory/application-layer.mdx
   legacyWhitelistClasses: string[];                          // Explicit class names allowed during migration ratchet
-  featureFlagsStyle: 'application-port' | 'edge-only';       // Forbid boolean flags in *Command
+  testMode: 'ts-archunit' | 'dataset-filter';
+  updatedAt?: string;
+}
+```
+
+### Executable Architecture Test rules to generate
+
+- **APP-002 (Intent folder hygiene):** when `useCaseFolders` is enabled, subfolders under `application/commands/` and `application/queries/` only contain `*Command`, `*Query`, `*UseCase`, and `*Response` (shared ports stay at `application/` root or `application/ports/`).
+- **APP-003 (No catch-all helpers / Ratchet whitelist):** forbid `*Helper`, `*Manager`, `*ApplicationService` in `application/` (with optional explicit class-name whitelist for legacy migration).
+- **APP-005 (Pure Command contracts):** `*Command` classes do not depend on `HttpRequest`, flag SDKs, or infrastructure types, and forbid flag/toggle property names matching `/(flag|toggle|feature|experiment)/i` (without blocking legitimate business booleans like `isGift` or `acceptTerms`).
+
+---
+
+## 06 · Observability & Runtime Control (Feature Flags, Metrics, Tracing)
+
+**Target pages & files:**
+- `src/content/docs/07-ai-ddd/executable-specs/06-observability-and-flags.mdx` (+ `es/` mirror)
+- `src/components/ObservabilitySpecBuilder.astro` + compact card questionnaires (`ability/feature-flags.mdx`, `ability/metrics.mdx`)
+- `src/utils/observabilitySpecGenerator.ts`
+- Blueprint slice in `src/utils/architectureBlueprint.ts`: `observability?: ObservabilityBlueprint`
+
+### Blueprint interface (`ObservabilityBlueprint`)
+
+```ts
+export interface ObservabilityBlueprint {
+  featureFlagsStyle: 'application-port' | 'edge-only';       // Semantic port in application/ vs edge-only in primary-adapters/
   metricsStyle: 'application-port-sync-and-events' | 'events-only' | 'none';
   traceEnvelope: 'message-envelope' | 'otel-only';           // correlationId + causationId outside domain/
   forbidSdksInCore: boolean;                                 // Block Unleash, LaunchDarkly, Datadog, Prometheus, OTel SDKs in domain/ & application/
@@ -87,32 +115,10 @@ export interface UseCasePortsBlueprint {
 }
 ```
 
-### Questionnaire decisions to expose
-
-1. **Application port placement** *(inherited from `ModuleBlueprint.applicationPorts`)*:
-   - Root of `application/` (default — especially when `application/` uses Screaming Architecture intent folders that only admit `*Command`, `*Query`, `*UseCase`, `*Response`).
-   - `application/ports/` (when a Module exceeds ~4–5 application ports: `Metrics`, `FeatureFlags`, `Notifier`, `EventBus`).
-2. **Shared collaborators between Use Cases** *(decision rule from `territory/application-layer.mdx`)*:
-   - **`forbidden` (Default):** no catch-all helper *Application Services* (`*Helper`, `*Manager`, `*ApplicationService`). Shared business rules → `DomainService`/`Policy`; shared external steps → `Ability` port; two-aggregate coordination → `DomainEvent` + `EventConsumer`.
-   - **`legacy-whitelist` (Architectural Ratchet):** allows naming specific transitional classes (e.g. `LegacyOrderPromoter`) in CI tests with an ADR trigger and decommission checklist (`06-advanced/legacy-to-ddd-migration.mdx`).
-3. **Feature Flags (`ability/feature-flags`):**
-   - Edge/routing flags stay in `primary-adapters/`; workflow/business flags live behind a semantic `application/` port implemented in `secondary-adapters/feature-flags/`.
-   - **Rule:** forbid `Boolean` flag fields in `*Command` classes (prevents leaking server config into actor intent and duplicating lookups across HTTP/CLI/Jobs/Consumers) and forbid raw `HttpRequest` / headers / SDKs (`Unleash`, `LaunchDarkly`, `Flagsmith`) in `domain/` and `application/`.
-4. **Business Metrics (`ability/metrics`):**
-   - Semantic *Domain Probe* port (`*Metrics`) in `application/`, implemented in `secondary-adapters/metrics/`.
-   - Document *at-least-once* warning (Kafka / Transactional Outbox): pre-commit rejections/fallbacks must be recorded synchronously (best-effort) in the *Use case*; event-consumer metrics require `eventId` deduplication or directional acceptance.
-   - Purely technical adapter metrics (batch duration, Kafka lag, DLQ) stay in framework interceptors/middlewares (`@Timed`, OTel), not in domain/application ports.
-5. **Correlation & Causation IDs (`06-advanced/correlation-and-causation`):**
-   - Propagated end to end across HTTP, CLI/Jobs, Commands, Domain/Integration Events, Consumers, and Outbound APIs via `MessageEnvelope` + ambient context (`MDC`/`CoroutineContext`/`AsyncLocalStorage`).
-   - **Rule:** forbid `correlationId` / `causationId` fields inside `domain/` entities, value objects, or aggregate constructors.
-
 ### Executable Architecture Test rules to generate
 
-- **APP-001 (No external SDKs in core):** `domain/` and `application/` never import Unleash, LaunchDarkly, Datadog, Micrometer, Prometheus, or HTTP/SQL drivers.
-- **APP-002 (Intent folder hygiene):** when `useCaseFolders` is enabled, subfolders under `application/commands/` and `application/queries/` only contain `*Command`, `*Query`, `*UseCase`, and `*Response` (shared ports stay at `application/` root or `application/ports/`).
-- **APP-003 (No catch-all helpers / Ratchet whitelist):** forbid `*Helper`, `*Manager`, `*ApplicationService` in `application/` (with optional explicit class-name whitelist for legacy migration).
+- **APP-001 (No external SDKs in core):** `domain/` and `application/` never import Unleash, LaunchDarkly, Flagsmith, Datadog, Micrometer, Prometheus, or HTTP/SQL drivers.
 - **APP-004 (No tracing metadata in Domain):** `domain/` classes must not declare properties named `correlationId` or `causationId`.
-- **APP-005 (Pure Command contracts):** `*Command` classes do not depend on `HttpRequest`, flag SDKs, or infrastructure types.
 
 ### References to inherit & link
 - Cards: `territory/application-layer.mdx`, `ability/feature-flags.mdx`, `ability/metrics.mdx`, `primary/command-use-case.mdx`
