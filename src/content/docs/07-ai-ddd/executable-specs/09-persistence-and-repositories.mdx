@@ -1,0 +1,30 @@
+---
+title: "09 · Persistence & Repositories"
+description: "Keep Repository ports ORM-free in domain/, choose SQL/ORM/NoSQL/KV adapters, define Aggregate hydration contracts, and enforce executable AST guardrails."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 10
+estMinutes: 15
+aiPractice: true
+cards:
+  - ability/persistence
+  - strategy/persistence-sql
+  - strategy/persistence-orm
+  - strategy/persistence-nosql
+  - strategy/persistence-odm
+  - strategy/persistence-key
+  - strategy/persistence-filesystem
+sidebar:
+  label: "09 · Persistence & Repos"
+  order: 10
+---
+import PersistenceSpecBuilder from '../../../../components/PersistenceSpecBuilder.astro';
+
+Configure **Repository port placement**, **persistence strategy** (SQL, ORM with separate persistence models, NoSQL document, or Key-Value), and **Aggregate hydration** without leaking `@Entity`/`@Table` decorators or DB drivers into `domain/`. Conventions from [01 · Module](/07-ai-ddd/executable-specs/01-module-structure/) flow in automatically.
+
+<PersistenceSpecBuilder lang="en" idPrefix="pesb-en" />
+
+## How the two script formats work together
+
+- **ADR / CI (native):** Vitest + TS AST (TypeScript), `PHPat` (PHP), or `Konsist` + JUnit 5 (Kotlin) — enforces `PER-001 (no-orm-in-domain)` across all domain files.
+- **Dataset Filter (standalone AST):** validates every JSONL example before fine-tuning so generated Aggregates and Repository ports stay 100% decoupled from ORMs and database drivers.

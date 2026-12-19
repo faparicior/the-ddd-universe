@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 07-persistence-and-repositories
 reviewNotes: "Nueva ficha Strategy para ORM (complejidad 1), trade-offs DDD (mapeo externo XML/YAML o entidades de persistencia separadas para no contaminar el dominio), CodeExamples PHP 8.3/Kotlin/TS y lecturas separadas EN/ES"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import PersistenceCardQuestionnaire from '../../../../../../components/PersistenceCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/strategy-persistence-header.webp" alt="El plano del universo DDD — estrategia" title="Estrategia de persistencia — ORM" description="Traduzco de objetos a SQL y viceversa: mapeo automatizado, Unit of Work y dirty checking en el adaptador secundario." level="middle" tag="strategy-cards" />
 
@@ -139,6 +140,8 @@ Fíjate en cómo el adaptador traduce entre el agregado de dominio `Order` y la 
     },
   ]}
 />
+
+<PersistenceCardQuestionnaire lang="es" focus="strategy" />
 
 ## Practica con IA
 

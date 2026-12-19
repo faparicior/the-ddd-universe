@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 07-persistence-and-repositories
 reviewNotes: "New Strategy card for ORM (complexity 1), DDD trade-offs (external XML/YAML mapping or separate persistence records to protect domain purity), CodeExamples PHP 8.3/Kotlin/TS, and separated further reading EN/ES"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
+import PersistenceCardQuestionnaire from '../../../../../components/PersistenceCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/strategy-persistence-header.webp" alt="The DDD Universe board — strategy" title="Persistence strategy — ORM" description="Translating between objects and SQL: automated mapping, Unit of Work, and dirty checking kept strictly inside the secondary adapter." level="middle" tag="strategy-cards" />
 
@@ -139,6 +140,8 @@ Notice how the adapter maps between the domain aggregate `Order` and the ORM per
     },
   ]}
 />
+
+<PersistenceCardQuestionnaire lang="en" focus="strategy" />
 
 ## Practice with AI
 

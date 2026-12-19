@@ -1,0 +1,352 @@
+---
+/**
+ * PersistenceCardQuestionnaire — compact Blueprint form embedded in
+ * `ability/persistence.mdx` (`focus="repository"`) and the `strategy/persistence-*.mdx`
+ * cards (`focus="strategy"`).
+ */
+import InfoTip from './InfoTip.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	focus?: 'repository' | 'strategy';
+	idPrefix?: string;
+}
+
+const { lang = 'en', focus = 'repository', idPrefix = `pecq-${focus}` } = Astro.props;
+const isEs = lang === 'es';
+const isRepo = focus === 'repository';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/09-persistence-and-repositories/'
+	: '/07-ai-ddd/executable-specs/09-persistence-and-repositories/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · 09 Persistence',
+			title: isRepo
+				? '¿Cómo diseña tu equipo los Repositories?'
+				: '¿Qué estrategia de persistencia y mapeo usas?',
+			intro:
+				'Guarda tu convención en el Blueprint compartido para los tests AST y el Studio de Executable Specs.',
+			strategyLegend: 'Estrategia principal de persistencia',
+			strategyTip: 'El puerto en domain/ no cambia; solo la implementación en secondary-adapters/persistence/.',
+			strategyOpts: [
+				{ value: 'sql-query-builder', title: 'SQL / Query Builder', desc: 'Kysely, DBAL, jOOQ.' },
+				{ value: 'orm-mapped-model', title: 'ORM (modelo separado)', desc: 'Sin @Entity en domain/.' },
+				{ value: 'nosql-document', title: 'NoSQL Documental', desc: 'MongoDB, DynamoDB.' },
+				{ value: 'key-value-cache', title: 'Key-Value / Filesystem', desc: 'Redis / snapshots.' },
+			],
+			hydrationLegend: 'Hidratación del Aggregate',
+			hydrationTip: 'Reconstitución sin emitir eventos ni acoplar el dominio al ORM.',
+			hydrationOpts: [
+				{ value: 'primitives-snapshot', title: 'fromPrimitives() / toPrimitives()', desc: 'Snapshot explícito.' },
+				{ value: 'dedicated-mapper', title: 'PersistenceMapper dedicado', desc: 'Mapper en secondary-adapters/.' },
+			],
+			contractLegend: 'Contrato de lectura por ID',
+			contractTip: 'Define si el repositorio devuelve null o lanza OrderNotFoundError.',
+			contractOpts: [
+				{ value: 'find-or-null', title: 'findById() -> null', desc: 'El Use Case decide.' },
+				{ value: 'find-or-throw', title: 'getById() lanza + findById()', desc: 'Lectura estricta u opcional.' },
+			],
+			savedMsg: 'Guardado en tu Blueprint',
+			studioLink: 'Abrir Studio 09 (AST + JSONL) →',
+		}
+	: {
+			badge: 'Blueprint · 09 Persistence',
+			title: isRepo
+				? 'How does your team design Repositories?'
+				: 'Which persistence & mapping strategy do you use?',
+			intro:
+				'Save your convention to the shared Blueprint for AST tests and the Executable Specs Studio.',
+			strategyLegend: 'Primary persistence strategy',
+			strategyTip: 'The domain/ port stays unchanged; only secondary-adapters/persistence/ adapts.',
+			strategyOpts: [
+				{ value: 'sql-query-builder', title: 'SQL / Query Builder', desc: 'Kysely, DBAL, jOOQ.' },
+				{ value: 'orm-mapped-model', title: 'ORM (separate model)', desc: 'Zero @Entity in domain/.' },
+				{ value: 'nosql-document', title: 'NoSQL Document', desc: 'MongoDB, DynamoDB.' },
+				{ value: 'key-value-cache', title: 'Key-Value / Filesystem', desc: 'Redis / snapshots.' },
+			],
+			hydrationLegend: 'Aggregate hydration',
+			hydrationTip: 'Reconstitution without emitting domain events or coupling domain/ to an ORM.',
+			hydrationOpts: [
+				{ value: 'primitives-snapshot', title: 'fromPrimitives() / toPrimitives()', desc: 'Explicit snapshot.' },
+				{ value: 'dedicated-mapper', title: 'Dedicated PersistenceMapper', desc: 'Mapper in secondary-adapters/.' },
+			],
+			contractLegend: 'Lookup by ID contract',
+			contractTip: 'Choose whether the repository returns null or throws OrderNotFoundError.',
+			contractOpts: [
+				{ value: 'find-or-null', title: 'findById() -> null', desc: 'Use Case decides.' },
+				{ value: 'find-or-throw', title: 'getById() throws + findById()', desc: 'Strict or optional reads.' },
+			],
+			savedMsg: 'Saved to your Blueprint',
+			studioLink: 'Open Studio 09 (AST + JSONL) →',
+		};
+---
+
+<section
+	class="dddu-pecq not-content"
+	data-pecq-root
+	data-focus={focus}
+	data-saved-msg={copy.savedMsg}
+	aria-labelledby={`${idPrefix}-title`}
+>
+	<div class="dddu-pecq__head">
+		<span class="dddu-pecq__badge">◈ {copy.badge}</span>
+		<span class="dddu-pecq__status" role="status" data-pecq-status></span>
+	</div>
+
+	<div class="dddu-pecq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-pecq__title">{copy.title}</h3>
+		<p class="dddu-pecq__intro">{copy.intro}</p>
+
+		<form class="dddu-pecq__form" data-pecq-form>
+			{!isRepo && (
+				<fieldset class="dddu-pecq__group">
+					<legend class="dddu-pecq__legend">
+						{copy.strategyLegend}
+						<InfoTip id={`${idPrefix}-tip-st`} label={copy.strategyLegend} text={copy.strategyTip} />
+					</legend>
+					<div class="dddu-pecq__options dddu-pecq__options--2">
+						{copy.strategyOpts.map((opt) => (
+							<label class="dddu-pecq__option" for={`${idPrefix}-st-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-st-${opt.value}`} name="persistenceStrategy" value={opt.value} />
+								<span class="dddu-pecq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+
+			<fieldset class="dddu-pecq__group">
+				<legend class="dddu-pecq__legend">
+					{copy.hydrationLegend}
+					<InfoTip id={`${idPrefix}-tip-hy`} label={copy.hydrationLegend} text={copy.hydrationTip} />
+				</legend>
+				<div class="dddu-pecq__options dddu-pecq__options--2">
+					{copy.hydrationOpts.map((opt) => (
+						<label class="dddu-pecq__option" for={`${idPrefix}-hy-${opt.value}`}>
+							<input type="radio" id={`${idPrefix}-hy-${opt.value}`} name="hydrationStyle" value={opt.value} />
+							<span class="dddu-pecq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			{isRepo && (
+				<fieldset class="dddu-pecq__group">
+					<legend class="dddu-pecq__legend">
+						{copy.contractLegend}
+						<InfoTip id={`${idPrefix}-tip-ct`} label={copy.contractLegend} text={copy.contractTip} />
+					</legend>
+					<div class="dddu-pecq__options dddu-pecq__options--2">
+						{copy.contractOpts.map((opt) => (
+							<label class="dddu-pecq__option" for={`${idPrefix}-ct-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-ct-${opt.value}`} name="collectionContract" value={opt.value} />
+								<span class="dddu-pecq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+		</form>
+
+		<div class="dddu-pecq__foot">
+			<a class="dddu-pecq__link" href={studioHref}>{copy.studioLink}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		derivePersistenceContext,
+		readBlueprint,
+		updateBlueprintSlice,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_PERSISTENCE_SPEC } from '../utils/persistenceSpecGenerator';
+
+	function initPersistenceCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-pecq-root]').forEach((root) => {
+			if (root.dataset.pecqReady === '1') return;
+			root.dataset.pecqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-pecq-form]');
+			const statusEl = root.querySelector<HTMLElement>('[data-pecq-status]');
+			if (!form) return;
+
+			const bp = readBlueprint();
+			const derived = derivePersistenceContext(bp);
+			const current = bp.persistence ?? {
+				...DEFAULT_PERSISTENCE_SPEC,
+				folderGlob: derived.folderGlob,
+				repositoryPortLocation: derived.repositoryPortLocation,
+			};
+
+			const setRadio = (name: string, value: string) => {
+				form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+					r.checked = r.value === value;
+				});
+			};
+
+			setRadio('persistenceStrategy', current.persistenceStrategy);
+			setRadio('hydrationStyle', current.hydrationStyle);
+			setRadio('collectionContract', current.collectionContract);
+
+			form.addEventListener('change', () => {
+				const latestBp = readBlueprint();
+				const d = derivePersistenceContext(latestBp);
+				const existing = latestBp.persistence ?? {
+					...DEFAULT_PERSISTENCE_SPEC,
+					folderGlob: d.folderGlob,
+					repositoryPortLocation: d.repositoryPortLocation,
+					fileNaming: d.fileNaming,
+				};
+				const data = new FormData(form);
+				const updated = { ...existing };
+
+				const st = data.get('persistenceStrategy');
+				if (st) updated.persistenceStrategy = String(st) as typeof existing.persistenceStrategy;
+				const hy = data.get('hydrationStyle');
+				if (hy) updated.hydrationStyle = String(hy) as typeof existing.hydrationStyle;
+				const ct = data.get('collectionContract');
+				if (ct) updated.collectionContract = String(ct) as typeof existing.collectionContract;
+
+				updateBlueprintSlice('persistence', updated);
+				if (statusEl) {
+					statusEl.textContent = `✓ ${root.dataset.savedMsg || 'Saved'}`;
+					window.setTimeout(() => {
+						if (statusEl.textContent?.includes(root.dataset.savedMsg || 'Saved')) {
+							statusEl.textContent = '';
+						}
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initPersistenceCardQuestionnaires();
+	document.addEventListener('astro:page-load', initPersistenceCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-pecq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-pecq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-pecq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-pecq__status {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-accent);
+	}
+	.dddu-pecq__body {
+		padding: 1rem;
+	}
+	.dddu-pecq__title {
+		margin: 0 0 0.25rem;
+		font-size: 1rem;
+	}
+	.dddu-pecq__intro {
+		margin: 0 0 0.85rem;
+		font-size: 0.84rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-pecq__form {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+	.dddu-pecq__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-pecq__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-pecq__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.45rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-pecq__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.dddu-pecq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		padding: 0.55rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-pecq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-pecq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+		line-height: 1.3;
+	}
+	.dddu-pecq__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-pecq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.72rem;
+	}
+	.dddu-pecq__foot {
+		margin-top: 0.85rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-pecq__link {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-pecq__link:hover {
+		text-decoration: underline;
+	}
+</style>

@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 07-persistence-and-repositories
 reviewNotes: "Precisión DDD (un repositorio por Aggregate root, sin Application services, separación escritura vs Read model, transaccionalidad y wrapping a InfrastructureException), CodeExamples PHP 8.3/Kotlin/TS, PersistenceActivity y lecturas separadas EN/ES"
 sidebar:
@@ -18,6 +18,7 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import PersistenceActivity from '../../../../../../components/PersistenceActivity.astro';
+import PersistenceCardQuestionnaire from '../../../../../../components/PersistenceCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/ability/persistence/ability-persistence-header.webp" alt="El mapa del tablero con la posición de Persistence" title="Persistence" description="El archivero del dominio: un puerto (interfaz) en el núcleo para guardar y recuperar Aggregate roots sin acoplarse a la base de datos." level="middle" tag="ability-cards" />
 
@@ -100,6 +101,8 @@ Vive en la capa de **Domain** como una interfaz mínima orientada al *Aggregate 
 ## Ponte a prueba
 
 <PersistenceActivity lang="es" syncGroup="persistence-port" />
+
+<PersistenceCardQuestionnaire lang="es" focus="repository" />
 
 ## Practica con IA
 

@@ -1,0 +1,30 @@
+---
+title: "09 · Persistence y Repositories"
+description: "Mantén los puertos Repository libres de ORM en domain/, elige adaptadores SQL/ORM/NoSQL/KV, define la hidratación de Aggregates y genera reglas AST ejecutables."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 10
+estMinutes: 15
+aiPractice: true
+cards:
+  - ability/persistence
+  - strategy/persistence-sql
+  - strategy/persistence-orm
+  - strategy/persistence-nosql
+  - strategy/persistence-odm
+  - strategy/persistence-key
+  - strategy/persistence-filesystem
+sidebar:
+  label: "09 · Persistence y Repos"
+  order: 10
+---
+import PersistenceSpecBuilder from '../../../../../components/PersistenceSpecBuilder.astro';
+
+Configura la **ubicación de puertos Repository**, la **estrategia de persistencia** (SQL, ORM con modelos separados, NoSQL documental o Key-Value) y la **hidratación de Aggregates** sin filtrar `@Entity`/`@Table` ni drivers de BD en `domain/`. Las convenciones de [01 · Module](/es/07-ai-ddd/executable-specs/01-module-structure/) se heredan automáticamente.
+
+<PersistenceSpecBuilder lang="es" idPrefix="pesb-es" />
+
+## Cómo se complementan los dos formatos de script
+
+- **ADR / CI (nativo):** Vitest + TS AST (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `PER-001 (no-orm-in-domain)` sobre todos los ficheros de dominio.
+- **Filtro de Dataset (AST standalone):** verifica cada ejemplo JSONL antes del fine-tuning para que los Aggregates y puertos Repository generados permanezcan 100 % desacoplados de ORMs y drivers de BD.

@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 07-persistence-and-repositories
 reviewNotes: "Alineada con lema exacto de la carta, tabla comparativa SQL directo vs ORM, CodeExamples (SqlOrderRepository con bloqueo optimista y reconstitución PHP 8.3/Kotlin/TS) y lecturas separadas EN/ES"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import PersistenceCardQuestionnaire from '../../../../../../components/PersistenceCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/strategy-persistence-header.webp" alt="El plano del universo DDD — estrategia" title="Estrategia de persistencia — SQL" description="Paso del ORM, mejor con SQL directo: control total de consultas, mapeo explícito y cero magia oculta en el adaptador secundario." level="middle" tag="strategy-cards" />
 
@@ -240,6 +241,8 @@ Fíjate en cómo el adaptador implementa `OrderRepository` usando SQL parametriz
     },
   ]}
 />
+
+<PersistenceCardQuestionnaire lang="es" focus="strategy" />
 
 ## Practica con IA
 

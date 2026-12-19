@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 07-persistence-and-repositories
 reviewNotes: "New Strategy card for document NoSQL (complexity 2), natural fit with full Aggregate roots and denormalized Read models, trade-offs, and separated further reading EN/ES. TODO: review front map callout (currently points to ORM/SQL Adapter instead of a document adapter)"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
+import PersistenceCardQuestionnaire from '../../../../../components/PersistenceCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/strategy-persistence-header.webp" alt="The DDD Universe board — strategy" title="Persistence strategy — NoSQL" description="Document-oriented storage: storing the entire Aggregate as a single self-contained document with no joins or rigid schemas." level="middle" tag="strategy-cards" />
 
@@ -128,6 +129,8 @@ The adapter serializes and reconstitutes the entire *Aggregate root* as a JSON/B
     },
   ]}
 />
+
+<PersistenceCardQuestionnaire lang="en" focus="strategy" />
 
 ## Practice with AI
 

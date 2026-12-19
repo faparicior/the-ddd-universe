@@ -1,0 +1,1020 @@
+---
+/**
+ * PersistenceSpecBuilder — interactive Persistence & Repositories contract,
+ * JSONL dataset prompt, and multi-language AST architecture test generator (EN & ES).
+ * Covers Repository port placement, persistence strategy (SQL/ORM/NoSQL/KV),
+ * hydration style, lookup contract, and ORM-free domain guardrails.
+ */
+import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
+import InfoTip from './InfoTip.astro';
+import {
+	DEFAULT_PERSISTENCE_SPEC,
+	generatePersistenceArchTest,
+	generatePersistenceDatasetPrompt,
+	generatePersistencePreview,
+	persistenceArchFilename,
+	samplePersistenceFilePath,
+} from '../utils/persistenceSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'pesb' } = Astro.props;
+const isEs = lang === 'es';
+const moduleHref = isEs
+	? '/es/07-ai-ddd/executable-specs/01-module-structure/'
+	: '/07-ai-ddd/executable-specs/01-module-structure/';
+const entitiesHref = isEs
+	? '/es/07-ai-ddd/executable-specs/03-entities-and-aggregates/'
+	: '/07-ai-ddd/executable-specs/03-entities-and-aggregates/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · Contrato + Test AST',
+			heading: 'Define Persistence y Repositories',
+			intro:
+				'Configura dónde vive el puerto Repository, qué estrategia de persistencia usan tus secondary adapters y cómo hidratas Aggregates sin contaminar domain/ con anotaciones ORM ni tipos de base de datos.',
+			resetLabel: 'Restablecer',
+			jumpLabel: 'Ver salidas ↓',
+			syncBannerEmpty:
+				'Las decisiones de Module y Entities se heredan aquí automáticamente cuando las configuras.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkEnt: 'Entities →',
+			syncBannerInheritedPrefix: 'Heredado del Blueprint:',
+			syncBannerCustomSuffix: '(ruta personalizada)',
+			block1Title: '1. Estrategia de persistencia y contrato del Repository',
+			strategyLegend: 'Estrategia principal de persistencia',
+			strategyTip:
+				'El puerto en domain/ es siempre idéntico; la estrategia solo cambia la implementación en secondary-adapters/persistence/. Si usas ORM, mantén las entidades ORM separadas de tu Aggregate.',
+			strategyOpts: [
+				{ value: 'sql-query-builder', title: 'SQL / Query Builder', desc: 'Kysely, Doctrine DBAL, jOOQ — control total y cero magia.' },
+				{ value: 'orm-mapped-model', title: 'ORM (modelo separado)', desc: 'Prisma, TypeORM, Doctrine, JPA — nunca @Entity en domain/.' },
+				{ value: 'nosql-document', title: 'NoSQL Documental', desc: 'MongoDB, DynamoDB — un documento por Aggregate Root.' },
+				{ value: 'key-value-cache', title: 'Key-Value / Filesystem', desc: 'Redis o almacenamiento de snapshots por clave.' },
+			],
+			hydrationLegend: 'Estilo de hidratación y mapeo',
+			hydrationTip:
+				'fromPrimitives()/toPrimitives() evita reflexión y mantiene el Aggregate autocontenido; un PersistenceMapper dedicado es ideal cuando el esquema de BD difiere mucho del modelo de dominio.',
+			hydrationOpts: [
+				{ value: 'primitives-snapshot', title: 'fromPrimitives() / toPrimitives()', desc: 'Reconstitución explícita sin emitir eventos.' },
+				{ value: 'dedicated-mapper', title: 'PersistenceMapper dedicado', desc: 'Clase mapper en secondary-adapters/persistence/.' },
+			],
+			contractLegend: 'Contrato de lectura por ID',
+			contractTip:
+				'findById(): Order | null delega la decisión al Use Case; getById() garantiza existencia lanzando OrderNotFoundError si no existe.',
+			contractOpts: [
+				{ value: 'find-or-null', title: 'findById() devuelve null / opcional', desc: 'El Use Case decide si lanzar error de dominio.' },
+				{ value: 'find-or-throw', title: 'getById() lanza + findById() opcional', desc: 'Distingue lecturas obligatorias de búsquedas opcionales.' },
+			],
+			portLegend: 'Ubicación de la interfaz Repository',
+			portTip:
+				'Hereda de la opción domain/ports/ de 01 · Module. Por defecto vive en la raíz de domain/ junto al Aggregate.',
+			portOpts: [
+				{ value: 'domain-root', title: 'Raíz de domain/', desc: 'domain/OrderRepository junto al Aggregate.' },
+				{ value: 'domain-ports', title: 'domain/ports/', desc: 'Agrupado cuando el Module supera ~4–5 puertos.' },
+			],
+			block2Title: '2. Contratos AST y ubicación',
+			ormLabel: 'Prohibir imports de ORMs / drivers y anotaciones @Entity/@Table en domain/',
+			ormDesc: 'El Modelo de Dominio debe compilar y testearse sin base de datos ni dependencias de Prisma/TypeORM/Doctrine/JPA.',
+			oneRepoLabel: 'Exigir un Repository por Aggregate Root (nunca para Entities hijas)',
+			oneRepoDesc: 'Refuerza la frontera transaccional del Aggregate y evita saltar invariantes.',
+			folderLabel: 'Carpeta / glob de adaptadores de persistencia',
+			presetInherited: 'Heredado (Module)',
+			namingLegend: 'Naming de archivos (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'sql-order-repository.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'SqlOrderRepository.ts' },
+			],
+			block3Title: '3. Cobertura del dataset (Fine-tuning)',
+			unitTestsLabel: 'Pedir al modelo tests de contrato (InMemory + round-trip del adaptador)',
+			unitTestsDesc: 'Verifica save -> findById sin re-disparar eventos de dominio.',
+			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
+			tabsAriaLabel: 'Salidas generadas',
+			tabPreview: 'Firma (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Test de Arquitectura',
+			testModeLabel: 'Formato del script:',
+			testModeArchUnit: 'ADR / CI (nativo)',
+			testModeFilter: 'Filtro de Dataset (AST standalone)',
+			copyLabel: 'Copiar',
+			downloadLabel: 'Descargar',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+		}
+	: {
+			badge: 'Blueprint · Contract + AST',
+			heading: 'Define Persistence & Repositories',
+			intro:
+				'Configure where Repository ports live, which persistence strategy your secondary adapters use, and how Aggregates are hydrated without leaking ORM annotations or database types into domain/.',
+			resetLabel: 'Reset',
+			jumpLabel: 'Jump to outputs ↓',
+			syncBannerEmpty:
+				'Decisions from Module and Entities flow in automatically once configured.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkEnt: 'Entities →',
+			syncBannerInheritedPrefix: 'Inherited from Blueprint:',
+			syncBannerCustomSuffix: '(custom path)',
+			block1Title: '1. Persistence Strategy & Repository Contract',
+			strategyLegend: 'Primary persistence strategy',
+			strategyTip:
+				'The domain/ port stays identical regardless of storage; strategy only changes the secondary-adapters/persistence/ implementation. When using an ORM, keep ORM models separate from Aggregates.',
+			strategyOpts: [
+				{ value: 'sql-query-builder', title: 'SQL / Query Builder', desc: 'Kysely, Doctrine DBAL, jOOQ — explicit queries, zero magic.' },
+				{ value: 'orm-mapped-model', title: 'ORM (separate model)', desc: 'Prisma, TypeORM, Doctrine, JPA — never @Entity in domain/.' },
+				{ value: 'nosql-document', title: 'NoSQL Document', desc: 'MongoDB, DynamoDB — one document per Aggregate Root.' },
+				{ value: 'key-value-cache', title: 'Key-Value / Filesystem', desc: 'Redis or key-based snapshot persistence.' },
+			],
+			hydrationLegend: 'Hydration & mapping style',
+			hydrationTip:
+				'fromPrimitives()/toPrimitives() avoids reflection and keeps the Aggregate self-contained; a dedicated PersistenceMapper works best when DB tables diverge heavily from the domain model.',
+			hydrationOpts: [
+				{ value: 'primitives-snapshot', title: 'fromPrimitives() / toPrimitives()', desc: 'Explicit reconstitution without emitting events.' },
+				{ value: 'dedicated-mapper', title: 'Dedicated PersistenceMapper', desc: 'Mapper class inside secondary-adapters/persistence/.' },
+			],
+			contractLegend: 'Lookup by ID contract',
+			contractTip:
+				'findById(): Order | null lets the Use Case decide; getById() guarantees presence by throwing OrderNotFoundError when missing.',
+			contractOpts: [
+				{ value: 'find-or-null', title: 'findById() returns null / optional', desc: 'Use Case decides whether to fail on absence.' },
+				{ value: 'find-or-throw', title: 'getById() throws + findById() optional', desc: 'Distinguishes required lookups from optional queries.' },
+			],
+			portLegend: 'Repository interface placement',
+			portTip:
+				'Inherits from the domain/ports/ setting in 01 · Module. Defaults to domain/ root alongside the Aggregate.',
+			portOpts: [
+				{ value: 'domain-root', title: 'domain/ root', desc: 'domain/OrderRepository next to the Aggregate.' },
+				{ value: 'domain-ports', title: 'domain/ports/', desc: 'Grouped once a Module exceeds ~4–5 ports.' },
+			],
+			block2Title: '2. AST Contracts & Location',
+			ormLabel: 'Forbid ORM/driver imports and @Entity/@Table decorators in domain/',
+			ormDesc: 'The Domain Model must compile and test cleanly with zero Prisma/TypeORM/Doctrine/JPA dependencies.',
+			oneRepoLabel: 'Enforce one Repository per Aggregate Root (never child Entities)',
+			oneRepoDesc: 'Protects transactional boundaries and prevents bypassing Aggregate invariants.',
+			folderLabel: 'Persistence adapters folder glob',
+			presetInherited: 'Inherited (Module)',
+			namingLegend: 'File naming (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'sql-order-repository.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'SqlOrderRepository.ts' },
+			],
+			block3Title: '3. Dataset coverage (Fine-tuning)',
+			unitTestsLabel: 'Ask teacher model for contract tests (InMemory + adapter round-trip)',
+			unitTestsDesc: 'Verifies save -> findById without re-firing domain events.',
+			datasetSizeLabel: 'Target examples in prompt',
+			tabsAriaLabel: 'Generated outputs',
+			tabPreview: 'Signature (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Architecture Test',
+			testModeLabel: 'Script format:',
+			testModeArchUnit: 'ADR / CI (native)',
+			testModeFilter: 'Dataset Filter (standalone AST)',
+			copyLabel: 'Copy',
+			downloadLabel: 'Download',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+		};
+
+const initialPath = samplePersistenceFilePath(DEFAULT_PERSISTENCE_SPEC);
+const initialPreview = generatePersistencePreview(DEFAULT_PERSISTENCE_SPEC, lang);
+const initialPrompt = generatePersistenceDatasetPrompt(DEFAULT_PERSISTENCE_SPEC, lang);
+const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
+---
+
+<section
+	class="dddu-pesb not-content"
+	data-pesb-root
+	data-lang={lang}
+	data-inherited-prefix={copy.syncBannerInheritedPrefix}
+	data-custom-suffix={copy.syncBannerCustomSuffix}
+	data-copied={copy.copiedMsg}
+	data-failed={copy.failedMsg}
+	aria-labelledby={`${idPrefix}-heading`}
+>
+	<div class="dddu-pesb__head">
+		<div class="dddu-pesb__head-left">
+			<span class="dddu-pesb__badge">◈ {copy.badge}</span>
+			<div class="dddu-pesb__lang-switch" role="group" aria-label="Blueprint language">
+				<button type="button" class="dddu-pesb__chip" aria-pressed="true" data-pesb-lang="ts">TS</button>
+				<button type="button" class="dddu-pesb__chip" aria-pressed="false" data-pesb-lang="php">PHP</button>
+				<button type="button" class="dddu-pesb__chip" aria-pressed="false" data-pesb-lang="kotlin">Kotlin</button>
+			</div>
+		</div>
+		<button type="button" class="dddu-pesb__reset" data-pesb-reset>{copy.resetLabel}</button>
+	</div>
+
+	<div class="dddu-pesb__sticky">
+		<div class="dddu-pesb__sticky-row">
+			<div class="dddu-pesb__sticky-id">
+				<strong class="dddu-pesb__live-path" data-pesb-live-path>{initialPath}</strong>
+				<span class="dddu-pesb__pill" data-pesb-live-pill>TypeScript · AST</span>
+			</div>
+			<a href={`#${idPrefix}-outputs`} class="dddu-pesb__sticky-jump">{copy.jumpLabel}</a>
+		</div>
+		<div class="dddu-pesb__sync">
+			<span data-pesb-sync-text>{copy.syncBannerEmpty}</span>
+			<span class="dddu-pesb__sync-links">
+				<a href={moduleHref}>{copy.syncBannerLinkMod}</a>
+				<a href={entitiesHref}>{copy.syncBannerLinkEnt}</a>
+			</span>
+		</div>
+	</div>
+
+	<div class="dddu-pesb__body">
+		<h3 id={`${idPrefix}-heading`} class="dddu-pesb__title">{copy.heading}</h3>
+		<p class="dddu-pesb__intro">{copy.intro}</p>
+		<BlueprintConsistencyBanner station="persistence" lang={lang} />
+
+		<form class="dddu-pesb__form" data-pesb-form>
+			<div class="dddu-pesb__section">
+				<h4 class="dddu-pesb__section-title">{copy.block1Title}</h4>
+
+				<fieldset class="dddu-pesb__group">
+					<legend class="dddu-pesb__legend">
+						{copy.strategyLegend}
+						<InfoTip id={`${idPrefix}-tip-st`} label={copy.strategyLegend} text={copy.strategyTip} />
+					</legend>
+					<div class="dddu-pesb__options dddu-pesb__options--2">
+						{copy.strategyOpts.map((opt) => (
+							<label class="dddu-pesb__option" for={`${idPrefix}-st-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-st-${opt.value}`} name="persistenceStrategy" value={opt.value} checked={opt.value === DEFAULT_PERSISTENCE_SPEC.persistenceStrategy} />
+								<span class="dddu-pesb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-pesb__group">
+					<legend class="dddu-pesb__legend">
+						{copy.hydrationLegend}
+						<InfoTip id={`${idPrefix}-tip-hy`} label={copy.hydrationLegend} text={copy.hydrationTip} />
+					</legend>
+					<div class="dddu-pesb__options dddu-pesb__options--2">
+						{copy.hydrationOpts.map((opt) => (
+							<label class="dddu-pesb__option" for={`${idPrefix}-hy-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-hy-${opt.value}`} name="hydrationStyle" value={opt.value} checked={opt.value === DEFAULT_PERSISTENCE_SPEC.hydrationStyle} />
+								<span class="dddu-pesb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-pesb__group">
+					<legend class="dddu-pesb__legend">
+						{copy.contractLegend}
+						<InfoTip id={`${idPrefix}-tip-ct`} label={copy.contractLegend} text={copy.contractTip} />
+					</legend>
+					<div class="dddu-pesb__options dddu-pesb__options--2">
+						{copy.contractOpts.map((opt) => (
+							<label class="dddu-pesb__option" for={`${idPrefix}-ct-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-ct-${opt.value}`} name="collectionContract" value={opt.value} checked={opt.value === DEFAULT_PERSISTENCE_SPEC.collectionContract} />
+								<span class="dddu-pesb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-pesb__group">
+					<legend class="dddu-pesb__legend">
+						{copy.portLegend}
+						<InfoTip id={`${idPrefix}-tip-pt`} label={copy.portLegend} text={copy.portTip} />
+					</legend>
+					<div class="dddu-pesb__options dddu-pesb__options--2">
+						{copy.portOpts.map((opt) => (
+							<label class="dddu-pesb__option" for={`${idPrefix}-pt-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-pt-${opt.value}`} name="repositoryPortLocation" value={opt.value} checked={opt.value === DEFAULT_PERSISTENCE_SPEC.repositoryPortLocation} />
+								<span class="dddu-pesb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-pesb__section">
+				<h4 class="dddu-pesb__section-title">{copy.block2Title}</h4>
+
+				<div class="dddu-pesb__checks">
+					<label class="dddu-pesb__check" for={`${idPrefix}-orm`}>
+						<input type="checkbox" id={`${idPrefix}-orm`} name="forbidOrmInDomain" value="1" checked={DEFAULT_PERSISTENCE_SPEC.forbidOrmInDomain} />
+						<span class="dddu-pesb__opt-text">
+							<strong>{copy.ormLabel}</strong>
+							<span>{copy.ormDesc}</span>
+						</span>
+					</label>
+					<label class="dddu-pesb__check" for={`${idPrefix}-one`}>
+						<input type="checkbox" id={`${idPrefix}-one`} name="enforceOneRepoPerAggregate" value="1" checked={DEFAULT_PERSISTENCE_SPEC.enforceOneRepoPerAggregate} />
+						<span class="dddu-pesb__opt-text">
+							<strong>{copy.oneRepoLabel}</strong>
+							<span>{copy.oneRepoDesc}</span>
+						</span>
+					</label>
+				</div>
+
+				<div class="dddu-pesb__field">
+					<label for={`${idPrefix}-folder`} class="dddu-pesb__label">{copy.folderLabel}</label>
+					<input type="text" id={`${idPrefix}-folder`} name="folderGlob" value={DEFAULT_PERSISTENCE_SPEC.folderGlob} autocomplete="off" spellcheck="false" class="dddu-pesb__input" />
+					<div class="dddu-pesb__presets">
+						<button type="button" class="dddu-pesb__chip" data-pesb-preset-inherited>{copy.presetInherited}</button>
+					</div>
+				</div>
+
+				<fieldset class="dddu-pesb__group" data-ts-only>
+					<legend class="dddu-pesb__legend">{copy.namingLegend}</legend>
+					<div class="dddu-pesb__options dddu-pesb__options--2">
+						{copy.namingOpts.map((opt) => (
+							<label class="dddu-pesb__option" for={`${idPrefix}-n-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-n-${opt.value}`} name="fileNaming" value={opt.value} checked={opt.value === DEFAULT_PERSISTENCE_SPEC.fileNaming} />
+								<span class="dddu-pesb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+				<p class="dddu-pesb__hint" data-pesb-naming-note hidden></p>
+			</div>
+
+			<div class="dddu-pesb__section">
+				<h4 class="dddu-pesb__section-title">{copy.block3Title}</h4>
+				<div class="dddu-pesb__checks">
+					<label class="dddu-pesb__check" for={`${idPrefix}-ut`}>
+						<input type="checkbox" id={`${idPrefix}-ut`} name="includeUnitTests" value="1" checked={DEFAULT_PERSISTENCE_SPEC.includeUnitTests} />
+						<span class="dddu-pesb__opt-text">
+							<strong>{copy.unitTestsLabel}</strong>
+							<span>{copy.unitTestsDesc}</span>
+						</span>
+					</label>
+				</div>
+				<div class="dddu-pesb__field dddu-pesb__field--inline">
+					<label for={`${idPrefix}-size`} class="dddu-pesb__label">{copy.datasetSizeLabel}</label>
+					<select id={`${idPrefix}-size`} name="datasetSize" class="dddu-pesb__select">
+						<option value="150">150</option>
+						<option value="300" selected>300</option>
+						<option value="500">500</option>
+						<option value="1000">1000</option>
+					</select>
+				</div>
+			</div>
+		</form>
+
+		<div class="dddu-pesb__outputs" id={`${idPrefix}-outputs`}>
+			<div class="dddu-pesb__tabs" role="tablist" aria-label={copy.tabsAriaLabel}>
+				<button type="button" role="tab" aria-selected="true" class="dddu-pesb__tab" data-pesb-tab="preview">{copy.tabPreview}</button>
+				<button type="button" role="tab" aria-selected="false" class="dddu-pesb__tab" data-pesb-tab="prompt">{copy.tabPrompt}</button>
+				<button type="button" role="tab" aria-selected="false" class="dddu-pesb__tab" data-pesb-tab="arch">{copy.tabArch}</button>
+			</div>
+
+			<div class="dddu-pesb__panel" data-pesb-panel="preview">
+				<div class="dddu-pesb__panel-bar">
+					<span class="dddu-pesb__panel-file" data-pesb-preview-path>{initialPath}</span>
+					<button type="button" class="dddu-pesb__btn" data-pesb-copy="preview">{copy.copyLabel}</button>
+				</div>
+				<pre class="dddu-pesb__pre"><code data-pesb-code-preview>{initialPreview}</code></pre>
+			</div>
+
+			<div class="dddu-pesb__panel" data-pesb-panel="prompt" hidden>
+				<div class="dddu-pesb__panel-bar">
+					<span class="dddu-pesb__panel-file">persistence-dataset-prompt.md</span>
+					<div class="dddu-pesb__panel-actions">
+						<button type="button" class="dddu-pesb__btn" data-pesb-copy="prompt">{copy.copyLabel}</button>
+						<button type="button" class="dddu-pesb__btn" data-pesb-download="prompt" data-filename="persistence-dataset-prompt.md">{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-pesb__pre"><code data-pesb-code-prompt>{initialPrompt}</code></pre>
+			</div>
+
+			<div class="dddu-pesb__panel" data-pesb-panel="arch" hidden>
+				<div class="dddu-pesb__panel-bar">
+					<div class="dddu-pesb__mode-group" role="group" aria-label={copy.testModeLabel}>
+						<button type="button" class="dddu-pesb__chip" aria-pressed="true" data-pesb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+						<button type="button" class="dddu-pesb__chip" aria-pressed="false" data-pesb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+					</div>
+					<div class="dddu-pesb__panel-actions">
+						<button type="button" class="dddu-pesb__btn" data-pesb-copy="arch">{copy.copyLabel}</button>
+						<button type="button" class="dddu-pesb__btn" data-pesb-download="arch" data-pesb-arch-download data-filename="persistence.arch.spec.ts">{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-pesb__pre"><code data-pesb-code-arch>{initialArch}</code></pre>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		clearBlueprintSlice,
+		derivePersistenceContext,
+		readBlueprint,
+		updateBlueprintLanguage,
+		updateBlueprintSlice,
+		type BlueprintLanguage,
+	} from '../utils/architectureBlueprint';
+	import {
+		DEFAULT_PERSISTENCE_SPEC,
+		generatePersistenceArchTest,
+		generatePersistenceDatasetPrompt,
+		generatePersistencePreview,
+		persistenceArchFilename,
+		samplePersistenceFilePath,
+		type PersistenceSpecConfig,
+	} from '../utils/persistenceSpecGenerator';
+
+	function initPersistenceSpecBuilders() {
+		document.querySelectorAll<HTMLElement>('[data-pesb-root]').forEach((root) => {
+			if (root.dataset.pesbReady === '1') return;
+			root.dataset.pesbReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-pesb-form]');
+			const livePathEl = root.querySelector<HTMLElement>('[data-pesb-live-path]');
+			const previewPathEl = root.querySelector<HTMLElement>('[data-pesb-preview-path]');
+			const syncTextEl = root.querySelector<HTMLElement>('[data-pesb-sync-text]');
+			const previewEl = root.querySelector<HTMLElement>('[data-pesb-code-preview]');
+			const promptEl = root.querySelector<HTMLElement>('[data-pesb-code-prompt]');
+			const archEl = root.querySelector<HTMLElement>('[data-pesb-code-arch]');
+			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-pesb-arch-download]');
+			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-pesb-test-mode]'));
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-pesb-lang]'));
+			const lang: 'en' | 'es' = root.dataset.lang === 'es' ? 'es' : 'en';
+
+			if (!form || !previewEl || !promptEl || !archEl) return;
+
+			let folderCustom = false;
+			let testMode: PersistenceSpecConfig['testMode'] = 'ts-archunit';
+			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+
+			const syncLangUI = () => {
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pesbLang === codeLang)));
+				const pillEl = root.querySelector<HTMLElement>('[data-pesb-live-pill]');
+				if (pillEl) {
+					pillEl.textContent =
+						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
+				const isTs = codeLang === 'ts';
+				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
+					el.hidden = !isTs;
+				});
+				const noteEl = root.querySelector<HTMLElement>('[data-pesb-naming-note]');
+				if (noteEl) {
+					noteEl.hidden = isTs;
+					if (!isTs) {
+						noteEl.textContent =
+							codeLang === 'php'
+								? lang === 'es'
+									? 'Naming de archivos: PSR-4 exige PascalCase coincidiendo con la clase (SqlOrderRepository.php).'
+									: 'File naming: PSR-4 requires PascalCase matching the class name (SqlOrderRepository.php).'
+								: lang === 'es'
+									? 'Naming de archivos: Kotlin usa PascalCase por convención (SqlOrderRepository.kt).'
+									: 'File naming: Kotlin uses PascalCase by convention (SqlOrderRepository.kt).';
+					}
+				}
+			};
+
+			const readConfig = (): PersistenceSpecConfig => {
+				const data = new FormData(form);
+				return {
+					folderGlob: String(data.get('folderGlob') || DEFAULT_PERSISTENCE_SPEC.folderGlob).trim() || DEFAULT_PERSISTENCE_SPEC.folderGlob,
+					folderCustom,
+					repositoryPortLocation: String(data.get('repositoryPortLocation') || 'domain-root') as PersistenceSpecConfig['repositoryPortLocation'],
+					persistenceStrategy: String(data.get('persistenceStrategy') || 'sql-query-builder') as PersistenceSpecConfig['persistenceStrategy'],
+					hydrationStyle: String(data.get('hydrationStyle') || 'primitives-snapshot') as PersistenceSpecConfig['hydrationStyle'],
+					collectionContract: String(data.get('collectionContract') || 'find-or-null') as PersistenceSpecConfig['collectionContract'],
+					forbidOrmInDomain: data.get('forbidOrmInDomain') === '1',
+					enforceOneRepoPerAggregate: data.get('enforceOneRepoPerAggregate') === '1',
+					fileNaming: String(data.get('fileNaming') || 'kebab') as PersistenceSpecConfig['fileNaming'],
+					includeUnitTests: data.get('includeUnitTests') === '1',
+					datasetSize: String(data.get('datasetSize') || '300'),
+					testMode,
+				};
+			};
+
+			const applyConfig = (cfg: PersistenceSpecConfig) => {
+				const setVal = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+					if (el) el.value = val;
+				};
+				const setRadio = (name: string, val: string) => {
+					form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+						r.checked = r.value === val;
+					});
+				};
+				const setCheck = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+
+				setVal('folderGlob', cfg.folderGlob);
+				setRadio('repositoryPortLocation', cfg.repositoryPortLocation);
+				setRadio('persistenceStrategy', cfg.persistenceStrategy);
+				setRadio('hydrationStyle', cfg.hydrationStyle);
+				setRadio('collectionContract', cfg.collectionContract);
+				setCheck('forbidOrmInDomain', cfg.forbidOrmInDomain);
+				setCheck('enforceOneRepoPerAggregate', cfg.enforceOneRepoPerAggregate);
+				setRadio('fileNaming', cfg.fileNaming);
+				setCheck('includeUnitTests', cfg.includeUnitTests);
+				setVal('datasetSize', cfg.datasetSize);
+				testMode = cfg.testMode;
+				modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pesbTestMode === testMode)));
+			};
+
+			const render = (persist: boolean) => {
+				const cfg = readConfig();
+				const path = samplePersistenceFilePath(cfg, codeLang);
+				if (livePathEl) livePathEl.textContent = path;
+				if (previewPathEl) previewPathEl.textContent = path;
+				previewEl.textContent = generatePersistencePreview(cfg, lang, codeLang);
+				promptEl.textContent = generatePersistenceDatasetPrompt(cfg, lang, codeLang);
+				archEl.textContent = generatePersistenceArchTest(cfg, lang, codeLang);
+				if (archDownloadBtn) archDownloadBtn.dataset.filename = persistenceArchFilename(cfg, codeLang);
+
+				syncLangUI();
+				if (persist) updateBlueprintSlice('persistence', cfg);
+
+				const derived = derivePersistenceContext(readBlueprint());
+				if (syncTextEl && derived.summary) {
+					const prefix = root.dataset.inheritedPrefix || 'Inherited:';
+					const suffix = folderCustom ? ` ${root.dataset.customSuffix || '(custom)'}` : '';
+					syncTextEl.textContent = `${prefix} ${derived.summary}${suffix}`;
+				}
+			};
+
+			// Hydrate from Blueprint
+			const bp = readBlueprint();
+			const derived = derivePersistenceContext(bp);
+			if (bp.persistence) {
+				folderCustom = Boolean(bp.persistence.folderCustom);
+				applyConfig({
+					...DEFAULT_PERSISTENCE_SPEC,
+					...bp.persistence,
+					folderGlob: folderCustom ? bp.persistence.folderGlob : derived.folderGlob,
+				});
+			} else if (derived.inheritedFromModule) {
+				applyConfig({
+					...DEFAULT_PERSISTENCE_SPEC,
+					folderGlob: derived.folderGlob,
+					repositoryPortLocation: derived.repositoryPortLocation,
+					fileNaming: derived.fileNaming,
+				});
+			}
+			render(false);
+
+			form.addEventListener('input', (e) => {
+				const target = e.target as HTMLElement | null;
+				if (target instanceof HTMLInputElement && target.name === 'folderGlob') folderCustom = true;
+				render(true);
+			});
+			form.addEventListener('change', () => render(true));
+
+			root.querySelector<HTMLButtonElement>('[data-pesb-preset-inherited]')?.addEventListener('click', () => {
+				const fresh = derivePersistenceContext(readBlueprint());
+				const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (input) input.value = fresh.folderGlob;
+				folderCustom = false;
+				render(true);
+			});
+
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.pesbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = derivePersistenceContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
+				});
+			});
+
+			modeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.pesbTestMode as PersistenceSpecConfig['testMode'];
+					if (!next) return;
+					testMode = next;
+					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(true);
+				});
+			});
+
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-pesb-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-pesb-panel]'));
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const target = tab.dataset.pesbTab;
+					tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+					panels.forEach((p) => {
+						p.hidden = p.dataset.pesbPanel !== target;
+					});
+				});
+			});
+
+			const getCode = (which: string) =>
+				which === 'preview' ? previewEl.textContent || '' : which === 'prompt' ? promptEl.textContent || '' : archEl.textContent || '';
+
+			root.querySelectorAll<HTMLButtonElement>('[data-pesb-copy]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const orig = btn.textContent || '';
+					try {
+						await navigator.clipboard.writeText(getCode(btn.dataset.pesbCopy || 'preview'));
+						btn.textContent = root.dataset.copied || 'Copied';
+					} catch {
+						btn.textContent = root.dataset.failed || 'Failed';
+					}
+					window.setTimeout(() => {
+						btn.textContent = orig;
+					}, 1800);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-pesb-download]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const blob = new Blob([getCode(btn.dataset.pesbDownload || 'arch') + '\n'], { type: 'text/plain;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = btn.dataset.filename || 'spec.txt';
+					a.click();
+					URL.revokeObjectURL(url);
+				});
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-pesb-reset]')?.addEventListener('click', () => {
+				clearBlueprintSlice('persistence');
+				folderCustom = false;
+				const fresh = derivePersistenceContext(readBlueprint());
+				applyConfig({
+					...DEFAULT_PERSISTENCE_SPEC,
+					folderGlob: fresh.folderGlob,
+					repositoryPortLocation: fresh.repositoryPortLocation,
+					fileNaming: fresh.fileNaming,
+				});
+				render(false);
+			});
+
+			window.addEventListener('dddu:blueprint-aligned', (evt) => {
+				const detail = (evt as CustomEvent<{ stations?: string[] }>).detail;
+				if (!detail?.stations?.includes('persistence')) return;
+				const latest = readBlueprint();
+				if (latest.persistence) {
+					folderCustom = Boolean(latest.persistence.folderCustom);
+					applyConfig({ ...DEFAULT_PERSISTENCE_SPEC, ...latest.persistence });
+					render(false);
+				}
+			});
+		});
+	}
+
+	initPersistenceSpecBuilders();
+	document.addEventListener('astro:page-load', initPersistenceSpecBuilders);
+</script>
+
+<style>
+	.dddu-pesb {
+		margin-block: 1.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-pesb__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-pesb__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.dddu-pesb__lang-switch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.dddu-pesb__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-pesb__reset {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		line-height: 1.2;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-pesb__reset:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-pesb__sticky {
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.dddu-pesb__sticky-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.dddu-pesb__sticky-id {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.dddu-pesb__live-path {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+		word-break: break-all;
+	}
+	.dddu-pesb__pill {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		padding: 0.14rem 0.45rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-pesb__sticky-jump {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-pesb__sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-pesb__sync-links {
+		display: inline-flex;
+		gap: 0.65rem;
+	}
+	.dddu-pesb__sync-links a {
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-pesb__body {
+		padding: 1.15rem;
+	}
+	.dddu-pesb__title {
+		margin: 0 0 0.35rem;
+		font-size: 1.15rem;
+	}
+	.dddu-pesb__intro {
+		margin: 0 0 0.5rem;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-pesb__form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		margin-top: 1rem;
+	}
+	.dddu-pesb__section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-pesb__section-title {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono) !important;
+		font-size: 0.85rem !important;
+		font-weight: 700 !important;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+		color: var(--dddu-accent) !important;
+	}
+	.dddu-pesb__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-pesb__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.84rem;
+		font-weight: 600;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+	.dddu-pesb__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.5rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-pesb__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	.dddu-pesb__option,
+	.dddu-pesb__check {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		padding: 0.65rem 0.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-pesb__option:has(input:checked),
+	.dddu-pesb__check:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-pesb__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.8rem;
+		line-height: 1.35;
+	}
+	.dddu-pesb__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-pesb__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.75rem;
+	}
+	.dddu-pesb__checks {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.dddu-pesb__field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.dddu-pesb__field--inline {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.dddu-pesb__label {
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+	}
+	.dddu-pesb__hint {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+		margin: 0;
+	}
+	.dddu-pesb__input,
+	.dddu-pesb__select {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-text);
+	}
+	.dddu-pesb__presets {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.dddu-pesb__chip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		line-height: 1.2;
+		padding: 0.25rem 0.55rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-pesb__chip[aria-pressed='true'],
+	.dddu-pesb__chip:hover {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-pesb__outputs {
+		margin-top: 1.35rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: clip;
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-pesb__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-pesb__tab {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		padding: 0.55rem 0.9rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-pesb__tab[aria-selected='true'] {
+		color: var(--dddu-accent);
+		border-bottom-color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-pesb__panel-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.5rem 0.85rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-pesb__panel-file {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-pesb__panel-actions,
+	.dddu-pesb__mode-group {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.dddu-pesb__btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.24rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-pesb__btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-pesb__pre {
+		margin: 0;
+		padding: 0.9rem 1rem;
+		overflow-x: auto;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		line-height: 1.5;
+		color: var(--dddu-text);
+		background: var(--dddu-surface-strong);
+	}
+</style>

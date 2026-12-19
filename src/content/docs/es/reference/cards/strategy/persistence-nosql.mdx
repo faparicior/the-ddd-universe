@@ -6,7 +6,7 @@ cards:
 level: middle
 reviewStatus: reviewed
 reviewedAt: 2026-12-06
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 07-persistence-and-repositories
 reviewNotes: "Nueva ficha Strategy para NoSQL documental (complejidad 2), encaje natural con Aggregate root completo y Read models denormalizados, trade-offs y lecturas separadas EN/ES. TODO: revisar ilustración del anverso (señala ORM/SQL Adapter en lugar de un adaptador documental)"
 sidebar:
@@ -17,6 +17,7 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
+import PersistenceCardQuestionnaire from '../../../../../../components/PersistenceCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/strategy/strategy-persistence-header.webp" alt="El plano del universo DDD — estrategia" title="Estrategia de persistencia — NoSQL" description="Almacenamiento orientado a documentos: el Aggregate completo en un solo documento sin joins ni esquemas rígidos." level="middle" tag="strategy-cards" />
 
@@ -128,6 +129,8 @@ El adaptador serializa y reconstituye el *Aggregate root* completo como un docum
     },
   ]}
 />
+
+<PersistenceCardQuestionnaire lang="es" focus="strategy" />
 
 ## Practica con IA
 

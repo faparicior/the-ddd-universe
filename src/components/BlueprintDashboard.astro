@@ -43,7 +43,9 @@ const copy = isEs
 			station8Title: '08 · Error Handling y Exceptions',
 			station8Empty: 'Sin configurar aún (heredará estilo de errores de Value Objects).',
 			station9Title: '09 · Persistence y Repositories',
-			station9Desc: 'Repositorios por Aggregate, mapeo sin anotaciones ORM en domain/ y estrategias de persistencia.',
+			station9Empty: 'Sin configurar aún (heredará puertos y adaptadores de Module).',
+			station10Title: '10 · Entry Points (Primary Adapters)',
+			station10Desc: 'Controllers, CLI, Jobs y Event Consumers delgados sin lógica de negocio.',
 			auditOk: '✓ Blueprint coherente: no se detectan contradicciones entre las estaciones configuradas.',
 			auditTitle: 'Desvíos de coherencia detectados',
 			alignAllBtn: 'Alinear todo con el Blueprint',
@@ -81,7 +83,9 @@ const copy = isEs
 			station8Title: '08 · Error Handling & Exceptions',
 			station8Empty: 'Not configured yet (will inherit error style from Value Objects).',
 			station9Title: '09 · Persistence & Repositories',
-			station9Desc: 'Per-Aggregate repositories, ORM-free domain mapping, and persistence strategies.',
+			station9Empty: 'Not configured yet (will inherit ports & adapters from Module).',
+			station10Title: '10 · Entry Points (Primary Adapters)',
+			station10Desc: 'Thin controllers, CLI, scheduled jobs, and idempotent event consumers.',
 			auditOk: '✓ Blueprint is consistent: no contradictions detected across configured stations.',
 			auditTitle: 'Consistency drift detected',
 			alignAllBtn: 'Align all with Blueprint',
@@ -106,6 +110,7 @@ const copy = isEs
 	data-s6-empty={copy.station6Empty}
 	data-s7-empty={copy.station7Empty}
 	data-s8-empty={copy.station8Empty}
+	data-s9-empty={copy.station9Empty}
 	data-audit-ok={copy.auditOk}
 	data-audit-title={copy.auditTitle}
 	data-align-all={copy.alignAllBtn}
@@ -213,12 +218,21 @@ const copy = isEs
 				<a class="dddu-bpd__link" href={`${base}/08-error-handling/`}>{copy.openStation}</a>
 			</div>
 
-			<div class="dddu-bpd__card dddu-bpd__card--planned">
+			<div class="dddu-bpd__card" data-bpd-card="persistence">
 				<div class="dddu-bpd__card-top">
 					<strong>{copy.station9Title}</strong>
+					<span class="dddu-bpd__pill" data-bpd-pill="persistence">{copy.notConfigured}</span>
+				</div>
+				<p class="dddu-bpd__summary" data-bpd-summary="persistence">{copy.station9Empty}</p>
+				<a class="dddu-bpd__link" href={`${base}/09-persistence-and-repositories/`}>{copy.openStation}</a>
+			</div>
+
+			<div class="dddu-bpd__card dddu-bpd__card--planned">
+				<div class="dddu-bpd__card-top">
+					<strong>{copy.station10Title}</strong>
 					<span class="dddu-bpd__pill dddu-bpd__pill--muted">{copy.planned}</span>
 				</div>
-				<p class="dddu-bpd__summary">{copy.station9Desc}</p>
+				<p class="dddu-bpd__summary">{copy.station10Desc}</p>
 			</div>
 		</div>
 	</div>
@@ -255,6 +269,8 @@ const copy = isEs
 			const evtSummary = root.querySelector<HTMLElement>('[data-bpd-summary="eventsReliability"]');
 			const errPill = root.querySelector<HTMLElement>('[data-bpd-pill="errorHandling"]');
 			const errSummary = root.querySelector<HTMLElement>('[data-bpd-summary="errorHandling"]');
+			const perPill = root.querySelector<HTMLElement>('[data-bpd-pill="persistence"]');
+			const perSummary = root.querySelector<HTMLElement>('[data-bpd-summary="persistence"]');
 			const okEl = root.querySelector<HTMLElement>('[data-bpd-ok]');
 			const warnEl = root.querySelector<HTMLElement>('[data-bpd-warn]');
 			const feedbackEl = root.querySelector<HTMLElement>('[data-bpd-feedback]');
@@ -464,6 +480,26 @@ const copy = isEs
 					if (errSummary) errSummary.textContent = root.dataset.s8Empty || '';
 				}
 
+				if (bp.persistence) {
+					if (perPill) {
+						perPill.textContent = configuredLabel;
+						perPill.setAttribute('data-active', '1');
+					}
+					if (perSummary) {
+						perSummary.textContent = [
+							bp.persistence.persistenceStrategy,
+							bp.persistence.hydrationStyle,
+							bp.persistence.collectionContract,
+						].join(' · ');
+					}
+				} else {
+					if (perPill) {
+						perPill.textContent = defaultLabel;
+						perPill.removeAttribute('data-active');
+					}
+					if (perSummary) perSummary.textContent = root.dataset.s9Empty || '';
+				}
+
 				const uiLang = root.dataset.lang === 'es' ? 'es' : 'en';
 				const issues = auditBlueprintConsistency(bp, uiLang);
 				const configuredCount = [
@@ -475,6 +511,7 @@ const copy = isEs
 					bp.observability,
 					bp.eventsReliability,
 					bp.errorHandling,
+					bp.persistence,
 				].filter(Boolean).length;
 
 				if (okEl) {

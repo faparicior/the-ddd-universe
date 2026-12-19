@@ -165,6 +165,22 @@ export interface ErrorHandlingBlueprint {
 	updatedAt?: string;
 }
 
+export interface PersistenceBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	repositoryPortLocation: 'domain-root' | 'domain-ports';
+	persistenceStrategy: 'sql-query-builder' | 'orm-mapped-model' | 'nosql-document' | 'key-value-cache';
+	hydrationStyle: 'primitives-snapshot' | 'dedicated-mapper';
+	collectionContract: 'find-or-null' | 'find-or-throw';
+	forbidOrmInDomain: boolean;
+	enforceOneRepoPerAggregate: boolean;
+	fileNaming: 'kebab' | 'pascal';
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
@@ -177,6 +193,7 @@ export interface ArchitectureBlueprint {
 	observability?: ObservabilityBlueprint;
 	eventsReliability?: EventsReliabilityBlueprint;
 	errorHandling?: ErrorHandlingBlueprint;
+	persistence?: PersistenceBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -240,7 +257,8 @@ export type BlueprintSliceKey =
 	| 'useCaseCqrs'
 	| 'observability'
 	| 'eventsReliability'
-	| 'errorHandling';
+	| 'errorHandling'
+	| 'persistence';
 
 export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
@@ -663,6 +681,63 @@ export function deriveErrorHandlingContext(bp: ArchitectureBlueprint): DerivedEr
 	};
 }
 
+export interface DerivedPersistenceContext {
+	inheritedFromModule: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	outboundDir: string;
+	repositoryPortLocation: 'domain-root' | 'domain-ports';
+	folderGlob: string;
+	fileNaming: 'kebab' | 'pascal';
+	summary: string;
+}
+
+export function derivePersistenceContext(bp: ArchitectureBlueprint): DerivedPersistenceContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+	const outboundKey =
+		mod?.outerNaming === 'ddd-layers'
+			? 'infrastructure'
+			: mod?.outerNaming === 'driving-driven'
+				? 'driven'
+				: mod?.outerNaming === 'inbound-outbound'
+					? 'outbound'
+					: 'secondary-adapters';
+	const outboundDir = formatFolderName(outboundKey, language);
+	const repositoryPortLocation: 'domain-root' | 'domain-ports' = mod?.domainPorts
+		? 'domain-ports'
+		: 'domain-root';
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			outboundDir,
+			repositoryPortLocation,
+			folderGlob: buildLayerGlob(undefined, language, ['secondary-adapters', 'persistence']),
+			fileNaming,
+			summary: '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const folderGlob = buildLayerGlob(mod, language, [outboundKey, 'persistence']);
+
+	return {
+		inheritedFromModule: true,
+		language,
+		bcName: bc,
+		outboundDir,
+		repositoryPortLocation,
+		folderGlob,
+		fileNaming,
+		summary: `${folderGlob.replace(/\/\*\*$/, '/')} · ${repositoryPortLocation === 'domain-ports' ? 'domain/ports/' : 'domain/'}`,
+	};
+}
+
 export type BlueprintStationKey =
 	| 'valueObject'
 	| 'entityAggregate'
@@ -670,7 +745,8 @@ export type BlueprintStationKey =
 	| 'useCaseCqrs'
 	| 'observability'
 	| 'eventsReliability'
-	| 'errorHandling';
+	| 'errorHandling'
+	| 'persistence';
 
 export type ConsistencyIssueId =
 	| 'vo-folder-drift'
@@ -680,6 +756,8 @@ export type ConsistencyIssueId =
 	| 'obs-folder-drift'
 	| 'evt-folder-drift'
 	| 'err-folder-drift'
+	| 'per-folder-drift'
+	| 'per-port-drift'
 	| 'ea-error-drift'
 	| 'err-style-drift'
 	| 'ea-construction-drift'
@@ -690,7 +768,8 @@ export type ConsistencyIssueId =
 	| 'uc-ts-naming-drift'
 	| 'obs-ts-naming-drift'
 	| 'evt-ts-naming-drift'
-	| 'err-ts-naming-drift';
+	| 'err-ts-naming-drift'
+	| 'per-ts-naming-drift';
 
 export interface BlueprintConsistencyIssue {
 	id: ConsistencyIssueId;
@@ -858,6 +937,41 @@ export function auditBlueprintConsistency(
 						? `En 08 tienes "${bp.errorHandling.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
 						: `Station 08 uses "${bp.errorHandling.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
 					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+		}
+
+		if (bp.persistence) {
+			const derived = derivePersistenceContext(bp);
+			if (bp.persistence.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'per-folder-drift',
+					station: 'persistence',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '09 · Persistence usa otra ruta distinta a 01 · Module'
+						: '09 · Persistence uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 09 tienes "${bp.persistence.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 09 uses "${bp.persistence.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+
+			if (bp.persistence.repositoryPortLocation !== derived.repositoryPortLocation) {
+				issues.push({
+					id: 'per-port-drift',
+					station: 'persistence',
+					sourceStation: 'module',
+					severity: 'info',
+					title: isEs
+						? 'Ubicación del puerto Repository distinta a 01 · Module'
+						: 'Repository port location differs from 01 · Module',
+					detail: isEs
+						? `En 01 · Module tienes domain/ports/ ${bp.module.domainPorts ? 'activado' : 'desactivado'}, pero en 09 elegiste "${bp.persistence.repositoryPortLocation}".`
+						: `In 01 · Module domain/ports/ is ${bp.module.domainPorts ? 'enabled' : 'disabled'}, while 09 uses "${bp.persistence.repositoryPortLocation}".`,
+					fixLabel: isEs ? 'Alinear con 01 · Module' : 'Align with 01 · Module',
 				});
 			}
 		}
@@ -1039,6 +1153,22 @@ export function auditBlueprintConsistency(
 					? `02 usa "${bp.valueObject.fileNaming}" y 08 usa "${bp.errorHandling.fileNaming}".`
 					: `Station 02 uses "${bp.valueObject.fileNaming}" while 08 uses "${bp.errorHandling.fileNaming}".`,
 				fixLabel: isEs ? `Cambiar 08 a ${expectedSimple}` : `Switch 08 to ${expectedSimple}`,
+			});
+		}
+
+		if (bp.persistence && bp.persistence.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'per-ts-naming-drift',
+				station: 'persistence',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 09 · Persistence'
+					: 'TypeScript file naming differs between 02 · VO and 09 · Persistence',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 09 usa "${bp.persistence.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 09 uses "${bp.persistence.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 09 a ${expectedSimple}` : `Switch 09 to ${expectedSimple}`,
 			});
 		}
 	}
@@ -1284,6 +1414,42 @@ export function alignBlueprintIssues(
 						updatedAt: now,
 					};
 					touchedStations.add('errorHandling');
+				}
+				break;
+			}
+			case 'per-folder-drift': {
+				if (next.persistence) {
+					const derived = derivePersistenceContext(next);
+					next.persistence = {
+						...next.persistence,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						updatedAt: now,
+					};
+					touchedStations.add('persistence');
+				}
+				break;
+			}
+			case 'per-port-drift': {
+				if (next.persistence) {
+					const derived = derivePersistenceContext(next);
+					next.persistence = {
+						...next.persistence,
+						repositoryPortLocation: derived.repositoryPortLocation,
+						updatedAt: now,
+					};
+					touchedStations.add('persistence');
+				}
+				break;
+			}
+			case 'per-ts-naming-drift': {
+				if (next.persistence && next.valueObject) {
+					next.persistence = {
+						...next.persistence,
+						fileNaming: next.valueObject.fileNaming === 'pascal' ? 'pascal' : 'kebab',
+						updatedAt: now,
+					};
+					touchedStations.add('persistence');
 				}
 				break;
 			}
