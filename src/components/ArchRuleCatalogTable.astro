@@ -1,0 +1,273 @@
+---
+/**
+ * ArchRuleCatalogTable — official reference table of all AST rules generated
+ * across Stations 01–10, rendered from the single source of truth `archRuleCatalog.ts`.
+ */
+import { ARCH_RULE_CATALOG } from '../utils/archRuleCatalog';
+
+interface Props {
+	lang?: 'en' | 'es';
+}
+
+const { lang = 'en' } = Astro.props;
+const isEs = lang === 'es';
+const base = isEs ? '/es/07-ai-ddd/executable-specs' : '/07-ai-ddd/executable-specs';
+
+const copy = isEs
+	? {
+			badge: 'Catálogo oficial · Reglas AST',
+			title: 'Referencia de reglas ejecutables (01–10)',
+			intro:
+				'Los identificadores son inmutables (nunca se renumeran) y combinan un código corto para ADRs/CI con un slug semántico para LLMs y trazabilidad en rejected.jsonl.',
+			filterAll: 'Todas',
+			filterFixed: '🔒 Fijas DDD',
+			filterConfig: 'Configurables',
+			colCode: 'Regla (ID + slug)',
+			colStation: 'Estación',
+			colKind: 'Tipo',
+			colDesc: 'Qué valida y por qué importa',
+			fixedLabel: '🔒 Fija',
+			configLabel: 'Configurable',
+		}
+	: {
+			badge: 'Official Catalog · AST Rules',
+			title: 'Executable Rules Reference (01–10)',
+			intro:
+				'Rule IDs are append-only and immutable (never renumbered), pairing a short ADR/CI code with a self-explanatory semantic slug for LLMs and rejected.jsonl diagnostics.',
+			filterAll: 'All',
+			filterFixed: '🔒 Fixed DDD',
+			filterConfig: 'Configurable',
+			colCode: 'Rule (ID + slug)',
+			colStation: 'Station',
+			colKind: 'Kind',
+			colDesc: 'What it enforces & why it matters',
+			fixedLabel: '🔒 Fixed',
+			configLabel: 'Configurable',
+		};
+---
+
+<section class="dddu-rcat not-content" data-rcat-root>
+	<div class="dddu-rcat__head">
+		<span class="dddu-rcat__badge">◈ {copy.badge} ({ARCH_RULE_CATALOG.length})</span>
+		<div class="dddu-rcat__filters" role="group" aria-label="Filter rules">
+			<button type="button" class="dddu-rcat__chip" aria-pressed="true" data-rcat-filter="all">{copy.filterAll}</button>
+			<button type="button" class="dddu-rcat__chip" aria-pressed="false" data-rcat-filter="fixed">{copy.filterFixed}</button>
+			<button type="button" class="dddu-rcat__chip" aria-pressed="false" data-rcat-filter="configurable">{copy.filterConfig}</button>
+		</div>
+	</div>
+
+	<div class="dddu-rcat__body">
+		<h3 class="dddu-rcat__title">{copy.title}</h3>
+		<p class="dddu-rcat__intro">{copy.intro}</p>
+
+		<div class="dddu-rcat__table-wrap">
+			<table class="dddu-rcat__table">
+				<thead>
+					<tr>
+						<th>{copy.colCode}</th>
+						<th>{copy.colStation}</th>
+						<th>{copy.colKind}</th>
+						<th>{copy.colDesc}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{ARCH_RULE_CATALOG.map((rule) => (
+						<tr data-rcat-row data-kind={rule.kind}>
+							<td class="dddu-rcat__code-cell">
+								<strong class="dddu-rcat__id">{rule.id}</strong>
+								<code class="dddu-rcat__slug">{rule.slug}</code>
+							</td>
+							<td>
+								<a class="dddu-rcat__station" href={`${base}/${rule.stationSlug}/`}>
+									{rule.station} →
+								</a>
+							</td>
+							<td>
+								<span class={`dddu-rcat__pill dddu-rcat__pill--${rule.kind}`}>
+									{rule.kind === 'fixed' ? copy.fixedLabel : copy.configLabel}
+								</span>
+							</td>
+							<td>
+								<div class="dddu-rcat__summary">{isEs ? rule.summaryEs : rule.summaryEn}</div>
+								<div class="dddu-rcat__why">{isEs ? rule.whyEs : rule.whyEn}</div>
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</section>
+
+<script>
+	function initArchRuleCatalogs() {
+		document.querySelectorAll<HTMLElement>('[data-rcat-root]').forEach((root) => {
+			if (root.dataset.rcatReady === '1') return;
+			root.dataset.rcatReady = '1';
+
+			const btns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-rcat-filter]'));
+			const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-rcat-row]'));
+
+			btns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const target = btn.dataset.rcatFilter || 'all';
+					btns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					rows.forEach((row) => {
+						row.hidden = target !== 'all' && row.dataset.kind !== target;
+					});
+				});
+			});
+		});
+	}
+
+	initArchRuleCatalogs();
+	document.addEventListener('astro:page-load', initArchRuleCatalogs);
+</script>
+
+<style>
+	.dddu-rcat {
+		margin-block: 1.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+	}
+	.dddu-rcat__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-rcat__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-rcat__filters {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+	}
+	.dddu-rcat__chip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		line-height: 1.2;
+		padding: 0.24rem 0.55rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-rcat__chip[aria-pressed='true'],
+	.dddu-rcat__chip:hover {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-rcat__body {
+		padding: 1.1rem;
+	}
+	.dddu-rcat__title {
+		margin: 0 0 0.3rem;
+		font-size: 1.08rem;
+	}
+	.dddu-rcat__intro {
+		margin: 0 0 1rem;
+		font-size: 0.86rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-rcat__table-wrap {
+		overflow-x: auto;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+	}
+	.dddu-rcat__table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.8rem;
+		text-align: left;
+	}
+	.dddu-rcat__table th {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--dddu-muted);
+		background: var(--dddu-surface-strong);
+		padding: 0.55rem 0.7rem;
+		border-bottom: 1px solid var(--dddu-border);
+		white-space: nowrap;
+	}
+	.dddu-rcat__table td {
+		padding: 0.6rem 0.7rem;
+		border-bottom: 1px solid var(--dddu-border);
+		vertical-align: top;
+	}
+	.dddu-rcat__table tr:last-child td {
+		border-bottom: 0;
+	}
+	.dddu-rcat__code-cell {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		white-space: nowrap;
+	}
+	.dddu-rcat__id {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		color: var(--dddu-accent);
+	}
+	.dddu-rcat__slug {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.69rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-rcat__station {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.dddu-rcat__station:hover {
+		text-decoration: underline;
+	}
+	.dddu-rcat__pill {
+		display: inline-block;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.66rem;
+		padding: 0.14rem 0.42rem;
+		border-radius: 3px;
+		white-space: nowrap;
+	}
+	.dddu-rcat__pill--fixed {
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-rcat__pill--configurable {
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-muted);
+	}
+	.dddu-rcat__summary {
+		font-weight: 600;
+		color: var(--dddu-text);
+		line-height: 1.35;
+	}
+	.dddu-rcat__why {
+		margin-top: 0.2rem;
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+		line-height: 1.35;
+	}
+</style>

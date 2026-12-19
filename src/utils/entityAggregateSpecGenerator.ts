@@ -831,6 +831,12 @@ ${
         expect(hasEquals, \`ENT-008: \${className} must implement equals(other)\`).toBe(true);`
 		: ''
 }
+        // ENT-009 (aggregate-no-io-ref-by-id): Aggregate never injects Repository or EventBus
+        const ctor = cls.members.find(ts.isConstructorDeclaration);
+        for (const p of ctor?.parameters ?? []) {
+          const typeText = p.type ? p.type.getText(sf) : '';
+          expect(/(Repository|EventBus|Publisher)$/.test(typeText), \`ENT-009: \${className} must not inject I/O collaborator "\${typeText}"\`).toBe(false);
+        }
       }
     }
   });

@@ -1,0 +1,361 @@
+/**
+ * Official AST Architecture Rule Catalog for The DDD Universe Executable Specs Studio.
+ *
+ * Policy: Rule IDs are append-only and immutable — once assigned, an ID is never
+ * renumbered or recycled so ADRs, CI reports, and JSONL `rejected.jsonl` audits
+ * remain traceable over time. Each rule pairs a short stable ID (`MOD-001`) with
+ * a self-explanatory semantic slug (`no-outer-imports-in-domain`).
+ */
+
+export interface ArchRuleEntry {
+	id: string;
+	slug: string;
+	station: string;
+	stationSlug: string;
+	kind: 'fixed' | 'configurable';
+	summaryEn: string;
+	summaryEs: string;
+	whyEn: string;
+	whyEs: string;
+}
+
+export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
+	// 01 · Module & Folder Structure
+	{
+		id: 'MOD-001',
+		slug: 'no-outer-imports-in-domain',
+		station: '01',
+		stationSlug: '01-module-structure',
+		kind: 'fixed',
+		summaryEn: 'domain/ never imports application/, adapters, or framework packages.',
+		summaryEs: 'domain/ nunca importa application/, adaptadores ni librerías de framework.',
+		whyEn: 'Keeps the Domain Model pure, testable without I/O, and immune to framework churn.',
+		whyEs: 'Mantiene el Modelo de Dominio puro, testeable sin I/O e inmune a cambios de framework.',
+	},
+	{
+		id: 'MOD-002',
+		slug: 'no-adapters-in-application',
+		station: '01',
+		stationSlug: '01-module-structure',
+		kind: 'fixed',
+		summaryEn: 'application/ depends only on domain/ ports, never on primary or secondary adapters.',
+		summaryEs: 'application/ depende solo de puertos de domain/, nunca de adaptadores primarios ni secundarios.',
+		whyEn: 'Enforces Dependency Inversion so Use Cases orchestrate ports instead of concrete infrastructure.',
+		whyEs: 'Impone la Inversión de Dependencias para que los Use Cases orquesten puertos y no infra concreta.',
+	},
+	{
+		id: 'MOD-003',
+		slug: 'primary-boundary-via-application',
+		station: '01',
+		stationSlug: '01-module-structure',
+		kind: 'fixed',
+		summaryEn: 'Primary adapters delegate through application/ and never import secondary adapters or domain models (only domain/exceptions/ for error mapping).',
+		summaryEs: 'Los Primary Adapters delegan vía application/ y nunca importan secondary adapters ni modelos de domain/ (solo domain/exceptions/ para mapeo de errores).',
+		whyEn: 'Prevents controllers/jobs from bypassing Use Cases or coupling transport DTOs to domain internals.',
+		whyEs: 'Impide que controllers o jobs salten los Use Cases o acoplen DTOs de transporte al dominio.',
+	},
+	{
+		id: 'MOD-004',
+		slug: 'no-circular-dependencies',
+		station: '01',
+		stationSlug: '01-module-structure',
+		kind: 'fixed',
+		summaryEn: 'Zero circular dependencies across Modules and layers.',
+		summaryEs: 'Cero dependencias circulares entre Modules y capas.',
+		whyEn: 'Cycles collapse Module boundaries into a distributed monolith.',
+		whyEs: 'Los ciclos colapsan las fronteras entre Modules en un monolito acoplado.',
+	},
+	{
+		id: 'MOD-005',
+		slug: 'pure-shared-kernel',
+		station: '01',
+		stationSlug: '01-module-structure',
+		kind: 'fixed',
+		summaryEn: 'shared/ contains only business-agnostic primitives (Money, Clock, EventBus, IDs) — never Entities or Use Cases.',
+		summaryEs: 'shared/ contiene solo primitivas sin lógica de negocio (Money, Clock, EventBus, IDs) — nunca Entities ni Use Cases.',
+		whyEn: 'Prevents shared/ from turning into a global dumping ground that couples all Modules.',
+		whyEs: 'Evita que shared/ se convierta en un cajón de sastre que acople todos los Modules.',
+	},
+
+	// 02 · Value Objects
+	{
+		id: 'VO-001',
+		slug: 'no-entities-or-repos-in-vo',
+		station: '02',
+		stationSlug: '02-value-objects',
+		kind: 'fixed',
+		summaryEn: 'Value Objects never import Entities, Aggregates, or Repositories.',
+		summaryEs: 'Los Value Objects nunca importan Entities, Aggregates ni Repositories.',
+		whyEn: 'Value Objects are self-contained, side-effect-free building blocks.',
+		whyEs: 'Los Value Objects son bloques autocontenidos y libres de efectos secundarios.',
+	},
+	{
+		id: 'VO-002',
+		slug: 'vo-immutable-no-setters',
+		station: '02',
+		stationSlug: '02-value-objects',
+		kind: 'fixed',
+		summaryEn: 'All Value Object properties are readonly/val with zero public setters.',
+		summaryEs: 'Todas las propiedades de un Value Object son readonly/val con cero setters públicos.',
+		whyEn: 'Immutability makes Value Objects safe to share and guarantees invariants never drift.',
+		whyEs: 'La inmutabilidad permite compartirlos con seguridad y garantiza invariantes estables.',
+	},
+	{
+		id: 'VO-003',
+		slug: 'vo-construction-and-equality',
+		station: '02',
+		stationSlug: '02-value-objects',
+		kind: 'configurable',
+		summaryEn: 'Enforces configured factory pattern (private constructor + create()), structural equals(other), and error style.',
+		summaryEs: 'Valida el patrón de factoría elegido (private constructor + create()), igualdad estructural equals(other) y estilo de error.',
+		whyEn: 'Keeps every Value Object uniform for both humans and fine-tuned coding agents.',
+		whyEs: 'Mantiene todos los Value Objects uniformes para el equipo y los agentes de IA.',
+	},
+
+	// 03 · Entities & Aggregate Roots
+	{
+		id: 'ENT-001',
+		slug: 'entity-zero-setters',
+		station: '03',
+		stationSlug: '03-entities-and-aggregates',
+		kind: 'fixed',
+		summaryEn: 'Entities and Aggregate Roots expose zero public setters; state changes go through behavior methods.',
+		summaryEs: 'Entities y Aggregate Roots tienen cero setters públicos; el estado cambia solo mediante métodos de comportamiento.',
+		whyEn: 'Prevents anemic models and ensures invariants are always checked on every transition.',
+		whyEs: 'Evita modelos anémicos y garantiza que cada transición valide sus invariantes.',
+	},
+	{
+		id: 'ENT-002',
+		slug: 'entity-typed-identity-and-vos',
+		station: '03',
+		stationSlug: '03-entities-and-aggregates',
+		kind: 'configurable',
+		summaryEn: 'Forbids bare primitive obsession in constructors/properties and validates reconstitution (fromPrimitives/toPrimitives) & identity equals().',
+		summaryEs: 'Evita obsesión por primitivos en constructores/propiedades y valida reconstitución (fromPrimitives/toPrimitives) y equals() por identidad.',
+		whyEn: 'Prevents swapping IDs or violating domain types while supporting event-free DB hydration.',
+		whyEs: 'Evita intercambiar IDs o romper tipos de dominio, soportando hidratación desde BD sin re-emitir eventos.',
+	},
+	{
+		id: 'ENT-009',
+		slug: 'aggregate-no-io-ref-by-id',
+		station: '03',
+		stationSlug: '03-entities-and-aggregates',
+		kind: 'fixed',
+		summaryEn: 'Aggregate Roots never inject Repositories or EventBus and reference external Aggregates by Identity VO only.',
+		summaryEs: 'Los Aggregate Roots nunca inyectan Repositories ni EventBus y referencian otros Aggregates solo por Identity VO.',
+		whyEn: 'Keeps transactional boundaries small and Aggregates 100% unit-testable without mocks.',
+		whyEs: 'Mantiene fronteras transaccionales pequeñas y Aggregates 100 % testeables sin mocks.',
+	},
+
+	// 04 · Domain Services & Policies
+	{
+		id: 'DS-001',
+		slug: 'domain-service-purity',
+		station: '04',
+		stationSlug: '04-domain-services',
+		kind: 'configurable',
+		summaryEn: 'Enforces Functional Core (zero repos) or read-only domain ports in domain/services/; domain/policies/ always pure.',
+		summaryEs: 'Impone Functional Core (cero repos) o solo puertos de lectura en domain/services/; domain/policies/ siempre puro.',
+		whyEn: 'Prevents Domain Services from turning into transactional Application Services.',
+		whyEs: 'Evita que los Domain Services se conviertan en Application Services transaccionales.',
+	},
+	{
+		id: 'DS-002',
+		slug: 'domain-service-stateless',
+		station: '04',
+		stationSlug: '04-domain-services',
+		kind: 'fixed',
+		summaryEn: 'Domain Services and Policies are strictly stateless (readonly/val dependencies only).',
+		summaryEs: 'Los Domain Services y Policies son estrictamente stateless (solo dependencias inmutables).',
+		whyEn: 'Prevents race conditions and hidden state between invocations.',
+		whyEs: 'Evita condiciones de carrera y estado oculto entre invocaciones.',
+	},
+	{
+		id: 'DS-003',
+		slug: 'domain-service-no-persistence-or-bus',
+		station: '04',
+		stationSlug: '04-domain-services',
+		kind: 'fixed',
+		summaryEn: 'Domain Services never invoke save()/persist(), @Transactional, or EventBus.',
+		summaryEs: 'Los Domain Services nunca invocan save()/persist(), @Transactional ni EventBus.',
+		whyEn: 'Persistence orchestration and transactions belong strictly to Application Use Cases.',
+		whyEs: 'La orquestación de persistencia y transacciones pertenece solo a los Use Cases.',
+	},
+
+	// 05 · Commands, Queries & Use Cases
+	{
+		id: 'APP-003',
+		slug: 'no-catch-all-helpers',
+		station: '05',
+		stationSlug: '05-use-cases-and-cqrs',
+		kind: 'configurable',
+		summaryEn: 'Forbids *Helper, *Manager, and *ApplicationService in application/ (with optional legacy ratchet whitelist).',
+		summaryEs: 'Prohíbe *Helper, *Manager y *ApplicationService en application/ (con whitelist opcional de migración legacy).',
+		whyEn: 'Stops procedural god-classes from hollowing out the Domain Model.',
+		whyEs: 'Frena las clases dios procedurales que vacían el Modelo de Dominio.',
+	},
+	{
+		id: 'APP-005',
+		slug: 'pure-command-contracts',
+		station: '05',
+		stationSlug: '05-use-cases-and-cqrs',
+		kind: 'fixed',
+		summaryEn: 'Commands never import HttpRequest or flag SDKs and forbid feature-flag booleans in Command payloads.',
+		summaryEs: 'Los Commands nunca importan HttpRequest ni SDKs de flags y prohíben booleanos de feature flags en su payload.',
+		whyEn: 'Commands represent pure actor intent, independent of transport or rollout toggles.',
+		whyEs: 'Los Commands representan intención pura del actor, independiente del transporte o toggles.',
+	},
+	{
+		id: 'APP-006',
+		slug: 'no-use-case-calling-use-case',
+		station: '05',
+		stationSlug: '05-use-cases-and-cqrs',
+		kind: 'fixed',
+		summaryEn: 'A Use Case never injects or calls another Use Case directly.',
+		summaryEs: 'Un Use Case nunca inyecta ni invoca directamente a otro Use Case.',
+		whyEn: 'Prevents nested transactions and hidden orchestration cascades; shared business logic belongs in Domain.',
+		whyEs: 'Evita transacciones anidadas y cascadas ocultas; la lógica compartida baja a Domain.',
+	},
+
+	// 06 · Observability & Runtime Control
+	{
+		id: 'OBS-001',
+		slug: 'no-observability-sdks-in-core',
+		station: '06',
+		stationSlug: '06-observability-and-flags',
+		kind: 'fixed',
+		summaryEn: 'domain/ and application/ never import Unleash, LaunchDarkly, Datadog, Prometheus, Micrometer, or OpenTelemetry SDKs.',
+		summaryEs: 'domain/ y application/ nunca importan SDKs de Unleash, LaunchDarkly, Datadog, Prometheus, Micrometer u OpenTelemetry.',
+		whyEn: 'Keeps core code vendor-agnostic via semantic ports (Domain Probes & FeatureFlags ports).',
+		whyEs: 'Mantiene el núcleo libre de proveedores mediante puertos semánticos (Domain Probes y FeatureFlags).',
+	},
+	{
+		id: 'OBS-002',
+		slug: 'no-tracing-in-domain',
+		station: '06',
+		stationSlug: '06-observability-and-flags',
+		kind: 'fixed',
+		summaryEn: 'domain/ classes never declare correlationId, causationId, traceId, or spanId properties.',
+		summaryEs: 'Las clases de domain/ nunca declaran propiedades correlationId, causationId, traceId ni spanId.',
+		whyEn: 'Tracing metadata belongs on MessageEnvelopes or OpenTelemetry context, never inside business objects.',
+		whyEs: 'Los metadatos de trazado viven en MessageEnvelope o contexto OTel, nunca en objetos de negocio.',
+	},
+
+	// 07 · Events & Reliability
+	{
+		id: 'EVT-001',
+		slug: 'no-broker-in-domain-events',
+		station: '07',
+		stationSlug: '07-events-and-reliability',
+		kind: 'fixed',
+		summaryEn: 'domain/events/ never imports Kafka, RabbitMQ, SNS/SQS, NATS, or secondary adapters.',
+		summaryEs: 'domain/events/ nunca importa Kafka, RabbitMQ, SNS/SQS, NATS ni secondary adapters.',
+		whyEn: 'Domain Events are pure past-tense business facts, independent of delivery transport.',
+		whyEs: 'Los Domain Events son hechos de negocio en pasado, independientes del broker de entrega.',
+	},
+	{
+		id: 'EVT-002',
+		slug: 'events-immutable-no-entities',
+		station: '07',
+		stationSlug: '07-events-and-reliability',
+		kind: 'fixed',
+		summaryEn: 'Events have only immutable properties (readonly/val) and never embed mutable Entities or Aggregate Roots.',
+		summaryEs: 'Los eventos tienen solo propiedades inmutables (readonly/val) y nunca incrustan Entities ni Aggregate Roots mutables.',
+		whyEn: 'Prevents mutating historical facts and coupling consumers to internal Aggregate graphs.',
+		whyEs: 'Evita mutar hechos pasados y acoplar consumidores al grafo interno del Aggregate.',
+	},
+	{
+		id: 'EVT-003',
+		slug: 'versioned-integration-events',
+		station: '07',
+		stationSlug: '07-events-and-reliability',
+		kind: 'configurable',
+		summaryEn: 'Integration Events declare explicit eventName and schemaVersion for safe cross-BC evolution.',
+		summaryEs: 'Los Integration Events declaran eventName y schemaVersion explícitos para evolucionar contratos entre BCs.',
+		whyEn: 'Allows evolving internal domain models without breaking external Bounded Contexts.',
+		whyEs: 'Permite evolucionar el dominio interno sin romper otros Bounded Contexts.',
+	},
+
+	// 08 · Error Handling & Exceptions
+	{
+		id: 'ERR-001',
+		slug: 'no-http-status-in-domain',
+		station: '08',
+		stationSlug: '08-error-handling',
+		kind: 'fixed',
+		summaryEn: 'Domain errors never declare httpStatus/statusCode properties or import HTTP framework libraries.',
+		summaryEs: 'Los errores de dominio nunca declaran httpStatus/statusCode ni importan librerías HTTP.',
+		whyEn: 'Transport status codes belong to primary-adapters/ mappers, not to business invariants.',
+		whyEs: 'Los códigos de transporte pertenecen a los mappers de primary-adapters/, nunca al dominio.',
+	},
+	{
+		id: 'ERR-002',
+		slug: 'no-driver-exceptions-in-core',
+		station: '08',
+		stationSlug: '08-error-handling',
+		kind: 'fixed',
+		summaryEn: 'domain/ and application/ never import DB/ORM/HTTP driver exceptions (SQLException, PDOException, Prisma errors).',
+		summaryEs: 'domain/ y application/ nunca importan excepciones de drivers BD/ORM/HTTP (SQLException, PDOException, Prisma).',
+		whyEn: 'Secondary adapters translate technical failures into stable Infrastructure Exceptions.',
+		whyEs: 'Los secondary adapters traducen fallos técnicos a Infrastructure Exceptions estables.',
+	},
+	{
+		id: 'ERR-003',
+		slug: 'domain-error-code',
+		station: '08',
+		stationSlug: '08-error-handling',
+		kind: 'configurable',
+		summaryEn: 'Domain errors expose a stable business error code (e.g. ORDER_ALREADY_CONFIRMED).',
+		summaryEs: 'Los errores de dominio exponen un código estable de negocio (ej. ORDER_ALREADY_CONFIRMED).',
+		whyEn: 'Decouples API clients, i18n, and monitoring from human-readable message strings.',
+		whyEs: 'Desacopla clientes API, i18n y alertas del mensaje humano en texto libre.',
+	},
+
+	// 09 · Persistence & Repositories
+	{
+		id: 'PER-001',
+		slug: 'no-orm-in-domain',
+		station: '09',
+		stationSlug: '09-persistence-and-repositories',
+		kind: 'fixed',
+		summaryEn: 'domain/ never imports ORMs/DB drivers (Prisma, TypeORM, Doctrine, Hibernate/JPA) or uses @Entity/@Table annotations.',
+		summaryEs: 'domain/ nunca importa ORMs ni drivers BD (Prisma, TypeORM, Doctrine, JPA) ni usa anotaciones @Entity/@Table.',
+		whyEn: 'Keeps the Domain Model persistence-ignorant and separates DB schemas from business invariants.',
+		whyEs: 'Mantiene el Modelo de Dominio ignorante de la persistencia y separa el esquema de BD del negocio.',
+	},
+	{
+		id: 'PER-002',
+		slug: 'no-framework-types-in-repo-port',
+		station: '09',
+		stationSlug: '09-persistence-and-repositories',
+		kind: 'fixed',
+		summaryEn: 'Repository ports in domain/ expose one contract per Aggregate Root and never return QueryBuilder, Page, or ORM models.',
+		summaryEs: 'Los puertos Repository en domain/ definen un contrato por Aggregate Root y nunca devuelven QueryBuilder, Page ni modelos ORM.',
+		whyEn: 'Protects transactional boundaries and avoids leaking persistence internals into Use Cases.',
+		whyEs: 'Protege las fronteras transaccionales y evita filtrar detalles de persistencia a los Use Cases.',
+	},
+
+	// 10 · Entry Points (Primary Adapters)
+	{
+		id: 'EP-001',
+		slug: 'no-secondary-in-primary',
+		station: '10',
+		stationSlug: '10-entry-points',
+		kind: 'fixed',
+		summaryEn: 'Primary adapters (HTTP, CLI, Jobs, Consumers) never import secondary adapters or database clients.',
+		summaryEs: 'Los Primary Adapters (HTTP, CLI, Jobs, Consumers) nunca importan secondary adapters ni clientes de BD.',
+		whyEn: 'Every entry point must flow through Application Use Cases or Bus.',
+		whyEs: 'Todo punto de entrada debe pasar por los Use Cases o el Bus de aplicación.',
+	},
+	{
+		id: 'EP-002',
+		slug: 'no-domain-model-in-primary',
+		station: '10',
+		stationSlug: '10-entry-points',
+		kind: 'fixed',
+		summaryEn: 'Primary adapters pass primitives to Commands/Queries and never import domain Entities, Value Objects, or Services (only domain/exceptions/ for error mapping).',
+		summaryEs: 'Los Primary Adapters pasan primitivos a Commands/Queries y nunca importan Entities, Value Objects ni Domain Services (solo domain/exceptions/ para mapeo de errores).',
+		whyEn: 'Keeps controllers thin and prevents business logic or domain types from leaking into transport layers.',
+		whyEs: 'Mantiene los controllers delgados y evita filtrar lógica o tipos de dominio al transporte.',
+	},
+];

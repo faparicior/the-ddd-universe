@@ -347,6 +347,21 @@ describe('09 · Persistence & Repositories Architecture Rules', () => {
 
     expect(violations).toEqual([]);
   });
+
+  it('PER-002 (no-framework-types-in-repo-port): Repository ports in domain/ never return ORM/QueryBuilder/Page types', () => {
+    const repoFiles = globSync('src/**/domain/**/*repository*.ts', { ignore: ['**/*.spec.ts', '**/*.test.ts'] });
+    const forbiddenReturnTypes = /\\b(QueryBuilder|SelectQueryBuilder|PrismaPromise|Document|Model|Page|Pageable)\\b/;
+    const violations: string[] = [];
+
+    for (const file of repoFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (forbiddenReturnTypes.test(content)) {
+        violations.push(\`\${file} leaks framework/ORM return type in Repository port\`);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });
 `;
 }

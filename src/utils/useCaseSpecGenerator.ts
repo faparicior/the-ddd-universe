@@ -350,6 +350,13 @@ describe('Architecture ADR — Commands, Queries & Use Cases', () => {
             expect(FLAG_FIELD_REGEX.test(pName), \`APP-005: Feature flag leakage "\${pName}" in \${name}\`).toBe(false);
           }
         }
+        if (name.endsWith('UseCase')) {
+          const ctor = cls.members.find(ts.isConstructorDeclaration);
+          for (const p of ctor?.parameters ?? []) {
+            const typeText = p.type ? p.type.getText(sf) : '';
+            expect(typeText.endsWith('UseCase'), \`APP-006 (no-use-case-calling-use-case): \${name} must not inject "\${typeText}"\`).toBe(false);
+          }
+        }
       }
     }
   });

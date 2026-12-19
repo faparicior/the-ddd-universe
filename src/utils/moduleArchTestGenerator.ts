@@ -178,11 +178,21 @@ describe('Architecture ADR — ${scopeTitle} Module & Hexagonal Boundaries', () 
     await expect(rule).toPassAsync();
   });
 
-  it('MOD-004: Zero circular dependencies across modules', async () => {
+  it('MOD-004 (no-circular-dependencies): Zero circular dependencies across modules', async () => {
     const rule = filesOfProject()
       .matchingPattern('${tsPrefix}')
       .should()
       .beFreeOfCycles();
+
+    await expect(rule).toPassAsync();
+  });
+
+  it('MOD-005 (pure-shared-kernel): shared/ never contains Entities, Aggregates, or Use Cases', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('${tsPrefix}/shared/**')
+      .shouldNot()
+      .dependOnFiles()
+      .matchingPattern('${tsPrefix}/**/(entities|application|use-cases)/**');
 
     await expect(rule).toPassAsync();
   });
