@@ -6,7 +6,7 @@ cards:
 level: advanced
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 04-use-cases-and-cqrs
 reviewNotes: "Complete relations, 4-step flow with Domain events, EN card spread, CodeExamples (ConfirmOrderUseCase PHP/Kotlin/TS), CommandUseCaseActivity with hints, and book refs"
 sidebar:
@@ -20,6 +20,7 @@ import CardSpread from '../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import CommandUseCaseActivity from '../../../../../components/CommandUseCaseActivity.astro';
+import UseCaseCardQuestionnaire from '../../../../../components/UseCaseCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.webp" alt="The board map highlighting where Command use case lives" title="Command use case" description="The orchestrator of the write flow: coordinates tools, Aggregate roots, Domain services, and Domain events while keeping consistency." level="advanced" tag="primary-cards" />
 
@@ -135,6 +136,10 @@ When a transition needs external API data (`async`), resolve it here before call
 Next we will see code examples and decide whether each one is a properly designed Command use case or not.
 
 <CommandUseCaseActivity lang="en" syncGroup="cuc-lang" />
+
+## Shape your team's Command use case conventions
+
+<UseCaseCardQuestionnaire lang="en" focus="command" idPrefix="uccq-cmd-en" />
 
 ## Practice with AI
 

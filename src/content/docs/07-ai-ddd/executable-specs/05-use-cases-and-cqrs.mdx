@@ -1,0 +1,29 @@
+---
+title: "05 · Commands, Queries & Use Cases"
+description: "Define CQS return rules, transaction boundaries, Query read strategies, and the anti-helper Architectural Ratchet for Application layer Use Cases."
+level: advanced
+module: "07-ai-ddd/executable-specs"
+order: 6
+estMinutes: 15
+aiPractice: true
+cards:
+  - primary/command
+  - primary/command-use-case
+  - primary/query
+  - primary/query-use-case
+  - primary/response
+  - primary/read-model
+sidebar:
+  label: "05 · Use Cases & CQRS"
+  order: 6
+---
+import UseCaseSpecBuilder from '../../../../components/UseCaseSpecBuilder.astro';
+
+Configure entry method naming, CQS return conventions, transaction boundaries, Query read strategy, and the *Architectural Ratchet* against catch-all helpers in `application/`. Folder and CQRS conventions from [01 · Module & folders](/07-ai-ddd/executable-specs/01-module-structure/) flow in automatically.
+
+<UseCaseSpecBuilder lang="en" idPrefix="ucsb-en" />
+
+## How the two script formats work together
+
+- **ADR / CI (native):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP), or `Konsist` + JUnit 5 (Kotlin) — enforces `APP-003` (zero `*Helper`/`*Manager`/`*ApplicationService` with optional legacy ratchet whitelist) and `APP-005` (pure transport- and flag-free Command contracts).
+- **Dataset Filter (standalone AST):** validates every JSONL example before fine-tuning, rejecting HTTP/adapter imports and feature-flag leakage inside `application/` while preserving legitimate business booleans (`isGift`, `acceptTerms`).

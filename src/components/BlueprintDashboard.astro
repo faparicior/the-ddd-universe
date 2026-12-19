@@ -35,7 +35,9 @@ const copy = isEs
 			station4Title: '04 · Domain Services y Policies',
 			station4Empty: 'Sin configurar aún (heredará Module y Entities).',
 			station5Title: '05 · Commands, Queries y Use Cases',
-			station5Desc: 'Heredará CQRS y subcarpetas por caso de uso desde Module.',
+			station5Empty: 'Sin configurar aún (heredará CQRS y carpetas de Module).',
+			station6Title: '06 · Observability y Feature Flags',
+			station6Desc: 'Puertos semánticos de métricas, feature flags y correlación fuera de domain/.',
 			warnMismatch:
 				'Incoherencia detectada: en Module desactivaste subcarpetas por tipo en domain/, pero en Value Objects tu glob personalizado apunta a value-objects/.',
 			importOk: 'Blueprint importado correctamente.',
@@ -63,7 +65,9 @@ const copy = isEs
 			station4Title: '04 · Domain Services & Policies',
 			station4Empty: 'Not configured yet (will inherit Module & Entities).',
 			station5Title: '05 · Commands, Queries & Use Cases',
-			station5Desc: 'Will inherit CQRS and per-use-case subfolders from Module.',
+			station5Empty: 'Not configured yet (will inherit CQRS & folders from Module).',
+			station6Title: '06 · Observability & Feature Flags',
+			station6Desc: 'Semantic ports for metrics, feature flags, and tracing outside domain/.',
 			warnMismatch:
 				'Consistency warning: Module has domain/ type subfolders disabled, but Value Objects uses a custom glob pointing to value-objects/.',
 			importOk: 'Blueprint imported successfully.',
@@ -82,6 +86,7 @@ const copy = isEs
 	data-s2-empty={copy.station2Empty}
 	data-s3-empty={copy.station3Empty}
 	data-s4-empty={copy.station4Empty}
+	data-s5-empty={copy.station5Empty}
 	data-warn-mismatch={copy.warnMismatch}
 	data-import-ok={copy.importOk}
 	data-import-err={copy.importErr}
@@ -149,12 +154,21 @@ const copy = isEs
 				<a class="dddu-bpd__link" href={`${base}/04-domain-services/`}>{copy.openStation}</a>
 			</div>
 
-			<div class="dddu-bpd__card dddu-bpd__card--planned">
+			<div class="dddu-bpd__card" data-bpd-card="useCaseCqrs">
 				<div class="dddu-bpd__card-top">
 					<strong>{copy.station5Title}</strong>
+					<span class="dddu-bpd__pill" data-bpd-pill="useCaseCqrs">{copy.notConfigured}</span>
+				</div>
+				<p class="dddu-bpd__summary" data-bpd-summary="useCaseCqrs">{copy.station5Empty}</p>
+				<a class="dddu-bpd__link" href={`${base}/05-use-cases-and-cqrs/`}>{copy.openStation}</a>
+			</div>
+
+			<div class="dddu-bpd__card dddu-bpd__card--planned">
+				<div class="dddu-bpd__card-top">
+					<strong>{copy.station6Title}</strong>
 					<span class="dddu-bpd__pill dddu-bpd__pill--muted">{copy.planned}</span>
 				</div>
-				<p class="dddu-bpd__summary">{copy.station5Desc}</p>
+				<p class="dddu-bpd__summary">{copy.station6Desc}</p>
 			</div>
 		</div>
 	</div>
@@ -181,6 +195,8 @@ const copy = isEs
 			const eaSummary = root.querySelector<HTMLElement>('[data-bpd-summary="entityAggregate"]');
 			const dsPill = root.querySelector<HTMLElement>('[data-bpd-pill="domainService"]');
 			const dsSummary = root.querySelector<HTMLElement>('[data-bpd-summary="domainService"]');
+			const ucPill = root.querySelector<HTMLElement>('[data-bpd-pill="useCaseCqrs"]');
+			const ucSummary = root.querySelector<HTMLElement>('[data-bpd-summary="useCaseCqrs"]');
 			const warnEl = root.querySelector<HTMLElement>('[data-bpd-warn]');
 			const feedbackEl = root.querySelector<HTMLElement>('[data-bpd-feedback]');
 			const exportBtn = root.querySelector<HTMLButtonElement>('[data-bpd-export]');
@@ -303,6 +319,27 @@ const copy = isEs
 						dsPill.removeAttribute('data-active');
 					}
 					if (dsSummary) dsSummary.textContent = root.dataset.s4Empty || '';
+				}
+
+				if (bp.useCaseCqrs) {
+					if (ucPill) {
+						ucPill.textContent = configuredLabel;
+						ucPill.setAttribute('data-active', '1');
+					}
+					if (ucSummary) {
+						ucSummary.textContent = [
+							`${bp.useCaseCqrs.entryMethodName}()`,
+							bp.useCaseCqrs.commandReturnStyle,
+							bp.useCaseCqrs.transactionBoundary,
+							bp.useCaseCqrs.queryReadStrategy,
+						].join(' · ');
+					}
+				} else {
+					if (ucPill) {
+						ucPill.textContent = defaultLabel;
+						ucPill.removeAttribute('data-active');
+					}
+					if (ucSummary) ucSummary.textContent = root.dataset.s5Empty || '';
 				}
 
 				const hasMismatch = Boolean(

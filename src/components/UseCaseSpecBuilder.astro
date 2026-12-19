@@ -1,0 +1,1025 @@
+---
+/**
+ * UseCaseSpecBuilder — interactive Commands, Queries & Use Cases contract,
+ * JSONL dataset prompt, and multi-language AST architecture test generator (EN & ES).
+ * Uses the shared --dddu-* design tokens and syncs with `dddu.blueprint.v1`.
+ */
+import InfoTip from './InfoTip.astro';
+import {
+	DEFAULT_USE_CASE_SPEC,
+	generateUseCaseArchTest,
+	generateUseCaseDatasetPrompt,
+	generateUseCasePreview,
+	sampleUseCaseFilePath,
+	useCaseArchFilename,
+} from '../utils/useCaseSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'ucsb' } = Astro.props;
+const isEs = lang === 'es';
+const moduleHref = isEs
+	? '/es/07-ai-ddd/executable-specs/01-module-structure/'
+	: '/07-ai-ddd/executable-specs/01-module-structure/';
+const dsHref = isEs
+	? '/es/07-ai-ddd/executable-specs/04-domain-services/'
+	: '/07-ai-ddd/executable-specs/04-domain-services/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · Contrato + Test AST',
+			heading: 'Define tus Commands, Queries y Use Cases',
+			intro:
+				'Configura el método de entrada, CQS, frontera transaccional, estrategia de lectura de Queries y el ratchet anti-helpers en application/. Genera en vivo el contrato, el prompt JSONL y los tests AST en el lenguaje de tu Blueprint.',
+			resetLabel: 'Restablecer',
+			jumpLabel: 'Ver salidas ↓',
+			syncBannerEmpty: 'Las decisiones de Module (CQRS y carpetas por caso de uso) se heredan aquí automáticamente.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkDs: 'Domain Services →',
+			syncBannerInheritedPrefix: 'Heredado del Blueprint:',
+			syncBannerCustomSuffix: '(ruta personalizada)',
+			block1Title: '1. Contrato de Commands, Queries y Transacciones',
+			methodLegend: 'Método público único en cada *UseCase',
+			methodTip:
+				'Tener un único verbo público consistente en todos los Use Cases evita que un caso de uso crezca como un servicio cajón de sastre.',
+			methodOpts: [
+				{ value: 'execute', title: 'execute(command)', desc: 'Explícito y universal (TS, PHP, Kotlin).' },
+				{ value: 'handle', title: 'handle(command)', desc: 'Clásico cuando se combina con Command Bus.' },
+				{ value: '__invoke', title: '__invoke / operator invoke', desc: 'Invocable como función (idiomático en PHP/Kotlin).' },
+			],
+			returnLegend: 'Retorno de un Command Use Case (CQS)',
+			returnTip:
+				'CQS estricto devuelve void (el cliente genera el UUID antes). Devolver solo el ID simplifica endpoints HTTP 201 cuando el ID nace en servidor. Result<T, E> evita excepciones para fallos esperados.',
+			returnOpts: [
+				{ value: 'void', title: 'void / Unit (CQS estricto)', desc: 'Un Command cambia estado y no retorna datos.' },
+				{ value: 'id-only', title: 'Solo ID creado', desc: 'Útil para respuestas HTTP 201 Created.' },
+				{ value: 'result-wrapper', title: 'Result<T, E>', desc: 'Retorno explícito de éxito o error de dominio.' },
+			],
+			txLegend: 'Frontera transaccional',
+			txTip:
+				'Decide dónde empieza y termina la transacción de escritura: en el Use Case, en un middleware del Bus (cero código de transacción en application/), o mediante un puerto UnitOfWork.',
+			txOpts: [
+				{ value: 'use-case', title: 'En el Use Case', desc: 'Explícito por operación (@Transactional o transacción local).' },
+				{ value: 'bus-middleware', title: 'Middleware del Command Bus', desc: 'Automático para cada Command; Use Case limpio.' },
+				{ value: 'unit-of-work', title: 'Puerto UnitOfWork', desc: 'Control explícito desacoplado de anotaciones de framework.' },
+			],
+			queryLegend: 'Estrategia de lectura en Query Use Cases',
+			queryTip:
+				'En CQRS, las Queries pueden saltar el modelo de dominio y leer directo a un ReadModel/proyección SQL optimizada para evitar cargar Aggregates pesados.',
+			queryOpts: [
+				{ value: 'direct-read-model', title: 'ReadModel / proyección directa', desc: 'Salta el dominio para lecturas rápidas sin N+1.' },
+				{ value: 'repository-port', title: 'Repositorio de dominio → Response', desc: 'Reutiliza el repositorio y proyecta a DTO.' },
+			],
+			block2Title: '2. Higiene de application/ y Architectural Ratchet (AST)',
+			folderLabel: 'Carpeta / glob de Application Layer',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Estándar',
+			presetMonorepo: 'Monorepo',
+			collabLegend: 'Colaboradores compartidos entre Use Cases (APP-003)',
+			collabTip:
+				'Prohíbe clases cajón de sastre (*Helper, *Manager, *ApplicationService). En proyectos legacy, el Architectural Ratchet permite listar las clases existentes para congelar la deuda mientras se migran.',
+			collabOpts: [
+				{ value: 'forbidden', title: 'Prohibidos (recomendado)', desc: 'Reglas compartidas → DomainService; I/O compartido → Ability port.' },
+				{ value: 'legacy-whitelist', title: 'Legacy Whitelist (Ratchet)', desc: 'Congela clases heredadas concretas mientras prohíbe crear nuevas.' },
+			],
+			whitelistLabel: 'Clases permitidas temporalmente (separadas por coma)',
+			whitelistPlaceholder: 'LegacyOrderPromoter, LegacyBillingHelper',
+			namingLegend: 'Naming de archivos (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'place-order-use-case.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'PlaceOrderUseCase.ts' },
+			],
+			block3Title: '3. Cobertura del dataset (Fine-tuning)',
+			unitTestsLabel: 'Pedir tests unitarios con dobles en memoria junto a cada Use Case',
+			unitTestsDesc: 'Verifica orquestación, persistencia y publicación de eventos.',
+			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
+			tabsAriaLabel: 'Salidas generadas',
+			tabPreview: 'Firma (Preview)',
+			tabPrompt: 'Prompt Dataset (JSONL)',
+			tabArch: 'Test de Arquitectura',
+			testModeLabel: 'Formato del script:',
+			testModeArchUnit: 'ADR / CI (nativo)',
+			testModeFilter: 'Filtro de Dataset (AST standalone)',
+			copyLabel: 'Copiar',
+			downloadLabel: 'Descargar',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+		}
+	: {
+			badge: 'Blueprint · Contract + AST',
+			heading: 'Define your Commands, Queries & Use Cases',
+			intro:
+				'Configure the entry method, CQS return style, transaction boundary, Query read strategy, and the anti-helper ratchet in application/. Preview the contract, JSONL prompt, and AST architecture tests in your Blueprint language.',
+			resetLabel: 'Reset',
+			jumpLabel: 'Jump to outputs ↓',
+			syncBannerEmpty: 'Module decisions (CQRS and per-use-case folders) flow in here automatically.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkDs: 'Domain Services →',
+			syncBannerInheritedPrefix: 'Inherited from Blueprint:',
+			syncBannerCustomSuffix: '(custom path)',
+			block1Title: '1. Commands, Queries & Transaction Contract',
+			methodLegend: 'Single public entry method on *UseCase',
+			methodTip:
+				'A single consistent entry verb prevents Use Cases from growing into multi-method catch-all services.',
+			methodOpts: [
+				{ value: 'execute', title: 'execute(command)', desc: 'Explicit and universal (TS, PHP, Kotlin).' },
+				{ value: 'handle', title: 'handle(command)', desc: 'Classic convention paired with a Command Bus.' },
+				{ value: '__invoke', title: '__invoke / operator invoke', desc: 'Callable object style (idiomatic in PHP/Kotlin).' },
+			],
+			returnLegend: 'Command Use Case return style (CQS)',
+			returnTip:
+				'Strict CQS returns void (client generates the UUID beforehand). Returning the created ID simplifies HTTP 201 endpoints. Result<T, E> models expected failures without exceptions.',
+			returnOpts: [
+				{ value: 'void', title: 'void / Unit (strict CQS)', desc: 'A Command mutates state and returns nothing.' },
+				{ value: 'id-only', title: 'Created ID only', desc: 'Handy for HTTP 201 Created responses.' },
+				{ value: 'result-wrapper', title: 'Result<T, E>', desc: 'Explicit success or domain failure wrapper.' },
+			],
+			txLegend: 'Transaction boundary',
+			txTip:
+				'Decide where write transactions live: directly on the Use Case, in Command Bus middleware (zero tx code in application/), or behind a UnitOfWork port.',
+			txOpts: [
+				{ value: 'use-case', title: 'Inside the Use Case', desc: 'Explicit per operation (@Transactional or local tx).' },
+				{ value: 'bus-middleware', title: 'Command Bus middleware', desc: 'Automatic per Command; clean Use Cases.' },
+				{ value: 'unit-of-work', title: 'UnitOfWork port', desc: 'Explicit boundary decoupled from framework annotations.' },
+			],
+			queryLegend: 'Query Use Case read strategy',
+			queryTip:
+				'In CQRS, Queries may bypass the domain model and query a dedicated ReadModel/SQL projection directly to avoid hydrating heavy Aggregates.',
+			queryOpts: [
+				{ value: 'direct-read-model', title: 'Direct ReadModel / projection', desc: 'Bypasses domain for fast, N+1-free reads.' },
+				{ value: 'repository-port', title: 'Domain repository → Response', desc: 'Reuses repository port and maps to DTO.' },
+			],
+			block2Title: '2. Application Hygiene & Architectural Ratchet (AST)',
+			folderLabel: 'Application Layer folder glob',
+			presetsLabel: 'Presets:',
+			presetStandard: 'Standard',
+			presetMonorepo: 'Monorepo',
+			collabLegend: 'Shared collaborators between Use Cases (APP-003)',
+			collabTip:
+				'Forbids catch-all classes (*Helper, *Manager, *ApplicationService). In legacy codebases, the Architectural Ratchet lets you whitelist existing transitional classes while blocking new ones.',
+			collabOpts: [
+				{ value: 'forbidden', title: 'Forbidden (recommended)', desc: 'Shared rules → DomainService; shared I/O → Ability port.' },
+				{ value: 'legacy-whitelist', title: 'Legacy Whitelist (Ratchet)', desc: 'Freezes named legacy classes while forbidding new ones.' },
+			],
+			whitelistLabel: 'Temporarily allowed legacy classes (comma-separated)',
+			whitelistPlaceholder: 'LegacyOrderPromoter, LegacyBillingHelper',
+			namingLegend: 'File naming (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'place-order-use-case.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'PlaceOrderUseCase.ts' },
+			],
+			block3Title: '3. Dataset coverage (Fine-tuning)',
+			unitTestsLabel: 'Ask teacher model for in-memory unit tests alongside each Use Case',
+			unitTestsDesc: 'Verifies orchestration, persistence, and event publishing.',
+			datasetSizeLabel: 'Target examples in prompt',
+			tabsAriaLabel: 'Generated outputs',
+			tabPreview: 'Signature (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Architecture Test',
+			testModeLabel: 'Script format:',
+			testModeArchUnit: 'ADR / CI (native)',
+			testModeFilter: 'Dataset Filter (standalone AST)',
+			copyLabel: 'Copy',
+			downloadLabel: 'Download',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+		};
+
+const initialPath = sampleUseCaseFilePath(DEFAULT_USE_CASE_SPEC, 'ts');
+const initialPreview = generateUseCasePreview(DEFAULT_USE_CASE_SPEC, lang, 'ts');
+const initialPrompt = generateUseCaseDatasetPrompt(DEFAULT_USE_CASE_SPEC, lang, 'ts');
+const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
+---
+
+<section
+	class="dddu-ucsb not-content"
+	data-ucsb-root
+	data-lang={lang}
+	data-inherited-prefix={copy.syncBannerInheritedPrefix}
+	data-custom-suffix={copy.syncBannerCustomSuffix}
+	data-copied={copy.copiedMsg}
+	data-failed={copy.failedMsg}
+	aria-labelledby={`${idPrefix}-heading`}
+>
+	<div class="dddu-ucsb__head">
+		<div class="dddu-ucsb__head-left">
+			<span class="dddu-ucsb__badge">❖ {copy.badge}</span>
+			<div class="dddu-ucsb__lang-switch" role="group" aria-label="Language">
+				<button type="button" class="dddu-ucsb__chip" aria-pressed="true" data-ucsb-lang="ts">TS</button>
+				<button type="button" class="dddu-ucsb__chip" aria-pressed="false" data-ucsb-lang="php">PHP</button>
+				<button type="button" class="dddu-ucsb__chip" aria-pressed="false" data-ucsb-lang="kotlin">Kotlin</button>
+			</div>
+		</div>
+		<button type="button" class="dddu-ucsb__reset" data-ucsb-reset>{copy.resetLabel}</button>
+	</div>
+
+	<div class="dddu-ucsb__sticky">
+		<div class="dddu-ucsb__sticky-row">
+			<div class="dddu-ucsb__sticky-id">
+				<strong class="dddu-ucsb__live-path" data-ucsb-live-path>{initialPath}</strong>
+				<span class="dddu-ucsb__pill" data-ucsb-live-pill>TypeScript · AST</span>
+			</div>
+			<a href={`#${idPrefix}-outputs`} class="dddu-ucsb__sticky-jump">{copy.jumpLabel}</a>
+		</div>
+		<div class="dddu-ucsb__sync">
+			<span data-ucsb-sync-text>{copy.syncBannerEmpty}</span>
+			<span class="dddu-ucsb__sync-links">
+				<a href={moduleHref}>{copy.syncBannerLinkMod}</a>
+				<a href={dsHref}>{copy.syncBannerLinkDs}</a>
+			</span>
+		</div>
+	</div>
+
+	<div class="dddu-ucsb__body">
+		<h3 id={`${idPrefix}-heading`} class="dddu-ucsb__title">{copy.heading}</h3>
+		<p class="dddu-ucsb__intro">{copy.intro}</p>
+
+		<form class="dddu-ucsb__form" data-ucsb-form>
+			<div class="dddu-ucsb__section">
+				<h4 class="dddu-ucsb__section-title">{copy.block1Title}</h4>
+
+				<fieldset class="dddu-ucsb__group">
+					<legend class="dddu-ucsb__legend">
+						{copy.methodLegend}
+						<InfoTip id={`${idPrefix}-tip-method`} label={copy.methodLegend} text={copy.methodTip} />
+					</legend>
+					<div class="dddu-ucsb__options dddu-ucsb__options--3">
+						{copy.methodOpts.map((opt) => (
+							<label class="dddu-ucsb__option" for={`${idPrefix}-m-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-m-${opt.value}`} name="entryMethodName" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.entryMethodName} />
+								<span class="dddu-ucsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-ucsb__group">
+					<legend class="dddu-ucsb__legend">
+						{copy.returnLegend}
+						<InfoTip id={`${idPrefix}-tip-ret`} label={copy.returnLegend} text={copy.returnTip} />
+					</legend>
+					<div class="dddu-ucsb__options dddu-ucsb__options--3">
+						{copy.returnOpts.map((opt) => (
+							<label class="dddu-ucsb__option" for={`${idPrefix}-r-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-r-${opt.value}`} name="commandReturnStyle" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.commandReturnStyle} />
+								<span class="dddu-ucsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-ucsb__group">
+					<legend class="dddu-ucsb__legend">
+						{copy.txLegend}
+						<InfoTip id={`${idPrefix}-tip-tx`} label={copy.txLegend} text={copy.txTip} />
+					</legend>
+					<div class="dddu-ucsb__options dddu-ucsb__options--3">
+						{copy.txOpts.map((opt) => (
+							<label class="dddu-ucsb__option" for={`${idPrefix}-tx-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-tx-${opt.value}`} name="transactionBoundary" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.transactionBoundary} />
+								<span class="dddu-ucsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-ucsb__group">
+					<legend class="dddu-ucsb__legend">
+						{copy.queryLegend}
+						<InfoTip id={`${idPrefix}-tip-q`} label={copy.queryLegend} text={copy.queryTip} />
+					</legend>
+					<div class="dddu-ucsb__options dddu-ucsb__options--2">
+						{copy.queryOpts.map((opt) => (
+							<label class="dddu-ucsb__option" for={`${idPrefix}-q-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-q-${opt.value}`} name="queryReadStrategy" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.queryReadStrategy} />
+								<span class="dddu-ucsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-ucsb__section">
+				<h4 class="dddu-ucsb__section-title">{copy.block2Title}</h4>
+
+				<div class="dddu-ucsb__field">
+					<label for={`${idPrefix}-folder`} class="dddu-ucsb__label">{copy.folderLabel}</label>
+					<input type="text" id={`${idPrefix}-folder`} name="folderGlob" value={DEFAULT_USE_CASE_SPEC.folderGlob} autocomplete="off" spellcheck="false" class="dddu-ucsb__input" />
+					<div class="dddu-ucsb__presets">
+						<span class="dddu-ucsb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-ucsb__chip" data-ucsb-preset="**/application/**">{copy.presetStandard}</button>
+						<button type="button" class="dddu-ucsb__chip" data-ucsb-preset="packages/modules/*/src/application/**">{copy.presetMonorepo}</button>
+					</div>
+				</div>
+
+				<fieldset class="dddu-ucsb__group">
+					<legend class="dddu-ucsb__legend">
+						{copy.collabLegend}
+						<InfoTip id={`${idPrefix}-tip-collab`} label={copy.collabLegend} text={copy.collabTip} />
+					</legend>
+					<div class="dddu-ucsb__options dddu-ucsb__options--2">
+						{copy.collabOpts.map((opt) => (
+							<label class="dddu-ucsb__option" for={`${idPrefix}-c-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-c-${opt.value}`} name="sharedCollaborators" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.sharedCollaborators} />
+								<span class="dddu-ucsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<div class="dddu-ucsb__field" data-ucsb-whitelist-wrap hidden>
+					<label for={`${idPrefix}-wl`} class="dddu-ucsb__label">{copy.whitelistLabel}</label>
+					<input type="text" id={`${idPrefix}-wl`} name="legacyWhitelistClasses" placeholder={copy.whitelistPlaceholder} autocomplete="off" spellcheck="false" class="dddu-ucsb__input" />
+				</div>
+
+				<fieldset class="dddu-ucsb__group" data-ts-only>
+					<legend class="dddu-ucsb__legend">{copy.namingLegend}</legend>
+					<div class="dddu-ucsb__options dddu-ucsb__options--2">
+						{copy.namingOpts.map((opt) => (
+							<label class="dddu-ucsb__option" for={`${idPrefix}-naming-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-naming-${opt.value}`} name="fileNaming" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.fileNaming} />
+								<span class="dddu-ucsb__opt-text">
+									<strong>{opt.title}</strong>
+									<code>{opt.desc}</code>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+				<p class="dddu-ucsb__hint" data-ucsb-naming-note hidden></p>
+			</div>
+
+			<div class="dddu-ucsb__section">
+				<h4 class="dddu-ucsb__section-title">{copy.block3Title}</h4>
+				<div class="dddu-ucsb__row-split">
+					<label class="dddu-ucsb__option" for={`${idPrefix}-tests`}>
+						<input type="checkbox" id={`${idPrefix}-tests`} name="includeUnitTests" value="1" checked={DEFAULT_USE_CASE_SPEC.includeUnitTests} />
+						<span class="dddu-ucsb__opt-text">
+							<strong>{copy.unitTestsLabel}</strong>
+							<span>{copy.unitTestsDesc}</span>
+						</span>
+					</label>
+
+					<div class="dddu-ucsb__field dddu-ucsb__field--compact">
+						<label for={`${idPrefix}-size`} class="dddu-ucsb__label">{copy.datasetSizeLabel}</label>
+						<select id={`${idPrefix}-size`} name="datasetSize" class="dddu-ucsb__select">
+							<option value="200">200</option>
+							<option value="400" selected>400</option>
+							<option value="800">800</option>
+						</select>
+					</div>
+				</div>
+			</div>
+		</form>
+
+		<div id={`${idPrefix}-outputs`} class="dddu-ucsb__outputs">
+			<div class="dddu-ucsb__tabs" role="tablist" aria-label={copy.tabsAriaLabel}>
+				<button type="button" role="tab" class="dddu-ucsb__tab" aria-selected="true" data-ucsb-tab="preview">{copy.tabPreview}</button>
+				<button type="button" role="tab" class="dddu-ucsb__tab" aria-selected="false" data-ucsb-tab="prompt">{copy.tabPrompt}</button>
+				<button type="button" role="tab" class="dddu-ucsb__tab" aria-selected="false" data-ucsb-tab="arch">{copy.tabArch}</button>
+			</div>
+
+			<div class="dddu-ucsb__panel" data-ucsb-panel="preview">
+				<div class="dddu-ucsb__panel-bar">
+					<code data-ucsb-preview-path>{initialPath}</code>
+					<div class="dddu-ucsb__panel-actions">
+						<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="preview">{copy.copyLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-ucsb__code"><code data-ucsb-code-preview>{initialPreview}</code></pre>
+			</div>
+
+			<div class="dddu-ucsb__panel" data-ucsb-panel="prompt" hidden>
+				<div class="dddu-ucsb__panel-bar">
+					<span>use-cases-dataset-prompt.md</span>
+					<div class="dddu-ucsb__panel-actions">
+						<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="prompt">{copy.copyLabel}</button>
+						<button type="button" class="dddu-ucsb__btn" data-ucsb-download="prompt" data-filename="use-cases-dataset-prompt.md">{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-ucsb__code"><code data-ucsb-code-prompt>{initialPrompt}</code></pre>
+			</div>
+
+			<div class="dddu-ucsb__panel" data-ucsb-panel="arch" hidden>
+				<div class="dddu-ucsb__panel-bar dddu-ucsb__panel-bar--wrap">
+					<div class="dddu-ucsb__mode-toggle">
+						<span class="dddu-ucsb__hint">{copy.testModeLabel}</span>
+						<button type="button" class="dddu-ucsb__chip" aria-pressed="true" data-ucsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+						<button type="button" class="dddu-ucsb__chip" aria-pressed="false" data-ucsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+					</div>
+					<div class="dddu-ucsb__panel-actions">
+						<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="arch">{copy.copyLabel}</button>
+						<button type="button" class="dddu-ucsb__btn" data-ucsb-download="arch" data-ucsb-arch-download data-filename={useCaseArchFilename('ts-archunit', 'ts')}>{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-ucsb__code"><code data-ucsb-code-arch>{initialArch}</code></pre>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		clearBlueprintSlice,
+		deriveUseCaseCqrsContext,
+		readBlueprint,
+		updateBlueprintLanguage,
+		updateBlueprintSlice,
+		type BlueprintLanguage,
+	} from '../utils/architectureBlueprint';
+	import {
+		DEFAULT_USE_CASE_SPEC,
+		generateUseCaseArchTest,
+		generateUseCaseDatasetFilter,
+		generateUseCaseDatasetPrompt,
+		generateUseCasePreview,
+		sampleUseCaseFilePath,
+		useCaseArchFilename,
+		type UseCaseCqrsSpecConfig,
+	} from '../utils/useCaseSpecGenerator';
+
+	function initUseCaseSpecBuilders() {
+		document.querySelectorAll<HTMLElement>('[data-ucsb-root]').forEach((root) => {
+			if (root.dataset.ucsbReady === '1') return;
+			root.dataset.ucsbReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-ucsb-form]');
+			const livePathEl = root.querySelector<HTMLElement>('[data-ucsb-live-path]');
+			const previewPathEl = root.querySelector<HTMLElement>('[data-ucsb-preview-path]');
+			const syncTextEl = root.querySelector<HTMLElement>('[data-ucsb-sync-text]');
+			const whitelistWrap = root.querySelector<HTMLElement>('[data-ucsb-whitelist-wrap]');
+			const previewEl = root.querySelector<HTMLElement>('[data-ucsb-code-preview]');
+			const promptEl = root.querySelector<HTMLElement>('[data-ucsb-code-prompt]');
+			const archEl = root.querySelector<HTMLElement>('[data-ucsb-code-arch]');
+			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-ucsb-arch-download]');
+			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ucsb-test-mode]'));
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ucsb-lang]'));
+			const lang = root.dataset.lang || 'en';
+			if (!form || !previewEl || !promptEl || !archEl) return;
+
+			let folderCustom = false;
+			let testMode: UseCaseCqrsSpecConfig['testMode'] = 'ts-archunit';
+			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+
+			const syncLangUI = () => {
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ucsbLang === codeLang)));
+				const pillEl = root.querySelector<HTMLElement>('[data-ucsb-live-pill]');
+				if (pillEl) {
+					pillEl.textContent =
+						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
+				const isTs = codeLang === 'ts';
+				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
+					el.hidden = !isTs;
+				});
+				const noteEl = root.querySelector<HTMLElement>('[data-ucsb-naming-note]');
+				if (noteEl) {
+					noteEl.hidden = isTs;
+					if (!isTs) {
+						noteEl.textContent =
+							codeLang === 'php'
+								? lang === 'es'
+									? 'Naming de archivos: PSR-4 exige PascalCase (PlaceOrderUseCase.php).'
+									: 'File naming: PSR-4 requires PascalCase (PlaceOrderUseCase.php).'
+								: lang === 'es'
+									? 'Naming de archivos: Kotlin usa PascalCase (PlaceOrderUseCase.kt).'
+									: 'File naming: Kotlin uses PascalCase (PlaceOrderUseCase.kt).';
+					}
+				}
+			};
+
+			const readConfigFromForm = (): UseCaseCqrsSpecConfig => {
+				const data = new FormData(form);
+				return {
+					folderGlob: String(data.get('folderGlob') || DEFAULT_USE_CASE_SPEC.folderGlob).trim() || DEFAULT_USE_CASE_SPEC.folderGlob,
+					folderCustom,
+					entryMethodName: String(data.get('entryMethodName') || 'execute') as UseCaseCqrsSpecConfig['entryMethodName'],
+					commandReturnStyle: String(data.get('commandReturnStyle') || 'void') as UseCaseCqrsSpecConfig['commandReturnStyle'],
+					transactionBoundary: String(data.get('transactionBoundary') || 'use-case') as UseCaseCqrsSpecConfig['transactionBoundary'],
+					queryReadStrategy: String(data.get('queryReadStrategy') || 'direct-read-model') as UseCaseCqrsSpecConfig['queryReadStrategy'],
+					sharedCollaborators: String(data.get('sharedCollaborators') || 'forbidden') as UseCaseCqrsSpecConfig['sharedCollaborators'],
+					legacyWhitelistClasses: String(data.get('legacyWhitelistClasses') || '').trim(),
+					fileNaming: String(data.get('fileNaming') || 'kebab') as UseCaseCqrsSpecConfig['fileNaming'],
+					includeUnitTests: data.get('includeUnitTests') === '1',
+					datasetSize: String(data.get('datasetSize') || '400'),
+					testMode,
+				};
+			};
+
+			const applyConfigToForm = (cfg: UseCaseCqrsSpecConfig) => {
+				const setVal = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.value = val;
+				};
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				setVal('folderGlob', cfg.folderGlob);
+				setVal('legacyWhitelistClasses', cfg.legacyWhitelistClasses);
+				setRadio('entryMethodName', cfg.entryMethodName);
+				setRadio('commandReturnStyle', cfg.commandReturnStyle);
+				setRadio('transactionBoundary', cfg.transactionBoundary);
+				setRadio('queryReadStrategy', cfg.queryReadStrategy);
+				setRadio('sharedCollaborators', cfg.sharedCollaborators);
+				setRadio('fileNaming', cfg.fileNaming);
+				const tests = form.querySelector<HTMLInputElement>('input[name="includeUnitTests"]');
+				if (tests) tests.checked = cfg.includeUnitTests;
+				const sizeSel = form.querySelector<HTMLSelectElement>('select[name="datasetSize"]');
+				if (sizeSel) sizeSel.value = cfg.datasetSize;
+				testMode = cfg.testMode;
+				modeBtns.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.ucsbTestMode === testMode)));
+			};
+
+			const render = (persist = true) => {
+				const cfg = readConfigFromForm();
+				if (whitelistWrap) whitelistWrap.hidden = cfg.sharedCollaborators !== 'legacy-whitelist';
+				if (persist) updateBlueprintSlice('useCaseCqrs', cfg);
+
+				const pathStr = sampleUseCaseFilePath(cfg, codeLang);
+				if (livePathEl) livePathEl.textContent = pathStr;
+				if (previewPathEl) previewPathEl.textContent = pathStr;
+
+				previewEl.textContent = generateUseCasePreview(cfg, lang, codeLang);
+				promptEl.textContent = generateUseCaseDatasetPrompt(cfg, lang, codeLang);
+				archEl.textContent =
+					cfg.testMode === 'ts-archunit'
+						? generateUseCaseArchTest(cfg, lang, codeLang)
+						: generateUseCaseDatasetFilter(cfg, lang, codeLang);
+
+				if (archDownloadBtn) archDownloadBtn.dataset.filename = useCaseArchFilename(cfg.testMode, codeLang);
+				syncLangUI();
+
+				const derived = deriveUseCaseCqrsContext(readBlueprint());
+				if (syncTextEl && derived.inheritedFromModule) {
+					const prefix = root.dataset.inheritedPrefix || 'Inherited from Blueprint:';
+					const suffix = folderCustom ? ` ${root.dataset.customSuffix || '(custom path)'}` : '';
+					syncTextEl.textContent = `${prefix} ${derived.summary}${suffix}`;
+				}
+			};
+
+			const bp = readBlueprint();
+			const derived = deriveUseCaseCqrsContext(bp);
+			if (bp.useCaseCqrs) {
+				folderCustom = Boolean(bp.useCaseCqrs.folderCustom);
+				applyConfigToForm({
+					...DEFAULT_USE_CASE_SPEC,
+					...bp.useCaseCqrs,
+					folderGlob: folderCustom ? bp.useCaseCqrs.folderGlob : derived.folderGlob,
+				});
+			} else if (derived.inheritedFromModule) {
+				applyConfigToForm({ ...DEFAULT_USE_CASE_SPEC, folderGlob: derived.folderGlob, fileNaming: derived.fileNaming });
+			}
+			render(false);
+
+			form.addEventListener('input', (e) => {
+				if (e.target instanceof HTMLInputElement && e.target.name === 'folderGlob') folderCustom = true;
+				render(true);
+			});
+			form.addEventListener('change', () => render(true));
+
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.ucsbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = deriveUseCaseCqrsContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-ucsb-preset]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+					if (input && btn.dataset.ucsbPreset) {
+						input.value = btn.dataset.ucsbPreset;
+						folderCustom = true;
+						render(true);
+					}
+				});
+			});
+
+			modeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.ucsbTestMode as UseCaseCqrsSpecConfig['testMode'];
+					if (!next) return;
+					testMode = next;
+					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(true);
+				});
+			});
+
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ucsb-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-ucsb-panel]'));
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const name = tab.dataset.ucsbTab;
+					tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+					panels.forEach((p) => {
+						p.hidden = p.dataset.ucsbPanel !== name;
+					});
+				});
+			});
+
+			const getCode = (which: string) =>
+				which === 'preview' ? previewEl.textContent || '' : which === 'prompt' ? promptEl.textContent || '' : archEl.textContent || '';
+
+			root.querySelectorAll<HTMLButtonElement>('[data-ucsb-copy]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const orig = btn.textContent || '';
+					try {
+						await navigator.clipboard.writeText(getCode(btn.dataset.ucsbCopy || 'preview'));
+						btn.textContent = root.dataset.copied || 'Copied';
+					} catch {
+						btn.textContent = root.dataset.failed || 'Failed';
+					}
+					window.setTimeout(() => {
+						btn.textContent = orig;
+					}, 1800);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-ucsb-download]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const blob = new Blob([getCode(btn.dataset.ucsbDownload || 'arch') + '\n'], { type: 'text/plain;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = btn.dataset.filename || 'spec.txt';
+					a.click();
+					URL.revokeObjectURL(url);
+				});
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-ucsb-reset]')?.addEventListener('click', () => {
+				clearBlueprintSlice('useCaseCqrs');
+				folderCustom = false;
+				const fresh = deriveUseCaseCqrsContext(readBlueprint());
+				applyConfigToForm({ ...DEFAULT_USE_CASE_SPEC, folderGlob: fresh.folderGlob, fileNaming: fresh.fileNaming });
+				render(false);
+			});
+		});
+	}
+
+	initUseCaseSpecBuilders();
+	document.addEventListener('astro:page-load', initUseCaseSpecBuilders);
+</script>
+
+<style>
+	.dddu-ucsb {
+		margin-block: 1.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-ucsb__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-ucsb__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.dddu-ucsb__lang-switch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.dddu-ucsb__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-ucsb__reset {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 400;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-ucsb__reset:hover {
+		color: var(--dddu-text);
+		border-color: var(--dddu-accent);
+	}
+	.dddu-ucsb__sticky {
+		position: sticky;
+		top: var(--sl-nav-height, 3.5rem);
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding: 0.55rem 1rem;
+		background: var(--dddu-surface-strong);
+		border-bottom: 1px solid var(--dddu-border);
+		font-size: 0.8rem;
+	}
+	.dddu-ucsb__sticky-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.dddu-ucsb__sticky-id {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		min-inline-size: 0;
+	}
+	.dddu-ucsb__live-path {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+		word-break: break-all;
+	}
+	.dddu-ucsb__pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.14rem 0.48rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-ucsb__sticky-jump {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.dddu-ucsb__sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-ucsb__sync-links {
+		display: flex;
+		gap: 0.85rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		font-weight: 600;
+	}
+	.dddu-ucsb__sync-links a {
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-ucsb__body {
+		padding: 1.25rem;
+	}
+	.dddu-ucsb__title {
+		margin: 0 0 0.4rem !important;
+		font-size: 1.2rem;
+		color: var(--dddu-text);
+	}
+	.dddu-ucsb__intro {
+		margin: 0 0 1.15rem !important;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-ucsb__section {
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		padding: 1rem;
+		margin-bottom: 1rem;
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-ucsb__section-title {
+		margin: 0 0 0.85rem !important;
+		font-size: 0.85rem !important;
+		font-weight: 700 !important;
+		font-family: var(--dddu-font-mono) !important;
+		color: var(--dddu-accent) !important;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.dddu-ucsb__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 0.95rem;
+	}
+	.dddu-ucsb__group:last-child {
+		margin-bottom: 0;
+	}
+	.dddu-ucsb__legend,
+	.dddu-ucsb__label {
+		display: block;
+		font-size: 0.82rem;
+		font-weight: 700;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+	.dddu-ucsb__field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin-bottom: 0.9rem;
+	}
+	.dddu-ucsb__field--compact {
+		min-width: 150px;
+	}
+	.dddu-ucsb__hint {
+		font-size: 0.76rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-ucsb__input,
+	.dddu-ucsb__select {
+		padding: 0.45rem 0.65rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.82rem;
+	}
+	.dddu-ucsb__presets {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		margin-top: 0.25rem;
+	}
+	.dddu-ucsb__options {
+		display: grid;
+		gap: 0.5rem;
+	}
+	.dddu-ucsb__options--2 {
+		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	}
+	.dddu-ucsb__options--3 {
+		grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+	}
+	.dddu-ucsb__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		padding: 0.6rem 0.75rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		cursor: pointer;
+	}
+	.dddu-ucsb__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-ucsb__option input {
+		margin-top: 0.2rem;
+	}
+	.dddu-ucsb__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.8rem;
+	}
+	.dddu-ucsb__opt-text strong {
+		font-size: 0.84rem;
+		color: var(--dddu-text);
+	}
+	.dddu-ucsb__opt-text span {
+		color: var(--dddu-muted);
+		line-height: 1.35;
+	}
+	.dddu-ucsb__row-split {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.85rem;
+		align-items: flex-start;
+	}
+	.dddu-ucsb__row-split > .dddu-ucsb__option {
+		flex: 1 1 280px;
+	}
+	.dddu-ucsb__btn,
+	.dddu-ucsb__chip {
+		font-family: var(--dddu-font-mono);
+		padding: 0.25rem 0.55rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-size: 0.72rem;
+		font-weight: 600;
+		line-height: 1.2;
+		cursor: pointer;
+		text-decoration: none;
+	}
+	.dddu-ucsb__btn:hover,
+	.dddu-ucsb__chip:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-ucsb__chip[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-ucsb__outputs {
+		margin-top: 1rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-ucsb__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-ucsb__tab {
+		font-family: var(--dddu-font-mono);
+		padding: 0.6rem 1rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--dddu-muted);
+		font-weight: 600;
+		font-size: 0.78rem;
+		cursor: pointer;
+	}
+	.dddu-ucsb__tab[aria-selected='true'] {
+		color: var(--dddu-accent);
+		border-bottom-color: var(--dddu-accent);
+	}
+	.dddu-ucsb__panel-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-ucsb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+	.dddu-ucsb__mode-toggle,
+	.dddu-ucsb__panel-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.dddu-ucsb__code {
+		margin: 0;
+		padding: 1rem;
+		overflow: auto;
+		max-height: 30rem;
+		background: var(--dddu-surface);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		line-height: 1.5;
+	}
+</style>

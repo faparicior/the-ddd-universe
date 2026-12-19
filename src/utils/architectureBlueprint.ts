@@ -101,6 +101,22 @@ export interface DomainServiceBlueprint {
 	updatedAt?: string;
 }
 
+export interface UseCaseCqrsBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	entryMethodName: 'execute' | 'handle' | '__invoke';
+	commandReturnStyle: 'void' | 'id-only' | 'result-wrapper';
+	transactionBoundary: 'use-case' | 'bus-middleware' | 'unit-of-work';
+	queryReadStrategy: 'direct-read-model' | 'repository-port';
+	sharedCollaborators: 'forbidden' | 'legacy-whitelist';
+	legacyWhitelistClasses: string;
+	fileNaming: 'kebab' | 'pascal';
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
@@ -109,6 +125,7 @@ export interface ArchitectureBlueprint {
 	valueObject?: ValueObjectBlueprint;
 	entityAggregate?: EntityAggregateBlueprint;
 	domainService?: DomainServiceBlueprint;
+	useCaseCqrs?: UseCaseCqrsBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -167,7 +184,8 @@ export type BlueprintSliceKey =
 	| 'module'
 	| 'valueObject'
 	| 'entityAggregate'
-	| 'domainService';
+	| 'domainService'
+	| 'useCaseCqrs';
 
 export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
@@ -361,5 +379,52 @@ export function deriveDomainServiceContext(bp: ArchitectureBlueprint): DerivedDo
 		folderGlob,
 		fileNaming,
 		summary: `${bc}/ · ${mod.domainTypes ? `${domainDir}/${svcDir}/` : `${domainDir}/ (flat)`}`,
+	};
+}
+
+export interface DerivedUseCaseCqrsContext {
+	inheritedFromModule: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	cqrs: boolean;
+	useCaseFolders: boolean;
+	folderGlob: string;
+	fileNaming: 'kebab' | 'pascal';
+	summary: string;
+}
+
+export function deriveUseCaseCqrsContext(bp: ArchitectureBlueprint): DerivedUseCaseCqrsContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const appDir = formatFolderName('application', language);
+	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			cqrs: true,
+			useCaseFolders: true,
+			folderGlob: `**/${appDir}/**`,
+			fileNaming,
+			summary: '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const folderGlob = `**/${bc}/**/${appDir}/**`;
+	const extras = [mod.cqrs ? 'CQRS' : '', mod.useCaseFolders ? 'Screaming' : ''].filter(Boolean).join(' · ');
+
+	return {
+		inheritedFromModule: true,
+		language,
+		bcName: bc,
+		cqrs: mod.cqrs,
+		useCaseFolders: mod.useCaseFolders,
+		folderGlob,
+		fileNaming,
+		summary: `${bc}/${appDir}/${extras ? ` · ${extras}` : ''}`,
 	};
 }

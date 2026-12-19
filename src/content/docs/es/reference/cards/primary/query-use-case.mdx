@@ -6,7 +6,7 @@ cards:
 level: advanced
 reviewStatus: reviewed
 reviewedAt: 2026-12-05
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 04-use-cases-and-cqrs
 reviewNotes: "CardSpread ES/EN, precisión CQRS (puerto Read model sin hidratar agregados, sin mutaciones ni transacciones), CodeExamples (ListCustomerOrdersUseCase PHP/Kotlin/TS), QueryUseCaseActivity con pistas y lecturas recomendadas EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import QueryUseCaseActivity from '../../../../../../components/QueryUseCaseActivity.astro';
+import UseCaseCardQuestionnaire from '../../../../../../components/UseCaseCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/query-use-case/primary-query-use-case-header.webp" alt="El mapa del tablero con la posición de Query use case" title="Query use case" description="El orquestador del flujo de lectura en la Application layer: consulta el Read model sin alterar el dominio y devuelve una Response." level="advanced" tag="primary-cards" />
 
@@ -136,6 +137,10 @@ Como indica el icono de arriba a la izquierda, corresponde a una clase en la *Ap
 ## Ponlo en práctica
 
 <QueryUseCaseActivity lang="es" syncGroup="quc-lang" />
+
+## Define el estilo de tus Query use cases
+
+<UseCaseCardQuestionnaire lang="es" focus="query" idPrefix="uccq-qry-es" />
 
 ## Practica con IA
 

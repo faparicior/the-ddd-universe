@@ -6,7 +6,7 @@ cards:
 level: advanced
 reviewStatus: reviewed
 reviewedAt: 2026-12-02
-questionnaire: pending
+questionnaire: done
 specBlueprintBlock: 04-use-cases-and-cqrs
 reviewNotes: "Relaciones completas, flujo de 4 pasos con Domain events, CodeExamples (ConfirmOrderUseCase PHP/Kotlin/TS), CommandUseCaseActivity con pistas y referencias de libros EN/ES"
 sidebar:
@@ -20,6 +20,7 @@ import CardSpread from '../../../../../../components/CardSpread.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import CommandUseCaseActivity from '../../../../../../components/CommandUseCaseActivity.astro';
+import UseCaseCardQuestionnaire from '../../../../../../components/UseCaseCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/primary/command-use-case/primary-command-use-case-header.webp" alt="El mapa del tablero con la posición de Command use case" title="Command use case" description="El orquestador del flujo de escritura: coordina herramientas, Aggregate roots, Domain services y Domain events manteniendo la coherencia." level="advanced" tag="primary-cards" />
 
@@ -135,6 +136,10 @@ Si la transición necesita datos de una API externa (`async`), resuélvelos aqu�
 A continuación veremos ejemplos con código y decidiremos si es un Command use case bien diseñado o no.
 
 <CommandUseCaseActivity lang="es" syncGroup="cuc-lang" />
+
+## Define el estilo de tus Command use cases
+
+<UseCaseCardQuestionnaire lang="es" focus="command" idPrefix="uccq-cmd-es" />
 
 ## Practica con IA
 

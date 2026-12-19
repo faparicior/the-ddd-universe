@@ -1,0 +1,386 @@
+---
+/**
+ * UseCaseCardQuestionnaire — compact decision card embedded in
+ * `primary/command-use-case.mdx` (focus="command") and `primary/query-use-case.mdx`
+ * (focus="query"). Both merge into the shared `useCaseCqrs` slice in `dddu.blueprint.v1`.
+ */
+import InfoTip from './InfoTip.astro';
+import { DEFAULT_USE_CASE_SPEC } from '../utils/useCaseSpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	focus: 'command' | 'query';
+	idPrefix?: string;
+}
+
+const { lang = 'en', focus, idPrefix = `uccq-${focus}` } = Astro.props;
+const isEs = lang === 'es';
+const isCmd = focus === 'command';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/05-use-cases-and-cqrs/'
+	: '/07-ai-ddd/executable-specs/05-use-cases-and-cqrs/';
+
+const copy = isEs
+	? {
+			badge: isCmd ? 'Estilo de tu equipo · Command use case' : 'Estilo de tu equipo · Query use case',
+			savedLabel: 'Guardado en Blueprint ✓',
+			title: isCmd
+				? '¿Cómo estructuras tus Command use cases?'
+				: '¿Cómo resuelves las lecturas en tus Query use cases?',
+			intro: isCmd
+				? 'Define retorno CQS, frontera transaccional y política de colaboradores compartidos. Se guarda en tu Architecture Blueprint.'
+				: 'Define si tus Queries consultan directamente un ReadModel o pasan por el repositorio de dominio. Se guarda en tu Blueprint.',
+			studioCta: 'Ver contrato completo, tests AST y dataset en el Estudio →',
+			methodLegend: 'Método público único',
+			methodTip: 'Un solo método público consistente evita que los Use Cases acumulen múltiples operaciones.',
+			methodOpts: [
+				{ value: 'execute', title: 'execute()', desc: 'Explícito y universal' },
+				{ value: 'handle', title: 'handle()', desc: 'Clásico con Command/Query Bus' },
+				{ value: '__invoke', title: '__invoke / invoke', desc: 'Invocable como función' },
+			],
+			returnLegend: 'Retorno de Command (CQS)',
+			returnTip: 'CQS estricto retorna void; solo ID facilita respuestas HTTP 201; Result<T, E> evita excepciones.',
+			returnOpts: [
+				{ value: 'void', title: 'void / Unit', desc: 'CQS estricto' },
+				{ value: 'id-only', title: 'Solo ID', desc: 'Para HTTP 201' },
+				{ value: 'result-wrapper', title: 'Result<T, E>', desc: 'Éxito o error explícito' },
+			],
+			txLegend: 'Frontera transaccional',
+			txTip: 'Dónde vive la transacción de escritura: en el Use Case, en middleware del Bus o con UnitOfWork.',
+			txOpts: [
+				{ value: 'use-case', title: 'Use Case', desc: '@Transactional / local' },
+				{ value: 'bus-middleware', title: 'Bus middleware', desc: 'Automática por Command' },
+				{ value: 'unit-of-work', title: 'UnitOfWork', desc: 'Puerto explícito' },
+			],
+			queryLegend: 'Estrategia de lectura en Queries',
+			queryTip: 'Saltar el dominio hacia un ReadModel/SQL optimizado evita hidratar Aggregates pesados y problemas N+1.',
+			queryOpts: [
+				{ value: 'direct-read-model', title: 'ReadModel directo', desc: 'Salta el dominio para lecturas rápidas' },
+				{ value: 'repository-port', title: 'Repositorio → Response', desc: 'Reutiliza el puerto de repositorio' },
+			],
+		}
+	: {
+			badge: isCmd ? 'Team conventions · Command use case' : 'Team conventions · Query use case',
+			savedLabel: 'Saved to Blueprint ✓',
+			title: isCmd
+				? 'How does your team structure Command use cases?'
+				: 'How do your Query use cases read data?',
+			intro: isCmd
+				? 'Pick CQS return style, entry method, and transaction boundary. Choices are saved to your Architecture Blueprint.'
+				: 'Decide whether Queries read directly from a ReadModel or go through the domain repository. Saved to your Blueprint.',
+			studioCta: 'See full contract, AST tests & dataset in the Studio →',
+			methodLegend: 'Single public entry method',
+			methodTip: 'A single consistent entry verb prevents Use Cases from growing into multi-method catch-all services.',
+			methodOpts: [
+				{ value: 'execute', title: 'execute()', desc: 'Explicit & universal' },
+				{ value: 'handle', title: 'handle()', desc: 'Classic with Command/Query Bus' },
+				{ value: '__invoke', title: '__invoke / invoke', desc: 'Callable object style' },
+			],
+			returnLegend: 'Command return style (CQS)',
+			returnTip: 'Strict CQS returns void; ID-only helps HTTP 201 responses; Result<T, E> models expected failures without throws.',
+			returnOpts: [
+				{ value: 'void', title: 'void / Unit', desc: 'Strict CQS' },
+				{ value: 'id-only', title: 'ID only', desc: 'For HTTP 201' },
+				{ value: 'result-wrapper', title: 'Result<T, E>', desc: 'Explicit success/failure' },
+			],
+			txLegend: 'Transaction boundary',
+			txTip: 'Where write transactions live: inside the Use Case, in Command Bus middleware, or behind UnitOfWork.',
+			txOpts: [
+				{ value: 'use-case', title: 'Use Case', desc: '@Transactional / local' },
+				{ value: 'bus-middleware', title: 'Bus middleware', desc: 'Automatic per Command' },
+				{ value: 'unit-of-work', title: 'UnitOfWork', desc: 'Explicit port' },
+			],
+			queryLegend: 'Query read strategy',
+			queryTip: 'Bypassing the domain model via a dedicated ReadModel/SQL projection avoids hydrating heavy Aggregates and N+1 queries.',
+			queryOpts: [
+				{ value: 'direct-read-model', title: 'Direct ReadModel', desc: 'Bypasses domain for fast reads' },
+				{ value: 'repository-port', title: 'Repository → Response', desc: 'Reuses domain repository port' },
+			],
+		};
+---
+
+<section class="dddu-uccq not-content" data-uccq-root data-focus={focus} aria-labelledby={`${idPrefix}-title`}>
+	<div class="dddu-uccq__head">
+		<span class="dddu-uccq__badge">❖ {copy.badge}</span>
+		<span class="dddu-uccq__saved" data-uccq-saved hidden>{copy.savedLabel}</span>
+	</div>
+
+	<div class="dddu-uccq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-uccq__title">{copy.title}</h3>
+		<p class="dddu-uccq__intro">{copy.intro}</p>
+
+		<form class="dddu-uccq__form" data-uccq-form>
+			<fieldset class="dddu-uccq__group">
+				<legend class="dddu-uccq__legend">
+					{copy.methodLegend}
+					<InfoTip id={`${idPrefix}-tip-m`} label={copy.methodLegend} text={copy.methodTip} />
+				</legend>
+				<div class="dddu-uccq__options dddu-uccq__options--3">
+					{copy.methodOpts.map((opt) => (
+						<label class="dddu-uccq__option" for={`${idPrefix}-m-${opt.value}`}>
+							<input type="radio" id={`${idPrefix}-m-${opt.value}`} name="entryMethodName" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.entryMethodName} />
+							<span class="dddu-uccq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			{isCmd ? (
+				<>
+					<fieldset class="dddu-uccq__group">
+						<legend class="dddu-uccq__legend">
+							{copy.returnLegend}
+							<InfoTip id={`${idPrefix}-tip-r`} label={copy.returnLegend} text={copy.returnTip} />
+						</legend>
+						<div class="dddu-uccq__options dddu-uccq__options--3">
+							{copy.returnOpts.map((opt) => (
+								<label class="dddu-uccq__option" for={`${idPrefix}-r-${opt.value}`}>
+									<input type="radio" id={`${idPrefix}-r-${opt.value}`} name="commandReturnStyle" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.commandReturnStyle} />
+									<span class="dddu-uccq__opt-text">
+										<strong>{opt.title}</strong>
+										<span>{opt.desc}</span>
+									</span>
+								</label>
+							))}
+						</div>
+					</fieldset>
+
+					<fieldset class="dddu-uccq__group">
+						<legend class="dddu-uccq__legend">
+							{copy.txLegend}
+							<InfoTip id={`${idPrefix}-tip-tx`} label={copy.txLegend} text={copy.txTip} />
+						</legend>
+						<div class="dddu-uccq__options dddu-uccq__options--3">
+							{copy.txOpts.map((opt) => (
+								<label class="dddu-uccq__option" for={`${idPrefix}-tx-${opt.value}`}>
+									<input type="radio" id={`${idPrefix}-tx-${opt.value}`} name="transactionBoundary" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.transactionBoundary} />
+									<span class="dddu-uccq__opt-text">
+										<strong>{opt.title}</strong>
+										<span>{opt.desc}</span>
+									</span>
+								</label>
+							))}
+						</div>
+					</fieldset>
+				</>
+			) : (
+				<fieldset class="dddu-uccq__group">
+					<legend class="dddu-uccq__legend">
+						{copy.queryLegend}
+						<InfoTip id={`${idPrefix}-tip-q`} label={copy.queryLegend} text={copy.queryTip} />
+					</legend>
+					<div class="dddu-uccq__options dddu-uccq__options--2">
+						{copy.queryOpts.map((opt) => (
+							<label class="dddu-uccq__option" for={`${idPrefix}-q-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-q-${opt.value}`} name="queryReadStrategy" value={opt.value} checked={opt.value === DEFAULT_USE_CASE_SPEC.queryReadStrategy} />
+								<span class="dddu-uccq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+		</form>
+
+		<div class="dddu-uccq__foot">
+			<a class="dddu-uccq__link" href={studioHref}>{copy.studioCta}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveUseCaseCqrsContext,
+		readBlueprint,
+		updateBlueprintSlice,
+		type UseCaseCqrsBlueprint,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_USE_CASE_SPEC } from '../utils/useCaseSpecGenerator';
+
+	function initUseCaseCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-uccq-root]').forEach((root) => {
+			if (root.dataset.uccqReady === '1') return;
+			root.dataset.uccqReady = '1';
+
+			const focus = root.dataset.focus as 'command' | 'query';
+			const form = root.querySelector<HTMLFormElement>('[data-uccq-form]');
+			const savedEl = root.querySelector<HTMLElement>('[data-uccq-saved]');
+			if (!form) return;
+
+			const getBase = (): UseCaseCqrsBlueprint => {
+				const bp = readBlueprint();
+				const derived = deriveUseCaseCqrsContext(bp);
+				return {
+					...DEFAULT_USE_CASE_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+					...(bp.useCaseCqrs ?? {}),
+				};
+			};
+
+			const apply = (cfg: UseCaseCqrsBlueprint) => {
+				const setRadio = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${val}"]`);
+					if (el) el.checked = true;
+				};
+				setRadio('entryMethodName', cfg.entryMethodName);
+				if (focus === 'command') {
+					setRadio('commandReturnStyle', cfg.commandReturnStyle);
+					setRadio('transactionBoundary', cfg.transactionBoundary);
+				} else {
+					setRadio('queryReadStrategy', cfg.queryReadStrategy);
+				}
+			};
+
+			apply(getBase());
+
+			let hideTimer: number | undefined;
+			form.addEventListener('change', () => {
+				const data = new FormData(form);
+				const current = getBase();
+				const next: UseCaseCqrsBlueprint =
+					focus === 'command'
+						? {
+								...current,
+								entryMethodName: String(data.get('entryMethodName') || current.entryMethodName) as UseCaseCqrsBlueprint['entryMethodName'],
+								commandReturnStyle: String(data.get('commandReturnStyle') || current.commandReturnStyle) as UseCaseCqrsBlueprint['commandReturnStyle'],
+								transactionBoundary: String(data.get('transactionBoundary') || current.transactionBoundary) as UseCaseCqrsBlueprint['transactionBoundary'],
+							}
+						: {
+								...current,
+								entryMethodName: String(data.get('entryMethodName') || current.entryMethodName) as UseCaseCqrsBlueprint['entryMethodName'],
+								queryReadStrategy: String(data.get('queryReadStrategy') || current.queryReadStrategy) as UseCaseCqrsBlueprint['queryReadStrategy'],
+							};
+				updateBlueprintSlice('useCaseCqrs', next);
+				if (savedEl) {
+					savedEl.hidden = false;
+					window.clearTimeout(hideTimer);
+					hideTimer = window.setTimeout(() => {
+						savedEl.hidden = true;
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initUseCaseCardQuestionnaires();
+	document.addEventListener('astro:page-load', initUseCaseCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-uccq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-uccq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-uccq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-uccq__saved {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--dddu-accent);
+	}
+	.dddu-uccq__body {
+		padding: 1.15rem;
+	}
+	.dddu-uccq__title {
+		margin: 0 0 0.35rem !important;
+		font-size: 1.05rem;
+		color: var(--dddu-text);
+	}
+	.dddu-uccq__intro {
+		margin: 0 0 0.95rem !important;
+		font-size: 0.86rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-uccq__group {
+		border: 0;
+		padding: 0;
+		margin: 0 0 0.85rem;
+	}
+	.dddu-uccq__legend {
+		font-weight: 700;
+		font-size: 0.82rem;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-uccq__options {
+		display: grid;
+		gap: 0.45rem;
+	}
+	.dddu-uccq__options--2 {
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	}
+	.dddu-uccq__options--3 {
+		grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+	}
+	.dddu-uccq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.45rem;
+		padding: 0.5rem 0.65rem;
+		border-radius: 4px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-uccq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-uccq__option input {
+		margin-top: 0.18rem;
+	}
+	.dddu-uccq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+	}
+	.dddu-uccq__opt-text strong {
+		font-size: 0.82rem;
+		color: var(--dddu-text);
+	}
+	.dddu-uccq__opt-text span {
+		color: var(--dddu-muted);
+	}
+	.dddu-uccq__foot {
+		margin-top: 0.9rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+	}
+	.dddu-uccq__link {
+		font-weight: 600;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-uccq__link:hover {
+		text-decoration: underline;
+	}
+</style>
