@@ -35,7 +35,7 @@ const copy = isEs
 			badge: 'Blueprint · Contrato + Test AST',
 			heading: 'Define Observability y Runtime Control',
 			intro:
-				'Configura cómo aislar Feature Flags, métricas de negocio (Domain Probes) y correlación/trazado fuera de domain/. Genera la firma del contrato, el prompt JSONL y los tests AST (APP-001 y APP-004) en el lenguaje de tu Blueprint.',
+				'Configura cómo aislar Feature Flags, métricas de negocio (Domain Probes) y correlación/trazado fuera de domain/. Genera la firma del contrato, el prompt JSONL y los tests AST en el lenguaje de tu Blueprint.',
 			resetLabel: 'Restablecer',
 			jumpLabel: 'Ver salidas ↓',
 			syncBannerEmpty:
@@ -80,10 +80,10 @@ const copy = isEs
 					desc: 'Solo auto-instrumentación técnica en Command/Query Bus y adaptadores.',
 				},
 			],
-			block2Title: '2. Trazabilidad y blindaje AST (APP-001 / APP-004)',
+			block2Title: '2. Trazabilidad y blindaje AST',
 			traceLegend: 'Correlación y trazado distribuido',
 			traceTip:
-				'APP-004 prohíbe campos correlationId/causationId en domain/. Deben vivir en un MessageEnvelope de aplicación/infraestructura o propagarse solo vía OpenTelemetry context.',
+				'Prohíbe campos correlationId/causationId en domain/. Deben vivir en un MessageEnvelope de aplicación/infraestructura o propagarse solo vía OpenTelemetry context.',
 			traceOpts: [
 				{
 					value: 'message-envelope',
@@ -96,7 +96,7 @@ const copy = isEs
 					desc: 'Propagación implícita en middlewares y cabeceras; cero metadatos de trazado en el código de negocio.',
 				},
 			],
-			sdksLabel: 'APP-001: Bloquear SDKs externos (Unleash, LaunchDarkly, Datadog, Prometheus, OTel) en domain/ y application/',
+			sdksLabel: 'Bloquear SDKs externos (Unleash, LaunchDarkly, Datadog, Prometheus, OTel) en domain/ y application/',
 			sdksDesc: 'Regla no negociable recomendada: el núcleo nunca importa librerías de proveedores de flags ni telemetría.',
 			folderLabel: 'Carpeta / glob de puertos de aplicación',
 			presetsLabel: 'Presets:',
@@ -128,7 +128,7 @@ const copy = isEs
 			badge: 'Blueprint · Contract + AST',
 			heading: 'Define Observability & Runtime Control',
 			intro:
-				'Configure how to isolate Feature Flags, business metrics (Domain Probes), and distributed tracing outside domain/. Generate the contract preview, JSONL dataset prompt, and AST tests (APP-001 & APP-004) in your Blueprint language.',
+				'Configure how to isolate Feature Flags, business metrics (Domain Probes), and distributed tracing outside domain/. Generate the contract preview, JSONL dataset prompt, and AST tests in your Blueprint language.',
 			resetLabel: 'Reset',
 			jumpLabel: 'Jump to outputs ↓',
 			syncBannerEmpty:
@@ -173,10 +173,10 @@ const copy = isEs
 					desc: 'Technical auto-instrumentation on Command/Query Bus and adapters only.',
 				},
 			],
-			block2Title: '2. Tracing & AST Guardrails (APP-001 / APP-004)',
+			block2Title: '2. Tracing & AST Guardrails',
 			traceLegend: 'Correlation & distributed tracing',
 			traceTip:
-				'APP-004 forbids correlationId/causationId fields inside domain/. Keep them on an application/infra MessageEnvelope or propagate purely via OpenTelemetry context.',
+				'Forbids correlationId/causationId fields inside domain/. Keep them on an application/infra MessageEnvelope or propagate purely via OpenTelemetry context.',
 			traceOpts: [
 				{
 					value: 'message-envelope',
@@ -189,7 +189,7 @@ const copy = isEs
 					desc: 'Implicit propagation in middlewares and headers; zero tracing metadata in business code.',
 				},
 			],
-			sdksLabel: 'APP-001: Block external SDKs (Unleash, LaunchDarkly, Datadog, Prometheus, OTel) in domain/ & application/',
+			sdksLabel: 'Block external SDKs (Unleash, LaunchDarkly, Datadog, Prometheus, OTel) in domain/ & application/',
 			sdksDesc: 'Recommended red line: the core never imports third-party flag or telemetry libraries.',
 			folderLabel: 'Application / ports folder glob',
 			presetsLabel: 'Presets:',

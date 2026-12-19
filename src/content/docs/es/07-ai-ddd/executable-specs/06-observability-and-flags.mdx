@@ -1,6 +1,6 @@
 ---
 title: "06 · Observability y Runtime Control"
-description: "Aísla Feature Flags, métricas de negocio (Domain Probes) y correlación/trazado fuera de domain/ con reglas AST ejecutables APP-001 y APP-004."
+description: "Aísla Feature Flags, métricas de negocio (Domain Probes) y correlación/trazado fuera de domain/ con reglas AST ejecutables."
 level: advanced
 module: "07-ai-ddd/executable-specs"
 order: 7
@@ -21,5 +21,5 @@ Configura cómo aísla tu equipo **Feature Flags**, **métricas de negocio (*Dom
 
 ## Cómo se complementan los dos formatos de script
 
-- **ADR / CI (nativo):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `APP-001` (cero imports de Unleash, LaunchDarkly, Flagsmith, Datadog, Prometheus, Micrometer u OpenTelemetry en `domain/` o `application/`) y `APP-004` (cero propiedades `correlationId` / `causationId` / `traceId` en `domain/`).
+- **ADR / CI (nativo):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `OBS-001` (cero imports de Unleash, LaunchDarkly, Flagsmith, Datadog, Prometheus, Micrometer u OpenTelemetry en `domain/` o `application/`) y `OBS-002` (cero propiedades `correlationId` / `causationId` / `traceId` en `domain/`).
 - **Filtro de Dataset (AST standalone):** verifica cada ejemplo JSONL antes del fine-tuning para que el modelo nunca filtre SDKs de flags ni metadatos de trazado al Modelo de Dominio.

@@ -1,6 +1,6 @@
 ---
 title: "06 · Observability & Runtime Control"
-description: "Isolate Feature Flags, business metrics (Domain Probes), and distributed tracing envelopes outside domain/ with executable APP-001 & APP-004 AST rules."
+description: "Isolate Feature Flags, business metrics (Domain Probes), and distributed tracing envelopes outside domain/ with executable AST rules."
 level: advanced
 module: "07-ai-ddd/executable-specs"
 order: 7
@@ -21,5 +21,5 @@ Configure how your team isolates **Feature Flags**, **business metrics (*Domain 
 
 ## How the two script formats work together
 
-- **ADR / CI (native):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP), or `Konsist` + JUnit 5 (Kotlin) — enforces `APP-001` (zero Unleash, LaunchDarkly, Flagsmith, Datadog, Prometheus, Micrometer, or OpenTelemetry SDK imports inside `domain/` or `application/`) and `APP-004` (zero `correlationId` / `causationId` / `traceId` properties in `domain/`).
+- **ADR / CI (native):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP), or `Konsist` + JUnit 5 (Kotlin) — enforces `OBS-001` (zero Unleash, LaunchDarkly, Flagsmith, Datadog, Prometheus, Micrometer, or OpenTelemetry SDK imports inside `domain/` or `application/`) and `OBS-002` (zero `correlationId` / `causationId` / `traceId` properties in `domain/`).
 - **Dataset Filter (standalone AST):** validates every JSONL example before fine-tuning so the model never leaks flag SDKs or tracing metadata into the Domain Model.

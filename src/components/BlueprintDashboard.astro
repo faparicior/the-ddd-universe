@@ -395,7 +395,7 @@ const copy = isEs
 							bp.observability.featureFlagsStyle,
 							bp.observability.metricsStyle,
 							bp.observability.traceEnvelope,
-							bp.observability.forbidSdksInCore ? 'APP-001' : '',
+							bp.observability.forbidSdksInCore ? 'no-sdks' : '',
 						]
 							.filter(Boolean)
 							.join(' · ');

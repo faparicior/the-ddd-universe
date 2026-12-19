@@ -26,7 +26,7 @@ const copy = isEs
 				? '¿Cómo aísla tu equipo los Feature Flags?'
 				: '¿Cómo registra tu equipo las Métricas de negocio?',
 			intro: isFlags
-				? 'Guarda tu decisión para los tests AST (APP-001) y el Studio de Executable Specs.'
+				? 'Guarda tu decisión para los tests AST y el Studio de Executable Specs.'
 				: 'Guarda cómo separas métricas de negocio (Domain Probes) de la telemetría técnica para tu Blueprint.',
 			flagsLegend: 'Ubicación y estilo de Feature Flags',
 			flagsTip:
@@ -43,7 +43,7 @@ const copy = isEs
 				{ value: 'events-only', title: 'Solo Event Consumers', desc: 'Use Cases limpios; observación asíncrona.' },
 				{ value: 'none', title: 'Sin puerto de negocio', desc: 'Solo auto-instrumentación en el Bus.' },
 			],
-			traceLegend: 'Correlación (APP-004)',
+			traceLegend: 'Correlación y trazado',
 			traceTip: 'correlationId y causationId nunca deben ser propiedades de domain/.',
 			traceOpts: [
 				{ value: 'message-envelope', title: 'MessageEnvelope', desc: 'En application/infra.' },
@@ -58,7 +58,7 @@ const copy = isEs
 				? 'How does your team isolate Feature Flags?'
 				: 'How does your team record Business Metrics?',
 			intro: isFlags
-				? 'Save your team convention for APP-001 AST tests and the Executable Specs Studio.'
+				? 'Save your team convention for AST tests and the Executable Specs Studio.'
 				: 'Save how you separate business metrics (Domain Probes) from technical telemetry in your Blueprint.',
 			flagsLegend: 'Feature Flags placement & style',
 			flagsTip:
@@ -75,7 +75,7 @@ const copy = isEs
 				{ value: 'events-only', title: 'Event Consumers only', desc: 'Clean Use Cases; async observation.' },
 				{ value: 'none', title: 'No business port', desc: 'Bus auto-instrumentation only.' },
 			],
-			traceLegend: 'Correlation (APP-004)',
+			traceLegend: 'Correlation & tracing',
 			traceTip: 'correlationId and causationId must never be fields inside domain/.',
 			traceOpts: [
 				{ value: 'message-envelope', title: 'MessageEnvelope', desc: 'In application/infra.' },

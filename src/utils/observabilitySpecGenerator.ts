@@ -272,8 +272,8 @@ export function generateObservabilityDatasetPrompt(
 - Feature flags: ${cfg.featureFlagsStyle === 'application-port' ? 'Puerto semántico en application/ (métodos en Lenguaje Ubicuo, argumentos con Value Objects de identidad, fallbacks seguros fail-closed/fail-open).' : 'Solo en primary-adapters/ (edge routing). Nunca inyectar ni evaluar flags en application/ ni domain/.'}
 - Métricas de negocio (Domain Probe): ${cfg.metricsStyle === 'application-port-sync-and-events' ? 'Puerto semántico en application/ para rechazos/fallbacks síncronos (best-effort, no bloqueante) + consumidores de eventos con control de deduplicación at-least-once.' : cfg.metricsStyle === 'events-only' ? 'Solo en Event Consumers reaccionando a Domain Events (con deduplicación por eventId), nunca ensuciando Command Use Cases.' : 'Sin puerto de métricas de negocio; las métricas técnicas viven en middlewares del Command/Query Bus.'}
 - Trazabilidad y correlación: ${cfg.traceEnvelope === 'message-envelope' ? 'correlationId y causationId viajan en un MessageEnvelope en application/infrastructure, NUNCA como propiedades de Entities, Value Objects ni Domain Events internos.' : 'Propagación exclusiva vía contexto OpenTelemetry en middlewares/adaptadores; cero metadatos de trazado en domain/.'}
-- Regla APP-001 (${cfg.forbidSdksInCore ? 'OBLIGATORIA' : 'Recomendada'}): Prohibido importar SDKs de terceros (${sdks}) en domain/ o application/.
-- Regla APP-004 (OBLIGATORIA): Ninguna clase en domain/ puede declarar propiedades correlationId o causationId.
+- Regla OBS-001 (${cfg.forbidSdksInCore ? 'OBLIGATORIA' : 'Recomendada'}): Prohibido importar SDKs de terceros (${sdks}) en domain/ o application/.
+- Regla OBS-002 (OBLIGATORIA): Ninguna clase en domain/ puede declarar propiedades correlationId o causationId.
 - Regla de cardinalidad: Los adaptadores en secondary-adapters/metrics/ no deben emitir etiquetas de alta cardinalidad (OrderId, CustomerId, email).
 ${cfg.includeUnitTests ? `- Tests unitarios: incluye un test con ${profile.testRunner} usando un doble InMemory (spy/stub) que verifique el comportamiento en ambos estados del flag y la observación de negocio.` : ''}
 
@@ -291,8 +291,8 @@ Genera variedad de ejemplos: extracción de puertos semánticos desde código ac
 - Feature flags: ${cfg.featureFlagsStyle === 'application-port' ? 'Semantic port in application/ (Ubiquitous Language methods, identity Value Object args, deterministic fail-closed/fail-open fallbacks).' : 'Edge-only in primary-adapters/. Never evaluate or pass feature flags into application/ or domain/.'}
 - Business metrics (Domain Probe): ${cfg.metricsStyle === 'application-port-sync-and-events' ? 'Semantic port in application/ for sync best-effort pre-commit signals + event consumers guarded against at-least-once duplicate increments.' : cfg.metricsStyle === 'events-only' ? 'Recorded only in Event Consumers reacting to Domain Events (deduplicated by eventId), keeping Command Use Cases clean.' : 'No business metrics port; technical latency/error metrics stay in Command/Query Bus middlewares.'}
 - Tracing & correlation: ${cfg.traceEnvelope === 'message-envelope' ? 'correlationId and causationId travel on MessageEnvelope in application/infrastructure, NEVER as fields on Entities, Value Objects, or Domain Events.' : 'Propagated solely via OpenTelemetry context in bus middlewares/adapters; zero tracing fields in domain/.'}
-- Rule APP-001 (${cfg.forbidSdksInCore ? 'MANDATORY' : 'Recommended'}): Forbid importing observability/flag SDKs (${sdks}) inside domain/ or application/.
-- Rule APP-004 (MANDATORY): No class in domain/ may declare correlationId or causationId properties.
+- Rule OBS-001 (${cfg.forbidSdksInCore ? 'MANDATORY' : 'Recommended'}): Forbid importing observability/flag SDKs (${sdks}) inside domain/ or application/.
+- Rule OBS-002 (MANDATORY): No class in domain/ may declare correlationId or causationId properties.
 - Cardinality guardrail: Adapters in secondary-adapters/metrics/ must never attach high-cardinality labels (OrderId, CustomerId, email).
 ${cfg.includeUnitTests ? `- Unit tests: include a ${profile.testRunner} test using an InMemory spy/stub double verifying both flag branches and business probe calls.` : ''}
 
@@ -323,7 +323,7 @@ use PHPat\\Test\\PHPat;
 
 final class ObservabilityArchitectureTest
 {
-    // APP-001: No external flag or telemetry SDKs in Domain or Application
+    // OBS-001: No external flag or telemetry SDKs in Domain or Application
     public function test_core_never_depends_on_observability_or_flag_sdks(): Rule
     {
         return PHPat::rule()
@@ -335,10 +335,10 @@ final class ObservabilityArchitectureTest
             ->classes(
 ${sdkList}
             )
-            ->because('APP-001: Flag and telemetry SDKs must stay isolated in secondary-adapters/.');
+            ->because('OBS-001: Flag and telemetry SDKs must stay isolated in secondary-adapters/.');
     }
 
-    // APP-004: Domain classes must never declare correlationId or causationId
+    // OBS-002: Domain classes must never declare correlationId or causationId
     // (Pair with a PHPStan custom rule or reflection test over Ordering\\Domain\\*)
     public function test_domain_has_no_tracing_metadata_properties(): void
     {
@@ -366,7 +366,7 @@ ${sdkChecks}
     )
 
     @Test
-    fun \`APP-001 domain and application never import flag or telemetry SDKs\`() {
+    fun \`OBS-001 domain and application never import flag or telemetry SDKs\`() {
         Konsist.scopeFromProject()
             .files
             .filter { it.path.contains("/domain/") || it.path.contains("/application/") }
@@ -376,7 +376,7 @@ ${sdkChecks}
     }
 
     @Test
-    fun \`APP-004 domain classes never declare correlationId or causationId\`() {
+    fun \`OBS-002 domain classes never declare correlationId or causationId\`() {
         val forbiddenProps = setOf("correlationId", "causationId", "traceId", "spanId")
         Konsist.scopeFromProject()
             .classes()
@@ -394,7 +394,7 @@ ${sdkChecks}
 
 	if (cfg.testMode === 'dataset-filter') {
 		return `// Standalone AST Dataset Filter for 06 · Observability & Runtime Control
-// Validates JSONL assistant outputs against APP-001 and APP-004 before fine-tuning.
+// Validates JSONL assistant outputs against OBS-001 and OBS-002 before fine-tuning.
 import ts from 'typescript';
 
 const FORBIDDEN_SDKS = new Set(${sdkArray});
@@ -407,19 +407,19 @@ export function validateObservabilitySample(code, filePath) {
   const isCore = isDomain || /\\/application\\//.test(filePath);
 
   function visit(node) {
-    // APP-001: No external flag / telemetry SDK imports in domain/ or application/
+    // OBS-001: No external flag / telemetry SDK imports in domain/ or application/
     if (isCore && ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const mod = node.moduleSpecifier.text;
       if (FORBIDDEN_SDKS.has(mod) || [...FORBIDDEN_SDKS].some((sdk) => mod.startsWith(sdk + '/'))) {
-        errors.push(\`APP-001: Forbidden SDK import "\${mod}" in core file \${filePath}\`);
+        errors.push(\`OBS-001: Forbidden SDK import "\${mod}" in core file \${filePath}\`);
       }
     }
 
-    // APP-004: No tracing metadata fields in domain/
+    // OBS-002: No tracing metadata fields in domain/
     if (isDomain && (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node) || ts.isParameter(node))) {
       const name = node.name && ts.isIdentifier(node.name) ? node.name.text : '';
       if (FORBIDDEN_DOMAIN_PROPS.has(name)) {
-        errors.push(\`APP-004: Tracing field "\${name}" is forbidden inside domain/ (\${filePath})\`);
+        errors.push(\`OBS-002: Tracing field "\${name}" is forbidden inside domain/ (\${filePath})\`);
       }
     }
 
@@ -442,7 +442,7 @@ const FORBIDDEN_SDKS = ${sdkArray};
 const FORBIDDEN_DOMAIN_PROPS = new Set(['correlationId', 'causationId', 'traceId', 'spanId']);
 
 describe('06 · Observability & Runtime Control Architecture Rules', () => {
-  it('APP-001: domain/ and application/ never import flag or telemetry SDKs', async () => {
+  it('OBS-001: domain/ and application/ never import flag or telemetry SDKs', async () => {
     const coreFiles = globSync(['**/domain/**/*.ts', '${cfg.folderGlob}/*.ts'], {
       ignore: ['**/*.spec.ts', '**/*.test.ts'],
     });
@@ -462,7 +462,7 @@ describe('06 · Observability & Runtime Control Architecture Rules', () => {
     expect(violations).toEqual([]);
   });
 
-  it('APP-004: domain/ never declares correlationId or causationId properties', () => {
+  it('OBS-002: domain/ never declares correlationId or causationId properties', () => {
     const domainFiles = globSync('**/domain/**/*.ts', { ignore: ['**/*.spec.ts', '**/*.test.ts'] });
     const violations: string[] = [];
 
@@ -483,7 +483,7 @@ describe('06 · Observability & Runtime Control Architecture Rules', () => {
     expect(violations).toEqual([]);
   });
 
-  it('APP-001 (dependency boundary): application ports do not depend on secondary-adapters', async () => {
+  it('OBS-001 (dependency boundary): application ports do not depend on secondary-adapters', async () => {
     const rule = filesOfProject()
       .matchingPattern('${cfg.folderGlob}')
       .shouldNot()
