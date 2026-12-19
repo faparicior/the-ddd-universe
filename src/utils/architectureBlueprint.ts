@@ -36,7 +36,6 @@ export interface ModuleBlueprint {
 	domainTypes: boolean;
 	domainPorts?: boolean;
 	applicationPorts?: boolean;
-	strictPrimaryAdapters?: boolean;
 	uiByProtocol?: boolean;
 	secondaryByAbility?: boolean;
 	readModule?: boolean;
@@ -187,7 +186,6 @@ export interface EntryPointsBlueprint {
 	dispatchStyle: 'direct-use-case' | 'command-query-bus';
 	inputValidation: 'schema-at-edge' | 'domain-only';
 	consumerIdempotency: 'inbox-dedup-table' | 'idempotent-handler';
-	strictCqrsBoundary: boolean;
 	forbidSecondaryInPrimary: boolean;
 	fileNaming: 'kebab' | 'pascal';
 	includeUnitTests: boolean;
@@ -760,7 +758,6 @@ export interface DerivedEntryPointsContext {
 	language: BlueprintLanguage;
 	bcName: string | null;
 	inboundDir: string;
-	strictCqrsBoundary: boolean;
 	folderGlob: string;
 	fileNaming: 'kebab' | 'pascal';
 	summary: string;
@@ -780,7 +777,6 @@ export function deriveEntryPointsContext(bp: ArchitectureBlueprint): DerivedEntr
 					? 'inbound'
 					: 'primary-adapters';
 	const inboundDir = formatFolderName(inboundKey, language);
-	const strictCqrsBoundary = Boolean(mod?.strictPrimaryAdapters);
 
 	if (!mod) {
 		return {
@@ -788,7 +784,6 @@ export function deriveEntryPointsContext(bp: ArchitectureBlueprint): DerivedEntr
 			language,
 			bcName: bp.boundedContext?.name ?? null,
 			inboundDir,
-			strictCqrsBoundary,
 			folderGlob: buildLayerGlob(undefined, language, ['primary-adapters']),
 			fileNaming,
 			summary: '',
@@ -803,10 +798,9 @@ export function deriveEntryPointsContext(bp: ArchitectureBlueprint): DerivedEntr
 		language,
 		bcName: bc,
 		inboundDir,
-		strictCqrsBoundary,
 		folderGlob,
 		fileNaming,
-		summary: `${folderGlob.replace(/\/\*\*$/, '/')}${strictCqrsBoundary ? ' · Strict CQRS' : ''}`,
+		summary: folderGlob.replace(/\/\*\*$/, '/'),
 	};
 }
 
@@ -832,7 +826,6 @@ export type ConsistencyIssueId =
 	| 'per-folder-drift'
 	| 'per-port-drift'
 	| 'ep-folder-drift'
-	| 'ep-strict-drift'
 	| 'ea-error-drift'
 	| 'err-style-drift'
 	| 'ea-construction-drift'
@@ -870,11 +863,6 @@ function resolveIssueSourceLink(
 	const voUrl = `${prefix}/02-value-objects/`;
 
 	switch (id) {
-		case 'ep-strict-drift':
-			return {
-				sourceHref: `${modUrl}#rule-strictPrimaryAdapters`,
-				sourceLinkLabel: isEs ? 'Ver regla en 01 · Module →' : 'Inspect in 01 · Module →',
-			};
 		case 'uc-read-module-drift':
 			return {
 				sourceHref: `${modUrl}#rule-readModule`,
@@ -1132,22 +1120,6 @@ export function auditBlueprintConsistency(
 						? `En 10 tienes "${bp.entryPoints.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
 						: `Station 10 uses "${bp.entryPoints.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
 					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
-				});
-			}
-
-			if (bp.entryPoints.strictCqrsBoundary !== derived.strictCqrsBoundary) {
-				issues.push({
-					id: 'ep-strict-drift',
-					station: 'entryPoints',
-					sourceStation: 'module',
-					severity: 'warn',
-					title: isEs
-						? 'Frontera estricta de Primary Adapters distinta a 01 · Module'
-						: 'Strict Primary Adapter boundary differs from 01 · Module',
-					detail: isEs
-						? `En 01 · Module tienes entrada estricta ${derived.strictCqrsBoundary ? 'activada' : 'desactivada'}, pero en 10 está ${bp.entryPoints.strictCqrsBoundary ? 'activada' : 'desactivada'}.`
-						: `In 01 · Module strict entry is ${derived.strictCqrsBoundary ? 'enabled' : 'disabled'}, while 10 has it ${bp.entryPoints.strictCqrsBoundary ? 'enabled' : 'disabled'}.`,
-					fixLabel: isEs ? 'Alinear con 01 · Module' : 'Align with 01 · Module',
 				});
 			}
 		}
@@ -1655,18 +1627,6 @@ export function alignBlueprintIssues(
 						...next.entryPoints,
 						folderGlob: derived.folderGlob,
 						folderCustom: false,
-						updatedAt: now,
-					};
-					touchedStations.add('entryPoints');
-				}
-				break;
-			}
-			case 'ep-strict-drift': {
-				if (next.entryPoints) {
-					const derived = deriveEntryPointsContext(next);
-					next.entryPoints = {
-						...next.entryPoints,
-						strictCqrsBoundary: derived.strictCqrsBoundary,
 						updatedAt: now,
 					};
 					touchedStations.add('entryPoints');

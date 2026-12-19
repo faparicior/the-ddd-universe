@@ -24,5 +24,5 @@ Configura cómo los **Primary Adapters** (controllers HTTP, comandos CLI, tareas
 
 ## Cómo se complementan los dos formatos de script
 
-- **ADR / CI (nativo):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `EP-001 (no-secondary-in-primary)` y, si está activo, `EP-002 (strict-cqrs-entry)`.
+- **ADR / CI (nativo):** `@nielspeter/ts-archunit` + Vitest (TypeScript), `PHPat` (PHP) o `Konsist` + JUnit 5 (Kotlin) — valida `EP-001 (no-secondary-in-primary)` y `EP-002 (no-domain-model-in-primary)` (solo `domain/exceptions/` permitido para ExceptionMappers en el borde).
 - **Filtro de Dataset (AST standalone):** verifica cada ejemplo JSONL antes del fine-tuning para que controllers, jobs y consumers permanezcan delgados y nunca salten `application/`.

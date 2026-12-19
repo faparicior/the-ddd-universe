@@ -13,7 +13,6 @@ export const DEFAULT_ENTRY_POINTS_SPEC: EntryPointsSpecConfig = {
 	dispatchStyle: 'direct-use-case',
 	inputValidation: 'schema-at-edge',
 	consumerIdempotency: 'inbox-dedup-table',
-	strictCqrsBoundary: false,
 	forbidSecondaryInPrimary: true,
 	fileNaming: 'kebab',
 	includeUnitTests: true,
@@ -155,7 +154,7 @@ export function generateEntryPointsDatasetPrompt(
 - Validación de entrada: ${cfg.inputValidation === 'schema-at-edge' ? 'Validación de esquema/forma en el borde (DTO/schema) antes de construir el Command; invariantes de negocio siempre en domain/.' : 'Parseo mínimo en el borde; validación completa en Value Objects y Use Cases.'}
 - Idempotencia en Event Consumers: ${cfg.consumerIdempotency === 'inbox-dedup-table' ? 'Deduplicación explícita por eventId (Inbox / processed_events) ante entregas at-least-once.' : 'Handlers/Aggregates naturalmente idempotentes ante reintentos.'}
 - Regla EP-001 (no-secondary-in-primary): ${cfg.forbidSecondaryInPrimary ? 'OBLIGATORIA —' : 'Recomendada —'} los Primary Adapters nunca importan secondary-adapters/, repositorios concretos ni clientes de BD/ORM.
-- Regla EP-002 (strict-cqrs-entry): ${cfg.strictCqrsBoundary ? 'ACTIVA — primary-adapters/ solo importa application/ (Commands, Queries, Responses), nunca domain/.' : 'Permitido importar Value Objects de entrada si es necesario, pero nunca lógica de negocio ni Aggregate mutations en el adaptador.'}
+- Regla EP-002 (no-domain-model-in-primary): los Primary Adapters pasan primitivos a Commands/Queries y nunca importan Entities, Value Objects ni Domain Services (solo domain/exceptions/ si hay un ExceptionMapper en el borde).
 ${cfg.includeUnitTests ? `- Tests: incluye tests con ${profile.testRunner} verificando traducción HTTP/CLI/Event -> Command, códigos de respuesta y manejo de duplicados en consumers.` : ''}
 
 ## Formato de cada línea JSONL
@@ -171,7 +170,7 @@ ${cfg.includeUnitTests ? `- Tests: incluye tests con ${profile.testRunner} verif
 - Input validation: ${cfg.inputValidation === 'schema-at-edge' ? 'Transport schema validation at the edge before building the Command; business invariants remain strictly in domain/.' : 'Minimal transport parsing at the edge; full validation inside Value Objects and Use Cases.'}
 - Event Consumer idempotency: ${cfg.consumerIdempotency === 'inbox-dedup-table' ? 'Explicit eventId deduplication (Inbox / processed_events table) under at-least-once delivery.' : 'Naturally idempotent handlers/Aggregates safe to replay.'}
 - Rule EP-001 (no-secondary-in-primary): ${cfg.forbidSecondaryInPrimary ? 'MANDATORY —' : 'Recommended —'} Primary Adapters never import secondary-adapters/, concrete repositories, or DB/ORM clients.
-- Rule EP-002 (strict-cqrs-entry): ${cfg.strictCqrsBoundary ? 'ENABLED — primary-adapters/ imports only application/ (Commands, Queries, Responses), never domain/.' : 'Thin adapters only: zero business rules or direct Aggregate mutations inside controllers/jobs/consumers.'}
+- Rule EP-002 (no-domain-model-in-primary): Primary Adapters pass primitives into Commands/Queries and never import Entities, Value Objects, or Domain Services (only domain/exceptions/ for edge ExceptionMappers).
 ${cfg.includeUnitTests ? `- Tests: include ${profile.testRunner} tests verifying HTTP/CLI/Event -> Command mapping, response status codes, and duplicate event handling.` : ''}
 
 ## JSONL line format
@@ -184,9 +183,6 @@ export function generateEntryPointsArchTest(
 	codeLang: BlueprintLanguage = 'ts'
 ): string {
 	if (codeLang === 'php') {
-		const forbidden = cfg.strictCqrsBoundary
-			? `                Selector::inNamespace('/\\\\(SecondaryAdapters|Infrastructure|Domain)\\\\/'),`
-			: `                Selector::inNamespace('/\\\\(SecondaryAdapters|Infrastructure)\\\\/'),`;
 		return `<?php
 
 declare(strict_types=1);
@@ -199,25 +195,23 @@ use PHPat\\Test\\PHPat;
 
 final class EntryPointsArchTest
 {
-    // EP-001 (no-secondary-in-primary)${cfg.strictCqrsBoundary ? ' & EP-002 (strict-cqrs-entry)' : ''}
+    // EP-001 (no-secondary-in-primary) & EP-002 (no-domain-model-in-primary)
     public function test_primary_adapters_respect_hexagonal_entry_boundaries(): Rule
     {
         return PHPat::rule()
             ->classes(Selector::inNamespace('/\\\\(PrimaryAdapters|Ui|Driving|Inbound)\\\\/'))
             ->shouldNotDependOn()
             ->classes(
-${forbidden}
+                Selector::inNamespace('/\\\\(SecondaryAdapters|Infrastructure)\\\\/'),
+                Selector::inNamespace('/\\\\Domain\\\\(Entities|ValueObjects|Services|Ports)\\\\/'),
             )
-            ->because('EP-001: Entry points must delegate through Application Use Cases or Bus, never Secondary adapters.');
+            ->because('EP-001/EP-002: Entry points pass primitives to Application (only Domain\\Exceptions allowed for error mapping).');
     }
 }
 `;
 	}
 
 	if (codeLang === 'kotlin') {
-		const check = cfg.strictCqrsBoundary
-			? `imp.name.contains(".secondaryadapters.") || imp.name.contains(".infrastructure.") || imp.name.contains(".domain.")`
-			: `imp.name.contains(".secondaryadapters.") || imp.name.contains(".infrastructure.")`;
 		return `package tests.architecture
 
 import com.lemonappdev.konsist.api.Konsist
@@ -226,12 +220,16 @@ import org.junit.jupiter.api.Test
 
 class EntryPointsArchTest {
     @Test
-    fun \`EP-001 no-secondary-in-primary${cfg.strictCqrsBoundary ? ' and EP-002 strict-cqrs-entry' : ''}\`() {
+    fun \`EP-001 no-secondary-in-primary and EP-002 no-domain-model-in-primary\`() {
         Konsist.scopeFromProject()
             .files
             .filter { it.path.contains("/primary-adapters/") || it.path.contains("/primaryadapters/") || it.path.contains("/ui/") }
             .assertFalse { file ->
-                file.imports.any { imp -> ${check} }
+                file.imports.any { imp ->
+                    imp.name.contains(".secondaryadapters.") ||
+                        imp.name.contains(".infrastructure.") ||
+                        (imp.name.contains(".domain.") && !imp.name.contains(".domain.exceptions."))
+                }
             }
     }
 }
@@ -241,7 +239,7 @@ class EntryPointsArchTest {
 	// TypeScript
 	if (cfg.testMode === 'dataset-filter') {
 		return `// Standalone AST Dataset Filter for 10 · Entry Points (Primary Adapters)
-// Validates JSONL outputs against EP-001 (no-secondary-in-primary) and EP-002 (strict-cqrs-entry).
+// Validates JSONL outputs against EP-001 (no-secondary-in-primary) and EP-002 (no-domain-model-in-primary).
 import ts from 'typescript';
 
 export function validateEntryPointSample(code, filePath) {
@@ -254,8 +252,8 @@ export function validateEntryPointSample(code, filePath) {
       if (${cfg.forbidSecondaryInPrimary} && /\\/(secondary-adapters|infrastructure|driven|outbound)\\//.test(mod)) {
         errors.push(\`EP-001 (no-secondary-in-primary): Primary adapter must not import "\${mod}"\`);
       }
-      if (${cfg.strictCqrsBoundary} && /\\/domain\\//.test(mod)) {
-        errors.push(\`EP-002 (strict-cqrs-entry): Strict CQRS primary adapter must not import domain ("\${mod}")\`);
+      if (/\\/domain\\//.test(mod) && !/\\/domain\\/exceptions\\//.test(mod)) {
+        errors.push(\`EP-002 (no-domain-model-in-primary): Primary adapter must not import domain model "\${mod}" (only domain/exceptions/ allowed for error mapping)\`);
       }
     }
     ts.forEachChild(node, visit);
@@ -266,19 +264,6 @@ export function validateEntryPointSample(code, filePath) {
 }
 `;
 	}
-
-	const strictTest = cfg.strictCqrsBoundary
-		? `
-  it('EP-002 (strict-cqrs-entry): primary adapters depend only on application/, never domain/', async () => {
-    const rule = filesOfProject()
-      .matchingPattern('${cfg.folderGlob}')
-      .shouldNot()
-      .dependOnFiles()
-      .matchingPattern('src/**/domain/**');
-
-    await expect(rule).toPassAsync();
-  });`
-		: '';
 
 	return `import { describe, it, expect } from 'vitest';
 import { filesOfProject } from '@nielspeter/ts-archunit';
@@ -292,7 +277,17 @@ describe('10 · Entry Points (Primary Adapters) Architecture Rules', () => {
       .matchingPattern('src/**/(secondary-adapters|infrastructure|driven|outbound)/**');
 
     await expect(rule).toPassAsync();
-  });${strictTest}
+  });
+
+  it('EP-002 (no-domain-model-in-primary): primary adapters never import domain models (only domain/exceptions/ for error mapping)', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('${cfg.folderGlob}')
+      .shouldNot()
+      .dependOnFiles()
+      .matchingPattern('src/**/domain/(entities|value-objects|services|ports)/**');
+
+    await expect(rule).toPassAsync();
+  });
 });
 `;
 }

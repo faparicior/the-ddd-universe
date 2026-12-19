@@ -32,7 +32,6 @@ export function generateModuleArchTest(
 	outerNaming: OuterFolderNaming,
 	codeLang: BlueprintLanguage = 'ts',
 	uiLang: string = 'en',
-	strictPrimaryAdapters: boolean = false,
 	repoLayout: RepoLayout = 'modular-monolith',
 	scopeArchTestsToBc: boolean = false
 ): string {
@@ -62,12 +61,6 @@ export function generateModuleArchTest(
 				: 'src/';
 
 	if (codeLang === 'php') {
-		const inboundForbidden = strictPrimaryAdapters
-			? `Selector::inNamespace('/\\\\(${domDir}|${outbound})\\\\/'),`
-			: `Selector::inNamespace('/\\\\${outbound}\\\\/'),`;
-		const inboundReason = strictPrimaryAdapters
-			? 'MOD-003: Strict CQRS — Primary adapters depend only on Application (Commands/Queries/Responses), never Domain or Secondary adapters.'
-			: 'MOD-003: Primary adapters must go through Application use cases, never Secondary adapters directly.';
 		return `<?php
 // tests/Architecture/ModuleBoundariesArchTest.php
 // ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (PHPat / PHPStan)' : 'Executable ADR for hexagonal layers & Module isolation (PHPat / PHPStan)'}
@@ -111,18 +104,16 @@ final class ModuleBoundariesArchTest
             ->classes(Selector::inNamespace('/${phpScope}\\\\${inbound}\\\\/'))
             ->shouldNotDependOn()
             ->classes(
-                ${inboundForbidden}
+                Selector::inNamespace('/\\\\${outbound}\\\\/'),
+                Selector::inNamespace('/\\\\${domDir}\\\\(Entities|ValueObjects|Services|Ports)\\\\/'),
             )
-            ->because('${inboundReason}');
+            ->because('MOD-003: Primary adapters delegate through Application (Commands/Queries/Responses) — never Secondary adapters or Domain models (only Domain Exceptions for error mapping).');
     }
 }
 `;
 	}
 
 	if (codeLang === 'kotlin') {
-		const primaryRule = strictPrimaryAdapters
-			? 'primaryAdapters.dependsOn(application)'
-			: 'primaryAdapters.dependsOn(application, domain)';
 		return `// src/test/kotlin/com/acme/architecture/ModuleBoundariesArchTest.kt
 // ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (Konsist + JUnit 5)' : 'Executable ADR for hexagonal layers & Module isolation (Konsist + JUnit 5)'}
 package com.acme.architecture
@@ -143,20 +134,13 @@ class ModuleBoundariesArchTest {
 
             domain.dependsOnNothing()
             application.dependsOn(domain)
-            ${primaryRule}
+            primaryAdapters.dependsOn(application) // Exception mappers may reference domain.exceptions only
             secondaryAdapters.dependsOn(domain, application)
         }
     }
 }
 `;
 	}
-
-	const tsInboundPattern = strictPrimaryAdapters
-		? `${tsPrefix}/(${domDir}|${outbound})/**`
-		: `${tsPrefix}/${outbound}/**`;
-	const tsInboundTitle = strictPrimaryAdapters
-		? `MOD-003: Strict CQRS — Primary adapters (${inbound}/) depend only on Application (never ${domDir}/ or ${outbound}/)`
-		: `MOD-003: Primary adapters (${inbound}/) never import Secondary adapters (${outbound}/) directly`;
 
 	return `// tests/unit/architecture/module-boundaries.arch.test.ts
 // ${es ? 'ADR ejecutable de capas hexagonales y aislamiento entre Modules (@nielspeter/ts-archunit + Vitest)' : 'Executable ADR for hexagonal layers & Module isolation (@nielspeter/ts-archunit + Vitest)'}
@@ -184,12 +168,12 @@ describe('Architecture ADR — ${scopeTitle} Module & Hexagonal Boundaries', () 
     await expect(rule).toPassAsync();
   });
 
-  it('${tsInboundTitle}', async () => {
+  it('MOD-003: Primary adapters (${inbound}/) never import ${outbound}/ or ${domDir}/ models (only exceptions for transport mapping)', async () => {
     const rule = filesOfProject()
       .matchingPattern('${tsPrefix}/${inbound}/**')
       .shouldNot()
       .dependOnFiles()
-      .matchingPattern('${tsInboundPattern}');
+      .matchingPattern('${tsPrefix}/(${outbound}|${domDir}/entities|${domDir}/value-objects|${domDir}/services|${domDir}/ports)/**');
 
     await expect(rule).toPassAsync();
   });

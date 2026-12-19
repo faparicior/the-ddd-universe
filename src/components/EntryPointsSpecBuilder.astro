@@ -66,10 +66,8 @@ const copy = isEs
 				{ value: 'idempotent-handler', title: 'Handler naturalmente idempotente', desc: 'El Aggregate/Use Case soporta reintentos sin efectos extra.' },
 			],
 			block2Title: '2. Contratos AST y ubicación',
-			forbidSecLabel: 'Prohibir imports de secondary-adapters/ y clientes de BD en primary-adapters/',
-			forbidSecDesc: 'Un controller, job o consumer nunca consulta la base de datos ni llama directamente a repositorios.',
-			strictLabel: 'CQRS estricto: prohibir que primary-adapters/ importe domain/',
-			strictDesc: 'Heredado de 01 · Module. Los adaptadores primarios dependen solo de application/ (Commands, Queries, Responses).',
+			forbidSecLabel: 'Prohibir imports de secondary-adapters/, clientes de BD y modelos de domain/ en primary-adapters/',
+			forbidSecDesc: 'Un controller, job o consumer solo despacha Commands/Queries con primitivos hacia application/ (únicamente domain/exceptions/ permitido en ExceptionMappers).',
 			folderLabel: 'Carpeta / glob de Primary Adapters',
 			presetInherited: 'Heredado (Module)',
 			namingLegend: 'Naming de archivos (.ts)',
@@ -129,10 +127,8 @@ const copy = isEs
 				{ value: 'idempotent-handler', title: 'Naturally idempotent handler', desc: 'Aggregate/Use Case safely tolerates duplicate replays.' },
 			],
 			block2Title: '2. AST Contracts & Location',
-			forbidSecLabel: 'Forbid secondary-adapters/ and DB client imports in primary-adapters/',
-			forbidSecDesc: 'Controllers, jobs, and consumers never query databases or import concrete repositories directly.',
-			strictLabel: 'Strict CQRS: forbid primary-adapters/ from importing domain/',
-			strictDesc: 'Inherited from 01 · Module. Primary adapters depend solely on application/ (Commands, Queries, Responses).',
+			forbidSecLabel: 'Forbid secondary-adapters/, DB clients, and domain/ models in primary-adapters/',
+			forbidSecDesc: 'Controllers, jobs, and consumers dispatch primitive Commands/Queries to application/ (only domain/exceptions/ allowed in ExceptionMappers).',
 			folderLabel: 'Primary Adapters folder glob',
 			presetInherited: 'Inherited (Module)',
 			namingLegend: 'File naming (.ts)',
@@ -275,13 +271,6 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 						<span class="dddu-epsb__opt-text">
 							<strong>{copy.forbidSecLabel}</strong>
 							<span>{copy.forbidSecDesc}</span>
-						</span>
-					</label>
-					<label class="dddu-epsb__check" for={`${idPrefix}-strict`}>
-						<input type="checkbox" id={`${idPrefix}-strict`} name="strictCqrsBoundary" value="1" checked={DEFAULT_ENTRY_POINTS_SPEC.strictCqrsBoundary} />
-						<span class="dddu-epsb__opt-text">
-							<strong>{copy.strictLabel}</strong>
-							<span>{copy.strictDesc}</span>
 						</span>
 					</label>
 				</div>
@@ -454,7 +443,6 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 					dispatchStyle: String(data.get('dispatchStyle') || 'direct-use-case') as EntryPointsSpecConfig['dispatchStyle'],
 					inputValidation: String(data.get('inputValidation') || 'schema-at-edge') as EntryPointsSpecConfig['inputValidation'],
 					consumerIdempotency: String(data.get('consumerIdempotency') || 'inbox-dedup-table') as EntryPointsSpecConfig['consumerIdempotency'],
-					strictCqrsBoundary: data.get('strictCqrsBoundary') === '1',
 					forbidSecondaryInPrimary: data.get('forbidSecondaryInPrimary') === '1',
 					fileNaming: String(data.get('fileNaming') || 'kebab') as EntryPointsSpecConfig['fileNaming'],
 					includeUnitTests: data.get('includeUnitTests') === '1',
@@ -482,7 +470,6 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 				setRadio('dispatchStyle', cfg.dispatchStyle);
 				setRadio('inputValidation', cfg.inputValidation);
 				setRadio('consumerIdempotency', cfg.consumerIdempotency);
-				setCheck('strictCqrsBoundary', cfg.strictCqrsBoundary);
 				setCheck('forbidSecondaryInPrimary', cfg.forbidSecondaryInPrimary);
 				setRadio('fileNaming', cfg.fileNaming);
 				setCheck('includeUnitTests', cfg.includeUnitTests);
@@ -526,7 +513,6 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 				applyConfig({
 					...DEFAULT_ENTRY_POINTS_SPEC,
 					folderGlob: derived.folderGlob,
-					strictCqrsBoundary: derived.strictCqrsBoundary,
 					fileNaming: derived.fileNaming,
 				});
 			}
@@ -621,7 +607,6 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 				applyConfig({
 					...DEFAULT_ENTRY_POINTS_SPEC,
 					folderGlob: fresh.folderGlob,
-					strictCqrsBoundary: fresh.strictCqrsBoundary,
 					fileNaming: fresh.fileNaming,
 				});
 				render(false);

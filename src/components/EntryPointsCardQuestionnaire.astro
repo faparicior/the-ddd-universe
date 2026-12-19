@@ -180,7 +180,6 @@ const copy = isEs
 			const current = bp.entryPoints ?? {
 				...DEFAULT_ENTRY_POINTS_SPEC,
 				folderGlob: derived.folderGlob,
-				strictCqrsBoundary: derived.strictCqrsBoundary,
 			};
 
 			const setRadio = (name: string, value: string) => {
@@ -199,7 +198,6 @@ const copy = isEs
 				const existing = latestBp.entryPoints ?? {
 					...DEFAULT_ENTRY_POINTS_SPEC,
 					folderGlob: d.folderGlob,
-					strictCqrsBoundary: d.strictCqrsBoundary,
 					fileNaming: d.fileNaming,
 				};
 				const data = new FormData(form);
