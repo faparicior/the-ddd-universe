@@ -582,6 +582,17 @@ const copy = isEs
 							textWrap.appendChild(itemTitle);
 							textWrap.appendChild(itemDetail);
 
+							const actions = document.createElement('div');
+							actions.className = 'dddu-bpd__warn-actions';
+
+							if (issue.sourceHref) {
+								const link = document.createElement('a');
+								link.className = 'dddu-bpd__btn dddu-bpd__btn--link';
+								link.href = issue.sourceHref;
+								link.textContent = issue.sourceLinkLabel || 'Inspect →';
+								actions.appendChild(link);
+							}
+
 							const fixBtn = document.createElement('button');
 							fixBtn.type = 'button';
 							fixBtn.className = 'dddu-bpd__btn dddu-bpd__btn--fix';
@@ -591,9 +602,10 @@ const copy = isEs
 								render();
 								setFeedback(root.dataset.alignedOk || 'Aligned');
 							});
+							actions.appendChild(fixBtn);
 
 							li.appendChild(textWrap);
-							li.appendChild(fixBtn);
+							li.appendChild(actions);
 							list.appendChild(li);
 						}
 						warnEl.appendChild(list);
@@ -812,6 +824,35 @@ const copy = isEs
 		color: var(--dddu-muted);
 		margin-top: 0.15rem;
 		word-break: break-word;
+	}
+
+	.dddu-bpd__warn-actions {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.dddu-bpd__btn--link {
+		text-decoration: none;
+		border-color: rgba(217, 119, 6, 0.45);
+		color: #b45309;
+		background: transparent;
+		white-space: nowrap;
+	}
+
+	[data-theme='dark'] .dddu-bpd__btn--link {
+		color: #fbbf24;
+	}
+
+	.dddu-bpd__btn--link:hover {
+		background: rgba(217, 119, 6, 0.14);
+		border-color: #d97706;
+		color: #b45309;
+	}
+
+	[data-theme='dark'] .dddu-bpd__btn--link:hover {
+		color: #fde68a;
 	}
 
 	.dddu-bpd__btn--align,

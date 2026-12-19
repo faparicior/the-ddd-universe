@@ -343,7 +343,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</div>
 				</div>
 
-				<fieldset class="dddu-vosb__group" data-ts-only>
+				<fieldset class="dddu-vosb__group" id="rule-voFileNaming" data-ts-only>
 					<legend class="dddu-vosb__legend">{copy.namingLegend}</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--3">
 						{copy.namingOpts.map((opt) => (
@@ -415,7 +415,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 			<div class="dddu-vosb__section">
 				<h4 class="dddu-vosb__section-title">{copy.block2Title}</h4>
 
-				<fieldset class="dddu-vosb__group">
+				<fieldset class="dddu-vosb__group" id="rule-voConstruction">
 					<legend class="dddu-vosb__legend">
 						{copy.constructionLegend}
 						<InfoTip id={`${idPrefix}-tip-ctor`} label={copy.constructionLegend} text={copy.constructionTip} />
@@ -516,7 +516,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-vosb__group">
+				<fieldset class="dddu-vosb__group" id="rule-voErrorHandling">
 					<legend class="dddu-vosb__legend">
 						{copy.errorLegend}
 						<InfoTip id={`${idPrefix}-tip-err`} label={copy.errorLegend} text={copy.errorTip} />

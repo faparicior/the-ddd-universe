@@ -855,6 +855,71 @@ export interface BlueprintConsistencyIssue {
 	title: string;
 	detail: string;
 	fixLabel: string;
+	sourceHref?: string;
+	sourceLinkLabel?: string;
+}
+
+function resolveIssueSourceLink(
+	id: ConsistencyIssueId,
+	sourceStation: 'module' | 'valueObject',
+	lang: 'en' | 'es'
+): { sourceHref: string; sourceLinkLabel: string } {
+	const isEs = lang === 'es';
+	const prefix = isEs ? '/es/07-ai-ddd/executable-specs' : '/07-ai-ddd/executable-specs';
+	const modUrl = `${prefix}/01-module-structure/`;
+	const voUrl = `${prefix}/02-value-objects/`;
+
+	switch (id) {
+		case 'ep-strict-drift':
+			return {
+				sourceHref: `${modUrl}#rule-strictPrimaryAdapters`,
+				sourceLinkLabel: isEs ? 'Ver regla en 01 · Module →' : 'Inspect in 01 · Module →',
+			};
+		case 'uc-read-module-drift':
+			return {
+				sourceHref: `${modUrl}#rule-readModule`,
+				sourceLinkLabel: isEs ? 'Ver regla en 01 · Module →' : 'Inspect in 01 · Module →',
+			};
+		case 'per-port-drift':
+			return {
+				sourceHref: `${modUrl}#rule-domainPorts`,
+				sourceLinkLabel: isEs ? 'Ver regla en 01 · Module →' : 'Inspect in 01 · Module →',
+			};
+		case 'ea-error-drift':
+		case 'uc-error-drift':
+		case 'err-style-drift':
+			return {
+				sourceHref: `${voUrl}#rule-voErrorHandling`,
+				sourceLinkLabel: isEs ? 'Ver regla en 02 · Value Objects →' : 'Inspect in 02 · Value Objects →',
+			};
+		case 'ea-construction-drift':
+			return {
+				sourceHref: `${voUrl}#rule-voConstruction`,
+				sourceLinkLabel: isEs ? 'Ver regla en 02 · Value Objects →' : 'Inspect in 02 · Value Objects →',
+			};
+		case 'ea-ts-naming-drift':
+		case 'ds-ts-naming-drift':
+		case 'uc-ts-naming-drift':
+		case 'obs-ts-naming-drift':
+		case 'evt-ts-naming-drift':
+		case 'err-ts-naming-drift':
+		case 'per-ts-naming-drift':
+		case 'ep-ts-naming-drift':
+			return {
+				sourceHref: `${voUrl}#rule-voFileNaming`,
+				sourceLinkLabel: isEs ? 'Ver regla en 02 · Value Objects →' : 'Inspect in 02 · Value Objects →',
+			};
+		default:
+			return sourceStation === 'valueObject'
+				? {
+						sourceHref: voUrl,
+						sourceLinkLabel: isEs ? 'Ver en 02 · Value Objects →' : 'Inspect in 02 · Value Objects →',
+					}
+				: {
+						sourceHref: `${modUrl}#rule-repoLayout`,
+						sourceLinkLabel: isEs ? 'Ver ruta en 01 · Module →' : 'Inspect path in 01 · Module →',
+					};
+	}
 }
 
 export function auditBlueprintConsistency(
@@ -1300,7 +1365,10 @@ export function auditBlueprintConsistency(
 		}
 	}
 
-	return issues;
+	return issues.map((issue) => ({
+		...issue,
+		...resolveIssueSourceLink(issue.id, issue.sourceStation, lang),
+	}));
 }
 
 export function alignBlueprintIssues(

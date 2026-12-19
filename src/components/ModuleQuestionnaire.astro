@@ -562,7 +562,7 @@ const defaultLiveSummary = isEs
 
 			<input type="hidden" name="codeLang" value="ts" data-mq-lang-input />
 
-			<fieldset class="dddu-mq__group">
+			<fieldset class="dddu-mq__group" id="rule-repoLayout">
 				<legend class="dddu-mq__legend">
 					{copy.repoLayoutLegend}
 					<InfoTip id={`${idPrefix}-tip-layout`} label={copy.repoLayoutLegend} text={copy.repoLayoutTip} />
@@ -720,7 +720,7 @@ const defaultLiveSummary = isEs
 				</legend>
 				<div class="dddu-mq__options dddu-mq__options--wide">
 					{copy.q5Checks.map((chk) => (
-						<label class="dddu-mq__option" for={`${idPrefix}-opt-${chk.name}`}>
+						<label class="dddu-mq__option" id={`rule-${chk.name}`} for={`${idPrefix}-opt-${chk.name}`}>
 							<input
 								type="checkbox"
 								id={`${idPrefix}-opt-${chk.name}`}
@@ -2297,6 +2297,14 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 	.dddu-mq [data-changed='1'] {
 		animation: dddu-mq-flash 0.55s ease-out;
+	}
+
+	[id^='rule-']:target {
+		scroll-margin-top: 8.5rem;
+		outline: 2px solid #d97706;
+		outline-offset: 4px;
+		border-radius: 4px;
+		background: rgba(217, 119, 6, 0.12);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
