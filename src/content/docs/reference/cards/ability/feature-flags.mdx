@@ -5,7 +5,7 @@ cards:
   - ability/feature-flags
 level: middle
 reviewStatus: draft
-questionnaire: pending
+questionnaire: done
 reviewNotes: "Draft Ability card (complexity 0, Port interface). Pending physical card artwork (header, front/reverse ES & EN) — swap placeholder hero and uncomment CardSpread once images are ready."
 sidebar:
   order: 10
@@ -15,6 +15,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
+import ObservabilityCardQuestionnaire from '../../../../../components/ObservabilityCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/ability/feature-flags/ability-feature-flags-header.webp" alt="The board map highlighting where Feature flags lives" title="Feature flags" description="Controlling runtime behavior without redeploying: the port decoupling rollout and experimentation decisions from flag providers and environment variables." level="middle" tag="ability-cards" />
 
@@ -79,6 +80,8 @@ Notice that the contract speaks the domain language and hides both the flag key 
     },
   ]}
 />
+
+<ObservabilityCardQuestionnaire lang="en" focus="feature-flags" />
 
 ## Practice with AI
 

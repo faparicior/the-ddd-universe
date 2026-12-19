@@ -117,6 +117,20 @@ export interface UseCaseCqrsBlueprint {
 	updatedAt?: string;
 }
 
+export interface ObservabilityBlueprint {
+	folderGlob: string;
+	folderCustom: boolean;
+	featureFlagsStyle: 'application-port' | 'edge-only';
+	metricsStyle: 'application-port-sync-and-events' | 'events-only' | 'none';
+	traceEnvelope: 'message-envelope' | 'otel-only';
+	forbidSdksInCore: boolean;
+	fileNaming: 'kebab' | 'pascal';
+	includeUnitTests: boolean;
+	datasetSize: string;
+	testMode: 'ts-archunit' | 'dataset-filter';
+	updatedAt?: string;
+}
+
 export interface ArchitectureBlueprint {
 	version: 1;
 	language?: BlueprintLanguage;
@@ -126,6 +140,7 @@ export interface ArchitectureBlueprint {
 	entityAggregate?: EntityAggregateBlueprint;
 	domainService?: DomainServiceBlueprint;
 	useCaseCqrs?: UseCaseCqrsBlueprint;
+	observability?: ObservabilityBlueprint;
 }
 
 function emptyBlueprint(): ArchitectureBlueprint {
@@ -186,7 +201,8 @@ export type BlueprintSliceKey =
 	| 'valueObject'
 	| 'entityAggregate'
 	| 'domainService'
-	| 'useCaseCqrs';
+	| 'useCaseCqrs'
+	| 'observability';
 
 export function updateBlueprintSlice<K extends BlueprintSliceKey>(
 	key: K,
@@ -430,20 +446,74 @@ export function deriveUseCaseCqrsContext(bp: ArchitectureBlueprint): DerivedUseC
 	};
 }
 
-export type BlueprintStationKey = 'valueObject' | 'entityAggregate' | 'domainService' | 'useCaseCqrs';
+export interface DerivedObservabilityContext {
+	inheritedFromModule: boolean;
+	language: BlueprintLanguage;
+	bcName: string | null;
+	applicationPorts: boolean;
+	folderGlob: string;
+	fileNaming: 'kebab' | 'pascal';
+	summary: string;
+}
+
+export function deriveObservabilityContext(bp: ArchitectureBlueprint): DerivedObservabilityContext {
+	const language: BlueprintLanguage = bp.language ?? 'ts';
+	const mod = bp.module;
+	const vo = bp.valueObject;
+	const appDir = formatFolderName('application', language);
+	const portsDir = formatFolderName('ports', language);
+	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+
+	if (!mod) {
+		return {
+			inheritedFromModule: false,
+			language,
+			bcName: bp.boundedContext?.name ?? null,
+			applicationPorts: false,
+			folderGlob: `**/${appDir}/**`,
+			fileNaming,
+			summary: '',
+		};
+	}
+
+	const bc = formatFolderName(mod.bc || 'ordering', language);
+	const usePortsDir = Boolean(mod.applicationPorts);
+	const folderGlob = usePortsDir
+		? `**/${bc}/**/${appDir}/${portsDir}/**`
+		: `**/${bc}/**/${appDir}/**`;
+
+	return {
+		inheritedFromModule: true,
+		language,
+		bcName: bc,
+		applicationPorts: usePortsDir,
+		folderGlob,
+		fileNaming,
+		summary: `${bc}/${usePortsDir ? `${appDir}/${portsDir}/` : `${appDir}/`}`,
+	};
+}
+
+export type BlueprintStationKey =
+	| 'valueObject'
+	| 'entityAggregate'
+	| 'domainService'
+	| 'useCaseCqrs'
+	| 'observability';
 
 export type ConsistencyIssueId =
 	| 'vo-folder-drift'
 	| 'ea-folder-drift'
 	| 'ds-folder-drift'
 	| 'uc-folder-drift'
+	| 'obs-folder-drift'
 	| 'ea-error-drift'
 	| 'ea-construction-drift'
 	| 'uc-error-drift'
 	| 'uc-read-module-drift'
 	| 'ea-ts-naming-drift'
 	| 'ds-ts-naming-drift'
-	| 'uc-ts-naming-drift';
+	| 'uc-ts-naming-drift'
+	| 'obs-ts-naming-drift';
 
 export interface BlueprintConsistencyIssue {
 	id: ConsistencyIssueId;
@@ -554,6 +624,25 @@ export function auditBlueprintConsistency(
 						? 'Activaste un Read Module separado en 01 · Module; para evitar acoplar Queries a Aggregates, conviene usar Direct Read Model / Query Port en 05.'
 						: 'You enabled a dedicated Read Module in 01 · Module; to avoid hydrating Aggregates on reads, switch 05 to Direct Read Model / Query Port.',
 					fixLabel: isEs ? 'Cambiar a Direct Read Model' : 'Switch to Direct Read Model',
+				});
+			}
+		}
+
+		if (bp.observability) {
+			const derived = deriveObservabilityContext(bp);
+			if (bp.observability.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'obs-folder-drift',
+					station: 'observability',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '06 · Observability usa otra ruta distinta a 01 · Module'
+						: '06 · Observability uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 06 tienes "${bp.observability.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 06 uses "${bp.observability.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
 				});
 			}
 		}
@@ -669,6 +758,22 @@ export function auditBlueprintConsistency(
 					? `02 usa "${bp.valueObject.fileNaming}" y 05 usa "${bp.useCaseCqrs.fileNaming}".`
 					: `Station 02 uses "${bp.valueObject.fileNaming}" while 05 uses "${bp.useCaseCqrs.fileNaming}".`,
 				fixLabel: isEs ? `Cambiar 05 a ${expectedSimple}` : `Switch 05 to ${expectedSimple}`,
+			});
+		}
+
+		if (bp.observability && bp.observability.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'obs-ts-naming-drift',
+				station: 'observability',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 06 · Observability'
+					: 'TypeScript file naming differs between 02 · VO and 06 · Observability',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 06 usa "${bp.observability.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 06 uses "${bp.observability.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 06 a ${expectedSimple}` : `Switch 06 to ${expectedSimple}`,
 			});
 		}
 	}
@@ -831,6 +936,30 @@ export function alignBlueprintIssues(
 						updatedAt: now,
 					};
 					touchedStations.add('useCaseCqrs');
+				}
+				break;
+			}
+			case 'obs-folder-drift': {
+				if (next.observability) {
+					const derived = deriveObservabilityContext(next);
+					next.observability = {
+						...next.observability,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						updatedAt: now,
+					};
+					touchedStations.add('observability');
+				}
+				break;
+			}
+			case 'obs-ts-naming-drift': {
+				if (next.observability && next.valueObject) {
+					next.observability = {
+						...next.observability,
+						fileNaming: next.valueObject.fileNaming === 'pascal' ? 'pascal' : 'kebab',
+						updatedAt: now,
+					};
+					touchedStations.add('observability');
 				}
 				break;
 			}

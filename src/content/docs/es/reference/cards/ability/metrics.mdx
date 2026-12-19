@@ -5,7 +5,7 @@ cards:
   - ability/metrics
 level: middle
 reviewStatus: draft
-questionnaire: pending
+questionnaire: done
 reviewNotes: "Borrador de carta Ability (complejidad 0, interfaz Port). Enfocada a métricas de negocio/dominio (las métricas técnicas de latencia/HTTP van en middlewares del bus o autoinstrumentación). Pendiente el arte físico."
 sidebar:
   order: 11
@@ -15,6 +15,7 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
+import ObservabilityCardQuestionnaire from '../../../../../../components/ObservabilityCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/ability/metrics/ability-metrics-header.webp" alt="El mapa del tablero con la posición de Metrics" title="Metrics" description="Registrar señales de dominio y negocio: el puerto que desacopla las métricas de negocio de los backends de telemetría (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
 
@@ -79,6 +80,8 @@ Fíjate en que el puerto habla el lenguaje ubícuo en lugar de exponer `counter.
     },
   ]}
 />
+
+<ObservabilityCardQuestionnaire lang="es" focus="metrics" />
 
 ## Practica con IA
 

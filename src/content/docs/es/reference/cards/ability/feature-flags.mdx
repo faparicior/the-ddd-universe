@@ -5,7 +5,7 @@ cards:
   - ability/feature-flags
 level: middle
 reviewStatus: draft
-questionnaire: pending
+questionnaire: done
 reviewNotes: "Borrador de carta Ability (complejidad 0, interfaz Port). Pendiente el arte físico de la carta (header, anverso/reverso ES y EN) — sustituir hero temporal y descomentar CardSpread cuando estén las imágenes."
 sidebar:
   order: 10
@@ -15,6 +15,7 @@ import PromptBox from '../../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../../components/CardSpread.astro';
+import ObservabilityCardQuestionnaire from '../../../../../../components/ObservabilityCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/ability/feature-flags/ability-feature-flags-header.webp" alt="El mapa del tablero con la posición de Feature flags" title="Feature flags" description="Controlar el comportamiento en tiempo de ejecución sin redesplegar: el puerto que desacopla despliegues progresivos y experimentos de los proveedores de flags y variables de entorno." level="middle" tag="ability-cards" />
 
@@ -79,6 +80,8 @@ Fíjate en que el contrato habla el lenguaje del dominio y oculta tanto la clave
     },
   ]}
 />
+
+<ObservabilityCardQuestionnaire lang="es" focus="feature-flags" />
 
 ## Practica con IA
 

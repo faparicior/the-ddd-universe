@@ -124,3 +124,14 @@ export interface ObservabilityBlueprint {
 - Cards: `territory/application-layer.mdx`, `ability/feature-flags.mdx`, `ability/metrics.mdx`, `primary/command-use-case.mdx`
 - Guides: `06-advanced/correlation-and-causation.mdx`, `06-advanced/legacy-to-ddd-migration.mdx`, `06-advanced/domain-vs-integration-events.mdx`
 - Literature: Pete Hodgson (*Domain-Oriented Observability* & *Feature Toggles*), Vernon (Ch. 4, 8, 14), Seemann (*DI Principles*), Fowler (*Strangler Fig* & *Branch by Abstraction*).
+
+---
+
+## Open Design Discussions
+
+### Folder Glob Strategy (`**/ordering/**/application/**` vs repo-wide / per-BC globs)
+- **Current behavior:** Stations `02`–`05` derive a glob from `01 · Module` using `**/${bc}/**/${layer}/**` (e.g. `**/ordering/**/application/**`).
+- **Questions to revisit in detail:**
+  1. Should generated architecture tests target **one specific Bounded Context** (`ordering`) or **all Bounded Contexts** (`**/application/**`, `src/*/application/**`, `packages/*/src/application/**`)?
+  2. Why the double wildcard `**` before and after `${bc}` (handles both `src/ordering/application/` and `packages/ordering/src/application/` or `src/ordering/orders/application/`), and is it too permissive or confusing compared to explicit repo layouts?
+  3. Should `01 · Module` explicitly model the **repo root style** (single-app `src/`, monorepo `packages/`, multi-module Gradle/Composer) so all downstream globs are exact instead of wildcard-padded?

@@ -1,0 +1,1044 @@
+---
+/**
+ * ObservabilitySpecBuilder — interactive Observability & Runtime Control contract,
+ * JSONL dataset prompt, and multi-language AST architecture test generator (EN & ES).
+ * Covers Feature Flags, Business Metrics (Domain Probes), Tracing Envelopes,
+ * and AST rules APP-001 & APP-004.
+ */
+import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
+import InfoTip from './InfoTip.astro';
+import {
+	DEFAULT_OBSERVABILITY_SPEC,
+	generateObservabilityArchTest,
+	generateObservabilityDatasetPrompt,
+	generateObservabilityPreview,
+	observabilityArchFilename,
+	sampleObservabilityFilePath,
+} from '../utils/observabilitySpecGenerator';
+
+interface Props {
+	lang?: 'en' | 'es';
+	idPrefix?: string;
+}
+
+const { lang = 'en', idPrefix = 'obsb' } = Astro.props;
+const isEs = lang === 'es';
+const moduleHref = isEs
+	? '/es/07-ai-ddd/executable-specs/01-module-structure/'
+	: '/07-ai-ddd/executable-specs/01-module-structure/';
+const ucHref = isEs
+	? '/es/07-ai-ddd/executable-specs/05-use-cases-and-cqrs/'
+	: '/07-ai-ddd/executable-specs/05-use-cases-and-cqrs/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · Contrato + Test AST',
+			heading: 'Define Observability y Runtime Control',
+			intro:
+				'Configura cómo aislar Feature Flags, métricas de negocio (Domain Probes) y correlación/trazado fuera de domain/. Genera la firma del contrato, el prompt JSONL y los tests AST (APP-001 y APP-004) en el lenguaje de tu Blueprint.',
+			resetLabel: 'Restablecer',
+			jumpLabel: 'Ver salidas ↓',
+			syncBannerEmpty:
+				'Las decisiones de Module y Use Cases se heredan aquí automáticamente cuando las configuras.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkUc: 'Use Cases →',
+			syncBannerInheritedPrefix: 'Heredado del Blueprint:',
+			syncBannerCustomSuffix: '(ruta personalizada)',
+			block1Title: '1. Feature Flags y Métricas de negocio',
+			flagsLegend: 'Estrategia de Feature Flags',
+			flagsTip:
+				'Puerto semántico en application/ para flujos de negocio (CheckoutFeatureFlags), o solo en primary-adapters/ si únicamente enrutas endpoints/consumidores. Nunca pases flags como booleanos en un Command.',
+			flagsOpts: [
+				{
+					value: 'application-port',
+					title: 'Puerto semántico en application/',
+					desc: 'Interfaz en Lenguaje Ubicuo con Value Objects; adaptador en secondary-adapters/feature-flags/.',
+				},
+				{
+					value: 'edge-only',
+					title: 'Solo en el borde (primary-adapters/)',
+					desc: 'Routing y activación de endpoints/consumidores en el borde; application/ queda libre de toggles.',
+				},
+			],
+			metricsLegend: 'Estrategia de Métricas de negocio (Domain Probe)',
+			metricsTip:
+				'Las métricas técnicas (latencia HTTP, errores) van en middlewares del Bus/OpenTelemetry. Las de negocio (pedidos, rechazos) pueden ir por puerto semántico + consumidores de eventos.',
+			metricsOpts: [
+				{
+					value: 'application-port-sync-and-events',
+					title: 'Puerto semántico (sync + eventos)',
+					desc: 'Best-effort síncrono para rechazos pre-commit + Event Consumers con deduplicación.',
+				},
+				{
+					value: 'events-only',
+					title: 'Solo desde Event Consumers',
+					desc: 'Los Use Cases no inyectan métricas; todo se observa reaccionando a Domain Events.',
+				},
+				{
+					value: 'none',
+					title: 'Sin puerto de negocio (solo bus)',
+					desc: 'Solo auto-instrumentación técnica en Command/Query Bus y adaptadores.',
+				},
+			],
+			block2Title: '2. Trazabilidad y blindaje AST (APP-001 / APP-004)',
+			traceLegend: 'Correlación y trazado distribuido',
+			traceTip:
+				'APP-004 prohíbe campos correlationId/causationId en domain/. Deben vivir en un MessageEnvelope de aplicación/infraestructura o propagarse solo vía OpenTelemetry context.',
+			traceOpts: [
+				{
+					value: 'message-envelope',
+					title: 'MessageEnvelope (application / infra)',
+					desc: 'Envuelve Commands y Events con messageId, correlationId y causationId fuera de domain/.',
+				},
+				{
+					value: 'otel-only',
+					title: 'Solo OpenTelemetry context',
+					desc: 'Propagación implícita en middlewares y cabeceras; cero metadatos de trazado en el código de negocio.',
+				},
+			],
+			sdksLabel: 'APP-001: Bloquear SDKs externos (Unleash, LaunchDarkly, Datadog, Prometheus, OTel) en domain/ y application/',
+			sdksDesc: 'Regla no negociable recomendada: el núcleo nunca importa librerías de proveedores de flags ni telemetría.',
+			folderLabel: 'Carpeta / glob de puertos de aplicación',
+			presetsLabel: 'Presets:',
+			presetInherited: 'Heredado (Module)',
+			presetStandard: 'Estándar',
+			presetMonorepo: 'Monorepo',
+			namingLegend: 'Naming de archivos (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'checkout-feature-flags.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'CheckoutFeatureFlags.ts' },
+			],
+			block3Title: '3. Cobertura del dataset (Fine-tuning)',
+			unitTestsLabel: 'Pedir al modelo tests unitarios con dobles InMemory (spy/stub)',
+			unitTestsDesc: 'Prueba ambas ramas del flag y verifica observaciones de negocio sin mockear SDKs.',
+			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
+			tabsAriaLabel: 'Salidas generadas',
+			tabPreview: 'Firma (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Test de Arquitectura',
+			testModeLabel: 'Formato del script:',
+			testModeArchUnit: 'ADR / CI (nativo)',
+			testModeFilter: 'Filtro de Dataset (AST standalone)',
+			copyLabel: 'Copiar',
+			downloadLabel: 'Descargar',
+			copiedMsg: 'Copiado',
+			failedMsg: 'Error al copiar',
+		}
+	: {
+			badge: 'Blueprint · Contract + AST',
+			heading: 'Define Observability & Runtime Control',
+			intro:
+				'Configure how to isolate Feature Flags, business metrics (Domain Probes), and distributed tracing outside domain/. Generate the contract preview, JSONL dataset prompt, and AST tests (APP-001 & APP-004) in your Blueprint language.',
+			resetLabel: 'Reset',
+			jumpLabel: 'Jump to outputs ↓',
+			syncBannerEmpty:
+				'Decisions from Module and Use Cases flow in automatically once configured.',
+			syncBannerLinkMod: 'Module →',
+			syncBannerLinkUc: 'Use Cases →',
+			syncBannerInheritedPrefix: 'Inherited from Blueprint:',
+			syncBannerCustomSuffix: '(custom path)',
+			block1Title: '1. Feature Flags & Business Metrics',
+			flagsLegend: 'Feature Flags strategy',
+			flagsTip:
+				'Use a semantic port in application/ for business workflow toggles (CheckoutFeatureFlags), or edge-only in primary-adapters/ for transport routing. Never pass flags as booleans inside a Command.',
+			flagsOpts: [
+				{
+					value: 'application-port',
+					title: 'Semantic port in application/',
+					desc: 'Ubiquitous-language interface with identity Value Objects; adapter in secondary-adapters/feature-flags/.',
+				},
+				{
+					value: 'edge-only',
+					title: 'Edge-only (primary-adapters/)',
+					desc: 'Endpoint/consumer routing toggles at the edge; application/ remains toggle-free.',
+				},
+			],
+			metricsLegend: 'Business Metrics strategy (Domain Probe)',
+			metricsTip:
+				'Technical metrics (HTTP latency, error rates) belong in Bus middlewares / OpenTelemetry. Business signals (orders placed, declines) use a semantic port and/or Event Consumers.',
+			metricsOpts: [
+				{
+					value: 'application-port-sync-and-events',
+					title: 'Semantic port (sync + events)',
+					desc: 'Best-effort sync recording for pre-commit rejections + Event Consumers with dedup.',
+				},
+				{
+					value: 'events-only',
+					title: 'Event Consumers only',
+					desc: 'Use Cases stay metrics-free; business metrics react strictly to Domain Events.',
+				},
+				{
+					value: 'none',
+					title: 'No business port (bus only)',
+					desc: 'Technical auto-instrumentation on Command/Query Bus and adapters only.',
+				},
+			],
+			block2Title: '2. Tracing & AST Guardrails (APP-001 / APP-004)',
+			traceLegend: 'Correlation & distributed tracing',
+			traceTip:
+				'APP-004 forbids correlationId/causationId fields inside domain/. Keep them on an application/infra MessageEnvelope or propagate purely via OpenTelemetry context.',
+			traceOpts: [
+				{
+					value: 'message-envelope',
+					title: 'MessageEnvelope (application / infra)',
+					desc: 'Wraps Commands and Events with messageId, correlationId, and causationId outside domain/.',
+				},
+				{
+					value: 'otel-only',
+					title: 'OpenTelemetry context only',
+					desc: 'Implicit propagation in middlewares and headers; zero tracing metadata in business code.',
+				},
+			],
+			sdksLabel: 'APP-001: Block external SDKs (Unleash, LaunchDarkly, Datadog, Prometheus, OTel) in domain/ & application/',
+			sdksDesc: 'Recommended red line: the core never imports third-party flag or telemetry libraries.',
+			folderLabel: 'Application / ports folder glob',
+			presetsLabel: 'Presets:',
+			presetInherited: 'Inherited (Module)',
+			presetStandard: 'Standard',
+			presetMonorepo: 'Monorepo',
+			namingLegend: 'File naming (.ts)',
+			namingOpts: [
+				{ value: 'kebab', title: 'kebab-case', desc: 'checkout-feature-flags.ts' },
+				{ value: 'pascal', title: 'PascalCase', desc: 'CheckoutFeatureFlags.ts' },
+			],
+			block3Title: '3. Dataset coverage (Fine-tuning)',
+			unitTestsLabel: 'Ask teacher model for unit tests with InMemory doubles (spy/stub)',
+			unitTestsDesc: 'Exercises both flag branches and asserts business probes without mocking SDKs.',
+			datasetSizeLabel: 'Target examples in prompt',
+			tabsAriaLabel: 'Generated outputs',
+			tabPreview: 'Signature (Preview)',
+			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabArch: 'Architecture Test',
+			testModeLabel: 'Script format:',
+			testModeArchUnit: 'ADR / CI (native)',
+			testModeFilter: 'Dataset Filter (standalone AST)',
+			copyLabel: 'Copy',
+			downloadLabel: 'Download',
+			copiedMsg: 'Copied',
+			failedMsg: 'Copy failed',
+		};
+
+const initialPath = sampleObservabilityFilePath(DEFAULT_OBSERVABILITY_SPEC);
+const initialPreview = generateObservabilityPreview(DEFAULT_OBSERVABILITY_SPEC, lang);
+const initialPrompt = generateObservabilityDatasetPrompt(DEFAULT_OBSERVABILITY_SPEC, lang);
+const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, lang);
+---
+
+<section
+	class="dddu-obsb not-content"
+	data-obsb-root
+	data-lang={lang}
+	data-inherited-prefix={copy.syncBannerInheritedPrefix}
+	data-custom-suffix={copy.syncBannerCustomSuffix}
+	data-copied={copy.copiedMsg}
+	data-failed={copy.failedMsg}
+	aria-labelledby={`${idPrefix}-heading`}
+>
+	<div class="dddu-obsb__head">
+		<div class="dddu-obsb__head-left">
+			<span class="dddu-obsb__badge">◈ {copy.badge}</span>
+			<div class="dddu-obsb__lang-switch" role="group" aria-label="Blueprint language">
+				<button type="button" class="dddu-obsb__chip" aria-pressed="true" data-obsb-lang="ts">TS</button>
+				<button type="button" class="dddu-obsb__chip" aria-pressed="false" data-obsb-lang="php">PHP</button>
+				<button type="button" class="dddu-obsb__chip" aria-pressed="false" data-obsb-lang="kotlin">Kotlin</button>
+			</div>
+		</div>
+		<button type="button" class="dddu-obsb__reset" data-obsb-reset>{copy.resetLabel}</button>
+	</div>
+
+	<div class="dddu-obsb__sticky">
+		<div class="dddu-obsb__sticky-row">
+			<div class="dddu-obsb__sticky-id">
+				<strong class="dddu-obsb__live-path" data-obsb-live-path>{initialPath}</strong>
+				<span class="dddu-obsb__pill" data-obsb-live-pill>TypeScript · AST</span>
+			</div>
+			<a href={`#${idPrefix}-outputs`} class="dddu-obsb__sticky-jump">{copy.jumpLabel}</a>
+		</div>
+		<div class="dddu-obsb__sync">
+			<span data-obsb-sync-text>{copy.syncBannerEmpty}</span>
+			<span class="dddu-obsb__sync-links">
+				<a href={moduleHref}>{copy.syncBannerLinkMod}</a>
+				<a href={ucHref}>{copy.syncBannerLinkUc}</a>
+			</span>
+		</div>
+	</div>
+
+	<div class="dddu-obsb__body">
+		<h3 id={`${idPrefix}-heading`} class="dddu-obsb__title">{copy.heading}</h3>
+		<p class="dddu-obsb__intro">{copy.intro}</p>
+		<BlueprintConsistencyBanner station="observability" lang={lang} />
+
+		<form class="dddu-obsb__form" data-obsb-form>
+			<div class="dddu-obsb__section">
+				<h4 class="dddu-obsb__section-title">{copy.block1Title}</h4>
+
+				<fieldset class="dddu-obsb__group">
+					<legend class="dddu-obsb__legend">
+						{copy.flagsLegend}
+						<InfoTip id={`${idPrefix}-tip-flags`} label={copy.flagsLegend} text={copy.flagsTip} />
+					</legend>
+					<div class="dddu-obsb__options dddu-obsb__options--2">
+						{copy.flagsOpts.map((opt) => (
+							<label class="dddu-obsb__option" for={`${idPrefix}-f-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-f-${opt.value}`} name="featureFlagsStyle" value={opt.value} checked={opt.value === DEFAULT_OBSERVABILITY_SPEC.featureFlagsStyle} />
+								<span class="dddu-obsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<fieldset class="dddu-obsb__group">
+					<legend class="dddu-obsb__legend">
+						{copy.metricsLegend}
+						<InfoTip id={`${idPrefix}-tip-metrics`} label={copy.metricsLegend} text={copy.metricsTip} />
+					</legend>
+					<div class="dddu-obsb__options dddu-obsb__options--3">
+						{copy.metricsOpts.map((opt) => (
+							<label class="dddu-obsb__option" for={`${idPrefix}-m-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-m-${opt.value}`} name="metricsStyle" value={opt.value} checked={opt.value === DEFAULT_OBSERVABILITY_SPEC.metricsStyle} />
+								<span class="dddu-obsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			</div>
+
+			<div class="dddu-obsb__section">
+				<h4 class="dddu-obsb__section-title">{copy.block2Title}</h4>
+
+				<fieldset class="dddu-obsb__group">
+					<legend class="dddu-obsb__legend">
+						{copy.traceLegend}
+						<InfoTip id={`${idPrefix}-tip-trace`} label={copy.traceLegend} text={copy.traceTip} />
+					</legend>
+					<div class="dddu-obsb__options dddu-obsb__options--2">
+						{copy.traceOpts.map((opt) => (
+							<label class="dddu-obsb__option" for={`${idPrefix}-t-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-t-${opt.value}`} name="traceEnvelope" value={opt.value} checked={opt.value === DEFAULT_OBSERVABILITY_SPEC.traceEnvelope} />
+								<span class="dddu-obsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<div class="dddu-obsb__checks">
+					<label class="dddu-obsb__check" for={`${idPrefix}-sdks`}>
+						<input type="checkbox" id={`${idPrefix}-sdks`} name="forbidSdksInCore" value="1" checked={DEFAULT_OBSERVABILITY_SPEC.forbidSdksInCore} />
+						<span class="dddu-obsb__opt-text">
+							<strong>{copy.sdksLabel}</strong>
+							<span>{copy.sdksDesc}</span>
+						</span>
+					</label>
+				</div>
+
+				<div class="dddu-obsb__field">
+					<label for={`${idPrefix}-folder`} class="dddu-obsb__label">{copy.folderLabel}</label>
+					<input type="text" id={`${idPrefix}-folder`} name="folderGlob" value={DEFAULT_OBSERVABILITY_SPEC.folderGlob} autocomplete="off" spellcheck="false" class="dddu-obsb__input" />
+					<div class="dddu-obsb__presets">
+						<span class="dddu-obsb__hint">{copy.presetsLabel}</span>
+						<button type="button" class="dddu-obsb__chip" data-obsb-preset-inherited>{copy.presetInherited}</button>
+						<button type="button" class="dddu-obsb__chip" data-obsb-preset="**/application/**">{copy.presetStandard}</button>
+						<button type="button" class="dddu-obsb__chip" data-obsb-preset="packages/modules/*/src/application/**">{copy.presetMonorepo}</button>
+					</div>
+				</div>
+
+				<fieldset class="dddu-obsb__group" data-ts-only>
+					<legend class="dddu-obsb__legend">{copy.namingLegend}</legend>
+					<div class="dddu-obsb__options dddu-obsb__options--2">
+						{copy.namingOpts.map((opt) => (
+							<label class="dddu-obsb__option" for={`${idPrefix}-n-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-n-${opt.value}`} name="fileNaming" value={opt.value} checked={opt.value === DEFAULT_OBSERVABILITY_SPEC.fileNaming} />
+								<span class="dddu-obsb__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+				<p class="dddu-obsb__hint" data-obsb-naming-note hidden></p>
+			</div>
+
+			<div class="dddu-obsb__section">
+				<h4 class="dddu-obsb__section-title">{copy.block3Title}</h4>
+				<div class="dddu-obsb__checks">
+					<label class="dddu-obsb__check" for={`${idPrefix}-ut`}>
+						<input type="checkbox" id={`${idPrefix}-ut`} name="includeUnitTests" value="1" checked={DEFAULT_OBSERVABILITY_SPEC.includeUnitTests} />
+						<span class="dddu-obsb__opt-text">
+							<strong>{copy.unitTestsLabel}</strong>
+							<span>{copy.unitTestsDesc}</span>
+						</span>
+					</label>
+				</div>
+				<div class="dddu-obsb__field dddu-obsb__field--inline">
+					<label for={`${idPrefix}-size`} class="dddu-obsb__label">{copy.datasetSizeLabel}</label>
+					<select id={`${idPrefix}-size`} name="datasetSize" class="dddu-obsb__select">
+						<option value="150">150</option>
+						<option value="300" selected>300</option>
+						<option value="500">500</option>
+						<option value="1000">1000</option>
+					</select>
+				</div>
+			</div>
+		</form>
+
+		<div class="dddu-obsb__outputs" id={`${idPrefix}-outputs`}>
+			<div class="dddu-obsb__tabs" role="tablist" aria-label={copy.tabsAriaLabel}>
+				<button type="button" role="tab" aria-selected="true" class="dddu-obsb__tab" data-obsb-tab="preview">{copy.tabPreview}</button>
+				<button type="button" role="tab" aria-selected="false" class="dddu-obsb__tab" data-obsb-tab="prompt">{copy.tabPrompt}</button>
+				<button type="button" role="tab" aria-selected="false" class="dddu-obsb__tab" data-obsb-tab="arch">{copy.tabArch}</button>
+			</div>
+
+			<div class="dddu-obsb__panel" data-obsb-panel="preview">
+				<div class="dddu-obsb__panel-bar">
+					<span class="dddu-obsb__panel-file" data-obsb-preview-path>{initialPath}</span>
+					<button type="button" class="dddu-obsb__btn" data-obsb-copy="preview">{copy.copyLabel}</button>
+				</div>
+				<pre class="dddu-obsb__pre"><code data-obsb-code-preview>{initialPreview}</code></pre>
+			</div>
+
+			<div class="dddu-obsb__panel" data-obsb-panel="prompt" hidden>
+				<div class="dddu-obsb__panel-bar">
+					<span class="dddu-obsb__panel-file">observability-dataset-prompt.md</span>
+					<div class="dddu-obsb__panel-actions">
+						<button type="button" class="dddu-obsb__btn" data-obsb-copy="prompt">{copy.copyLabel}</button>
+						<button type="button" class="dddu-obsb__btn" data-obsb-download="prompt" data-filename="observability-dataset-prompt.md">{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-obsb__pre"><code data-obsb-code-prompt>{initialPrompt}</code></pre>
+			</div>
+
+			<div class="dddu-obsb__panel" data-obsb-panel="arch" hidden>
+				<div class="dddu-obsb__panel-bar">
+					<div class="dddu-obsb__mode-group" role="group" aria-label={copy.testModeLabel}>
+						<button type="button" class="dddu-obsb__chip" aria-pressed="true" data-obsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+						<button type="button" class="dddu-obsb__chip" aria-pressed="false" data-obsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+					</div>
+					<div class="dddu-obsb__panel-actions">
+						<button type="button" class="dddu-obsb__btn" data-obsb-copy="arch">{copy.copyLabel}</button>
+						<button type="button" class="dddu-obsb__btn" data-obsb-download="arch" data-obsb-arch-download data-filename="observability.arch.spec.ts">{copy.downloadLabel}</button>
+					</div>
+				</div>
+				<pre class="dddu-obsb__pre"><code data-obsb-code-arch>{initialArch}</code></pre>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		clearBlueprintSlice,
+		deriveObservabilityContext,
+		readBlueprint,
+		updateBlueprintLanguage,
+		updateBlueprintSlice,
+		type BlueprintLanguage,
+	} from '../utils/architectureBlueprint';
+	import {
+		DEFAULT_OBSERVABILITY_SPEC,
+		generateObservabilityArchTest,
+		generateObservabilityDatasetPrompt,
+		generateObservabilityPreview,
+		observabilityArchFilename,
+		sampleObservabilityFilePath,
+		type ObservabilitySpecConfig,
+	} from '../utils/observabilitySpecGenerator';
+
+	function initObservabilitySpecBuilders() {
+		document.querySelectorAll<HTMLElement>('[data-obsb-root]').forEach((root) => {
+			if (root.dataset.obsbReady === '1') return;
+			root.dataset.obsbReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-obsb-form]');
+			const livePathEl = root.querySelector<HTMLElement>('[data-obsb-live-path]');
+			const previewPathEl = root.querySelector<HTMLElement>('[data-obsb-preview-path]');
+			const syncTextEl = root.querySelector<HTMLElement>('[data-obsb-sync-text]');
+			const previewEl = root.querySelector<HTMLElement>('[data-obsb-code-preview]');
+			const promptEl = root.querySelector<HTMLElement>('[data-obsb-code-prompt]');
+			const archEl = root.querySelector<HTMLElement>('[data-obsb-code-arch]');
+			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-obsb-arch-download]');
+			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-obsb-test-mode]'));
+			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-obsb-lang]'));
+			const lang: 'en' | 'es' = root.dataset.lang === 'es' ? 'es' : 'en';
+
+			if (!form || !previewEl || !promptEl || !archEl) return;
+
+			let folderCustom = false;
+			let testMode: ObservabilitySpecConfig['testMode'] = 'ts-archunit';
+			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+
+			const syncLangUI = () => {
+				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.obsbLang === codeLang)));
+				const pillEl = root.querySelector<HTMLElement>('[data-obsb-live-pill]');
+				if (pillEl) {
+					pillEl.textContent =
+						codeLang === 'php' ? 'PHP · PHPat' : codeLang === 'kotlin' ? 'Kotlin · Konsist' : 'TypeScript · AST';
+				}
+				const isTs = codeLang === 'ts';
+				root.querySelectorAll<HTMLElement>('[data-ts-only]').forEach((el) => {
+					el.hidden = !isTs;
+				});
+				const noteEl = root.querySelector<HTMLElement>('[data-obsb-naming-note]');
+				if (noteEl) {
+					noteEl.hidden = isTs;
+					if (!isTs) {
+						noteEl.textContent =
+							codeLang === 'php'
+								? lang === 'es'
+									? 'Naming de archivos: PSR-4 exige PascalCase coincidiendo con la interfaz (CheckoutFeatureFlags.php).'
+									: 'File naming: PSR-4 requires PascalCase matching the interface name (CheckoutFeatureFlags.php).'
+								: lang === 'es'
+									? 'Naming de archivos: Kotlin usa PascalCase por convención (CheckoutFeatureFlags.kt).'
+									: 'File naming: Kotlin uses PascalCase by convention (CheckoutFeatureFlags.kt).';
+					}
+				}
+			};
+
+			const readConfig = (): ObservabilitySpecConfig => {
+				const data = new FormData(form);
+				return {
+					folderGlob: String(data.get('folderGlob') || DEFAULT_OBSERVABILITY_SPEC.folderGlob).trim() || DEFAULT_OBSERVABILITY_SPEC.folderGlob,
+					folderCustom,
+					featureFlagsStyle: String(data.get('featureFlagsStyle') || 'application-port') as ObservabilitySpecConfig['featureFlagsStyle'],
+					metricsStyle: String(data.get('metricsStyle') || 'application-port-sync-and-events') as ObservabilitySpecConfig['metricsStyle'],
+					traceEnvelope: String(data.get('traceEnvelope') || 'message-envelope') as ObservabilitySpecConfig['traceEnvelope'],
+					forbidSdksInCore: data.get('forbidSdksInCore') === '1',
+					fileNaming: String(data.get('fileNaming') || 'kebab') as ObservabilitySpecConfig['fileNaming'],
+					includeUnitTests: data.get('includeUnitTests') === '1',
+					datasetSize: String(data.get('datasetSize') || '300'),
+					testMode,
+				};
+			};
+
+			const applyConfig = (cfg: ObservabilitySpecConfig) => {
+				const setVal = (name: string, val: string) => {
+					const el = form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+					if (el) el.value = val;
+				};
+				const setRadio = (name: string, val: string) => {
+					form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+						r.checked = r.value === val;
+					});
+				};
+				const setCheck = (name: string, val: boolean) => {
+					const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+					if (el) el.checked = val;
+				};
+
+				setVal('folderGlob', cfg.folderGlob);
+				setRadio('featureFlagsStyle', cfg.featureFlagsStyle);
+				setRadio('metricsStyle', cfg.metricsStyle);
+				setRadio('traceEnvelope', cfg.traceEnvelope);
+				setCheck('forbidSdksInCore', cfg.forbidSdksInCore);
+				setRadio('fileNaming', cfg.fileNaming);
+				setCheck('includeUnitTests', cfg.includeUnitTests);
+				setVal('datasetSize', cfg.datasetSize);
+				testMode = cfg.testMode;
+				modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.obsbTestMode === testMode)));
+			};
+
+			const render = (persist: boolean) => {
+				const cfg = readConfig();
+				const path = sampleObservabilityFilePath(cfg, codeLang);
+				if (livePathEl) livePathEl.textContent = path;
+				if (previewPathEl) previewPathEl.textContent = path;
+				previewEl.textContent = generateObservabilityPreview(cfg, lang, codeLang);
+				promptEl.textContent = generateObservabilityDatasetPrompt(cfg, lang, codeLang);
+				archEl.textContent = generateObservabilityArchTest(cfg, lang, codeLang);
+				if (archDownloadBtn) archDownloadBtn.dataset.filename = observabilityArchFilename(cfg, codeLang);
+
+				syncLangUI();
+				if (persist) updateBlueprintSlice('observability', cfg);
+
+				const derived = deriveObservabilityContext(readBlueprint());
+				if (syncTextEl && derived.summary) {
+					const prefix = root.dataset.inheritedPrefix || 'Inherited:';
+					const suffix = folderCustom ? ` ${root.dataset.customSuffix || '(custom)'}` : '';
+					syncTextEl.textContent = `${prefix} ${derived.summary}${suffix}`;
+				}
+			};
+
+			// Hydrate from Blueprint
+			const bp = readBlueprint();
+			const derived = deriveObservabilityContext(bp);
+			if (bp.observability) {
+				folderCustom = Boolean(bp.observability.folderCustom);
+				applyConfig({
+					...DEFAULT_OBSERVABILITY_SPEC,
+					...bp.observability,
+					folderGlob: folderCustom ? bp.observability.folderGlob : derived.folderGlob,
+				});
+			} else if (derived.inheritedFromModule) {
+				applyConfig({
+					...DEFAULT_OBSERVABILITY_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+				});
+			}
+			render(false);
+
+			form.addEventListener('input', (e) => {
+				const target = e.target as HTMLElement | null;
+				if (target instanceof HTMLInputElement && target.name === 'folderGlob') folderCustom = true;
+				render(true);
+			});
+			form.addEventListener('change', () => render(true));
+
+			root.querySelector<HTMLButtonElement>('[data-obsb-preset-inherited]')?.addEventListener('click', () => {
+				const fresh = deriveObservabilityContext(readBlueprint());
+				const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+				if (input) input.value = fresh.folderGlob;
+				folderCustom = false;
+				render(true);
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-obsb-preset]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const input = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+					if (input && btn.dataset.obsbPreset) {
+						input.value = btn.dataset.obsbPreset;
+						folderCustom = true;
+						render(true);
+					}
+				});
+			});
+
+			langBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.obsbLang as BlueprintLanguage;
+					if (!next) return;
+					codeLang = next;
+					updateBlueprintLanguage(codeLang);
+					if (!folderCustom) {
+						const fresh = deriveObservabilityContext(readBlueprint());
+						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
+						if (folderInput) folderInput.value = fresh.folderGlob;
+					}
+					render(true);
+				});
+			});
+
+			modeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.obsbTestMode as ObservabilitySpecConfig['testMode'];
+					if (!next) return;
+					testMode = next;
+					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(true);
+				});
+			});
+
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-obsb-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-obsb-panel]'));
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const target = tab.dataset.obsbTab;
+					tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+					panels.forEach((p) => {
+						p.hidden = p.dataset.obsbPanel !== target;
+					});
+				});
+			});
+
+			const getCode = (which: string) =>
+				which === 'preview' ? previewEl.textContent || '' : which === 'prompt' ? promptEl.textContent || '' : archEl.textContent || '';
+
+			root.querySelectorAll<HTMLButtonElement>('[data-obsb-copy]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const orig = btn.textContent || '';
+					try {
+						await navigator.clipboard.writeText(getCode(btn.dataset.obsbCopy || 'preview'));
+						btn.textContent = root.dataset.copied || 'Copied';
+					} catch {
+						btn.textContent = root.dataset.failed || 'Failed';
+					}
+					window.setTimeout(() => {
+						btn.textContent = orig;
+					}, 1800);
+				});
+			});
+
+			root.querySelectorAll<HTMLButtonElement>('[data-obsb-download]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const blob = new Blob([getCode(btn.dataset.obsbDownload || 'arch') + '\n'], { type: 'text/plain;charset=utf-8' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = btn.dataset.filename || 'spec.txt';
+					a.click();
+					URL.revokeObjectURL(url);
+				});
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-obsb-reset]')?.addEventListener('click', () => {
+				clearBlueprintSlice('observability');
+				folderCustom = false;
+				const fresh = deriveObservabilityContext(readBlueprint());
+				applyConfig({ ...DEFAULT_OBSERVABILITY_SPEC, folderGlob: fresh.folderGlob, fileNaming: fresh.fileNaming });
+				render(false);
+			});
+
+			window.addEventListener('dddu:blueprint-aligned', (evt) => {
+				const detail = (evt as CustomEvent<{ stations?: string[] }>).detail;
+				if (!detail?.stations?.includes('observability')) return;
+				const latest = readBlueprint();
+				if (latest.observability) {
+					folderCustom = Boolean(latest.observability.folderCustom);
+					applyConfig({ ...DEFAULT_OBSERVABILITY_SPEC, ...latest.observability });
+					render(false);
+				}
+			});
+		});
+	}
+
+	initObservabilitySpecBuilders();
+	document.addEventListener('astro:page-load', initObservabilitySpecBuilders);
+</script>
+
+<style>
+	.dddu-obsb {
+		margin-block: 1.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-obsb__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-obsb__head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.dddu-obsb__lang-switch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.dddu-obsb__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-obsb__reset {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		line-height: 1.2;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-obsb__reset:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-obsb__sticky {
+		padding: 0.65rem 1rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.dddu-obsb__sticky-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.dddu-obsb__sticky-id {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.dddu-obsb__live-path {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+		word-break: break-all;
+	}
+	.dddu-obsb__pill {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		padding: 0.14rem 0.45rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-obsb__sticky-jump {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-obsb__sync {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-obsb__sync-links {
+		display: inline-flex;
+		gap: 0.65rem;
+	}
+	.dddu-obsb__sync-links a {
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-obsb__body {
+		padding: 1.15rem;
+	}
+	.dddu-obsb__title {
+		margin: 0 0 0.35rem;
+		font-size: 1.15rem;
+	}
+	.dddu-obsb__intro {
+		margin: 0 0 0.5rem;
+		font-size: 0.9rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-obsb__form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		margin-top: 1rem;
+	}
+	.dddu-obsb__section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-obsb__section-title {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono) !important;
+		font-size: 0.85rem !important;
+		font-weight: 700 !important;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+		color: var(--dddu-accent) !important;
+	}
+	.dddu-obsb__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-obsb__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.84rem;
+		font-weight: 600;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+	.dddu-obsb__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.5rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-obsb__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.dddu-obsb__options--3 {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+	.dddu-obsb__option,
+	.dddu-obsb__check {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		padding: 0.65rem 0.75rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-obsb__option:has(input:checked),
+	.dddu-obsb__check:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-obsb__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		font-size: 0.8rem;
+		line-height: 1.35;
+	}
+	.dddu-obsb__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-obsb__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.75rem;
+	}
+	.dddu-obsb__checks {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.dddu-obsb__field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.dddu-obsb__field--inline {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.dddu-obsb__label {
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+	}
+	.dddu-obsb__hint {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+		margin: 0;
+	}
+	.dddu-obsb__input,
+	.dddu-obsb__select {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.8rem;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-text);
+	}
+	.dddu-obsb__presets {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.dddu-obsb__chip {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		line-height: 1.2;
+		padding: 0.25rem 0.55rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-obsb__chip[aria-pressed='true'],
+	.dddu-obsb__chip:hover {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-obsb__outputs {
+		margin-top: 1.35rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: clip;
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-obsb__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-obsb__tab {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		padding: 0.55rem 0.9rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-obsb__tab[aria-selected='true'] {
+		color: var(--dddu-accent);
+		border-bottom-color: var(--dddu-accent);
+		font-weight: 700;
+	}
+	.dddu-obsb__panel-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.5rem 0.85rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+	}
+	.dddu-obsb__panel-file {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-obsb__panel-actions,
+	.dddu-obsb__mode-group {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.dddu-obsb__btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.24rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface-strong);
+		color: var(--dddu-text);
+		cursor: pointer;
+	}
+	.dddu-obsb__btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-accent);
+	}
+	.dddu-obsb__pre {
+		margin: 0;
+		padding: 0.9rem 1rem;
+		overflow-x: auto;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		line-height: 1.5;
+		color: var(--dddu-text);
+		background: var(--dddu-surface-strong);
+	}
+</style>

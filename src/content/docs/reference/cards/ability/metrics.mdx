@@ -5,7 +5,7 @@ cards:
   - ability/metrics
 level: middle
 reviewStatus: draft
-questionnaire: pending
+questionnaire: done
 reviewNotes: "Draft Ability card (complexity 0, Port interface). Scoped to business/domain metrics (technical latency/HTTP metrics stay in bus middlewares/auto-instrumentation). Pending physical card artwork."
 sidebar:
   order: 11
@@ -15,6 +15,7 @@ import PromptBox from '../../../../../components/PromptBox.astro';
 import CardHero from '../../../../../components/CardHero.astro';
 import CodeExamples from '../../../../../components/CodeExamples.astro';
 import CardSpread from '../../../../../components/CardSpread.astro';
+import ObservabilityCardQuestionnaire from '../../../../../components/ObservabilityCardQuestionnaire.astro';
 
 <CardHero src="/img/cards/ability/metrics/ability-metrics-header.webp" alt="The board map highlighting where Metrics lives" title="Metrics" description="Recording domain and business signals: the port decoupling business metrics from telemetry backends (Datadog, Prometheus, OpenTelemetry, StatsD)." level="middle" tag="ability-cards" />
 
@@ -79,6 +80,8 @@ Notice that the port speaks ubiquitous language rather than exposing `counter.in
     },
   ]}
 />
+
+<ObservabilityCardQuestionnaire lang="en" focus="metrics" />
 
 ## Practice with AI
 

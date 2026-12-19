@@ -1,0 +1,361 @@
+---
+/**
+ * ObservabilityCardQuestionnaire — compact Blueprint form embedded in the
+ * Feature flags (`focus="feature-flags"`) and Metrics (`focus="metrics"`) Ability cards.
+ * Syncs directly to the `observability` slice in `dddu.blueprint.v1`.
+ */
+import InfoTip from './InfoTip.astro';
+
+interface Props {
+	lang?: 'en' | 'es';
+	focus?: 'feature-flags' | 'metrics';
+	idPrefix?: string;
+}
+
+const { lang = 'en', focus = 'feature-flags', idPrefix = `obcq-${focus}` } = Astro.props;
+const isEs = lang === 'es';
+const isFlags = focus === 'feature-flags';
+const studioHref = isEs
+	? '/es/07-ai-ddd/executable-specs/06-observability-and-flags/'
+	: '/07-ai-ddd/executable-specs/06-observability-and-flags/';
+
+const copy = isEs
+	? {
+			badge: 'Blueprint · 06 Observability',
+			title: isFlags
+				? '¿Cómo aísla tu equipo los Feature Flags?'
+				: '¿Cómo registra tu equipo las Métricas de negocio?',
+			intro: isFlags
+				? 'Guarda tu decisión para los tests AST (APP-001) y el Studio de Executable Specs.'
+				: 'Guarda cómo separas métricas de negocio (Domain Probes) de la telemetría técnica para tu Blueprint.',
+			flagsLegend: 'Ubicación y estilo de Feature Flags',
+			flagsTip:
+				'Nunca leas el SDK en un controlador para pasar un booleano al Command: usa un puerto semántico en application/ o deja el toggle solo en primary-adapters/.',
+			flagsOpts: [
+				{ value: 'application-port', title: 'Puerto semántico en application/', desc: 'CheckoutFeatureFlags con Value Objects.' },
+				{ value: 'edge-only', title: 'Solo en el borde (primary-adapters/)', desc: 'Routing HTTP/consumidores; core sin flags.' },
+			],
+			metricsLegend: 'Estrategia de Métricas de negocio',
+			metricsTip:
+				'Las métricas técnicas van en middlewares del Bus. Las de negocio pueden ir por puerto semántico (sync best-effort + eventos) o solo en Event Consumers.',
+			metricsOpts: [
+				{ value: 'application-port-sync-and-events', title: 'Puerto semántico (sync + eventos)', desc: 'Rechazos pre-commit + consumidores con dedup.' },
+				{ value: 'events-only', title: 'Solo Event Consumers', desc: 'Use Cases limpios; observación asíncrona.' },
+				{ value: 'none', title: 'Sin puerto de negocio', desc: 'Solo auto-instrumentación en el Bus.' },
+			],
+			traceLegend: 'Correlación (APP-004)',
+			traceTip: 'correlationId y causationId nunca deben ser propiedades de domain/.',
+			traceOpts: [
+				{ value: 'message-envelope', title: 'MessageEnvelope', desc: 'En application/infra.' },
+				{ value: 'otel-only', title: 'Solo OpenTelemetry', desc: 'Contexto implícito.' },
+			],
+			savedMsg: 'Guardado en tu Blueprint',
+			studioLink: 'Abrir Studio 06 (AST + JSONL) →',
+		}
+	: {
+			badge: 'Blueprint · 06 Observability',
+			title: isFlags
+				? 'How does your team isolate Feature Flags?'
+				: 'How does your team record Business Metrics?',
+			intro: isFlags
+				? 'Save your team convention for APP-001 AST tests and the Executable Specs Studio.'
+				: 'Save how you separate business metrics (Domain Probes) from technical telemetry in your Blueprint.',
+			flagsLegend: 'Feature Flags placement & style',
+			flagsTip:
+				'Never evaluate a flag SDK in a controller and pass a boolean inside the Command: use a semantic application/ port or keep routing toggles strictly at primary-adapters/.',
+			flagsOpts: [
+				{ value: 'application-port', title: 'Semantic port in application/', desc: 'CheckoutFeatureFlags with Value Objects.' },
+				{ value: 'edge-only', title: 'Edge-only (primary-adapters/)', desc: 'HTTP/consumer routing; core stays flag-free.' },
+			],
+			metricsLegend: 'Business Metrics strategy',
+			metricsTip:
+				'Technical metrics belong in Bus middlewares. Business signals can use a semantic port (sync best-effort + events) or live purely in Event Consumers.',
+			metricsOpts: [
+				{ value: 'application-port-sync-and-events', title: 'Semantic port (sync + events)', desc: 'Pre-commit rejections + deduped consumers.' },
+				{ value: 'events-only', title: 'Event Consumers only', desc: 'Clean Use Cases; async observation.' },
+				{ value: 'none', title: 'No business port', desc: 'Bus auto-instrumentation only.' },
+			],
+			traceLegend: 'Correlation (APP-004)',
+			traceTip: 'correlationId and causationId must never be fields inside domain/.',
+			traceOpts: [
+				{ value: 'message-envelope', title: 'MessageEnvelope', desc: 'In application/infra.' },
+				{ value: 'otel-only', title: 'OpenTelemetry only', desc: 'Implicit context.' },
+			],
+			savedMsg: 'Saved to your Blueprint',
+			studioLink: 'Open Studio 06 (AST + JSONL) →',
+		};
+---
+
+<section
+	class="dddu-obcq not-content"
+	data-obcq-root
+	data-focus={focus}
+	data-saved-msg={copy.savedMsg}
+	aria-labelledby={`${idPrefix}-title`}
+>
+	<div class="dddu-obcq__head">
+		<span class="dddu-obcq__badge">◈ {copy.badge}</span>
+		<span class="dddu-obcq__status" role="status" data-obcq-status></span>
+	</div>
+
+	<div class="dddu-obcq__body">
+		<h3 id={`${idPrefix}-title`} class="dddu-obcq__title">{copy.title}</h3>
+		<p class="dddu-obcq__intro">{copy.intro}</p>
+
+		<form class="dddu-obcq__form" data-obcq-form>
+			{isFlags ? (
+				<fieldset class="dddu-obcq__group">
+					<legend class="dddu-obcq__legend">
+						{copy.flagsLegend}
+						<InfoTip id={`${idPrefix}-tip-flags`} label={copy.flagsLegend} text={copy.flagsTip} />
+					</legend>
+					<div class="dddu-obcq__options dddu-obcq__options--2">
+						{copy.flagsOpts.map((opt) => (
+							<label class="dddu-obcq__option" for={`${idPrefix}-f-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-f-${opt.value}`} name="featureFlagsStyle" value={opt.value} />
+								<span class="dddu-obcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			) : (
+				<fieldset class="dddu-obcq__group">
+					<legend class="dddu-obcq__legend">
+						{copy.metricsLegend}
+						<InfoTip id={`${idPrefix}-tip-metrics`} label={copy.metricsLegend} text={copy.metricsTip} />
+					</legend>
+					<div class="dddu-obcq__options dddu-obcq__options--3">
+						{copy.metricsOpts.map((opt) => (
+							<label class="dddu-obcq__option" for={`${idPrefix}-m-${opt.value}`}>
+								<input type="radio" id={`${idPrefix}-m-${opt.value}`} name="metricsStyle" value={opt.value} />
+								<span class="dddu-obcq__opt-text">
+									<strong>{opt.title}</strong>
+									<span>{opt.desc}</span>
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			)}
+
+			<fieldset class="dddu-obcq__group">
+				<legend class="dddu-obcq__legend">
+					{copy.traceLegend}
+					<InfoTip id={`${idPrefix}-tip-trace`} label={copy.traceLegend} text={copy.traceTip} />
+				</legend>
+				<div class="dddu-obcq__options dddu-obcq__options--2">
+					{copy.traceOpts.map((opt) => (
+						<label class="dddu-obcq__option" for={`${idPrefix}-t-${opt.value}`}>
+							<input type="radio" id={`${idPrefix}-t-${opt.value}`} name="traceEnvelope" value={opt.value} />
+							<span class="dddu-obcq__opt-text">
+								<strong>{opt.title}</strong>
+								<span>{opt.desc}</span>
+							</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+		</form>
+
+		<div class="dddu-obcq__foot">
+			<a class="dddu-obcq__link" href={studioHref}>{copy.studioLink}</a>
+		</div>
+	</div>
+</section>
+
+<script>
+	import {
+		deriveObservabilityContext,
+		readBlueprint,
+		updateBlueprintSlice,
+	} from '../utils/architectureBlueprint';
+	import { DEFAULT_OBSERVABILITY_SPEC } from '../utils/observabilitySpecGenerator';
+
+	function initObsCardQuestionnaires() {
+		document.querySelectorAll<HTMLElement>('[data-obcq-root]').forEach((root) => {
+			if (root.dataset.obcqReady === '1') return;
+			root.dataset.obcqReady = '1';
+
+			const form = root.querySelector<HTMLFormElement>('[data-obcq-form]');
+			const statusEl = root.querySelector<HTMLElement>('[data-obcq-status]');
+			const focus = root.dataset.focus || 'feature-flags';
+			if (!form) return;
+
+			const bp = readBlueprint();
+			const current = bp.observability ?? {
+				...DEFAULT_OBSERVABILITY_SPEC,
+				folderGlob: deriveObservabilityContext(bp).folderGlob,
+			};
+
+			const setRadio = (name: string, value: string) => {
+				form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((r) => {
+					r.checked = r.value === value;
+				});
+			};
+
+			if (focus === 'feature-flags') {
+				setRadio('featureFlagsStyle', current.featureFlagsStyle);
+			} else {
+				setRadio('metricsStyle', current.metricsStyle);
+			}
+			setRadio('traceEnvelope', current.traceEnvelope);
+
+			form.addEventListener('change', () => {
+				const latestBp = readBlueprint();
+				const derived = deriveObservabilityContext(latestBp);
+				const existing = latestBp.observability ?? {
+					...DEFAULT_OBSERVABILITY_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+				};
+				const data = new FormData(form);
+				const updated = { ...existing };
+
+				if (focus === 'feature-flags') {
+					const val = data.get('featureFlagsStyle');
+					if (val) updated.featureFlagsStyle = String(val) as typeof existing.featureFlagsStyle;
+				} else {
+					const val = data.get('metricsStyle');
+					if (val) updated.metricsStyle = String(val) as typeof existing.metricsStyle;
+				}
+				const trace = data.get('traceEnvelope');
+				if (trace) updated.traceEnvelope = String(trace) as typeof existing.traceEnvelope;
+
+				updateBlueprintSlice('observability', updated);
+				if (statusEl) {
+					statusEl.textContent = `✓ ${root.dataset.savedMsg || 'Saved'}`;
+					window.setTimeout(() => {
+						if (statusEl.textContent?.includes(root.dataset.savedMsg || 'Saved')) {
+							statusEl.textContent = '';
+						}
+					}, 2200);
+				}
+			});
+		});
+	}
+
+	initObsCardQuestionnaires();
+	document.addEventListener('astro:page-load', initObsCardQuestionnaires);
+</script>
+
+<style>
+	.dddu-obcq {
+		margin-block: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface);
+		overflow: clip;
+		accent-color: var(--dddu-accent);
+	}
+	.dddu-obcq__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.55rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-obcq__badge {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--dddu-accent);
+	}
+	.dddu-obcq__status {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-accent);
+	}
+	.dddu-obcq__body {
+		padding: 1rem;
+	}
+	.dddu-obcq__title {
+		margin: 0 0 0.25rem;
+		font-size: 1rem;
+	}
+	.dddu-obcq__intro {
+		margin: 0 0 0.85rem;
+		font-size: 0.84rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-obcq__form {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+	.dddu-obcq__group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.dddu-obcq__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		margin-bottom: 0.4rem;
+		color: var(--dddu-text);
+	}
+	.dddu-obcq__options {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.45rem;
+	}
+	@media (min-width: 640px) {
+		.dddu-obcq__options--2 {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.dddu-obcq__options--3 {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+	.dddu-obcq__option {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+		padding: 0.55rem 0.65rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-surface-strong);
+		cursor: pointer;
+	}
+	.dddu-obcq__option:has(input:checked) {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+	}
+	.dddu-obcq__opt-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		font-size: 0.78rem;
+		line-height: 1.3;
+	}
+	.dddu-obcq__opt-text strong {
+		color: var(--dddu-text);
+	}
+	.dddu-obcq__opt-text span {
+		color: var(--dddu-muted);
+		font-size: 0.72rem;
+	}
+	.dddu-obcq__foot {
+		margin-top: 0.85rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--dddu-border);
+	}
+	.dddu-obcq__link {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-obcq__link:hover {
+		text-decoration: underline;
+	}
+</style>
