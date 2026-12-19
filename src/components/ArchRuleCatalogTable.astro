@@ -28,12 +28,10 @@ const copy = isEs
 			filterAll: `Todas (${totalCount})`,
 			filterFixed: `🔒 Fijas DDD (${fixedCount})`,
 			filterConfig: `Configurables (${configCount})`,
-			fixedLabel: '🔒 Fija',
-			fixedState: 'Siempre activa',
-			configLabel: 'Configurable',
-			configDefaultState: 'Por defecto',
+			fixedState: '🔒 Siempre activa',
 			viewStationPrefix: 'Ver en',
-			configStationPrefix: 'Configurar',
+			configStationPrefix: '⚙ Configurar',
+			configDefaultState: 'Por defecto',
 			rings: [
 				{ id: 'foundation', label: 'Fundamento · 01', stations: ['01'] },
 				{ id: 'domain', label: 'Modelo de Dominio · 02–04', stations: ['02', '03', '04'] },
@@ -49,12 +47,10 @@ const copy = isEs
 			filterAll: `All (${totalCount})`,
 			filterFixed: `🔒 Fixed DDD (${fixedCount})`,
 			filterConfig: `Configurable (${configCount})`,
-			fixedLabel: '🔒 Fixed',
-			fixedState: 'Always active',
-			configLabel: 'Configurable',
-			configDefaultState: 'Default',
+			fixedState: '🔒 Always active',
 			viewStationPrefix: 'View in',
-			configStationPrefix: 'Configure',
+			configStationPrefix: '⚙ Configure',
+			configDefaultState: 'Default',
 			rings: [
 				{ id: 'foundation', label: 'Foundation · 01', stations: ['01'] },
 				{ id: 'domain', label: 'Domain Model · 02–04', stations: ['02', '03', '04'] },
@@ -119,27 +115,28 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 										</div>
 
 										<div class="dddu-rcat__meta">
-											<span class={`dddu-rcat__pill dddu-rcat__pill--${rule.kind}`}>
-												{rule.kind === 'fixed' ? copy.fixedLabel : copy.configLabel}
-											</span>
 											{rule.kind === 'fixed' ? (
-												<span class="dddu-rcat__state dddu-rcat__state--fixed">{copy.fixedState}</span>
+												<>
+													<span class="dddu-rcat__fixed-tag">{copy.fixedState}</span>
+													<a class="dddu-rcat__station" href={href} title={actionTitle}>
+														{copy.viewStationPrefix} {rule.station} →
+													</a>
+												</>
 											) : (
-												<span class="dddu-rcat__state dddu-rcat__state--default" data-rcat-status={rule.id}>
-													{copy.configDefaultState}
-												</span>
+												<a class="dddu-rcat__config-btn" href={href} title={actionTitle}>
+													{copy.configStationPrefix} {rule.station} →
+												</a>
 											)}
-											<a
-												class={`dddu-rcat__station ${rule.kind === 'configurable' ? 'dddu-rcat__station--config' : ''}`}
-												href={href}
-												title={actionTitle}
-											>
-												{rule.kind === 'configurable'
-													? `${copy.configStationPrefix} ${rule.station} →`
-													: `${copy.viewStationPrefix} ${rule.station} →`}
-											</a>
 										</div>
 									</div>
+
+									{rule.kind === 'configurable' && (
+										<div class="dddu-rcat__live-row">
+											<span class="dddu-rcat__state dddu-rcat__state--default" data-rcat-status={rule.id}>
+												○ {copy.configDefaultState}
+											</span>
+										</div>
+									)}
 
 									<div class="dddu-rcat__summary">{isEs ? rule.summaryEs : rule.summaryEn}</div>
 									<div class="dddu-rcat__why">{isEs ? rule.whyEs : rule.whyEn}</div>
@@ -250,7 +247,8 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 					const ruleId = el.dataset.rcatStatus || '';
 					const status = resolveConfigurableStatus(ruleId, bp, isEs);
 					if (!status) return;
-					el.textContent = status.text;
+					const dot = status.mode === 'configured' ? '●' : '○';
+					el.textContent = `${dot} ${status.text}`;
 					el.classList.remove('dddu-rcat__state--default', 'dddu-rcat__state--configured', 'dddu-rcat__state--off');
 					el.classList.add(`dddu-rcat__state--${status.mode}`);
 				});
@@ -425,35 +423,43 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.45rem 0.6rem;
+		gap: 0.65rem;
+		margin-left: auto;
 	}
-	.dddu-rcat__pill {
-		display: inline-block;
+	.dddu-rcat__fixed-tag {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.66rem;
-		padding: 0.12rem 0.42rem;
-		border-radius: 3px;
+		font-size: 0.68rem;
+		color: var(--dddu-muted);
 		white-space: nowrap;
 	}
-	.dddu-rcat__pill--fixed {
+	.dddu-rcat__config-btn {
+		display: inline-flex;
+		align-items: center;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		padding: 0.2rem 0.55rem;
 		border: 1px solid var(--dddu-accent);
+		border-radius: 3px;
 		background: var(--dddu-accent-low);
 		color: var(--dddu-accent);
-		font-weight: 700;
+		text-decoration: none;
+		white-space: nowrap;
+		transition: background 0.15s ease, color 0.15s ease;
 	}
-	.dddu-rcat__pill--configurable {
-		border: 1px solid var(--dddu-border);
-		background: var(--dddu-surface-strong);
-		color: var(--dddu-text);
-		font-weight: 600;
+	.dddu-rcat__config-btn:hover {
+		background: var(--dddu-accent);
+		color: #ffffff;
+		text-decoration: none;
+	}
+	.dddu-rcat__live-row {
+		margin: -0.1rem 0 0.32rem;
 	}
 	.dddu-rcat__state {
+		display: inline-block;
 		font-family: var(--dddu-font-mono);
-		font-size: 0.67rem;
+		font-size: 0.68rem;
 		line-height: 1.25;
-	}
-	.dddu-rcat__state--fixed {
-		color: var(--dddu-muted);
 	}
 	.dddu-rcat__state--default {
 		color: #b45309;
@@ -471,14 +477,10 @@ const groupedRings: Array<{ id: string; label: string; rules: ArchRuleEntry[] }>
 	}
 	.dddu-rcat__station {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.72rem;
+		font-size: 0.71rem;
 		color: var(--dddu-muted);
 		text-decoration: none;
 		white-space: nowrap;
-	}
-	.dddu-rcat__station--config {
-		color: var(--dddu-accent);
-		font-weight: 700;
 	}
 	.dddu-rcat__station:hover {
 		color: var(--dddu-accent);
