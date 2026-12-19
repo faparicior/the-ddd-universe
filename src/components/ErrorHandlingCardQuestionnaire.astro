@@ -16,12 +16,12 @@ const { lang = 'en', focus = 'domain-exception', idPrefix = `ehcq-${focus}` } = 
 const isEs = lang === 'es';
 const isDomain = focus === 'domain-exception';
 const studioHref = isEs
-	? '/es/07-ai-ddd/executable-specs/08-error-handling/'
-	: '/07-ai-ddd/executable-specs/08-error-handling/';
+	? '/es/07-ai-ddd/executable-specs/07-error-handling/'
+	: '/07-ai-ddd/executable-specs/07-error-handling/';
 
 const copy = isEs
 	? {
-			badge: 'Blueprint · 08 Error Handling',
+			badge: 'Blueprint · 07 Error Handling',
 			title: isDomain
 				? '¿Cómo expresa tu dominio las invariantes violadas?'
 				: '¿Cómo traduce tu equipo las Infrastructure Exceptions?',
@@ -46,10 +46,10 @@ const copy = isEs
 				{ value: 'controller-try-catch', title: 'Captura en controller', desc: 'Mapeo explícito por endpoint.' },
 			],
 			savedMsg: 'Guardado en tu Blueprint',
-			studioLink: 'Abrir Studio 08 (AST + JSONL) →',
+			studioLink: 'Abrir Studio 07 (AST + JSONL) →',
 		}
 	: {
-			badge: 'Blueprint · 08 Error Handling',
+			badge: 'Blueprint · 07 Error Handling',
 			title: isDomain
 				? 'How does your domain express violated invariants?'
 				: 'How does your team translate Infrastructure Exceptions?',
@@ -74,7 +74,7 @@ const copy = isEs
 				{ value: 'controller-try-catch', title: 'Controller try/catch', desc: 'Explicit per-endpoint mapping.' },
 			],
 			savedMsg: 'Saved to your Blueprint',
-			studioLink: 'Open Studio 08 (AST + JSONL) →',
+			studioLink: 'Open Studio 07 (AST + JSONL) →',
 		};
 ---
 

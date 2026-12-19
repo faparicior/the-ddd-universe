@@ -302,7 +302,7 @@ ${list}
 	const forbiddenArray = JSON.stringify(forbidden, null, 2);
 
 	if (cfg.testMode === 'dataset-filter') {
-		return `// Standalone AST Dataset Filter for 08 · Error Handling & Exceptions
+		return `// Standalone AST Dataset Filter for 07 · Error Handling & Exceptions
 // Validates JSONL outputs against ERR-001 (no-http-status-in-domain) and ERR-002 (no-driver-exceptions-in-core).
 import ts from 'typescript';
 
@@ -346,7 +346,7 @@ import { globSync } from 'glob';
 const FORBIDDEN_IMPORTS = ${forbiddenArray};
 const FORBIDDEN_PROPS = new Set(['httpStatus', 'statusCode', 'httpCode']);
 
-describe('08 · Error Handling Architecture Rules', () => {
+describe('07 · Error Handling Architecture Rules', () => {
   it('ERR-001 (no-http-status-in-domain): domain errors never declare HTTP status codes or import HTTP libs', () => {
     const files = globSync('${cfg.folderGlob}/*.ts', { ignore: ['**/*.spec.ts', '**/*.test.ts'] });
     const violations: string[] = [];

@@ -16,12 +16,12 @@ const { lang = 'en', focus = 'repository', idPrefix = `pecq-${focus}` } = Astro.
 const isEs = lang === 'es';
 const isRepo = focus === 'repository';
 const studioHref = isEs
-	? '/es/07-ai-ddd/executable-specs/09-persistence-and-repositories/'
-	: '/07-ai-ddd/executable-specs/09-persistence-and-repositories/';
+	? '/es/07-ai-ddd/executable-specs/08-persistence-and-repositories/'
+	: '/07-ai-ddd/executable-specs/08-persistence-and-repositories/';
 
 const copy = isEs
 	? {
-			badge: 'Blueprint · 09 Persistence',
+			badge: 'Blueprint · 08 Persistence',
 			title: isRepo
 				? '¿Cómo diseña tu equipo los Repositories?'
 				: '¿Qué estrategia de persistencia y mapeo usas?',
@@ -48,10 +48,10 @@ const copy = isEs
 				{ value: 'find-or-throw', title: 'getById() lanza + findById()', desc: 'Lectura estricta u opcional.' },
 			],
 			savedMsg: 'Guardado en tu Blueprint',
-			studioLink: 'Abrir Studio 09 (AST + JSONL) →',
+			studioLink: 'Abrir Studio 08 (AST + JSONL) →',
 		}
 	: {
-			badge: 'Blueprint · 09 Persistence',
+			badge: 'Blueprint · 08 Persistence',
 			title: isRepo
 				? 'How does your team design Repositories?'
 				: 'Which persistence & mapping strategy do you use?',
@@ -78,7 +78,7 @@ const copy = isEs
 				{ value: 'find-or-throw', title: 'getById() throws + findById()', desc: 'Strict or optional reads.' },
 			],
 			savedMsg: 'Saved to your Blueprint',
-			studioLink: 'Open Studio 09 (AST + JSONL) →',
+			studioLink: 'Open Studio 08 (AST + JSONL) →',
 		};
 ---
 

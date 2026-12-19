@@ -15,12 +15,12 @@ interface Props {
 const { lang = 'en', focus = 'domain-event', idPrefix = `evcq-${focus}` } = Astro.props;
 const isEs = lang === 'es';
 const studioHref = isEs
-	? '/es/07-ai-ddd/executable-specs/07-events-and-reliability/'
-	: '/07-ai-ddd/executable-specs/07-events-and-reliability/';
+	? '/es/07-ai-ddd/executable-specs/06-events-and-reliability/'
+	: '/07-ai-ddd/executable-specs/06-events-and-reliability/';
 
 const copy = isEs
 	? {
-			badge: 'Blueprint · 07 Events & Reliability',
+			badge: 'Blueprint · 06 Events & Reliability',
 			title:
 				focus === 'outbox'
 					? '¿Cómo garantiza tu equipo la entrega de eventos?'
@@ -52,10 +52,10 @@ const copy = isEs
 				{ value: 'post-commit-best-effort', title: 'Post-commit best-effort', desc: 'Publicación directa tras save().' },
 			],
 			savedMsg: 'Guardado en tu Blueprint',
-			studioLink: 'Abrir Studio 07 (AST + JSONL) →',
+			studioLink: 'Abrir Studio 06 (AST + JSONL) →',
 		}
 	: {
-			badge: 'Blueprint · 07 Events & Reliability',
+			badge: 'Blueprint · 06 Events & Reliability',
 			title:
 				focus === 'outbox'
 					? 'How does your team guarantee event delivery?'
@@ -87,7 +87,7 @@ const copy = isEs
 				{ value: 'post-commit-best-effort', title: 'Post-commit best-effort', desc: 'Direct publish after save().' },
 			],
 			savedMsg: 'Saved to your Blueprint',
-			studioLink: 'Open Studio 07 (AST + JSONL) →',
+			studioLink: 'Open Studio 06 (AST + JSONL) →',
 		};
 ---
 

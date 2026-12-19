@@ -329,7 +329,7 @@ ${sdkChecks}
 	const sdkArray = JSON.stringify(sdks, null, 2);
 
 	if (cfg.testMode === 'dataset-filter') {
-		return `// Standalone AST Dataset Filter for 07 · Events & Reliability
+		return `// Standalone AST Dataset Filter for 06 · Events & Reliability
 // Validates JSONL assistant outputs against EVT-001, EVT-002, and EVT-003.
 import ts from 'typescript';
 
@@ -373,7 +373,7 @@ import { globSync } from 'glob';
 
 const FORBIDDEN_BROKERS = ${sdkArray};
 
-describe('07 · Events & Reliability Architecture Rules', () => {
+describe('06 · Events & Reliability Architecture Rules', () => {
   it('EVT-001: domain/events/ never imports broker SDKs or secondary-adapters', async () => {
     const rule = filesOfProject()
       .matchingPattern('${cfg.folderGlob}')

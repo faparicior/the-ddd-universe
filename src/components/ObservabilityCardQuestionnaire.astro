@@ -16,12 +16,12 @@ const { lang = 'en', focus = 'feature-flags', idPrefix = `obcq-${focus}` } = Ast
 const isEs = lang === 'es';
 const isFlags = focus === 'feature-flags';
 const studioHref = isEs
-	? '/es/07-ai-ddd/executable-specs/06-observability-and-flags/'
-	: '/07-ai-ddd/executable-specs/06-observability-and-flags/';
+	? '/es/07-ai-ddd/executable-specs/09-observability-and-flags/'
+	: '/07-ai-ddd/executable-specs/09-observability-and-flags/';
 
 const copy = isEs
 	? {
-			badge: 'Blueprint · 06 Observability',
+			badge: 'Blueprint · 09 Observability',
 			title: isFlags
 				? '¿Cómo aísla tu equipo los Feature Flags?'
 				: '¿Cómo registra tu equipo las Métricas de negocio?',
@@ -50,10 +50,10 @@ const copy = isEs
 				{ value: 'otel-only', title: 'Solo OpenTelemetry', desc: 'Contexto implícito.' },
 			],
 			savedMsg: 'Guardado en tu Blueprint',
-			studioLink: 'Abrir Studio 06 (AST + JSONL) →',
+			studioLink: 'Abrir Studio 09 (AST + JSONL) →',
 		}
 	: {
-			badge: 'Blueprint · 06 Observability',
+			badge: 'Blueprint · 09 Observability',
 			title: isFlags
 				? 'How does your team isolate Feature Flags?'
 				: 'How does your team record Business Metrics?',
@@ -82,7 +82,7 @@ const copy = isEs
 				{ value: 'otel-only', title: 'OpenTelemetry only', desc: 'Implicit context.' },
 			],
 			savedMsg: 'Saved to your Blueprint',
-			studioLink: 'Open Studio 06 (AST + JSONL) →',
+			studioLink: 'Open Studio 09 (AST + JSONL) →',
 		};
 ---
 

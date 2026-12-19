@@ -1013,25 +1013,6 @@ export function auditBlueprintConsistency(
 			}
 		}
 
-		if (bp.observability) {
-			const derived = deriveObservabilityContext(bp);
-			if (bp.observability.folderGlob.trim() !== derived.folderGlob) {
-				issues.push({
-					id: 'obs-folder-drift',
-					station: 'observability',
-					sourceStation: 'module',
-					severity: 'warn',
-					title: isEs
-						? '06 · Observability usa otra ruta distinta a 01 · Module'
-						: '06 · Observability uses a different folder glob than 01 · Module',
-					detail: isEs
-						? `En 06 tienes "${bp.observability.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
-						: `Station 06 uses "${bp.observability.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
-					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
-				});
-			}
-		}
-
 		if (bp.eventsReliability) {
 			const derived = deriveEventsReliabilityContext(bp);
 			if (bp.eventsReliability.folderGlob.trim() !== derived.folderGlob) {
@@ -1041,11 +1022,11 @@ export function auditBlueprintConsistency(
 					sourceStation: 'module',
 					severity: 'warn',
 					title: isEs
-						? '07 · Events usa otra ruta distinta a 01 · Module'
-						: '07 · Events uses a different folder glob than 01 · Module',
+						? '06 · Events usa otra ruta distinta a 01 · Module'
+						: '06 · Events uses a different folder glob than 01 · Module',
 					detail: isEs
-						? `En 07 tienes "${bp.eventsReliability.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
-						: `Station 07 uses "${bp.eventsReliability.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+						? `En 06 tienes "${bp.eventsReliability.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 06 uses "${bp.eventsReliability.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
 					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
 				});
 			}
@@ -1060,11 +1041,11 @@ export function auditBlueprintConsistency(
 					sourceStation: 'module',
 					severity: 'warn',
 					title: isEs
-						? '08 · Error Handling usa otra ruta distinta a 01 · Module'
-						: '08 · Error Handling uses a different folder glob than 01 · Module',
+						? '07 · Error Handling usa otra ruta distinta a 01 · Module'
+						: '07 · Error Handling uses a different folder glob than 01 · Module',
 					detail: isEs
-						? `En 08 tienes "${bp.errorHandling.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
-						: `Station 08 uses "${bp.errorHandling.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+						? `En 07 tienes "${bp.errorHandling.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 07 uses "${bp.errorHandling.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
 					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
 				});
 			}
@@ -1079,11 +1060,11 @@ export function auditBlueprintConsistency(
 					sourceStation: 'module',
 					severity: 'warn',
 					title: isEs
-						? '09 · Persistence usa otra ruta distinta a 01 · Module'
-						: '09 · Persistence uses a different folder glob than 01 · Module',
+						? '08 · Persistence usa otra ruta distinta a 01 · Module'
+						: '08 · Persistence uses a different folder glob than 01 · Module',
 					detail: isEs
-						? `En 09 tienes "${bp.persistence.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
-						: `Station 09 uses "${bp.persistence.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+						? `En 08 tienes "${bp.persistence.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 08 uses "${bp.persistence.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
 					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
 				});
 			}
@@ -1098,9 +1079,28 @@ export function auditBlueprintConsistency(
 						? 'Ubicación del puerto Repository distinta a 01 · Module'
 						: 'Repository port location differs from 01 · Module',
 					detail: isEs
-						? `En 01 · Module tienes domain/ports/ ${bp.module.domainPorts ? 'activado' : 'desactivado'}, pero en 09 elegiste "${bp.persistence.repositoryPortLocation}".`
-						: `In 01 · Module domain/ports/ is ${bp.module.domainPorts ? 'enabled' : 'disabled'}, while 09 uses "${bp.persistence.repositoryPortLocation}".`,
+						? `En 01 · Module tienes domain/ports/ ${bp.module.domainPorts ? 'activado' : 'desactivado'}, pero en 08 elegiste "${bp.persistence.repositoryPortLocation}".`
+						: `In 01 · Module domain/ports/ is ${bp.module.domainPorts ? 'enabled' : 'disabled'}, while 08 uses "${bp.persistence.repositoryPortLocation}".`,
 					fixLabel: isEs ? 'Alinear con 01 · Module' : 'Align with 01 · Module',
+				});
+			}
+		}
+
+		if (bp.observability) {
+			const derived = deriveObservabilityContext(bp);
+			if (bp.observability.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'obs-folder-drift',
+					station: 'observability',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '09 · Observability usa otra ruta distinta a 01 · Module'
+						: '09 · Observability uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 09 tienes "${bp.observability.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 09 uses "${bp.observability.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
 				});
 			}
 		}
@@ -1161,7 +1161,7 @@ export function auditBlueprintConsistency(
 		}
 	}
 
-	// 3b. Error style alignment between 02 · VO and 08 · Error Handling
+	// 3b. Error style alignment between 02 · VO and 07 · Error Handling
 	if (bp.valueObject && bp.errorHandling && bp.valueObject.errorHandling !== bp.errorHandling.domainErrorStyle) {
 		const targetLabel = bp.valueObject.errorHandling === 'result' ? 'Result<T, E>' : 'DomainError';
 		issues.push({
@@ -1170,12 +1170,12 @@ export function auditBlueprintConsistency(
 			sourceStation: 'valueObject',
 			severity: 'warn',
 			title: isEs
-				? 'Estilo de error distinto entre 02 · Value Objects y 08 · Error Handling'
-				: 'Error style differs between 02 · Value Objects and 08 · Error Handling',
+				? 'Estilo de error distinto entre 02 · Value Objects y 07 · Error Handling'
+				: 'Error style differs between 02 · Value Objects and 07 · Error Handling',
 			detail: isEs
-				? `02 usa "${bp.valueObject.errorHandling}" mientras 08 usa "${bp.errorHandling.domainErrorStyle}".`
-				: `Station 02 uses "${bp.valueObject.errorHandling}" while 08 uses "${bp.errorHandling.domainErrorStyle}".`,
-			fixLabel: isEs ? `Alinear 08 a ${targetLabel}` : `Align 08 to ${targetLabel}`,
+				? `02 usa "${bp.valueObject.errorHandling}" mientras 07 usa "${bp.errorHandling.domainErrorStyle}".`
+				: `Station 02 uses "${bp.valueObject.errorHandling}" while 07 uses "${bp.errorHandling.domainErrorStyle}".`,
+			fixLabel: isEs ? `Alinear 07 a ${targetLabel}` : `Align 07 to ${targetLabel}`,
 		});
 	}
 
@@ -1256,22 +1256,6 @@ export function auditBlueprintConsistency(
 			});
 		}
 
-		if (bp.observability && bp.observability.fileNaming !== expectedSimple) {
-			issues.push({
-				id: 'obs-ts-naming-drift',
-				station: 'observability',
-				sourceStation: 'valueObject',
-				severity: 'info',
-				title: isEs
-					? 'Naming de archivos .ts distinto entre 02 · VO y 06 · Observability'
-					: 'TypeScript file naming differs between 02 · VO and 06 · Observability',
-				detail: isEs
-					? `02 usa "${bp.valueObject.fileNaming}" y 06 usa "${bp.observability.fileNaming}".`
-					: `Station 02 uses "${bp.valueObject.fileNaming}" while 06 uses "${bp.observability.fileNaming}".`,
-				fixLabel: isEs ? `Cambiar 06 a ${expectedSimple}` : `Switch 06 to ${expectedSimple}`,
-			});
-		}
-
 		if (bp.eventsReliability && bp.eventsReliability.fileNaming !== expectedSimple) {
 			issues.push({
 				id: 'evt-ts-naming-drift',
@@ -1279,12 +1263,12 @@ export function auditBlueprintConsistency(
 				sourceStation: 'valueObject',
 				severity: 'info',
 				title: isEs
-					? 'Naming de archivos .ts distinto entre 02 · VO y 07 · Events'
-					: 'TypeScript file naming differs between 02 · VO and 07 · Events',
+					? 'Naming de archivos .ts distinto entre 02 · VO y 06 · Events'
+					: 'TypeScript file naming differs between 02 · VO and 06 · Events',
 				detail: isEs
-					? `02 usa "${bp.valueObject.fileNaming}" y 07 usa "${bp.eventsReliability.fileNaming}".`
-					: `Station 02 uses "${bp.valueObject.fileNaming}" while 07 uses "${bp.eventsReliability.fileNaming}".`,
-				fixLabel: isEs ? `Cambiar 07 a ${expectedSimple}` : `Switch 07 to ${expectedSimple}`,
+					? `02 usa "${bp.valueObject.fileNaming}" y 06 usa "${bp.eventsReliability.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 06 uses "${bp.eventsReliability.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 06 a ${expectedSimple}` : `Switch 06 to ${expectedSimple}`,
 			});
 		}
 
@@ -1295,12 +1279,12 @@ export function auditBlueprintConsistency(
 				sourceStation: 'valueObject',
 				severity: 'info',
 				title: isEs
-					? 'Naming de archivos .ts distinto entre 02 · VO y 08 · Error Handling'
-					: 'TypeScript file naming differs between 02 · VO and 08 · Error Handling',
+					? 'Naming de archivos .ts distinto entre 02 · VO y 07 · Error Handling'
+					: 'TypeScript file naming differs between 02 · VO and 07 · Error Handling',
 				detail: isEs
-					? `02 usa "${bp.valueObject.fileNaming}" y 08 usa "${bp.errorHandling.fileNaming}".`
-					: `Station 02 uses "${bp.valueObject.fileNaming}" while 08 uses "${bp.errorHandling.fileNaming}".`,
-				fixLabel: isEs ? `Cambiar 08 a ${expectedSimple}` : `Switch 08 to ${expectedSimple}`,
+					? `02 usa "${bp.valueObject.fileNaming}" y 07 usa "${bp.errorHandling.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 07 uses "${bp.errorHandling.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 07 a ${expectedSimple}` : `Switch 07 to ${expectedSimple}`,
 			});
 		}
 
@@ -1311,11 +1295,27 @@ export function auditBlueprintConsistency(
 				sourceStation: 'valueObject',
 				severity: 'info',
 				title: isEs
-					? 'Naming de archivos .ts distinto entre 02 · VO y 09 · Persistence'
-					: 'TypeScript file naming differs between 02 · VO and 09 · Persistence',
+					? 'Naming de archivos .ts distinto entre 02 · VO y 08 · Persistence'
+					: 'TypeScript file naming differs between 02 · VO and 08 · Persistence',
 				detail: isEs
-					? `02 usa "${bp.valueObject.fileNaming}" y 09 usa "${bp.persistence.fileNaming}".`
-					: `Station 02 uses "${bp.valueObject.fileNaming}" while 09 uses "${bp.persistence.fileNaming}".`,
+					? `02 usa "${bp.valueObject.fileNaming}" y 08 usa "${bp.persistence.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 08 uses "${bp.persistence.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 08 a ${expectedSimple}` : `Switch 08 to ${expectedSimple}`,
+			});
+		}
+
+		if (bp.observability && bp.observability.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'obs-ts-naming-drift',
+				station: 'observability',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 09 · Observability'
+					: 'TypeScript file naming differs between 02 · VO and 09 · Observability',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 09 usa "${bp.observability.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 09 uses "${bp.observability.fileNaming}".`,
 				fixLabel: isEs ? `Cambiar 09 a ${expectedSimple}` : `Switch 09 to ${expectedSimple}`,
 			});
 		}

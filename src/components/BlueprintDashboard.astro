@@ -36,20 +36,20 @@ const copy = isEs
 			station4Empty: 'Sin configurar aún (heredará Module y Entities).',
 			station5Title: '05 · Commands, Queries y Use Cases',
 			station5Empty: 'Sin configurar aún (heredará CQRS y carpetas de Module).',
-			station6Title: '06 · Observability y Feature Flags',
-			station6Empty: 'Sin configurar aún (heredará puertos y lenguaje de Module).',
-			station7Title: '07 · Events y entrega fiable',
-			station7Empty: 'Sin configurar aún (heredará carpetas de Module y eventos de Entities).',
-			station8Title: '08 · Error Handling y Exceptions',
-			station8Empty: 'Sin configurar aún (heredará estilo de errores de Value Objects).',
-			station9Title: '09 · Persistence y Repositories',
-			station9Empty: 'Sin configurar aún (heredará puertos y adaptadores de Module).',
+			station6Title: '06 · Events y entrega fiable',
+			station6Empty: 'Sin configurar aún (heredará carpetas de Module y eventos de Entities).',
+			station7Title: '07 · Error Handling y Exceptions',
+			station7Empty: 'Sin configurar aún (heredará estilo de errores de Value Objects).',
+			station8Title: '08 · Persistence y Repositories',
+			station8Empty: 'Sin configurar aún (heredará puertos y adaptadores de Module).',
+			station9Title: '09 · Observability y Feature Flags',
+			station9Empty: 'Sin configurar aún (heredará puertos y lenguaje de Module).',
 			station10Title: '10 · Entry Points (Primary Adapters)',
 			station10Empty: 'Sin configurar aún (heredará adaptadores primarios de Module).',
 			group1Title: 'Estructura base · Bounded Context y carpetas',
 			group2Title: 'Domain Model · Del interior hacia fuera',
-			group3Title: 'Application & Flow · Orquestación, eventos y errores',
-			group4Title: 'Adapters · Salida (Persistence) y Entrada (Entry Points)',
+			group3Title: 'Application & Flow · Use Cases, eventos y errores',
+			group4Title: 'Adapters · Persistence, Observability y Entry Points',
 			auditOk: '✓ Blueprint coherente: no se detectan contradicciones entre las estaciones configuradas.',
 			auditTitle: 'Desvíos de coherencia detectados',
 			alignAllBtn: 'Alinear todo con el Blueprint',
@@ -80,20 +80,20 @@ const copy = isEs
 			station4Empty: 'Not configured yet (will inherit Module & Entities).',
 			station5Title: '05 · Commands, Queries & Use Cases',
 			station5Empty: 'Not configured yet (will inherit CQRS & folders from Module).',
-			station6Title: '06 · Observability & Feature Flags',
-			station6Empty: 'Not configured yet (will inherit ports & language from Module).',
-			station7Title: '07 · Events & Reliability',
-			station7Empty: 'Not configured yet (will inherit folders from Module and events from Entities).',
-			station8Title: '08 · Error Handling & Exceptions',
-			station8Empty: 'Not configured yet (will inherit error style from Value Objects).',
-			station9Title: '09 · Persistence & Repositories',
-			station9Empty: 'Not configured yet (will inherit ports & adapters from Module).',
+			station6Title: '06 · Events & Reliability',
+			station6Empty: 'Not configured yet (will inherit folders from Module and events from Entities).',
+			station7Title: '07 · Error Handling & Exceptions',
+			station7Empty: 'Not configured yet (will inherit error style from Value Objects).',
+			station8Title: '08 · Persistence & Repositories',
+			station8Empty: 'Not configured yet (will inherit ports & adapters from Module).',
+			station9Title: '09 · Observability & Feature Flags',
+			station9Empty: 'Not configured yet (will inherit ports & language from Module).',
 			station10Title: '10 · Entry Points (Primary Adapters)',
 			station10Empty: 'Not configured yet (will inherit primary adapters from Module).',
 			group1Title: 'Foundation · Bounded Context & folders',
 			group2Title: 'Domain Model · Inside-out core',
-			group3Title: 'Application & Flow · Orchestration, events & errors',
-			group4Title: 'Adapters · Exit (Persistence) & Entry (Entry Points)',
+			group3Title: 'Application & Flow · Use Cases, events & errors',
+			group4Title: 'Adapters · Persistence, Observability & Entry Points',
 			auditOk: '✓ Blueprint is consistent: no contradictions detected across configured stations.',
 			auditTitle: 'Consistency drift detected',
 			alignAllBtn: 'Align all with Blueprint',
@@ -213,31 +213,22 @@ const copy = isEs
 						<a class="dddu-bpd__link" href={`${base}/05-use-cases-and-cqrs/`}>{copy.openStation}</a>
 					</div>
 
-					<div class="dddu-bpd__card" data-bpd-card="observability">
-						<div class="dddu-bpd__card-top">
-							<strong>{copy.station6Title}</strong>
-							<span class="dddu-bpd__pill" data-bpd-pill="observability">{copy.notConfigured}</span>
-						</div>
-						<p class="dddu-bpd__summary" data-bpd-summary="observability">{copy.station6Empty}</p>
-						<a class="dddu-bpd__link" href={`${base}/06-observability-and-flags/`}>{copy.openStation}</a>
-					</div>
-
 					<div class="dddu-bpd__card" data-bpd-card="eventsReliability">
 						<div class="dddu-bpd__card-top">
-							<strong>{copy.station7Title}</strong>
+							<strong>{copy.station6Title}</strong>
 							<span class="dddu-bpd__pill" data-bpd-pill="eventsReliability">{copy.notConfigured}</span>
 						</div>
-						<p class="dddu-bpd__summary" data-bpd-summary="eventsReliability">{copy.station7Empty}</p>
-						<a class="dddu-bpd__link" href={`${base}/07-events-and-reliability/`}>{copy.openStation}</a>
+						<p class="dddu-bpd__summary" data-bpd-summary="eventsReliability">{copy.station6Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/06-events-and-reliability/`}>{copy.openStation}</a>
 					</div>
 
 					<div class="dddu-bpd__card" data-bpd-card="errorHandling">
 						<div class="dddu-bpd__card-top">
-							<strong>{copy.station8Title}</strong>
+							<strong>{copy.station7Title}</strong>
 							<span class="dddu-bpd__pill" data-bpd-pill="errorHandling">{copy.notConfigured}</span>
 						</div>
-						<p class="dddu-bpd__summary" data-bpd-summary="errorHandling">{copy.station8Empty}</p>
-						<a class="dddu-bpd__link" href={`${base}/08-error-handling/`}>{copy.openStation}</a>
+						<p class="dddu-bpd__summary" data-bpd-summary="errorHandling">{copy.station7Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/07-error-handling/`}>{copy.openStation}</a>
 					</div>
 				</div>
 			</div>
@@ -247,11 +238,20 @@ const copy = isEs
 				<div class="dddu-bpd__grid">
 					<div class="dddu-bpd__card" data-bpd-card="persistence">
 						<div class="dddu-bpd__card-top">
-							<strong>{copy.station9Title}</strong>
+							<strong>{copy.station8Title}</strong>
 							<span class="dddu-bpd__pill" data-bpd-pill="persistence">{copy.notConfigured}</span>
 						</div>
-						<p class="dddu-bpd__summary" data-bpd-summary="persistence">{copy.station9Empty}</p>
-						<a class="dddu-bpd__link" href={`${base}/09-persistence-and-repositories/`}>{copy.openStation}</a>
+						<p class="dddu-bpd__summary" data-bpd-summary="persistence">{copy.station8Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/08-persistence-and-repositories/`}>{copy.openStation}</a>
+					</div>
+
+					<div class="dddu-bpd__card" data-bpd-card="observability">
+						<div class="dddu-bpd__card-top">
+							<strong>{copy.station9Title}</strong>
+							<span class="dddu-bpd__pill" data-bpd-pill="observability">{copy.notConfigured}</span>
+						</div>
+						<p class="dddu-bpd__summary" data-bpd-summary="observability">{copy.station9Empty}</p>
+						<a class="dddu-bpd__link" href={`${base}/09-observability-and-flags/`}>{copy.openStation}</a>
 					</div>
 
 					<div class="dddu-bpd__card" data-bpd-card="entryPoints">
@@ -469,7 +469,7 @@ const copy = isEs
 						obsPill.textContent = defaultLabel;
 						obsPill.removeAttribute('data-active');
 					}
-					if (obsSummary) obsSummary.textContent = root.dataset.s6Empty || '';
+					if (obsSummary) obsSummary.textContent = root.dataset.s9Empty || '';
 				}
 
 				if (bp.eventsReliability) {
@@ -489,7 +489,7 @@ const copy = isEs
 						evtPill.textContent = defaultLabel;
 						evtPill.removeAttribute('data-active');
 					}
-					if (evtSummary) evtSummary.textContent = root.dataset.s7Empty || '';
+					if (evtSummary) evtSummary.textContent = root.dataset.s6Empty || '';
 				}
 
 				if (bp.errorHandling) {
@@ -509,7 +509,7 @@ const copy = isEs
 						errPill.textContent = defaultLabel;
 						errPill.removeAttribute('data-active');
 					}
-					if (errSummary) errSummary.textContent = root.dataset.s8Empty || '';
+					if (errSummary) errSummary.textContent = root.dataset.s7Empty || '';
 				}
 
 				if (bp.persistence) {
@@ -529,7 +529,7 @@ const copy = isEs
 						perPill.textContent = defaultLabel;
 						perPill.removeAttribute('data-active');
 					}
-					if (perSummary) perSummary.textContent = root.dataset.s9Empty || '';
+					if (perSummary) perSummary.textContent = root.dataset.s8Empty || '';
 				}
 
 				if (bp.entryPoints) {

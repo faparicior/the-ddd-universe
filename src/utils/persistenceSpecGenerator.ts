@@ -276,7 +276,7 @@ ${list}
 	const ormArray = JSON.stringify(orms, null, 2);
 
 	if (cfg.testMode === 'dataset-filter') {
-		return `// Standalone AST Dataset Filter for 09 · Persistence & Repositories
+		return `// Standalone AST Dataset Filter for 08 · Persistence & Repositories
 // Validates JSONL outputs against PER-001 (no-orm-in-domain) and PER-002 (no-persistence-types-in-repo-port).
 import ts from 'typescript';
 
@@ -320,7 +320,7 @@ import { globSync } from 'glob';
 const FORBIDDEN_ORMS = ${ormArray};
 const FORBIDDEN_DECORATORS = new Set(['Entity', 'Table', 'Column', 'PrimaryGeneratedColumn', 'Schema']);
 
-describe('09 · Persistence & Repositories Architecture Rules', () => {
+describe('08 · Persistence & Repositories Architecture Rules', () => {
   it('PER-001 (no-orm-in-domain): domain/ never imports ORM/DB drivers or ORM decorators', () => {
     const domainFiles = globSync('src/**/domain/**/*.ts', { ignore: ['**/*.spec.ts', '**/*.test.ts'] });
     const violations: string[] = [];

@@ -74,8 +74,10 @@ const copy = isEs
 					{ARCH_RULE_CATALOG.map((rule) => (
 						<tr data-rcat-row data-kind={rule.kind}>
 							<td class="dddu-rcat__code-cell">
-								<strong class="dddu-rcat__id">{rule.id}</strong>
-								<code class="dddu-rcat__slug">{rule.slug}</code>
+								<div class="dddu-rcat__code-stack">
+									<strong class="dddu-rcat__id">{rule.id}</strong>
+									<code class="dddu-rcat__slug">{rule.slug}</code>
+								</div>
 							</td>
 							<td>
 								<a class="dddu-rcat__station" href={`${base}/${rule.stationSlug}/`}>
@@ -215,10 +217,12 @@ const copy = isEs
 		border-bottom: 0;
 	}
 	.dddu-rcat__code-cell {
+		white-space: nowrap;
+	}
+	.dddu-rcat__code-stack {
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
-		white-space: nowrap;
 	}
 	.dddu-rcat__id {
 		font-family: var(--dddu-font-mono);

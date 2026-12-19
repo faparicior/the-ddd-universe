@@ -217,36 +217,12 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 		whyEs: 'Evita transacciones anidadas y cascadas ocultas; la lógica compartida baja a Domain.',
 	},
 
-	// 06 · Observability & Runtime Control
-	{
-		id: 'OBS-001',
-		slug: 'no-observability-sdks-in-core',
-		station: '06',
-		stationSlug: '06-observability-and-flags',
-		kind: 'fixed',
-		summaryEn: 'domain/ and application/ never import Unleash, LaunchDarkly, Datadog, Prometheus, Micrometer, or OpenTelemetry SDKs.',
-		summaryEs: 'domain/ y application/ nunca importan SDKs de Unleash, LaunchDarkly, Datadog, Prometheus, Micrometer u OpenTelemetry.',
-		whyEn: 'Keeps core code vendor-agnostic via semantic ports (Domain Probes & FeatureFlags ports).',
-		whyEs: 'Mantiene el núcleo libre de proveedores mediante puertos semánticos (Domain Probes y FeatureFlags).',
-	},
-	{
-		id: 'OBS-002',
-		slug: 'no-tracing-in-domain',
-		station: '06',
-		stationSlug: '06-observability-and-flags',
-		kind: 'fixed',
-		summaryEn: 'domain/ classes never declare correlationId, causationId, traceId, or spanId properties.',
-		summaryEs: 'Las clases de domain/ nunca declaran propiedades correlationId, causationId, traceId ni spanId.',
-		whyEn: 'Tracing metadata belongs on MessageEnvelopes or OpenTelemetry context, never inside business objects.',
-		whyEs: 'Los metadatos de trazado viven en MessageEnvelope o contexto OTel, nunca en objetos de negocio.',
-	},
-
-	// 07 · Events & Reliability
+	// 06 · Events & Reliability
 	{
 		id: 'EVT-001',
 		slug: 'no-broker-in-domain-events',
-		station: '07',
-		stationSlug: '07-events-and-reliability',
+		station: '06',
+		stationSlug: '06-events-and-reliability',
 		kind: 'fixed',
 		summaryEn: 'domain/events/ never imports Kafka, RabbitMQ, SNS/SQS, NATS, or secondary adapters.',
 		summaryEs: 'domain/events/ nunca importa Kafka, RabbitMQ, SNS/SQS, NATS ni secondary adapters.',
@@ -256,8 +232,8 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 	{
 		id: 'EVT-002',
 		slug: 'events-immutable-no-entities',
-		station: '07',
-		stationSlug: '07-events-and-reliability',
+		station: '06',
+		stationSlug: '06-events-and-reliability',
 		kind: 'fixed',
 		summaryEn: 'Events have only immutable properties (readonly/val) and never embed mutable Entities or Aggregate Roots.',
 		summaryEs: 'Los eventos tienen solo propiedades inmutables (readonly/val) y nunca incrustan Entities ni Aggregate Roots mutables.',
@@ -267,8 +243,8 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 	{
 		id: 'EVT-003',
 		slug: 'versioned-integration-events',
-		station: '07',
-		stationSlug: '07-events-and-reliability',
+		station: '06',
+		stationSlug: '06-events-and-reliability',
 		kind: 'configurable',
 		summaryEn: 'Integration Events declare explicit eventName and schemaVersion for safe cross-BC evolution.',
 		summaryEs: 'Los Integration Events declaran eventName y schemaVersion explícitos para evolucionar contratos entre BCs.',
@@ -276,12 +252,12 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 		whyEs: 'Permite evolucionar el dominio interno sin romper otros Bounded Contexts.',
 	},
 
-	// 08 · Error Handling & Exceptions
+	// 07 · Error Handling & Exceptions
 	{
 		id: 'ERR-001',
 		slug: 'no-http-status-in-domain',
-		station: '08',
-		stationSlug: '08-error-handling',
+		station: '07',
+		stationSlug: '07-error-handling',
 		kind: 'fixed',
 		summaryEn: 'Domain errors never declare httpStatus/statusCode properties or import HTTP framework libraries.',
 		summaryEs: 'Los errores de dominio nunca declaran httpStatus/statusCode ni importan librerías HTTP.',
@@ -291,8 +267,8 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 	{
 		id: 'ERR-002',
 		slug: 'no-driver-exceptions-in-core',
-		station: '08',
-		stationSlug: '08-error-handling',
+		station: '07',
+		stationSlug: '07-error-handling',
 		kind: 'fixed',
 		summaryEn: 'domain/ and application/ never import DB/ORM/HTTP driver exceptions (SQLException, PDOException, Prisma errors).',
 		summaryEs: 'domain/ y application/ nunca importan excepciones de drivers BD/ORM/HTTP (SQLException, PDOException, Prisma).',
@@ -302,8 +278,8 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 	{
 		id: 'ERR-003',
 		slug: 'domain-error-code',
-		station: '08',
-		stationSlug: '08-error-handling',
+		station: '07',
+		stationSlug: '07-error-handling',
 		kind: 'configurable',
 		summaryEn: 'Domain errors expose a stable business error code (e.g. ORDER_ALREADY_CONFIRMED).',
 		summaryEs: 'Los errores de dominio exponen un código estable de negocio (ej. ORDER_ALREADY_CONFIRMED).',
@@ -311,12 +287,12 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 		whyEs: 'Desacopla clientes API, i18n y alertas del mensaje humano en texto libre.',
 	},
 
-	// 09 · Persistence & Repositories
+	// 08 · Persistence & Repositories
 	{
 		id: 'PER-001',
 		slug: 'no-orm-in-domain',
-		station: '09',
-		stationSlug: '09-persistence-and-repositories',
+		station: '08',
+		stationSlug: '08-persistence-and-repositories',
 		kind: 'fixed',
 		summaryEn: 'domain/ never imports ORMs/DB drivers (Prisma, TypeORM, Doctrine, Hibernate/JPA) or uses @Entity/@Table annotations.',
 		summaryEs: 'domain/ nunca importa ORMs ni drivers BD (Prisma, TypeORM, Doctrine, JPA) ni usa anotaciones @Entity/@Table.',
@@ -326,13 +302,37 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 	{
 		id: 'PER-002',
 		slug: 'no-framework-types-in-repo-port',
-		station: '09',
-		stationSlug: '09-persistence-and-repositories',
+		station: '08',
+		stationSlug: '08-persistence-and-repositories',
 		kind: 'fixed',
 		summaryEn: 'Repository ports in domain/ expose one contract per Aggregate Root and never return QueryBuilder, Page, or ORM models.',
 		summaryEs: 'Los puertos Repository en domain/ definen un contrato por Aggregate Root y nunca devuelven QueryBuilder, Page ni modelos ORM.',
 		whyEn: 'Protects transactional boundaries and avoids leaking persistence internals into Use Cases.',
 		whyEs: 'Protege las fronteras transaccionales y evita filtrar detalles de persistencia a los Use Cases.',
+	},
+
+	// 09 · Observability & Runtime Control
+	{
+		id: 'OBS-001',
+		slug: 'no-observability-sdks-in-core',
+		station: '09',
+		stationSlug: '09-observability-and-flags',
+		kind: 'fixed',
+		summaryEn: 'domain/ and application/ never import Unleash, LaunchDarkly, Datadog, Prometheus, Micrometer, or OpenTelemetry SDKs.',
+		summaryEs: 'domain/ y application/ nunca importan SDKs de Unleash, LaunchDarkly, Datadog, Prometheus, Micrometer u OpenTelemetry.',
+		whyEn: 'Keeps core code vendor-agnostic via semantic ports (Domain Probes & FeatureFlags ports).',
+		whyEs: 'Mantiene el núcleo libre de proveedores mediante puertos semánticos (Domain Probes y FeatureFlags).',
+	},
+	{
+		id: 'OBS-002',
+		slug: 'no-tracing-in-domain',
+		station: '09',
+		stationSlug: '09-observability-and-flags',
+		kind: 'fixed',
+		summaryEn: 'domain/ classes never declare correlationId, causationId, traceId, or spanId properties.',
+		summaryEs: 'Las clases de domain/ nunca declaran propiedades correlationId, causationId, traceId ni spanId.',
+		whyEn: 'Tracing metadata belongs on MessageEnvelopes or OpenTelemetry context, never inside business objects.',
+		whyEs: 'Los metadatos de trazado viven en MessageEnvelope o contexto OTel, nunca en objetos de negocio.',
 	},
 
 	// 10 · Entry Points (Primary Adapters)

@@ -393,7 +393,7 @@ ${sdkChecks}
 	const sdkArray = JSON.stringify(sdks, null, 2);
 
 	if (cfg.testMode === 'dataset-filter') {
-		return `// Standalone AST Dataset Filter for 06 · Observability & Runtime Control
+		return `// Standalone AST Dataset Filter for 09 · Observability & Runtime Control
 // Validates JSONL assistant outputs against OBS-001 and OBS-002 before fine-tuning.
 import ts from 'typescript';
 
@@ -441,7 +441,7 @@ import { globSync } from 'glob';
 const FORBIDDEN_SDKS = ${sdkArray};
 const FORBIDDEN_DOMAIN_PROPS = new Set(['correlationId', 'causationId', 'traceId', 'spanId']);
 
-describe('06 · Observability & Runtime Control Architecture Rules', () => {
+describe('09 · Observability & Runtime Control Architecture Rules', () => {
   it('OBS-001: domain/ and application/ never import flag or telemetry SDKs', async () => {
     const coreFiles = globSync(['**/domain/**/*.ts', '${cfg.folderGlob}/*.ts'], {
       ignore: ['**/*.spec.ts', '**/*.test.ts'],
