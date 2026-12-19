@@ -6,6 +6,7 @@
  * Syncs with the shared Architecture Blueprint (dddu.blueprint.v1) so choices
  * made in ModuleQuestionnaire flow into Value Object defaults automatically.
  */
+import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
 import {
 	DEFAULT_VO_SPEC,
 	generateArchTestTsArchUnit,
@@ -296,6 +297,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 	<div class="dddu-vosb__body">
 		<h3 id={headingId} class="dddu-vosb__title">{copy.heading}</h3>
 		<p class="dddu-vosb__intro">{copy.intro}</p>
+		<BlueprintConsistencyBanner station="valueObject" lang={lang} />
 
 		<form class="dddu-vosb__form" data-vosb-form aria-labelledby={headingId}>
 			{/* BLOCK 1: LOCATION & COLLABORATORS */}
@@ -1009,6 +1011,17 @@ const archCodeId = `${idPrefix}-code-arch`;
 				};
 				applyConfigToForm(resetCfg);
 				render(false);
+			});
+
+			window.addEventListener('dddu:blueprint-aligned', (evt) => {
+				const detail = (evt as CustomEvent<{ stations?: string[] }>).detail;
+				if (!detail?.stations?.includes('valueObject')) return;
+				const latest = readBlueprint();
+				if (latest.valueObject) {
+					folderCustom = Boolean(latest.valueObject.folderCustom);
+					applyConfigToForm({ ...DEFAULT_VO_SPEC, ...latest.valueObject });
+					render(false);
+				}
 			});
 
 			// Accessible Tabs (selection follows focus + roving tabindex fallback + beforematch)

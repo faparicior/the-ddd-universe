@@ -1,0 +1,206 @@
+---
+import type { BlueprintStationKey } from '../utils/architectureBlueprint';
+
+interface Props {
+	station: BlueprintStationKey;
+	lang?: 'en' | 'es';
+}
+
+const { station, lang = 'en' } = Astro.props;
+const isEs = lang === 'es';
+const heading = isEs
+	? 'Desvío respecto a tu Blueprint'
+	: 'Drift from your Architecture Blueprint';
+const alignAllLabel = isEs ? 'Alinear esta estación' : 'Align this station';
+---
+
+<div
+	class="dddu-drift not-content"
+	hidden
+	data-dddu-drift
+	data-station={station}
+	data-lang={lang}
+	data-heading={heading}
+	data-align-all={alignAllLabel}
+	role="region"
+	aria-live="polite"
+></div>
+
+<script>
+	import {
+		alignBlueprintIssues,
+		auditBlueprintConsistency,
+		readBlueprint,
+		type BlueprintStationKey,
+	} from '../utils/architectureBlueprint';
+
+	function initDriftBanners() {
+		document.querySelectorAll<HTMLElement>('[data-dddu-drift]').forEach((el) => {
+			if (el.dataset.driftReady === '1') return;
+			el.dataset.driftReady = '1';
+
+			const station = el.dataset.station as BlueprintStationKey;
+			const lang = el.dataset.lang === 'es' ? 'es' : 'en';
+
+			const renderBanner = () => {
+				const bp = readBlueprint();
+				const issues = auditBlueprintConsistency(bp, lang).filter(
+					(issue) => issue.station === station
+				);
+
+				el.hidden = issues.length === 0;
+				el.replaceChildren();
+				if (issues.length === 0) return;
+
+				const head = document.createElement('div');
+				head.className = 'dddu-drift__head';
+
+				const title = document.createElement('strong');
+				title.textContent = `⚠ ${el.dataset.heading || 'Drift'} (${issues.length})`;
+				head.appendChild(title);
+
+				if (issues.length > 1) {
+					const allBtn = document.createElement('button');
+					allBtn.type = 'button';
+					allBtn.className = 'dddu-drift__btn';
+					allBtn.textContent = el.dataset.alignAll || 'Align station';
+					allBtn.addEventListener('click', () => {
+						alignBlueprintIssues({ station });
+					});
+					head.appendChild(allBtn);
+				}
+
+				el.appendChild(head);
+
+				const list = document.createElement('ul');
+				list.className = 'dddu-drift__list';
+
+				for (const issue of issues) {
+					const li = document.createElement('li');
+					li.className = 'dddu-drift__item';
+
+					const textWrap = document.createElement('div');
+					textWrap.className = 'dddu-drift__text';
+					const itemTitle = document.createElement('div');
+					itemTitle.className = 'dddu-drift__title';
+					itemTitle.textContent = issue.title;
+					const itemDetail = document.createElement('div');
+					itemDetail.className = 'dddu-drift__detail';
+					itemDetail.textContent = issue.detail;
+					textWrap.appendChild(itemTitle);
+					textWrap.appendChild(itemDetail);
+
+					const fixBtn = document.createElement('button');
+					fixBtn.type = 'button';
+					fixBtn.className = 'dddu-drift__btn';
+					fixBtn.textContent = issue.fixLabel;
+					fixBtn.addEventListener('click', () => {
+						alignBlueprintIssues({ issueIds: [issue.id] });
+					});
+
+					li.appendChild(textWrap);
+					li.appendChild(fixBtn);
+					list.appendChild(li);
+				}
+
+				el.appendChild(list);
+			};
+
+			renderBanner();
+			window.addEventListener('dddu:blueprint-updated', renderBanner);
+			window.addEventListener('dddu:blueprint-aligned', renderBanner);
+		});
+	}
+
+	initDriftBanners();
+	document.addEventListener('astro:page-load', initDriftBanners);
+</script>
+
+<style is:global>
+	.dddu-drift {
+		padding: 0.65rem 0.85rem;
+		margin: 0.75rem 0 0;
+		border: 1px solid #d97706;
+		border-radius: 4px;
+		background: rgba(217, 119, 6, 0.08);
+		font-size: 0.8rem;
+		color: var(--dddu-text);
+	}
+
+	.dddu-drift__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-bottom: 0.45rem;
+	}
+
+	.dddu-drift__head strong {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.74rem;
+		color: #b45309;
+	}
+
+	[data-theme='dark'] .dddu-drift__head strong {
+		color: #fbbf24;
+	}
+
+	.dddu-drift__list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.dddu-drift__item {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.45rem 0.75rem;
+		padding-top: 0.45rem;
+		border-top: 1px dashed rgba(217, 119, 6, 0.3);
+	}
+
+	.dddu-drift__text {
+		flex: 1 1 16rem;
+		min-width: 0;
+	}
+
+	.dddu-drift__title {
+		font-weight: 600;
+		font-size: 0.78rem;
+		line-height: 1.35;
+	}
+
+	.dddu-drift__detail {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.71rem;
+		color: var(--dddu-muted);
+		margin-top: 0.12rem;
+		word-break: break-word;
+	}
+
+	.dddu-drift__btn {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.7rem;
+		padding: 0.24rem 0.55rem;
+		border: 1px solid #d97706;
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: #b45309;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	[data-theme='dark'] .dddu-drift__btn {
+		color: #fbbf24;
+	}
+
+	.dddu-drift__btn:hover {
+		background: rgba(217, 119, 6, 0.16);
+	}
+</style>

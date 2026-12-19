@@ -6,6 +6,7 @@
  * Syncs with the shared Architecture Blueprint (dddu.blueprint.v1) so choices
  * made in ModuleQuestionnaire and ValueObjectSpecBuilder flow in automatically.
  */
+import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
 import {
 	DEFAULT_ENTITY_SPEC,
 	generateEntityArchTestTsArchUnit,
@@ -310,6 +311,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 	<div class="dddu-easb__body">
 		<h3 id={`${idPrefix}-heading`} class="dddu-easb__title">{copy.heading}</h3>
 		<p class="dddu-easb__intro">{copy.intro}</p>
+		<BlueprintConsistencyBanner station="entityAggregate" lang={lang} />
 
 		<form class="dddu-easb__form" data-easb-form>
 			{/* BLOCK 1 */}
@@ -942,6 +944,17 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
 					render(true);
 				});
+			});
+
+			window.addEventListener('dddu:blueprint-aligned', (evt) => {
+				const detail = (evt as CustomEvent<{ stations?: string[] }>).detail;
+				if (!detail?.stations?.includes('entityAggregate')) return;
+				const latest = readBlueprint();
+				if (latest.entityAggregate) {
+					folderCustom = Boolean(latest.entityAggregate.folderCustom);
+					applyConfigToForm({ ...DEFAULT_ENTITY_SPEC, ...latest.entityAggregate });
+					render(false);
+				}
 			});
 
 			// Tabs

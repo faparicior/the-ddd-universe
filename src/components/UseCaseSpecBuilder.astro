@@ -4,6 +4,7 @@
  * JSONL dataset prompt, and multi-language AST architecture test generator (EN & ES).
  * Uses the shared --dddu-* design tokens and syncs with `dddu.blueprint.v1`.
  */
+import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
 import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_USE_CASE_SPEC,
@@ -238,6 +239,7 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 	<div class="dddu-ucsb__body">
 		<h3 id={`${idPrefix}-heading`} class="dddu-ucsb__title">{copy.heading}</h3>
 		<p class="dddu-ucsb__intro">{copy.intro}</p>
+		<BlueprintConsistencyBanner station="useCaseCqrs" lang={lang} />
 
 		<form class="dddu-ucsb__form" data-ucsb-form>
 			<div class="dddu-ucsb__section">
@@ -691,6 +693,17 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 				const fresh = deriveUseCaseCqrsContext(readBlueprint());
 				applyConfigToForm({ ...DEFAULT_USE_CASE_SPEC, folderGlob: fresh.folderGlob, fileNaming: fresh.fileNaming });
 				render(false);
+			});
+
+			window.addEventListener('dddu:blueprint-aligned', (evt) => {
+				const detail = (evt as CustomEvent<{ stations?: string[] }>).detail;
+				if (!detail?.stations?.includes('useCaseCqrs')) return;
+				const latest = readBlueprint();
+				if (latest.useCaseCqrs) {
+					folderCustom = Boolean(latest.useCaseCqrs.folderCustom);
+					applyConfigToForm({ ...DEFAULT_USE_CASE_SPEC, ...latest.useCaseCqrs });
+					render(false);
+				}
 			});
 		});
 	}

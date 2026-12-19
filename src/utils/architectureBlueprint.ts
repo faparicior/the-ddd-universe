@@ -163,6 +163,7 @@ function writeBlueprint(bp: ArchitectureBlueprint): void {
 	if (typeof window === 'undefined') return;
 	try {
 		window.localStorage.setItem(BLUEPRINT_STORAGE_KEY, JSON.stringify(bp));
+		window.dispatchEvent(new CustomEvent('dddu:blueprint-updated', { detail: bp }));
 	} catch {
 		// Ignore storage quota or private-mode errors gracefully.
 	}
@@ -427,4 +428,422 @@ export function deriveUseCaseCqrsContext(bp: ArchitectureBlueprint): DerivedUseC
 		fileNaming,
 		summary: `${bc}/${appDir}/${extras ? ` · ${extras}` : ''}`,
 	};
+}
+
+export type BlueprintStationKey = 'valueObject' | 'entityAggregate' | 'domainService' | 'useCaseCqrs';
+
+export type ConsistencyIssueId =
+	| 'vo-folder-drift'
+	| 'ea-folder-drift'
+	| 'ds-folder-drift'
+	| 'uc-folder-drift'
+	| 'ea-error-drift'
+	| 'ea-construction-drift'
+	| 'uc-error-drift'
+	| 'uc-read-module-drift'
+	| 'ea-ts-naming-drift'
+	| 'ds-ts-naming-drift'
+	| 'uc-ts-naming-drift';
+
+export interface BlueprintConsistencyIssue {
+	id: ConsistencyIssueId;
+	station: BlueprintStationKey;
+	sourceStation: 'module' | 'valueObject';
+	severity: 'warn' | 'info';
+	title: string;
+	detail: string;
+	fixLabel: string;
+}
+
+export function auditBlueprintConsistency(
+	bp: ArchitectureBlueprint,
+	lang: 'en' | 'es' = 'en'
+): BlueprintConsistencyIssue[] {
+	const isEs = lang === 'es';
+	const issues: BlueprintConsistencyIssue[] = [];
+	const codeLang: BlueprintLanguage = bp.language ?? 'ts';
+
+	// 1. Folder glob alignment against 01 · Module
+	if (bp.module) {
+		if (bp.valueObject) {
+			const derived = deriveValueObjectContext(bp);
+			if (bp.valueObject.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'vo-folder-drift',
+					station: 'valueObject',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '02 · Value Objects usa otra ruta distinta a 01 · Module'
+						: '02 · Value Objects uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 02 tienes "${bp.valueObject.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 02 uses "${bp.valueObject.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+		}
+
+		if (bp.entityAggregate) {
+			const derived = deriveEntityAggregateContext(bp);
+			if (bp.entityAggregate.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'ea-folder-drift',
+					station: 'entityAggregate',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '03 · Entities usa otra ruta distinta a 01 · Module'
+						: '03 · Entities uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 03 tienes "${bp.entityAggregate.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 03 uses "${bp.entityAggregate.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+		}
+
+		if (bp.domainService) {
+			const derived = deriveDomainServiceContext(bp);
+			if (bp.domainService.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'ds-folder-drift',
+					station: 'domainService',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '04 · Domain Services usa otra ruta distinta a 01 · Module'
+						: '04 · Domain Services uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 04 tienes "${bp.domainService.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 04 uses "${bp.domainService.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+		}
+
+		if (bp.useCaseCqrs) {
+			const derived = deriveUseCaseCqrsContext(bp);
+			if (bp.useCaseCqrs.folderGlob.trim() !== derived.folderGlob) {
+				issues.push({
+					id: 'uc-folder-drift',
+					station: 'useCaseCqrs',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '05 · Use Cases usa otra ruta distinta a 01 · Module'
+						: '05 · Use Cases uses a different folder glob than 01 · Module',
+					detail: isEs
+						? `En 05 tienes "${bp.useCaseCqrs.folderGlob}", pero 01 · Module define "${derived.folderGlob}".`
+						: `Station 05 uses "${bp.useCaseCqrs.folderGlob}", while 01 · Module defines "${derived.folderGlob}".`,
+					fixLabel: isEs ? 'Usar ruta de 01 · Module' : 'Use 01 · Module path',
+				});
+			}
+
+			// 2. Read Module enabled in 01 vs Queries going through write Repository in 05
+			if (bp.module.readModule && bp.useCaseCqrs.queryReadStrategy === 'repository-port') {
+				issues.push({
+					id: 'uc-read-module-drift',
+					station: 'useCaseCqrs',
+					sourceStation: 'module',
+					severity: 'warn',
+					title: isEs
+						? '01 · Module activa Read Module, pero 05 lee desde el Repository de escritura'
+						: '01 · Module enables Read Module, but 05 queries the write Repository',
+					detail: isEs
+						? 'Activaste un Read Module separado en 01 · Module; para evitar acoplar Queries a Aggregates, conviene usar Direct Read Model / Query Port en 05.'
+						: 'You enabled a dedicated Read Module in 01 · Module; to avoid hydrating Aggregates on reads, switch 05 to Direct Read Model / Query Port.',
+					fixLabel: isEs ? 'Cambiar a Direct Read Model' : 'Switch to Direct Read Model',
+				});
+			}
+		}
+	}
+
+	// 3. Domain error handling & construction alignment (02 · VO vs 03 · Entities)
+	if (bp.valueObject && bp.entityAggregate) {
+		if (bp.valueObject.errorHandling !== bp.entityAggregate.errorHandling) {
+			const targetLabel = bp.valueObject.errorHandling === 'result' ? 'Result<T, E>' : 'DomainError';
+			issues.push({
+				id: 'ea-error-drift',
+				station: 'entityAggregate',
+				sourceStation: 'valueObject',
+				severity: 'warn',
+				title: isEs
+					? 'Manejo de errores distinto entre 02 · Value Objects y 03 · Entities'
+					: 'Error handling differs between 02 · Value Objects and 03 · Entities',
+				detail: isEs
+					? `02 usa "${bp.valueObject.errorHandling}" mientras 03 usa "${bp.entityAggregate.errorHandling}". Mezclar excepciones y Result en domain/ confunde a los agentes.`
+					: `Station 02 uses "${bp.valueObject.errorHandling}" while 03 uses "${bp.entityAggregate.errorHandling}". Mixing exceptions and Result in domain/ confuses AI agents.`,
+				fixLabel: isEs ? `Alinear 03 a ${targetLabel}` : `Align 03 to ${targetLabel}`,
+			});
+		}
+
+		if (bp.valueObject.construction !== bp.entityAggregate.construction) {
+			issues.push({
+				id: 'ea-construction-drift',
+				station: 'entityAggregate',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Patrón de construcción distinto entre 02 · Value Objects y 03 · Entities'
+					: 'Construction pattern differs between 02 · Value Objects and 03 · Entities',
+				detail: isEs
+					? `02 usa "${bp.valueObject.construction}" mientras 03 usa "${bp.entityAggregate.construction}".`
+					: `Station 02 uses "${bp.valueObject.construction}" while 03 uses "${bp.entityAggregate.construction}".`,
+				fixLabel: isEs ? 'Alinear 03 con 02 · VO' : 'Align 03 to 02 · VO',
+			});
+		}
+	}
+
+	// 4. Result<T, E> in Domain vs Command return style in 05
+	if (bp.useCaseCqrs) {
+		const domainUsesResult =
+			bp.valueObject?.errorHandling === 'result' || bp.entityAggregate?.errorHandling === 'result';
+		if (domainUsesResult && bp.useCaseCqrs.commandReturnStyle !== 'result-wrapper') {
+			issues.push({
+				id: 'uc-error-drift',
+				station: 'useCaseCqrs',
+				sourceStation: 'valueObject',
+				severity: 'warn',
+				title: isEs
+					? 'El dominio usa Result<T, E>, pero 05 · Commands no devuelve Result'
+					: 'Domain uses Result<T, E>, but 05 · Commands does not return Result',
+				detail: isEs
+					? `En 02/03 elegiste Result<T, E>, pero en 05 los Commands devuelven "${bp.useCaseCqrs.commandReturnStyle}".`
+					: `You chose Result<T, E> in 02/03, while 05 Commands return "${bp.useCaseCqrs.commandReturnStyle}".`,
+				fixLabel: isEs ? 'Usar Result<T, E> en Commands' : 'Return Result<T, E> in Commands',
+			});
+		}
+	}
+
+	// 5. TypeScript file naming alignment (02 · VO vs 03 / 04 / 05)
+	if (codeLang === 'ts' && bp.valueObject) {
+		const voIsPascal = bp.valueObject.fileNaming === 'pascal';
+		const expectedSimple: 'kebab' | 'pascal' = voIsPascal ? 'pascal' : 'kebab';
+
+		if (bp.entityAggregate) {
+			const eaIsPascal = bp.entityAggregate.fileNaming === 'pascal';
+			if (voIsPascal !== eaIsPascal) {
+				issues.push({
+					id: 'ea-ts-naming-drift',
+					station: 'entityAggregate',
+					sourceStation: 'valueObject',
+					severity: 'info',
+					title: isEs
+						? 'Naming de archivos .ts distinto entre 02 · VO y 03 · Entities'
+						: 'TypeScript file naming differs between 02 · VO and 03 · Entities',
+					detail: isEs
+						? `02 usa "${bp.valueObject.fileNaming}" y 03 usa "${bp.entityAggregate.fileNaming}".`
+						: `Station 02 uses "${bp.valueObject.fileNaming}" while 03 uses "${bp.entityAggregate.fileNaming}".`,
+					fixLabel: isEs ? 'Alinear naming de 03 con 02' : 'Align 03 naming to 02',
+				});
+			}
+		}
+
+		if (bp.domainService && bp.domainService.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'ds-ts-naming-drift',
+				station: 'domainService',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 04 · Domain Services'
+					: 'TypeScript file naming differs between 02 · VO and 04 · Domain Services',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 04 usa "${bp.domainService.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 04 uses "${bp.domainService.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 04 a ${expectedSimple}` : `Switch 04 to ${expectedSimple}`,
+			});
+		}
+
+		if (bp.useCaseCqrs && bp.useCaseCqrs.fileNaming !== expectedSimple) {
+			issues.push({
+				id: 'uc-ts-naming-drift',
+				station: 'useCaseCqrs',
+				sourceStation: 'valueObject',
+				severity: 'info',
+				title: isEs
+					? 'Naming de archivos .ts distinto entre 02 · VO y 05 · Use Cases'
+					: 'TypeScript file naming differs between 02 · VO and 05 · Use Cases',
+				detail: isEs
+					? `02 usa "${bp.valueObject.fileNaming}" y 05 usa "${bp.useCaseCqrs.fileNaming}".`
+					: `Station 02 uses "${bp.valueObject.fileNaming}" while 05 uses "${bp.useCaseCqrs.fileNaming}".`,
+				fixLabel: isEs ? `Cambiar 05 a ${expectedSimple}` : `Switch 05 to ${expectedSimple}`,
+			});
+		}
+	}
+
+	return issues;
+}
+
+export function alignBlueprintIssues(
+	options: { issueIds?: ConsistencyIssueId[]; station?: BlueprintStationKey } = {}
+): ArchitectureBlueprint {
+	const bp = readBlueprint();
+	const allIssues = auditBlueprintConsistency(bp, 'en');
+	const targetIssues = allIssues.filter((issue) => {
+		if (options.issueIds && !options.issueIds.includes(issue.id)) return false;
+		if (options.station && issue.station !== options.station) return false;
+		return true;
+	});
+
+	if (targetIssues.length === 0) return bp;
+
+	const next: ArchitectureBlueprint = { ...bp, version: 1 };
+	const now = new Date().toISOString();
+	const touchedStations = new Set<BlueprintStationKey>();
+
+	for (const issue of targetIssues) {
+		switch (issue.id) {
+			case 'vo-folder-drift': {
+				if (next.valueObject) {
+					const derived = deriveValueObjectContext(next);
+					next.valueObject = {
+						...next.valueObject,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						exceptionsFolder: derived.exceptionsFolder,
+						updatedAt: now,
+					};
+					touchedStations.add('valueObject');
+				}
+				break;
+			}
+			case 'ea-folder-drift': {
+				if (next.entityAggregate) {
+					const derived = deriveEntityAggregateContext(next);
+					next.entityAggregate = {
+						...next.entityAggregate,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						exceptionsFolder: derived.exceptionsFolder,
+						eventsFolder: derived.eventsFolder,
+						valueObjectsFolder: derived.valueObjectsFolder,
+						updatedAt: now,
+					};
+					touchedStations.add('entityAggregate');
+				}
+				break;
+			}
+			case 'ds-folder-drift': {
+				if (next.domainService) {
+					const derived = deriveDomainServiceContext(next);
+					next.domainService = {
+						...next.domainService,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						updatedAt: now,
+					};
+					touchedStations.add('domainService');
+				}
+				break;
+			}
+			case 'uc-folder-drift': {
+				if (next.useCaseCqrs) {
+					const derived = deriveUseCaseCqrsContext(next);
+					next.useCaseCqrs = {
+						...next.useCaseCqrs,
+						folderGlob: derived.folderGlob,
+						folderCustom: false,
+						updatedAt: now,
+					};
+					touchedStations.add('useCaseCqrs');
+				}
+				break;
+			}
+			case 'uc-read-module-drift': {
+				if (next.useCaseCqrs) {
+					next.useCaseCqrs = {
+						...next.useCaseCqrs,
+						queryReadStrategy: 'direct-read-model',
+						updatedAt: now,
+					};
+					touchedStations.add('useCaseCqrs');
+				}
+				break;
+			}
+			case 'ea-error-drift': {
+				if (next.entityAggregate && next.valueObject) {
+					next.entityAggregate = {
+						...next.entityAggregate,
+						errorHandling: next.valueObject.errorHandling,
+						updatedAt: now,
+					};
+					touchedStations.add('entityAggregate');
+				}
+				break;
+			}
+			case 'ea-construction-drift': {
+				if (next.entityAggregate && next.valueObject) {
+					next.entityAggregate = {
+						...next.entityAggregate,
+						construction: next.valueObject.construction,
+						updatedAt: now,
+					};
+					touchedStations.add('entityAggregate');
+				}
+				break;
+			}
+			case 'uc-error-drift': {
+				if (next.useCaseCqrs) {
+					next.useCaseCqrs = {
+						...next.useCaseCqrs,
+						commandReturnStyle: 'result-wrapper',
+						updatedAt: now,
+					};
+					touchedStations.add('useCaseCqrs');
+				}
+				break;
+			}
+			case 'ea-ts-naming-drift': {
+				if (next.entityAggregate && next.valueObject) {
+					const mapped =
+						next.valueObject.fileNaming === 'pascal'
+							? 'pascal'
+							: next.valueObject.fileNaming === 'kebab-vo'
+								? 'kebab-entity'
+								: 'kebab';
+					next.entityAggregate = {
+						...next.entityAggregate,
+						fileNaming: mapped,
+						updatedAt: now,
+					};
+					touchedStations.add('entityAggregate');
+				}
+				break;
+			}
+			case 'ds-ts-naming-drift': {
+				if (next.domainService && next.valueObject) {
+					next.domainService = {
+						...next.domainService,
+						fileNaming: next.valueObject.fileNaming === 'pascal' ? 'pascal' : 'kebab',
+						updatedAt: now,
+					};
+					touchedStations.add('domainService');
+				}
+				break;
+			}
+			case 'uc-ts-naming-drift': {
+				if (next.useCaseCqrs && next.valueObject) {
+					next.useCaseCqrs = {
+						...next.useCaseCqrs,
+						fileNaming: next.valueObject.fileNaming === 'pascal' ? 'pascal' : 'kebab',
+						updatedAt: now,
+					};
+					touchedStations.add('useCaseCqrs');
+				}
+				break;
+			}
+		}
+	}
+
+	writeBlueprint(next);
+	if (typeof window !== 'undefined') {
+		window.dispatchEvent(
+			new CustomEvent('dddu:blueprint-aligned', {
+				detail: { stations: Array.from(touchedStations), blueprint: next },
+			})
+		);
+	}
+	return next;
 }

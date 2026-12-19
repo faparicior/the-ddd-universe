@@ -38,8 +38,10 @@ const copy = isEs
 			station5Empty: 'Sin configurar aún (heredará CQRS y carpetas de Module).',
 			station6Title: '06 · Observability y Feature Flags',
 			station6Desc: 'Puertos semánticos de métricas, feature flags y correlación fuera de domain/.',
-			warnMismatch:
-				'Incoherencia detectada: en Module desactivaste subcarpetas por tipo en domain/, pero en Value Objects tu glob personalizado apunta a value-objects/.',
+			auditOk: '✓ Blueprint coherente: no se detectan contradicciones entre las estaciones configuradas.',
+			auditTitle: 'Desvíos de coherencia detectados',
+			alignAllBtn: 'Alinear todo con el Blueprint',
+			alignedOk: 'Blueprint alineado correctamente.',
 			importOk: 'Blueprint importado correctamente.',
 			importErr: 'Archivo JSON no válido (esperado version: 1).',
 			clearOk: 'Blueprint restablecido.',
@@ -68,8 +70,10 @@ const copy = isEs
 			station5Empty: 'Not configured yet (will inherit CQRS & folders from Module).',
 			station6Title: '06 · Observability & Feature Flags',
 			station6Desc: 'Semantic ports for metrics, feature flags, and tracing outside domain/.',
-			warnMismatch:
-				'Consistency warning: Module has domain/ type subfolders disabled, but Value Objects uses a custom glob pointing to value-objects/.',
+			auditOk: '✓ Blueprint is consistent: no contradictions detected across configured stations.',
+			auditTitle: 'Consistency drift detected',
+			alignAllBtn: 'Align all with Blueprint',
+			alignedOk: 'Blueprint aligned successfully.',
 			importOk: 'Blueprint imported successfully.',
 			importErr: 'Invalid JSON file (expected version: 1).',
 			clearOk: 'Blueprint cleared.',
@@ -87,7 +91,10 @@ const copy = isEs
 	data-s3-empty={copy.station3Empty}
 	data-s4-empty={copy.station4Empty}
 	data-s5-empty={copy.station5Empty}
-	data-warn-mismatch={copy.warnMismatch}
+	data-audit-ok={copy.auditOk}
+	data-audit-title={copy.auditTitle}
+	data-align-all={copy.alignAllBtn}
+	data-aligned-ok={copy.alignedOk}
 	data-import-ok={copy.importOk}
 	data-import-err={copy.importErr}
 	data-clear-ok={copy.clearOk}
@@ -115,6 +122,7 @@ const copy = isEs
 		<p class="dddu-bpd__intro">{copy.intro}</p>
 
 		<div class="dddu-bpd__status" role="status" data-bpd-feedback></div>
+		<div class="dddu-bpd__ok" hidden data-bpd-ok></div>
 		<div class="dddu-bpd__warn" hidden data-bpd-warn></div>
 
 		<div class="dddu-bpd__grid">
@@ -177,6 +185,8 @@ const copy = isEs
 <script>
 	import {
 		BLUEPRINT_STORAGE_KEY,
+		alignBlueprintIssues,
+		auditBlueprintConsistency,
 		readBlueprint,
 		type ArchitectureBlueprint,
 	} from '../utils/architectureBlueprint';
@@ -197,6 +207,7 @@ const copy = isEs
 			const dsSummary = root.querySelector<HTMLElement>('[data-bpd-summary="domainService"]');
 			const ucPill = root.querySelector<HTMLElement>('[data-bpd-pill="useCaseCqrs"]');
 			const ucSummary = root.querySelector<HTMLElement>('[data-bpd-summary="useCaseCqrs"]');
+			const okEl = root.querySelector<HTMLElement>('[data-bpd-ok]');
 			const warnEl = root.querySelector<HTMLElement>('[data-bpd-warn]');
 			const feedbackEl = root.querySelector<HTMLElement>('[data-bpd-feedback]');
 			const exportBtn = root.querySelector<HTMLButtonElement>('[data-bpd-export]');
@@ -342,19 +353,80 @@ const copy = isEs
 					if (ucSummary) ucSummary.textContent = root.dataset.s5Empty || '';
 				}
 
-				const hasMismatch = Boolean(
-					bp.module &&
-						!bp.module.domainTypes &&
-						(bp.valueObject?.folderGlob.includes('value-objects') ||
-							bp.entityAggregate?.folderGlob.includes('entities'))
-				);
+				const uiLang = root.dataset.lang === 'es' ? 'es' : 'en';
+				const issues = auditBlueprintConsistency(bp, uiLang);
+				const configuredCount = [
+					bp.module,
+					bp.valueObject,
+					bp.entityAggregate,
+					bp.domainService,
+					bp.useCaseCqrs,
+				].filter(Boolean).length;
+
+				if (okEl) {
+					okEl.hidden = !(configuredCount >= 2 && issues.length === 0);
+					okEl.textContent = root.dataset.auditOk || '';
+				}
+
 				if (warnEl) {
-					warnEl.hidden = !hasMismatch;
-					warnEl.textContent = hasMismatch ? root.dataset.warnMismatch || '' : '';
+					warnEl.hidden = issues.length === 0;
+					warnEl.replaceChildren();
+					if (issues.length > 0) {
+						const head = document.createElement('div');
+						head.className = 'dddu-bpd__warn-head';
+						const title = document.createElement('strong');
+						title.textContent = `⚠ ${root.dataset.auditTitle || 'Consistency drift'} (${issues.length})`;
+						head.appendChild(title);
+
+						const alignAllBtn = document.createElement('button');
+						alignAllBtn.type = 'button';
+						alignAllBtn.className = 'dddu-bpd__btn dddu-bpd__btn--align';
+						alignAllBtn.textContent = root.dataset.alignAll || 'Align all';
+						alignAllBtn.addEventListener('click', () => {
+							alignBlueprintIssues();
+							render();
+							setFeedback(root.dataset.alignedOk || 'Aligned');
+						});
+						head.appendChild(alignAllBtn);
+						warnEl.appendChild(head);
+
+						const list = document.createElement('ul');
+						list.className = 'dddu-bpd__warn-list';
+						for (const issue of issues) {
+							const li = document.createElement('li');
+							li.className = 'dddu-bpd__warn-item';
+							const textWrap = document.createElement('div');
+							textWrap.className = 'dddu-bpd__warn-text';
+							const itemTitle = document.createElement('div');
+							itemTitle.className = 'dddu-bpd__warn-title';
+							itemTitle.textContent = issue.title;
+							const itemDetail = document.createElement('div');
+							itemDetail.className = 'dddu-bpd__warn-detail';
+							itemDetail.textContent = issue.detail;
+							textWrap.appendChild(itemTitle);
+							textWrap.appendChild(itemDetail);
+
+							const fixBtn = document.createElement('button');
+							fixBtn.type = 'button';
+							fixBtn.className = 'dddu-bpd__btn dddu-bpd__btn--fix';
+							fixBtn.textContent = issue.fixLabel;
+							fixBtn.addEventListener('click', () => {
+								alignBlueprintIssues({ issueIds: [issue.id] });
+								render();
+								setFeedback(root.dataset.alignedOk || 'Aligned');
+							});
+
+							li.appendChild(textWrap);
+							li.appendChild(fixBtn);
+							list.appendChild(li);
+						}
+						warnEl.appendChild(list);
+					}
 				}
 			};
 
 			render();
+			window.addEventListener('dddu:blueprint-updated', render);
 
 			exportBtn?.addEventListener('click', () => {
 				const bp = readBlueprint();
@@ -488,14 +560,107 @@ const copy = isEs
 		margin-bottom: 0.75rem;
 	}
 
-	.dddu-bpd__warn {
-		padding: 0.65rem 0.8rem;
+	.dddu-bpd__ok {
+		padding: 0.55rem 0.8rem;
 		margin-bottom: 0.9rem;
 		border: 1px solid var(--dddu-accent);
 		border-radius: 4px;
 		background: var(--dddu-accent-low);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: var(--dddu-accent);
+	}
+
+	.dddu-bpd__warn {
+		padding: 0.75rem 0.9rem;
+		margin-bottom: 0.9rem;
+		border: 1px solid #d97706;
+		border-radius: 4px;
+		background: rgba(217, 119, 6, 0.08);
 		font-size: 0.82rem;
 		color: var(--dddu-text);
+	}
+
+	.dddu-bpd__warn-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-bottom: 0.55rem;
+	}
+
+	.dddu-bpd__warn-head strong {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		color: #b45309;
+	}
+
+	[data-theme='dark'] .dddu-bpd__warn-head strong {
+		color: #fbbf24;
+	}
+
+	.dddu-bpd__warn-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.dddu-bpd__warn-item {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 0.75rem;
+		padding-top: 0.5rem;
+		border-top: 1px dashed rgba(217, 119, 6, 0.3);
+	}
+
+	.dddu-bpd__warn-text {
+		flex: 1 1 16rem;
+		min-width: 0;
+	}
+
+	.dddu-bpd__warn-title {
+		font-weight: 600;
+		font-size: 0.8rem;
+		line-height: 1.35;
+	}
+
+	.dddu-bpd__warn-detail {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		color: var(--dddu-muted);
+		margin-top: 0.15rem;
+		word-break: break-word;
+	}
+
+	.dddu-bpd__btn--align,
+	.dddu-bpd__btn--fix {
+		border-color: #d97706;
+		color: #b45309;
+		background: var(--dddu-surface);
+		white-space: nowrap;
+	}
+
+	[data-theme='dark'] .dddu-bpd__btn--align,
+	[data-theme='dark'] .dddu-bpd__btn--fix {
+		color: #fbbf24;
+	}
+
+	.dddu-bpd__btn--align:hover,
+	.dddu-bpd__btn--fix:hover {
+		background: rgba(217, 119, 6, 0.15);
+		border-color: #d97706;
+		color: #b45309;
+	}
+
+	[data-theme='dark'] .dddu-bpd__btn--align:hover,
+	[data-theme='dark'] .dddu-bpd__btn--fix:hover {
+		color: #fde68a;
 	}
 
 	.dddu-bpd__grid {

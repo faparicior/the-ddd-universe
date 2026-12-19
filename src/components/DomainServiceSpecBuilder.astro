@@ -4,6 +4,7 @@
  * JSONL dataset prompt, and multi-language AST architecture test generator (EN & ES).
  * Uses the shared --dddu-* design tokens and syncs with `dddu.blueprint.v1`.
  */
+import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
 import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_DOMAIN_SERVICE_SPEC,
@@ -226,6 +227,7 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 	<div class="dddu-dssb__body">
 		<h3 id={`${idPrefix}-heading`} class="dddu-dssb__title">{copy.heading}</h3>
 		<p class="dddu-dssb__intro">{copy.intro}</p>
+		<BlueprintConsistencyBanner station="domainService" lang={lang} />
 
 		<form class="dddu-dssb__form" data-dssb-form>
 			<div class="dddu-dssb__section">
@@ -691,6 +693,17 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 				const fresh = deriveDomainServiceContext(readBlueprint());
 				applyConfigToForm({ ...DEFAULT_DOMAIN_SERVICE_SPEC, folderGlob: fresh.folderGlob, fileNaming: fresh.fileNaming });
 				render(false);
+			});
+
+			window.addEventListener('dddu:blueprint-aligned', (evt) => {
+				const detail = (evt as CustomEvent<{ stations?: string[] }>).detail;
+				if (!detail?.stations?.includes('domainService')) return;
+				const latest = readBlueprint();
+				if (latest.domainService) {
+					folderCustom = Boolean(latest.domainService.folderCustom);
+					applyConfigToForm({ ...DEFAULT_DOMAIN_SERVICE_SPEC, ...latest.domainService });
+					render(false);
+				}
 			});
 		});
 	}
