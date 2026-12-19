@@ -24,8 +24,19 @@ const copy = isEs
 			intro:
 				'Los identificadores son inmutables (nunca se renumeran) y combinan un código corto para ADRs/CI con un slug semántico para LLMs y trazabilidad en rejected.jsonl.',
 			filterAll: `Todas (${totalCount})`,
-			stationPrefix: 'Estación',
 			actionTitle: 'Ir directamente a esta regla en el formulario',
+			specLabels: {
+				'01': '01 · Module',
+				'02': '02 · Value Objects',
+				'03': '03 · Entities',
+				'04': '04 · Domain Services',
+				'05': '05 · Use Cases',
+				'06': '06 · Events',
+				'07': '07 · Error Handling',
+				'08': '08 · Persistence',
+				'09': '09 · Observability',
+				'10': '10 · Entry Points',
+			} as Record<string, string>,
 			rings: [
 				{ id: 'foundation', shortLabel: 'Fundamento', label: 'Fundamento · 01', stations: ['01'] },
 				{ id: 'domain', shortLabel: 'Dominio', label: 'Modelo de Dominio · 02–04', stations: ['02', '03', '04'] },
@@ -39,8 +50,19 @@ const copy = isEs
 			intro:
 				'Rule IDs are append-only and immutable (never renumbered), pairing a short ADR/CI code with a self-explanatory semantic slug for LLMs and rejected.jsonl diagnostics.',
 			filterAll: `All (${totalCount})`,
-			stationPrefix: 'Station',
 			actionTitle: 'Jump directly to this rule in the form',
+			specLabels: {
+				'01': '01 · Module',
+				'02': '02 · Value Objects',
+				'03': '03 · Entities',
+				'04': '04 · Domain Services',
+				'05': '05 · Use Cases',
+				'06': '06 · Events',
+				'07': '07 · Error Handling',
+				'08': '08 · Persistence',
+				'09': '09 · Observability',
+				'10': '10 · Entry Points',
+			} as Record<string, string>,
 			rings: [
 				{ id: 'foundation', shortLabel: 'Foundation', label: 'Foundation · 01', stations: ['01'] },
 				{ id: 'domain', shortLabel: 'Domain', label: 'Domain Model · 02–04', stations: ['02', '03', '04'] },
@@ -100,7 +122,7 @@ const groupedRings: Array<{ id: string; shortLabel: string; label: string; rules
 										</div>
 
 										<a class="dddu-rcat__btn" href={href} title={copy.actionTitle}>
-											{copy.stationPrefix} {rule.station} →
+											{copy.specLabels[rule.station] ?? rule.station} →
 										</a>
 									</div>
 
