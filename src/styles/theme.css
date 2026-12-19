@@ -1049,3 +1049,13 @@ footer .pagination-links svg {
 	height: 1.15rem;
 }
 
+
+/* Deep-link highlight for Executable Specs rule anchors (#rule-*) */
+[id^='rule-']:target {
+	scroll-margin-top: 8.5rem;
+	outline: 2px solid #d97706;
+	outline-offset: 4px;
+	border-radius: 4px;
+	background: rgba(217, 119, 6, 0.1);
+	transition: background 0.3s ease, outline-color 0.3s ease;
+}

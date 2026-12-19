@@ -75,12 +75,22 @@ const copy = isEs
 						<tr data-rcat-row data-kind={rule.kind}>
 							<td class="dddu-rcat__code-cell">
 								<div class="dddu-rcat__code-stack">
-									<strong class="dddu-rcat__id">{rule.id}</strong>
+									<a
+										class="dddu-rcat__id"
+										href={`${base}/${rule.stationSlug}/#${rule.anchor}`}
+										title={isEs ? 'Ir directamente a esta regla en el formulario' : 'Jump directly to this rule in the form'}
+									>
+										{rule.id}
+									</a>
 									<code class="dddu-rcat__slug">{rule.slug}</code>
 								</div>
 							</td>
 							<td>
-								<a class="dddu-rcat__station" href={`${base}/${rule.stationSlug}/`}>
+								<a
+									class="dddu-rcat__station"
+									href={`${base}/${rule.stationSlug}/#${rule.anchor}`}
+									title={isEs ? 'Ir directamente a esta regla en el formulario' : 'Jump directly to this rule in the form'}
+								>
 									{rule.station} →
 								</a>
 							</td>
@@ -227,7 +237,12 @@ const copy = isEs
 	.dddu-rcat__id {
 		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
+		font-weight: 700;
 		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+	.dddu-rcat__id:hover {
+		text-decoration: underline;
 	}
 	.dddu-rcat__slug {
 		font-family: var(--dddu-font-mono);

@@ -233,7 +233,7 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 			<div class="dddu-dssb__section">
 				<h4 class="dddu-dssb__section-title">{copy.block1Title}</h4>
 
-				<fieldset class="dddu-dssb__group">
+				<fieldset class="dddu-dssb__group" id="rule-dsRepoAccess">
 					<legend class="dddu-dssb__legend">
 						{copy.repoLegend}
 						<InfoTip id={`${idPrefix}-tip-repo`} label={copy.repoLegend} text={copy.repoTip} />
@@ -341,7 +341,7 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 					</div>
 				</fieldset>
 
-				<label class="dddu-dssb__option" for={`${idPrefix}-stateless`}>
+				<label class="dddu-dssb__option" id="rule-dsStateless" for={`${idPrefix}-stateless`}>
 					<input
 						type="checkbox"
 						id={`${idPrefix}-stateless`}

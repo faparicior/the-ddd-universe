@@ -270,7 +270,7 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			<div class="dddu-evsb__section">
 				<h4 class="dddu-evsb__section-title">{copy.block1Title}</h4>
 
-				<fieldset class="dddu-evsb__group">
+				<fieldset class="dddu-evsb__group" id="rule-evtSplit">
 					<legend class="dddu-evsb__legend">
 						{copy.splitLegend}
 						<InfoTip id={`${idPrefix}-tip-split`} label={copy.splitLegend} text={copy.splitTip} />
@@ -328,12 +328,12 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			<div class="dddu-evsb__section">
 				<h4 class="dddu-evsb__section-title">{copy.block2Title}</h4>
 
-				<p class="dddu-evsb__hint">
+				<p class="dddu-evsb__hint" id="rule-evtPrimitives">
 					🔒 <strong>{copy.primitivesLabel}:</strong> {copy.primitivesDesc}
 				</p>
 
 				<div class="dddu-evsb__checks">
-					<label class="dddu-evsb__check" for={`${idPrefix}-ver`}>
+					<label class="dddu-evsb__check" id="rule-evtVersioning" for={`${idPrefix}-ver`}>
 						<input type="checkbox" id={`${idPrefix}-ver`} name="requireEventVersioning" value="1" checked={DEFAULT_EVENTS_SPEC.requireEventVersioning} />
 						<span class="dddu-evsb__opt-text">
 							<strong>{copy.versioningLabel}</strong>

@@ -385,7 +385,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 
 				<p class="dddu-easb__hint" data-easb-naming-note hidden></p>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" id="rule-eaIdentity">
 					<legend class="dddu-easb__legend">
 						{copy.idLegend}
 						<InfoTip id={`${idPrefix}-tip-id`} label={copy.idLegend} text={copy.idTip} />
@@ -409,7 +409,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" id="rule-eaBoundaries">
 					<legend class="dddu-easb__legend">{copy.boundariesLegend}</legend>
 					<label class="dddu-easb__option" for={`${idPrefix}-no-primitives`}>
 						<input
@@ -455,7 +455,7 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" id="rule-eaMutation">
 					<legend class="dddu-easb__legend">
 						{copy.mutationLegend}
 						<InfoTip id={`${idPrefix}-tip-mut`} label={copy.mutationLegend} text={copy.mutationTip} />

@@ -583,7 +583,7 @@ const defaultLiveSummary = isEs
 				</label>
 			</fieldset>
 
-			<fieldset class="dddu-mq__group">
+			<fieldset class="dddu-mq__group" id="rule-modOuterNaming">
 				<legend class="dddu-mq__legend">
 					{copy.outerNamingLegend}
 					<InfoTip id={`${idPrefix}-tip-outer`} label={copy.outerNamingLegend} text={copy.outerNamingTip} />
@@ -631,7 +631,7 @@ const defaultLiveSummary = isEs
 				</div>
 			</fieldset>
 
-			<fieldset class="dddu-mq__group">
+			<fieldset class="dddu-mq__group" id="rule-modPackaging">
 				<legend class="dddu-mq__legend">
 					{copy.q2Legend}
 					<InfoTip id={`${idPrefix}-tip-q2`} label={copy.q2Legend} text={copy.q2Tip} />
@@ -679,7 +679,7 @@ const defaultLiveSummary = isEs
 				</div>
 			</fieldset>
 
-			<fieldset class="dddu-mq__group">
+			<fieldset class="dddu-mq__group" id="rule-modEnforcement">
 				<legend class="dddu-mq__legend">
 					{copy.q4Legend}
 					<InfoTip id={`${idPrefix}-tip-q4`} label={copy.q4Legend} text={copy.q4Tip} />
@@ -703,7 +703,7 @@ const defaultLiveSummary = isEs
 				</div>
 			</fieldset>
 
-			<fieldset class="dddu-mq__group">
+			<fieldset class="dddu-mq__group" id="rule-modOptionalFolders">
 				<legend class="dddu-mq__legend">
 					{copy.q5Legend}
 					<InfoTip id={`${idPrefix}-tip-q5`} label={copy.q5Legend} text={copy.q5Tip} />
@@ -2271,14 +2271,6 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 	.dddu-mq [data-changed='1'] {
 		animation: dddu-mq-flash 0.55s ease-out;
-	}
-
-	[id^='rule-']:target {
-		scroll-margin-top: 8.5rem;
-		outline: 2px solid #d97706;
-		outline-offset: 4px;
-		border-radius: 4px;
-		background: rgba(217, 119, 6, 0.12);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

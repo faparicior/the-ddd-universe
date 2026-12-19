@@ -278,7 +278,7 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-ehsb__group">
+				<fieldset class="dddu-ehsb__group" id="rule-errInfraTranslation">
 					<legend class="dddu-ehsb__legend">
 						{copy.infraLegend}
 						<InfoTip id={`${idPrefix}-tip-infra`} label={copy.infraLegend} text={copy.infraTip} />
@@ -318,12 +318,12 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 			<div class="dddu-ehsb__section">
 				<h4 class="dddu-ehsb__section-title">{copy.block2Title}</h4>
 
-				<p class="dddu-ehsb__hint">
+				<p class="dddu-ehsb__hint" id="rule-errNoHttp">
 					🔒 <strong>{copy.httpLabel}:</strong> {copy.httpDesc}
 				</p>
 
 				<div class="dddu-ehsb__checks">
-					<label class="dddu-ehsb__check" for={`${idPrefix}-code`}>
+					<label class="dddu-ehsb__check" id="rule-errCode" for={`${idPrefix}-code`}>
 						<input type="checkbox" id={`${idPrefix}-code`} name="requireErrorCode" value="1" checked={DEFAULT_ERROR_HANDLING_SPEC.requireErrorCode} />
 						<span class="dddu-ehsb__opt-text">
 							<strong>{copy.codeLabel}</strong>

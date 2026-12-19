@@ -207,7 +207,7 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 			<div class="dddu-epsb__section">
 				<h4 class="dddu-epsb__section-title">{copy.block1Title}</h4>
 
-				<fieldset class="dddu-epsb__group">
+				<fieldset class="dddu-epsb__group" id="rule-epDispatch">
 					<legend class="dddu-epsb__legend">
 						{copy.dispatchLegend}
 						<InfoTip id={`${idPrefix}-tip-ds`} label={copy.dispatchLegend} text={copy.dispatchTip} />
@@ -265,7 +265,7 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 			<div class="dddu-epsb__section">
 				<h4 class="dddu-epsb__section-title">{copy.block2Title}</h4>
 
-				<p class="dddu-epsb__hint">
+				<p class="dddu-epsb__hint" id="rule-epNoSecondary">
 					🔒 <strong>{copy.forbidSecLabel}:</strong> {copy.forbidSecDesc}
 				</p>
 

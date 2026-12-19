@@ -366,7 +366,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 
 				<p class="dddu-vosb__hint" data-vosb-naming-note hidden></p>
 
-				<fieldset class="dddu-vosb__group">
+				<fieldset class="dddu-vosb__group" id="rule-voBoundaries">
 					<legend class="dddu-vosb__legend">{copy.boundariesLegend}</legend>
 					<div class="dddu-vosb__options">
 						<p class="dddu-vosb__hint" style="margin: 0 0 0.45rem;">
@@ -447,7 +447,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-vosb__group">
+				<fieldset class="dddu-vosb__group" id="rule-voImmutability">
 					<legend class="dddu-vosb__legend">
 						{copy.immLegend}
 						<InfoTip id={`${idPrefix}-tip-imm`} label={copy.immLegend} text={copy.immTip} />

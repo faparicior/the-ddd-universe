@@ -312,7 +312,7 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 			<div class="dddu-obsb__section">
 				<h4 class="dddu-obsb__section-title">{copy.block2Title}</h4>
 
-				<fieldset class="dddu-obsb__group">
+				<fieldset class="dddu-obsb__group" id="rule-obsTrace">
 					<legend class="dddu-obsb__legend">
 						{copy.traceLegend}
 						<InfoTip id={`${idPrefix}-tip-trace`} label={copy.traceLegend} text={copy.traceTip} />
@@ -330,7 +330,7 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 					</div>
 				</fieldset>
 
-				<p class="dddu-obsb__hint">
+				<p class="dddu-obsb__hint" id="rule-obsNoSdks">
 					🔒 <strong>{copy.sdksLabel}:</strong> {copy.sdksDesc}
 				</p>
 
