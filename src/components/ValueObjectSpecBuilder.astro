@@ -7,6 +7,7 @@
  * made in ModuleQuestionnaire flow into Value Object defaults automatically.
  */
 import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
+import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_VO_SPEC,
 	generateArchTestTsArchUnit,
@@ -61,6 +62,8 @@ const copy = isEs
 			exceptionsLabel: 'Carpeta relativa de excepciones colaboradoras',
 			block2Title: '2. Firma interna de la clase (verificada por AST)',
 			constructionLegend: 'Construcción e instanciación',
+			constructionTip:
+				'private constructor + static factory permite nombres expresivos (create, fromPrimitives, zero) y evita crear estados inválidos o subclases accidentales.',
 			constructionOpts: [
 				{
 					value: 'private-factory',
@@ -75,11 +78,15 @@ const copy = isEs
 			],
 			factoriesLegend: 'Factorías estáticas permitidas',
 			immLegend: 'Inmutabilidad y acceso al estado',
+			immTip:
+				'Un Value Object es inmutable y se compara por valor, nunca por referencia. Si algo cambia, se devuelve una nueva instancia.',
 			freezeLabel: 'Exigir Object.freeze(this) en el constructor',
 			freezeDesc: 'Añade inmutabilidad en runtime además de private readonly y 0 setters.',
 			equalsLabel: 'Exigir método de instancia equals(other): boolean',
 			equalsDesc: 'Compara igualdad estructural por valor.',
 			stateLegend: 'Exposición del valor',
+			stateTip:
+				'get value() en VOs simples y getters semánticos (amount, currency) en compuestos. Añade toPrimitives() si tus repositorios serializan sin reflexión.',
 			stateOpts: [
 				{
 					value: 'value-or-semantic',
@@ -93,11 +100,15 @@ const copy = isEs
 				},
 			],
 			errorLegend: 'Gestión de invariantes inválidas',
+			errorTip:
+				'Esta elección se propaga a 03 · Entities y 05 · Use Cases. Mantén el mismo estilo en todo domain/ para no confundir a los agentes de IA.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza una excepción específica del dominio.' },
 				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin lanzar throw.' },
 			],
 			inheritanceLegend: 'Herencia / contrato base',
+			inheritanceTip:
+				'Clase independiente evita acoplar todo el dominio a una jerarquía en shared/. extends ValueObject<T> (o StringValueObject) centraliza equals() y toString() a cambio de acoplamiento estructural.',
 			inheritanceOpts: [
 				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria y prohíbe implements Self.' },
 				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Exige extender una clase base compartida.' },
@@ -168,6 +179,8 @@ const copy = isEs
 			exceptionsLabel: 'Relative folder for collaborating domain exceptions',
 			block2Title: '2. Internal class signature (AST-verified)',
 			constructionLegend: 'Construction & instantiation',
+			constructionTip:
+				'private constructor + static factory enables expressive factories (create, fromPrimitives, zero) and blocks invalid states or accidental subclassing.',
 			constructionOpts: [
 				{
 					value: 'private-factory',
@@ -182,11 +195,15 @@ const copy = isEs
 			],
 			factoriesLegend: 'Allowed static factories',
 			immLegend: 'Immutability & equality',
+			immTip:
+				'Value Objects are immutable and compared structurally by value, never by reference. Any change returns a new instance.',
 			freezeLabel: 'Require Object.freeze(this) in constructor',
 			freezeDesc: 'Adds runtime immutability on top of private readonly and zero setters.',
 			equalsLabel: 'Require instance method equals(other): boolean',
 			equalsDesc: 'Enforces structural value equality.',
 			stateLegend: 'State exposure',
+			stateTip:
+				'Use get value() on single-field VOs and semantic getters (amount, currency) on composites. Add toPrimitives() if repositories serialize without reflection.',
 			stateOpts: [
 				{
 					value: 'value-or-semantic',
@@ -200,11 +217,15 @@ const copy = isEs
 				},
 			],
 			errorLegend: 'Invalid invariant handling',
+			errorTip:
+				'Propagates to 03 · Entities and 05 · Use Cases. Keep one consistent style across domain/ so AI agents never mix throw and Result.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws a specific domain error class.' },
 				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing.' },
 			],
 			inheritanceLegend: 'Inheritance / base contract',
+			inheritanceTip:
+				'Standalone avoids coupling every VO to a shared/ hierarchy. extends ValueObject<T> (or StringValueObject) centralizes equals() and toString() at the cost of base-class coupling.',
 			inheritanceOpts: [
 				{ value: 'standalone', title: 'Standalone class', desc: 'No base class required; forbids redundant implements Self.' },
 				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Requires extending a shared base class.' },
@@ -395,7 +416,10 @@ const archCodeId = `${idPrefix}-code-arch`;
 				<h4 class="dddu-vosb__section-title">{copy.block2Title}</h4>
 
 				<fieldset class="dddu-vosb__group">
-					<legend class="dddu-vosb__legend">{copy.constructionLegend}</legend>
+					<legend class="dddu-vosb__legend">
+						{copy.constructionLegend}
+						<InfoTip id={`${idPrefix}-tip-ctor`} label={copy.constructionLegend} text={copy.constructionTip} />
+					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.constructionOpts.map((opt) => (
 							<label class="dddu-vosb__option" for={`${idPrefix}-ctor-${opt.value}`}>
@@ -434,7 +458,10 @@ const archCodeId = `${idPrefix}-code-arch`;
 				</fieldset>
 
 				<fieldset class="dddu-vosb__group">
-					<legend class="dddu-vosb__legend">{copy.immLegend}</legend>
+					<legend class="dddu-vosb__legend">
+						{copy.immLegend}
+						<InfoTip id={`${idPrefix}-tip-imm`} label={copy.immLegend} text={copy.immTip} />
+					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						<label class="dddu-vosb__option" for={`${idPrefix}-freeze`} data-ts-only>
 							<input
@@ -466,7 +493,10 @@ const archCodeId = `${idPrefix}-code-arch`;
 				</fieldset>
 
 				<fieldset class="dddu-vosb__group">
-					<legend class="dddu-vosb__legend">{copy.stateLegend}</legend>
+					<legend class="dddu-vosb__legend">
+						{copy.stateLegend}
+						<InfoTip id={`${idPrefix}-tip-state`} label={copy.stateLegend} text={copy.stateTip} />
+					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.stateOpts.map((opt) => (
 							<label class="dddu-vosb__option" for={`${idPrefix}-state-${opt.value}`}>
@@ -487,7 +517,10 @@ const archCodeId = `${idPrefix}-code-arch`;
 				</fieldset>
 
 				<fieldset class="dddu-vosb__group">
-					<legend class="dddu-vosb__legend">{copy.errorLegend}</legend>
+					<legend class="dddu-vosb__legend">
+						{copy.errorLegend}
+						<InfoTip id={`${idPrefix}-tip-err`} label={copy.errorLegend} text={copy.errorTip} />
+					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.errorOpts.map((opt) => (
 							<label class="dddu-vosb__option" for={`${idPrefix}-err-${opt.value}`}>
@@ -508,7 +541,10 @@ const archCodeId = `${idPrefix}-code-arch`;
 				</fieldset>
 
 				<fieldset class="dddu-vosb__group">
-					<legend class="dddu-vosb__legend">{copy.inheritanceLegend}</legend>
+					<legend class="dddu-vosb__legend">
+						{copy.inheritanceLegend}
+						<InfoTip id={`${idPrefix}-tip-inh`} label={copy.inheritanceLegend} text={copy.inheritanceTip} />
+					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.inheritanceOpts.map((opt) => (
 							<label class="dddu-vosb__option" for={`${idPrefix}-inh-${opt.value}`}>
@@ -1274,7 +1310,16 @@ const archCodeId = `${idPrefix}-code-arch`;
 		margin-bottom: 0;
 	}
 
-	.dddu-vosb__legend,
+	.dddu-vosb__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.82rem;
+		font-weight: 700;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+
 	.dddu-vosb__label {
 		display: block;
 		font-size: 0.82rem;

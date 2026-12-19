@@ -5,6 +5,7 @@
  * Renders the default configuration statically in HTML so search indexing
  * (Pagefind) and no-JS reading work out of the box.
  */
+import InfoTip from './InfoTip.astro';
 import { generateModuleArchTest, moduleArchFilename } from '../utils/moduleArchTestGenerator';
 
 interface Props {
@@ -24,6 +25,8 @@ const copy = isEs
 			bcLabel: 'Nombre de tu Bounded context (ejemplo)',
 			bcHint: 'Minúsculas y guiones (por ejemplo: ordering, billing, catalog). Se usa en el árbol y ejemplos de código.',
 			repoLayoutLegend: 'Estructura raíz del repositorio (globs AST)',
+			repoLayoutTip:
+				'Define cómo se organizan los Bounded Contexts en disco para que los globs AST de las estaciones 02–06 funcionen directamente en tu CI sin editarlos a mano.',
 			repoLayoutOpts: [
 				{
 					value: 'modular-monolith',
@@ -51,6 +54,8 @@ const copy = isEs
 				{ value: 'kotlin', title: 'Kotlin / JVM', desc: 'paquetes sin guiones (valueobjects/, placeorder/)' },
 			],
 			outerNamingLegend: 'Nomenclatura de carpetas exteriores (entrada / salida)',
+			outerNamingTip:
+				'Todas expresan la misma Arquitectura Hexagonal; elige el vocabulario que tu equipo ya usa en code reviews y reglas de CI.',
 			outerNamingOpts: [
 				{
 					value: 'hexagonal',
@@ -74,6 +79,8 @@ const copy = isEs
 				},
 			],
 			q1Legend: '1. ¿Qué da nombre a cada Module? (Eje de modelo)',
+			q1Tip:
+				'Un Module por Aggregate root funciona bien en la mayoría de dominios; usa Capacidad de negocio cuando varios Aggregates cambian siempre juntos en un mismo flujo.',
 			q1Opts: [
 				{
 					value: 'aggregate',
@@ -87,6 +94,8 @@ const copy = isEs
 				},
 			],
 			q2Legend: '2. ¿Dónde viven los puntos de entrada? (Eje físico)',
+			q2Tip:
+				'Package by Feature maximiza cohesión al cambiar una funcionalidad; Package by Component separa shells de transporte (web/cli); los módulos de build usan el compilador como frontera.',
 			q2Opts: [
 				{
 					value: 'feature',
@@ -105,6 +114,8 @@ const copy = isEs
 				},
 			],
 			q3Legend: '3. ¿Cómo se comunican dos Modules entre sí?',
+			q3Tip:
+				'Los Domain events desacoplan ciclos de vida entre Modules hermanos. Si necesitas respuesta síncrona, hazlo solo a través de una interfaz publicada en application/ o un contrato explícito.',
 			q3Opts: [
 				{
 					value: 'events',
@@ -118,6 +129,8 @@ const copy = isEs
 				},
 			],
 			q4Legend: '4. ¿Cómo impones las fronteras en el tiempo?',
+			q4Tip:
+				'Sin verificación automática en CI, las fronteras se erosionan en semanas. Tests AST (ts-archunit, PHPat, Konsist) son más ligeros; módulos de build impiden imports ilegales ya al compilar.',
 			q4Opts: [
 				{
 					value: 'archtests',
@@ -131,6 +144,8 @@ const copy = isEs
 				},
 			],
 			q5Legend: '5. Estructura interna opcional (cuando el Module crece)',
+			q5Tip:
+				'No actives todas desde el día 1: empieza plano y añade subcarpetas (commands/, queries/, domain/value-objects/, ports/) cuando el Module supere ~15 ficheros o necesites reglas de CI más finas.',
 			q5Checks: [
 				{
 					name: 'cqrs',
@@ -202,6 +217,8 @@ const copy = isEs
 			bcLabel: 'Bounded context name (example)',
 			bcHint: 'Lowercase kebab-case (e.g. ordering, billing, catalog). Used for folder tree and code previews.',
 			repoLayoutLegend: 'Repository root layout (AST globs)',
+			repoLayoutTip:
+				'Defines how Bounded Contexts are laid out on disk so AST globs across stations 02–06 run in your CI without manual edits.',
 			repoLayoutOpts: [
 				{
 					value: 'modular-monolith',
@@ -229,6 +246,8 @@ const copy = isEs
 				{ value: 'kotlin', title: 'Kotlin / JVM', desc: 'hyphen-free packages (valueobjects/, placeorder/)' },
 			],
 			outerNamingLegend: 'Outer adapter folders naming (entry / exit)',
+			outerNamingTip:
+				'All four express the same Hexagonal Architecture; pick the vocabulary your team already uses in code reviews and CI rules.',
 			outerNamingOpts: [
 				{
 					value: 'hexagonal',
@@ -252,6 +271,8 @@ const copy = isEs
 				},
 			],
 			q1Legend: '1. What names each Module? (Model axis)',
+			q1Tip:
+				'One Module per Aggregate root fits most domains; choose Business capability when multiple Aggregates always evolve together in one workflow.',
 			q1Opts: [
 				{
 					value: 'aggregate',
@@ -265,6 +286,8 @@ const copy = isEs
 				},
 			],
 			q2Legend: '2. Where do entry points live? (Physical axis)',
+			q2Tip:
+				'Package by Feature maximizes locality when editing a feature; Package by Component keeps transport shells outside; build modules rely on the compiler to enforce boundaries.',
 			q2Opts: [
 				{
 					value: 'feature',
@@ -283,6 +306,8 @@ const copy = isEs
 				},
 			],
 			q3Legend: '3. How do two Modules talk to each other?',
+			q3Tip:
+				'Domain events decouple sibling Modules. When you truly need a synchronous call, expose an explicit published interface instead of importing another Module’s domain internals.',
 			q3Opts: [
 				{
 					value: 'events',
@@ -296,6 +321,8 @@ const copy = isEs
 				},
 			],
 			q4Legend: '4. How will you enforce boundaries over time?',
+			q4Tip:
+				'Without automated CI checks, module boundaries erode in weeks. AST tests (ts-archunit, PHPat, Konsist) are lightweight; build modules block illegal imports at compile time.',
 			q4Opts: [
 				{
 					value: 'archtests',
@@ -309,6 +336,8 @@ const copy = isEs
 				},
 			],
 			q5Legend: '5. Optional internal structure (as a Module grows)',
+			q5Tip:
+				'Do not enable everything on day 1: start flat and introduce subfolders (commands/, queries/, domain/value-objects/, ports/) once a Module passes ~15 files or needs finer CI rules.',
 			q5Checks: [
 				{
 					name: 'cqrs',
@@ -534,7 +563,10 @@ const defaultLiveSummary = isEs
 			<input type="hidden" name="codeLang" value="ts" data-mq-lang-input />
 
 			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.repoLayoutLegend}</legend>
+				<legend class="dddu-mq__legend">
+					{copy.repoLayoutLegend}
+					<InfoTip id={`${idPrefix}-tip-layout`} label={copy.repoLayoutLegend} text={copy.repoLayoutTip} />
+				</legend>
 				<div class="dddu-mq__options dddu-mq__options--3">
 					{copy.repoLayoutOpts.map((opt, idx) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-layout-${opt.value}`}>
@@ -562,7 +594,10 @@ const defaultLiveSummary = isEs
 			</fieldset>
 
 			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.outerNamingLegend}</legend>
+				<legend class="dddu-mq__legend">
+					{copy.outerNamingLegend}
+					<InfoTip id={`${idPrefix}-tip-outer`} label={copy.outerNamingLegend} text={copy.outerNamingTip} />
+				</legend>
 				<div class="dddu-mq__options dddu-mq__options--wide">
 					{copy.outerNamingOpts.map((opt, idx) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-outer-${opt.value}`}>
@@ -583,7 +618,10 @@ const defaultLiveSummary = isEs
 			</fieldset>
 
 			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.q1Legend}</legend>
+				<legend class="dddu-mq__legend">
+					{copy.q1Legend}
+					<InfoTip id={`${idPrefix}-tip-q1`} label={copy.q1Legend} text={copy.q1Tip} />
+				</legend>
 				<div class="dddu-mq__options">
 					{copy.q1Opts.map((opt, idx) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-model-${opt.value}`}>
@@ -604,7 +642,10 @@ const defaultLiveSummary = isEs
 			</fieldset>
 
 			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.q2Legend}</legend>
+				<legend class="dddu-mq__legend">
+					{copy.q2Legend}
+					<InfoTip id={`${idPrefix}-tip-q2`} label={copy.q2Legend} text={copy.q2Tip} />
+				</legend>
 				<div class="dddu-mq__options">
 					{copy.q2Opts.map((opt, idx) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-packaging-${opt.value}`}>
@@ -625,7 +666,10 @@ const defaultLiveSummary = isEs
 			</fieldset>
 
 			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.q3Legend}</legend>
+				<legend class="dddu-mq__legend">
+					{copy.q3Legend}
+					<InfoTip id={`${idPrefix}-tip-q3`} label={copy.q3Legend} text={copy.q3Tip} />
+				</legend>
 				<div class="dddu-mq__options">
 					{copy.q3Opts.map((opt, idx) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-traffic-${opt.value}`}>
@@ -646,7 +690,10 @@ const defaultLiveSummary = isEs
 			</fieldset>
 
 			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.q4Legend}</legend>
+				<legend class="dddu-mq__legend">
+					{copy.q4Legend}
+					<InfoTip id={`${idPrefix}-tip-q4`} label={copy.q4Legend} text={copy.q4Tip} />
+				</legend>
 				<div class="dddu-mq__options">
 					{copy.q4Opts.map((opt, idx) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-enforcement-${opt.value}`}>
@@ -667,7 +714,10 @@ const defaultLiveSummary = isEs
 			</fieldset>
 
 			<fieldset class="dddu-mq__group">
-				<legend class="dddu-mq__legend">{copy.q5Legend}</legend>
+				<legend class="dddu-mq__legend">
+					{copy.q5Legend}
+					<InfoTip id={`${idPrefix}-tip-q5`} label={copy.q5Legend} text={copy.q5Tip} />
+				</legend>
 				<div class="dddu-mq__options dddu-mq__options--wide">
 					{copy.q5Checks.map((chk) => (
 						<label class="dddu-mq__option" for={`${idPrefix}-opt-${chk.name}`}>
@@ -777,7 +827,8 @@ const defaultLiveSummary = isEs
 		type ModuleBlueprint,
 		type OuterFolderNaming,
 	} from '../utils/architectureBlueprint';
-	import { generateModuleArchTest, moduleArchFilename } from '../utils/moduleArchTestGenerator';
+	import InfoTip from './InfoTip.astro';
+import { generateModuleArchTest, moduleArchFilename } from '../utils/moduleArchTestGenerator';
 
 	function outerFolderPair(outerNaming: OuterFolderNaming, codeLang: BlueprintLanguage): { inDir: string; outDir: string; label: string } {
 		const d = (kebab: string) => formatFolderName(kebab, codeLang);
@@ -1978,6 +2029,9 @@ Justify what each Module owns and which CI or build rules you would add.`;
 	.dddu-mq__legend {
 		float: left;
 		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.85rem;
 		font-weight: 700;

@@ -7,6 +7,7 @@
  * made in ModuleQuestionnaire and ValueObjectSpecBuilder flow in automatically.
  */
 import BlueprintConsistencyBanner from './BlueprintConsistencyBanner.astro';
+import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_ENTITY_SPEC,
 	generateEntityArchTestTsArchUnit,
@@ -58,6 +59,8 @@ const copy = isEs
 				{ value: 'pascal', title: 'PascalCase', desc: 'Order.ts' },
 			],
 			idLegend: 'Estrategia de identidad',
+			idTip:
+				'La identidad siempre se envuelve en un Value Object tipado (OrderId), nunca un primitivo suelto. UUIDv7/ULID permiten generar el ID antes de persistir sin fragmentar índices B-Tree.',
 			idOpts: [
 				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Ordenable por tiempo, generado en cliente.' },
 				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Estándar aleatorio sin acoplar a BD.' },
@@ -69,6 +72,8 @@ const copy = isEs
 			noPrimitivesDesc: 'Fuerza el uso de tus Value Objects (OrderId, Money, OrderStatus).',
 			block2Title: '2. Firma interna, encapsulación y eventos (AST)',
 			constructionLegend: 'Construcción y reconstitución',
+			constructionTip:
+				'Separar create() (crea negocio y registra eventos) de fromPrimitives() (hidrata desde BD sin emitir eventos) evita re-disparar efectos secundarios al cargar un Aggregate.',
 			constructionOpts: [
 				{
 					value: 'private-factory',
@@ -82,6 +87,8 @@ const copy = isEs
 				},
 			],
 			mutationLegend: 'Mutación y encapsulación (cero setters)',
+			mutationTip:
+				'Los setters públicos rompen invariantes. Cada cambio de estado debe pasar por un método con intención de negocio (confirm(), cancel(), addLine()).',
 			mutationOpts: [
 				{
 					value: 'behavior-methods',
@@ -95,17 +102,23 @@ const copy = isEs
 				},
 			],
 			eventsLegend: 'Registro de Domain Events',
+			eventsTip:
+				'record() + pullDomainEvents() mantiene el Aggregate libre de EventBus y permite publicar solo tras el commit (o escribir en el Transactional Outbox).',
 			eventsOpts: [
 				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Acumula eventos y el Use Case los extrae tras persistir.' },
 				{ value: 'return-events', title: 'Devolver eventos en el retorno', desc: 'Estilo funcional: cada operación retorna los eventos.' },
 				{ value: 'none', title: 'Sin eventos en la entidad', desc: 'Los eventos se emiten fuera del Aggregate.' },
 			],
 			inheritanceLegend: 'Clase base / herencia',
+			inheritanceTip:
+				'extends AggregateRoot evita repetir el buffer de eventos en cada Aggregate. Clase independiente reduce acoplamiento a shared/ cuando prefieres composición o estilo funcional.',
 			inheritanceOpts: [
 				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Comparte record() y pullDomainEvents() en una clase base.' },
 				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria; estado de eventos autocontenido.' },
 			],
 			errorLegend: 'Gestión de invariantes violadas',
+			errorTip:
+				'Conviene mantener el mismo estilo que en 02 · Value Objects para que todo domain/ falle de forma predecible.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza una excepción específica del negocio.' },
 				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin lanzar throw.' },
@@ -174,6 +187,8 @@ const copy = isEs
 				{ value: 'pascal', title: 'PascalCase', desc: 'Order.ts' },
 			],
 			idLegend: 'Identity strategy',
+			idTip:
+				'Identity is always wrapped in a dedicated Value Object (OrderId), never a bare primitive. UUIDv7/ULID let you generate IDs before persistence without fragmenting B-Tree indexes.',
 			idOpts: [
 				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Time-ordered, client-generated.' },
 				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Standard random UUID, DB-agnostic.' },
@@ -185,6 +200,8 @@ const copy = isEs
 			noPrimitivesDesc: 'Enforces using your Value Objects (OrderId, Money, OrderStatus).',
 			block2Title: '2. Internal signature, encapsulation & events (AST)',
 			constructionLegend: 'Construction & reconstitution',
+			constructionTip:
+				'Splitting create() (business creation + events) from fromPrimitives() (DB hydration without events) prevents re-firing side effects when loading an Aggregate.',
 			constructionOpts: [
 				{
 					value: 'private-factory',
@@ -198,6 +215,8 @@ const copy = isEs
 				},
 			],
 			mutationLegend: 'Mutation & encapsulation (zero setters)',
+			mutationTip:
+				'Public setters bypass invariants. Every state transition must go through a ubiquitous-language behavior method (confirm(), cancel(), addLine()).',
 			mutationOpts: [
 				{
 					value: 'behavior-methods',
@@ -211,17 +230,23 @@ const copy = isEs
 				},
 			],
 			eventsLegend: 'Domain Event recording',
+			eventsTip:
+				'record() + pullDomainEvents() keeps the Aggregate free of EventBus dependencies and lets the Use Case publish only after commit (or into a Transactional Outbox).',
 			eventsOpts: [
 				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Buffers events internally; Use Case pulls & publishes after save.' },
 				{ value: 'return-events', title: 'Return events from methods', desc: 'Functional style: each behavior method returns emitted events.' },
 				{ value: 'none', title: 'No events on entity', desc: 'Events are created outside the Aggregate.' },
 			],
 			inheritanceLegend: 'Base class / inheritance',
+			inheritanceTip:
+				'extends AggregateRoot avoids repeating the event buffer in every Aggregate. Standalone reduces shared/ coupling if you prefer composition or functional returns.',
 			inheritanceOpts: [
 				{ value: 'aggregate-root-base', title: 'extends AggregateRoot', desc: 'Shares record() and pullDomainEvents() in a base class.' },
 				{ value: 'standalone', title: 'Standalone class', desc: 'No mandatory base class; self-contained event buffer.' },
 			],
 			errorLegend: 'Invariant violation handling',
+			errorTip:
+				'Keep this aligned with 02 · Value Objects so all of domain/ signals invariant failures consistently.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws a specific business error.' },
 				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing.' },
@@ -361,7 +386,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				<p class="dddu-easb__hint" data-easb-naming-note hidden></p>
 
 				<fieldset class="dddu-easb__group">
-					<legend class="dddu-easb__legend">{copy.idLegend}</legend>
+					<legend class="dddu-easb__legend">
+						{copy.idLegend}
+						<InfoTip id={`${idPrefix}-tip-id`} label={copy.idLegend} text={copy.idTip} />
+					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.idOpts.map((opt) => (
 							<label class="dddu-easb__option" for={`${idPrefix}-id-${opt.value}`}>
@@ -404,7 +432,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				<h4 class="dddu-easb__section-title">{copy.block2Title}</h4>
 
 				<fieldset class="dddu-easb__group">
-					<legend class="dddu-easb__legend">{copy.constructionLegend}</legend>
+					<legend class="dddu-easb__legend">
+						{copy.constructionLegend}
+						<InfoTip id={`${idPrefix}-tip-ctor`} label={copy.constructionLegend} text={copy.constructionTip} />
+					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.constructionOpts.map((opt) => (
 							<label class="dddu-easb__option" for={`${idPrefix}-ctor-${opt.value}`}>
@@ -425,7 +456,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				</fieldset>
 
 				<fieldset class="dddu-easb__group">
-					<legend class="dddu-easb__legend">{copy.mutationLegend}</legend>
+					<legend class="dddu-easb__legend">
+						{copy.mutationLegend}
+						<InfoTip id={`${idPrefix}-tip-mut`} label={copy.mutationLegend} text={copy.mutationTip} />
+					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.mutationOpts.map((opt) => (
 							<label class="dddu-easb__option" for={`${idPrefix}-mut-${opt.value}`}>
@@ -446,7 +480,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				</fieldset>
 
 				<fieldset class="dddu-easb__group">
-					<legend class="dddu-easb__legend">{copy.eventsLegend}</legend>
+					<legend class="dddu-easb__legend">
+						{copy.eventsLegend}
+						<InfoTip id={`${idPrefix}-tip-evt`} label={copy.eventsLegend} text={copy.eventsTip} />
+					</legend>
 					<div class="dddu-easb__options dddu-easb__options--3">
 						{copy.eventsOpts.map((opt) => (
 							<label class="dddu-easb__option" for={`${idPrefix}-evt-${opt.value}`}>
@@ -467,7 +504,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				</fieldset>
 
 				<fieldset class="dddu-easb__group">
-					<legend class="dddu-easb__legend">{copy.inheritanceLegend}</legend>
+					<legend class="dddu-easb__legend">
+						{copy.inheritanceLegend}
+						<InfoTip id={`${idPrefix}-tip-inh`} label={copy.inheritanceLegend} text={copy.inheritanceTip} />
+					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.inheritanceOpts.map((opt) => (
 							<label class="dddu-easb__option" for={`${idPrefix}-inh-${opt.value}`}>
@@ -488,7 +528,10 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				</fieldset>
 
 				<fieldset class="dddu-easb__group">
-					<legend class="dddu-easb__legend">{copy.errorLegend}</legend>
+					<legend class="dddu-easb__legend">
+						{copy.errorLegend}
+						<InfoTip id={`${idPrefix}-tip-err`} label={copy.errorLegend} text={copy.errorTip} />
+					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.errorOpts.map((opt) => (
 							<label class="dddu-easb__option" for={`${idPrefix}-err-${opt.value}`}>
@@ -1182,9 +1225,17 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 	.dddu-easb__field--compact {
 		min-width: 150px;
 	}
-	.dddu-easb__label,
-	.dddu-easb__legend {
+	.dddu-easb__label {
 		display: block;
+		font-size: 0.82rem;
+		font-weight: 700;
+		margin-bottom: 0.45rem;
+		color: var(--dddu-text);
+	}
+	.dddu-easb__legend {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
 		font-size: 0.82rem;
 		font-weight: 700;
 		margin-bottom: 0.45rem;
