@@ -1050,12 +1050,74 @@ footer .pagination-links svg {
 }
 
 
-/* Deep-link highlight for Executable Specs rule anchors (#rule-*) */
-[id^='rule-']:target {
+/* Deep-link highlight for Executable Specs rule anchors (#rule-*) and catalog rows (#catalog-*) */
+[id^='rule-']:target,
+[id^='catalog-']:target {
 	scroll-margin-top: 8.5rem;
 	outline: 2px solid #d97706;
 	outline-offset: 4px;
 	border-radius: 4px;
 	background: rgba(217, 119, 6, 0.1);
 	transition: background 0.3s ease, outline-color 0.3s ease;
+}
+
+tr[id^='catalog-']:target {
+	outline-offset: -2px;
+}
+
+.dddu-return-pill {
+	position: fixed;
+	right: 1.25rem;
+	bottom: 1.25rem;
+	z-index: 60;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.45rem 0.65rem 0.45rem 0.85rem;
+	border: 1.5px solid #d97706;
+	border-radius: 999px;
+	background: var(--dddu-surface, var(--sl-color-bg));
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+	font-family: var(--dddu-font-mono, ui-monospace, monospace);
+	font-size: 0.76rem;
+	font-weight: 700;
+}
+
+.dddu-return-pill__link {
+	color: #b45309;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+:root[data-theme='dark'] .dddu-return-pill__link {
+	color: #fbbf24;
+}
+
+.dddu-return-pill__link:hover {
+	text-decoration: underline;
+}
+
+.dddu-return-pill__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.35rem;
+	height: 1.35rem;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--dddu-muted, var(--sl-color-gray-3));
+	font-size: 1rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.dddu-return-pill__close:hover {
+	background: rgba(217, 119, 6, 0.14);
+	color: #b45309;
+}
+
+:root[data-theme='dark'] .dddu-return-pill__close:hover {
+	color: #fbbf24;
 }

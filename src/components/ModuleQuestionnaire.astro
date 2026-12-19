@@ -807,6 +807,7 @@ const defaultLiveSummary = isEs
 </section>
 
 <script>
+	import { initReturnPill } from '../utils/returnPill';
 	import {
 		readBlueprint,
 		updateBlueprintLanguage,
@@ -1767,7 +1768,11 @@ Justify what each Module owns and which CI or build rules you would add.`;
 	}
 
 	initQuestionnaires();
-	document.addEventListener('astro:page-load', initQuestionnaires);
+	initReturnPill();
+	document.addEventListener('astro:page-load', () => {
+		initQuestionnaires();
+		initReturnPill();
+	});
 </script>
 
 <style is:global>

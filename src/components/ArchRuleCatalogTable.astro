@@ -72,12 +72,12 @@ const copy = isEs
 				</thead>
 				<tbody>
 					{ARCH_RULE_CATALOG.map((rule) => (
-						<tr data-rcat-row data-kind={rule.kind}>
+						<tr id={`catalog-${rule.id.toLowerCase()}`} data-rcat-row data-kind={rule.kind}>
 							<td class="dddu-rcat__code-cell">
 								<div class="dddu-rcat__code-stack">
 									<a
 										class="dddu-rcat__id"
-										href={`${base}/${rule.stationSlug}/#${rule.anchor}`}
+										href={`${base}/${rule.stationSlug}/?from=catalog&rule=${rule.id}#${rule.anchor}`}
 										title={isEs ? 'Ir directamente a esta regla en el formulario' : 'Jump directly to this rule in the form'}
 									>
 										{rule.id}
@@ -88,7 +88,7 @@ const copy = isEs
 							<td>
 								<a
 									class="dddu-rcat__station"
-									href={`${base}/${rule.stationSlug}/#${rule.anchor}`}
+									href={`${base}/${rule.stationSlug}/?from=catalog&rule=${rule.id}#${rule.anchor}`}
 									title={isEs ? 'Ir directamente a esta regla en el formulario' : 'Jump directly to this rule in the form'}
 								>
 									{rule.station} →

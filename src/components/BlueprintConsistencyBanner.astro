@@ -33,6 +33,7 @@ const alignAllLabel = isEs ? 'Alinear esta estación' : 'Align this station';
 		readBlueprint,
 		type BlueprintStationKey,
 	} from '../utils/architectureBlueprint';
+	import { initReturnPill } from '../utils/returnPill';
 
 	function initDriftBanners() {
 		document.querySelectorAll<HTMLElement>('[data-dddu-drift]').forEach((el) => {
@@ -125,7 +126,11 @@ const alignAllLabel = isEs ? 'Alinear esta estación' : 'Align this station';
 	}
 
 	initDriftBanners();
-	document.addEventListener('astro:page-load', initDriftBanners);
+	initReturnPill();
+	document.addEventListener('astro:page-load', () => {
+		initDriftBanners();
+		initReturnPill();
+	});
 </script>
 
 <style is:global>
