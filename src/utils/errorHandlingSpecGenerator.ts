@@ -232,6 +232,7 @@ function describeContractLines(
 			`- Regla ERR-001 (OBLIGATORIA): Prohibido declarar campos de transporte (httpStatus, statusCode, httpCode) o importar librerías HTTP en domain/.`,
 			`- Regla ERR-002 (OBLIGATORIA): domain/ y application/ nunca importan excepciones de BD/ORM/HTTP (${forbidden}) ni capas de adaptadores.`,
 			`- Regla ERR-003 (${cfg.requireErrorCode ? 'OBLIGATORIA' : 'Opcional'}): Cada error de dominio expone un código estable de negocio (${codeLang === 'php' ? 'const CODE' : 'code'}, ej. ORDER_ALREADY_CONFIRMED) independiente del texto humano.`,
+			`- Regla ERR-005 (${cfg.transportMapping === 'central-error-mapper' ? 'OBLIGATORIA' : 'Desactivada'}): ${cfg.transportMapping === 'central-error-mapper' ? 'Los *Controller en primary-adapters/ no importan domain/exceptions/ ni capturan errores de dominio con try/catch; toda la traducción ocurre en el *ExceptionMapper central.' : 'Los controllers pueden capturar errores de dominio explícitamente.'}`,
 		];
 		if (cfg.includeUnitTests) {
 			lines.push(
@@ -253,6 +254,7 @@ function describeContractLines(
 		`- Rule ERR-001 (MANDATORY): Forbid transport fields (httpStatus, statusCode, httpCode) or HTTP library imports inside domain/.`,
 		`- Rule ERR-002 (MANDATORY): domain/ and application/ never import DB/ORM/HTTP driver exceptions (${forbidden}) or adapter layers.`,
 		`- Rule ERR-003 (${cfg.requireErrorCode ? 'MANDATORY' : 'Optional'}): Every domain error exposes a stable business error code (${codeLang === 'php' ? 'const CODE' : 'code'}, e.g. ORDER_ALREADY_CONFIRMED) decoupled from human text.`,
+		`- Rule ERR-005 (${cfg.transportMapping === 'central-error-mapper' ? 'MANDATORY' : 'Disabled'}): ${cfg.transportMapping === 'central-error-mapper' ? '*Controller classes in primary-adapters/ must not import domain/exceptions/ or catch domain errors manually; translation belongs in the centralized *ExceptionMapper.' : 'Controllers may explicitly catch domain errors.'}`,
 	];
 	if (cfg.includeUnitTests) {
 		lines.push(
@@ -353,6 +355,7 @@ const OUTER_LAYER_REGEX = '/\\\\(${OUTER_LAYER_NS_PHP})\\\\/i';
 const FORBID_HTTP_IN_DOMAIN = ${cfg.forbidHttpStatusInDomain ? 'true' : 'false'};
 const REQUIRE_ERROR_CODE = ${cfg.requireErrorCode ? 'true' : 'false'};
 const DOMAIN_ERROR_STYLE = '${cfg.domainErrorStyle}';
+const CENTRAL_ERROR_MAPPER = ${cfg.transportMapping === 'central-error-mapper' ? 'true' : 'false'};
 
 /** @return list<string> */
 function validateErrorSample(string $code, string $label): array
@@ -391,6 +394,13 @@ function validateErrorSample(string $code, string $label): array
     } else {
         if (preg_match('/class\\s+\\w+(Error|Exception)\\b/', $code) && !preg_match('/extends\\s+\\\\?(DomainException|RuntimeException|Exception|DomainError)/', $code)) {
             $errors[] = "ERR-004: Domain exception style requires extending DomainException/Exception in {$label}";
+        }
+    }
+
+    // ERR-005: Centralized error mapper forbids *Controller catching or importing Domain\Exceptions
+    if (CENTRAL_ERROR_MAPPER && preg_match('/class\\s+\\w+Controller\\b/', $code)) {
+        if (preg_match('/^use\\s+[^;]*\\\\Domain\\\\Exceptions\\\\/m', $code) || preg_match('/catch\\s*\\([^)]*(DomainException|DomainError)/', $code)) {
+            $errors[] = "ERR-005: Controller must not catch/import Domain\\\\Exceptions\\\\ when central-error-mapper is enabled ({$label})";
         }
     }
 
@@ -479,6 +489,21 @@ ${
 }
     }
 
+${
+	cfg.transportMapping === 'central-error-mapper'
+		? `
+    // ERR-005: Centralized error mapper — Controllers never depend directly on Domain\Exceptions
+    public function test_controllers_do_not_depend_on_domain_exceptions(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::classname('/Controller$/', true))
+            ->shouldNotDependOn()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\Exceptions\\\\/'))
+            ->because('ERR-005: Keep controllers thin; translate Domain Exceptions in the centralized ExceptionMapper.');
+    }
+`
+		: ''
+}
     // ERR-001 & ERR-003 (PHPUnit companion check): No httpStatus fields + stable CODE constant
     public static function assertDomainErrorContract(string $className): void
     {
@@ -524,6 +549,7 @@ ${outerList}
     private const val FORBID_HTTP_IN_DOMAIN = ${cfg.forbidHttpStatusInDomain}
     private const val REQUIRE_ERROR_CODE = ${cfg.requireErrorCode}
     private const val DOMAIN_ERROR_STYLE = "${cfg.domainErrorStyle}"
+    private const val CENTRAL_ERROR_MAPPER = ${cfg.transportMapping === 'central-error-mapper'}
 
     fun validateErrorSample(code: String, label: String): List<String> {
         val errors = mutableListOf<String>()
@@ -562,6 +588,15 @@ ${outerList}
                 !Regex(":\\s*(RuntimeException|Exception|DomainException)\\b").containsMatchIn(code)
             ) {
                 errors += "ERR-004: Domain exception style requires extending RuntimeException/Exception in $label"
+            }
+        }
+
+        // ERR-005: Centralized error mapper forbids *Controller catching or importing domain.exceptions
+        if (CENTRAL_ERROR_MAPPER && Regex("class\\s+\\w+Controller\\b").containsMatchIn(code)) {
+            if (imports.any { it.contains(".domain.exceptions.") } ||
+                Regex("catch\\s*\\([^)]*(DomainException|DomainError)").containsMatchIn(code)
+            ) {
+                errors += "ERR-005: Controller must not import/catch domain exceptions when central-error-mapper is enabled ($label)"
             }
         }
 
@@ -664,7 +699,21 @@ ${
 }
             }
     }
-}
+${
+	cfg.transportMapping === 'central-error-mapper'
+		? `
+    @Test
+    fun \`ERR-005 controllers do not import domain exceptions under central-error-mapper\`() {
+        Konsist.scopeFromProject()
+            .classes()
+            .filter { it.name.endsWith("Controller") }
+            .assertFalse { cls ->
+                cls.containingFile.imports.any { it.name.contains(".domain.exceptions.") }
+            }
+    }
+`
+		: ''
+}}
 `;
 }
 
@@ -698,6 +747,7 @@ const FILE_NAMING_RE = ${fileNamingRegex};
 const FORBID_HTTP_IN_DOMAIN = ${cfg.forbidHttpStatusInDomain};
 const REQUIRE_ERROR_CODE = ${cfg.requireErrorCode};
 const DOMAIN_ERROR_STYLE = '${cfg.domainErrorStyle}';
+const CENTRAL_ERROR_MAPPER = ${cfg.transportMapping === 'central-error-mapper'};
 
 export function validateErrorSample(code, filePath = '${cfg.fileNaming === 'pascal' ? 'OrderAlreadyConfirmedError.ts' : 'order-already-confirmed-error.ts'}') {
   const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.Latest, true);
@@ -742,6 +792,16 @@ export function validateErrorSample(code, filePath = '${cfg.fileNaming === 'pasc
       }
       if (DOMAIN_ERROR_STYLE === 'domain-error' && !extendsError) {
         errors.push(\`ERR-004: Domain exception "\${node.name.text}" must extend Error\`);
+      }
+    }
+
+    // ERR-005: Centralized error mapper forbids *Controller importing domain/exceptions/ or catching domain errors
+    if (CENTRAL_ERROR_MAPPER && /controller/i.test(filePath)) {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && /\\/domain\\/exceptions\\//i.test(node.moduleSpecifier.text)) {
+        errors.push(\`ERR-005: Controller must not import domain/exceptions/ ("\${node.moduleSpecifier.text}") under central-error-mapper\`);
+      }
+      if (ts.isCatchClause(node) && /Domain(Error|Exception)/.test(node.getText(sf))) {
+        errors.push(\`ERR-005: Controller must not catch DomainError/DomainException manually under central-error-mapper\`);
       }
     }
 
@@ -889,6 +949,31 @@ ${
 
     expect(violations).toEqual([]);
   });
-});
+${
+	cfg.transportMapping === 'central-error-mapper'
+		? `
+  it('ERR-005: controllers do not import domain/exceptions/ or catch domain errors under central-error-mapper', () => {
+    const controllerFiles = globSync('src/**/*controller*.ts', { ignore: ['**/*.spec.ts', '**/*.test.ts'], nocase: true });
+    const violations: string[] = [];
+
+    for (const file of controllerFiles) {
+      const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+      const visit = (node: ts.Node) => {
+        if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && /\\/domain\\/exceptions\\//i.test(node.moduleSpecifier.text)) {
+          violations.push(\`\${file} imports domain/exceptions/ ("\${node.moduleSpecifier.text}"); delegate to central ExceptionMapper\`);
+        }
+        if (ts.isCatchClause(node) && /Domain(Error|Exception)/.test(node.getText(sf))) {
+          violations.push(\`\${file} catches DomainError/DomainException manually; delegate to central ExceptionMapper\`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+    }
+
+    expect(violations).toEqual([]);
+  });
+`
+		: ''
+}});
 `;
 }

@@ -325,6 +325,7 @@ for (const l of LANGS) {
 			['ERR-002(outer)', /PrimaryAdapters|primary-adapters|primaryadapters/i],
 			['ERR-003(code)', /ERR-003/],
 			['ERR-004(style)', /ERR-004/],
+			['ERR-005(central-mapper)', /ERR-005/],
 		];
 		if (l === 'ts') rules.push(['ERR-000(naming)', /ERR-000/]);
 		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
