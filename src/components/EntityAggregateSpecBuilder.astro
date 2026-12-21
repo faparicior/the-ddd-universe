@@ -60,7 +60,7 @@ const copy = isEs
 			],
 			idLegend: 'Estrategia de identidad',
 			idTip:
-				'La identidad siempre se envuelve en un Value Object tipado (OrderId), nunca un primitivo suelto. UUIDv7/ULID permiten generar el ID antes de persistir sin fragmentar índices B-Tree.',
+				'La identidad siempre va envuelta en un VO (OrderId). UUIDv7: ordenable por tiempo e ideal para índices B-Tree sin ir a BD. UUIDv4: aleatorio estándar sin orden temporal. ULID: más compacto (Base32) y ordenable lexicográficamente. ID de negocio/BD: clave natural (ORD-2026-0042) o secuencia cuando el negocio o un sistema legacy impone el formato.',
 			idOpts: [
 				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Ordenable por tiempo, generado en cliente.' },
 				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Estándar aleatorio sin acoplar a BD.' },
@@ -103,7 +103,7 @@ const copy = isEs
 			],
 			eventsLegend: 'Registro de Domain Events',
 			eventsTip:
-				'record() + pullDomainEvents() mantiene el Aggregate libre de EventBus y permite publicar solo tras el commit (o escribir en el Transactional Outbox).',
+				'record() + pullDomainEvents(): el Aggregate acumula eventos internamente sin depender del EventBus y el Use Case los publica tras persistir (o en el Outbox). Devolver eventos en el retorno: estilo funcional puro (cada método devuelve el nuevo estado y sus eventos). Sin eventos en la entidad: la entidad no emite eventos y los crea la capa de aplicación.',
 			eventsOpts: [
 				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Acumula eventos y el Use Case los extrae tras persistir.' },
 				{ value: 'return-events', title: 'Devolver eventos en el retorno', desc: 'Estilo funcional: cada operación retorna los eventos.' },
@@ -191,7 +191,7 @@ const copy = isEs
 			],
 			idLegend: 'Identity strategy',
 			idTip:
-				'Identity is always wrapped in a dedicated Value Object (OrderId), never a bare primitive. UUIDv7/ULID let you generate IDs before persistence without fragmenting B-Tree indexes.',
+				'Identity is always wrapped in a VO (OrderId). UUIDv7: time-ordered and B-Tree index friendly without hitting the DB. UUIDv4: standard random UUID with no time ordering. ULID: compact Base32 and lexicographically sortable. Business/DB ID: natural key (ORD-2026-0042) or sequence when required by the domain or legacy systems.',
 			idOpts: [
 				{ value: 'uuid-v7', title: 'UUIDv7', desc: 'Time-ordered, client-generated.' },
 				{ value: 'uuid-v4', title: 'UUIDv4', desc: 'Standard random UUID, DB-agnostic.' },
@@ -234,7 +234,7 @@ const copy = isEs
 			],
 			eventsLegend: 'Domain Event recording',
 			eventsTip:
-				'record() + pullDomainEvents() keeps the Aggregate free of EventBus dependencies and lets the Use Case publish only after commit (or into a Transactional Outbox).',
+				'record() + pullDomainEvents(): the Aggregate buffers events internally with zero EventBus coupling and the Use Case publishes after commit (or into an Outbox). Return events: pure functional style where each method returns the new state plus its events. No events on entity: events are emitted outside the Aggregate in application/.',
 			eventsOpts: [
 				{ value: 'record-pull', title: 'record() + pullDomainEvents()', desc: 'Buffers events internally; Use Case pulls & publishes after save.' },
 				{ value: 'return-events', title: 'Return events from methods', desc: 'Functional style: each behavior method returns emitted events.' },

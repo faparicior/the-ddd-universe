@@ -83,7 +83,7 @@ const copy = isEs
 			],
 			deliveryLegend: 'Garantía de entrega',
 			deliveryTip:
-				'Con Transactional Outbox el Aggregate y el evento se guardan en la misma transacción DB y un relay asíncrono publica al broker (at-least-once). Evita el clásico problema de dual-write.',
+				'Transactional Outbox (recomendado): guarda Aggregate y evento en la misma transacción DB y un relay publica at-least-once al broker, eliminando dual-write. In-process pre-commit: solo para proyecciones o Read Models locales en la misma BD (nunca APIs externas ni otro Aggregate). Post-commit best-effort: solo efectos no críticos (métricas, caché) donde perder un evento tras un fallo es aceptable.',
 			deliveryOpts: [
 				{
 					value: 'transactional-outbox',
@@ -189,7 +189,7 @@ const copy = isEs
 			],
 			deliveryLegend: 'Delivery guarantee',
 			deliveryTip:
-				'Transactional Outbox persists the Aggregate and event in the same DB transaction and relays asynchronously (at-least-once), eliminating the dual-write failure mode.',
+				'Transactional Outbox (recommended): persists the Aggregate and event in the same DB transaction and relays at-least-once to the broker, eliminating dual-write. In-process pre-commit: strictly for local projections/Read Models in the same DB (never external APIs or another Aggregate). Post-commit best-effort: non-critical side effects (metrics, cache) where losing an event on crash is acceptable.',
 			deliveryOpts: [
 				{
 					value: 'transactional-outbox',

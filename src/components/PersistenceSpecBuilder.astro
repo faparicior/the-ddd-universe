@@ -71,7 +71,7 @@ const copy = isEs
 			],
 			portLegend: 'Ubicación de la interfaz Repository',
 			portTip:
-				'Hereda de la opción domain/ports/ de 01 · Module. Por defecto vive en la raíz de domain/ junto al Aggregate.',
+				'Raíz de domain/: coloca OrderRepository junto a Order cuando el módulo tiene pocos puertos y quieres menos carpetas. domain/ports/: agrupa todos los puertos salientes (repositorios, gateways) en una subcarpeta dedicada cuando el módulo supera ~4–5 puertos. Se hereda por defecto de 01 · Module.',
 			portOpts: [
 				{ value: 'domain-root', title: 'Raíz de domain/', desc: 'domain/OrderRepository junto al Aggregate.' },
 				{ value: 'domain-ports', title: 'domain/ports/', desc: 'Agrupado cuando el Module supera ~4–5 puertos.' },
@@ -146,7 +146,7 @@ const copy = isEs
 			],
 			portLegend: 'Repository interface placement',
 			portTip:
-				'Inherits from the domain/ports/ setting in 01 · Module. Defaults to domain/ root alongside the Aggregate.',
+				'domain/ root: places OrderRepository right next to Order when the module has few ports and you prefer flatter folders. domain/ports/: groups all outbound ports (repositories, gateways) in a dedicated subfolder once a module grows past ~4–5 ports. Inherited by default from 01 · Module.',
 			portOpts: [
 				{ value: 'domain-root', title: 'domain/ root', desc: 'domain/OrderRepository next to the Aggregate.' },
 				{ value: 'domain-ports', title: 'domain/ports/', desc: 'Grouped once a Module exceeds ~4–5 ports.' },

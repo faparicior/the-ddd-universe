@@ -45,7 +45,7 @@ const copy = isEs
 			block1Title: '1. Contrato de Commands, Queries y Transacciones',
 			methodLegend: 'Método público único en cada *UseCase',
 			methodTip:
-				'Tener un único verbo público consistente en todos los Use Cases evita que un caso de uso crezca como un servicio cajón de sastre.',
+				'Fijar un único verbo público evita servicios cajón de sastre. execute(): explícito y universal en TS, PHP y Kotlin. handle(): convención clásica cuando despachas vía CommandBus/QueryBus. __invoke / operator invoke: permite invocar el Use Case como función (muy idiomático en PHP y Kotlin).',
 			methodOpts: [
 				{ value: 'execute', title: 'execute(command)', desc: 'Explícito y universal (TS, PHP, Kotlin).' },
 				{ value: 'handle', title: 'handle(command)', desc: 'Clásico cuando se combina con Command Bus.' },
@@ -61,7 +61,7 @@ const copy = isEs
 			],
 			txLegend: 'Frontera transaccional',
 			txTip:
-				'Decide dónde empieza y termina la transacción de escritura: en el Use Case, en un middleware del Bus (cero código de transacción en application/), o mediante un puerto UnitOfWork.',
+				'En el Use Case: transacción explícita por operación (@Transactional o bloque local), simple y visible. Middleware del Command Bus: abre y cierra la transacción automáticamente en cada Command dejando application/ 100% libre de código transaccional. Puerto UnitOfWork: control explícito en application/ sin acoplarse a anotaciones de framework.',
 			txOpts: [
 				{ value: 'use-case', title: 'En el Use Case', desc: 'Explícito por operación (@Transactional o transacción local).' },
 				{ value: 'bus-middleware', title: 'Middleware del Command Bus', desc: 'Automático para cada Command; Use Case limpio.' },
@@ -130,7 +130,7 @@ const copy = isEs
 			block1Title: '1. Commands, Queries & Transaction Contract',
 			methodLegend: 'Single public entry method on *UseCase',
 			methodTip:
-				'A single consistent entry verb prevents Use Cases from growing into multi-method catch-all services.',
+				'Enforcing one public verb prevents catch-all services. execute(): explicit and universal across TS, PHP, and Kotlin. handle(): classic convention with a CommandBus/QueryBus. __invoke / operator invoke: callable-object style, idiomatic in PHP and Kotlin.',
 			methodOpts: [
 				{ value: 'execute', title: 'execute(command)', desc: 'Explicit and universal (TS, PHP, Kotlin).' },
 				{ value: 'handle', title: 'handle(command)', desc: 'Classic convention paired with a Command Bus.' },
@@ -146,7 +146,7 @@ const copy = isEs
 			],
 			txLegend: 'Transaction boundary',
 			txTip:
-				'Decide where write transactions live: directly on the Use Case, in Command Bus middleware (zero tx code in application/), or behind a UnitOfWork port.',
+				'On the Use Case: explicit per-operation transaction (@Transactional or local block), simple and visible. Command Bus middleware: wraps every Command automatically, keeping application/ free of transaction code. UnitOfWork port: explicit orchestration decoupled from framework annotations.',
 			txOpts: [
 				{ value: 'use-case', title: 'Inside the Use Case', desc: 'Explicit per operation (@Transactional or local tx).' },
 				{ value: 'bus-middleware', title: 'Command Bus middleware', desc: 'Automatic per Command; clean Use Cases.' },
