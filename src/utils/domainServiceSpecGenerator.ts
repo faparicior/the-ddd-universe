@@ -607,7 +607,7 @@ fun verifyKotlinDomainService(code: String): List<String> {
         }
         ${pure ? `if (file.imports.any { it.name.endsWith("Repository") || it.name.contains(".ports.") }) violations += "DS-001: Repository/port import forbidden in pure mode"` : ''}
         if (forbiddenSuffixes.any { cls.name.endsWith(it) } || allowedSuffixes.none { cls.name.endsWith(it) }) {
-            violations += "DS-004: Class \${cls.name} violates semantic naming (${suffixes.joinToString(", ")})"
+            violations += "DS-004: Class \${cls.name} violates semantic naming (${suffixes.join(', ')})"
         }
     } finally {
         tmp.delete()

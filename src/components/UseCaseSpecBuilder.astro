@@ -100,9 +100,12 @@ const copy = isEs
 			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
-			tabPrompt: 'Prompt Dataset (JSONL)',
+			tabPrompt: 'Prompt IA / Dataset',
+			promptModeLabel: 'Modo del prompt de IA',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			tabArch: 'Test de Arquitectura',
-			testModeLabel: 'Formato del script:',
+			testModeLabel: 'Modo del test de arquitectura',
 			testModeArchUnit: 'ADR / CI (nativo)',
 			testModeFilter: 'Filtro de Dataset (AST standalone)',
 			copyLabel: 'Copiar',
@@ -180,9 +183,12 @@ const copy = isEs
 			datasetSizeLabel: 'Target examples in prompt',
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'AI / Dataset Prompt',
+			promptModeLabel: 'AI prompt mode',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			tabArch: 'Architecture Test',
-			testModeLabel: 'Script format:',
+			testModeLabel: 'Architecture test mode',
 			testModeArchUnit: 'ADR / CI (native)',
 			testModeFilter: 'Dataset Filter (standalone AST)',
 			copyLabel: 'Copy',
@@ -435,39 +441,47 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 			</div>
 
 			<div class="dddu-ucsb__panel" data-ucsb-panel="preview">
-				<div class="dddu-ucsb__panel-bar">
-					<code data-ucsb-preview-path>{initialPath}</code>
-					<div class="dddu-ucsb__panel-actions">
-						<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="preview">{copy.copyLabel}</button>
+				<div class="dddu-ucsb__panel-inner">
+					<div class="dddu-ucsb__panel-bar">
+						<span class="dddu-ucsb__panel-meta" data-ucsb-preview-path>{initialPath}</span>
+						<div class="dddu-ucsb__panel-actions">
+							<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="preview">{copy.copyLabel}</button>
+						</div>
 					</div>
+					<pre class="dddu-ucsb__code"><code data-ucsb-code-preview>{initialPreview}</code></pre>
 				</div>
-				<pre class="dddu-ucsb__code"><code data-ucsb-code-preview>{initialPreview}</code></pre>
 			</div>
 
 			<div class="dddu-ucsb__panel" data-ucsb-panel="prompt" hidden>
-				<div class="dddu-ucsb__panel-bar">
-					<span>use-cases-dataset-prompt.md</span>
-					<div class="dddu-ucsb__panel-actions">
-						<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="prompt">{copy.copyLabel}</button>
-						<button type="button" class="dddu-ucsb__btn" data-ucsb-download="prompt" data-filename="use-cases-dataset-prompt.md">{copy.downloadLabel}</button>
+				<div class="dddu-ucsb__panel-inner">
+					<div class="dddu-ucsb__panel-bar dddu-ucsb__panel-bar--wrap">
+						<div class="dddu-ucsb__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+							<button type="button" class="dddu-ucsb__mode-btn" aria-pressed="false" data-ucsb-prompt-mode="assistant">{copy.promptModeAssistant}</button>
+							<button type="button" class="dddu-ucsb__mode-btn" aria-pressed="true" data-ucsb-prompt-mode="dataset">{copy.promptModeDataset}</button>
+						</div>
+						<div class="dddu-ucsb__panel-actions">
+							<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="prompt">{copy.copyLabel}</button>
+							<button type="button" class="dddu-ucsb__btn" data-ucsb-download="prompt" data-ucsb-prompt-download data-filename="use-cases-dataset-prompt.txt">{copy.downloadLabel}</button>
+						</div>
 					</div>
+					<pre class="dddu-ucsb__code dddu-ucsb__code--wrap"><code data-ucsb-code-prompt>{initialPrompt}</code></pre>
 				</div>
-				<pre class="dddu-ucsb__code"><code data-ucsb-code-prompt>{initialPrompt}</code></pre>
 			</div>
 
 			<div class="dddu-ucsb__panel" data-ucsb-panel="arch" hidden>
-				<div class="dddu-ucsb__panel-bar dddu-ucsb__panel-bar--wrap">
-					<div class="dddu-ucsb__mode-toggle">
-						<span class="dddu-ucsb__hint">{copy.testModeLabel}</span>
-						<button type="button" class="dddu-ucsb__chip" aria-pressed="true" data-ucsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
-						<button type="button" class="dddu-ucsb__chip" aria-pressed="false" data-ucsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+				<div class="dddu-ucsb__panel-inner">
+					<div class="dddu-ucsb__panel-bar dddu-ucsb__panel-bar--wrap">
+						<div class="dddu-ucsb__mode-switch" role="group" aria-label={copy.testModeLabel}>
+							<button type="button" class="dddu-ucsb__mode-btn" aria-pressed="true" data-ucsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+							<button type="button" class="dddu-ucsb__mode-btn" aria-pressed="false" data-ucsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+						</div>
+						<div class="dddu-ucsb__panel-actions">
+							<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="arch">{copy.copyLabel}</button>
+							<button type="button" class="dddu-ucsb__btn" data-ucsb-download="arch" data-ucsb-arch-download data-filename={useCaseArchFilename('ts-archunit', 'ts')}>{copy.downloadLabel}</button>
+						</div>
 					</div>
-					<div class="dddu-ucsb__panel-actions">
-						<button type="button" class="dddu-ucsb__btn" data-ucsb-copy="arch">{copy.copyLabel}</button>
-						<button type="button" class="dddu-ucsb__btn" data-ucsb-download="arch" data-ucsb-arch-download data-filename={useCaseArchFilename('ts-archunit', 'ts')}>{copy.downloadLabel}</button>
-					</div>
+					<pre class="dddu-ucsb__code"><code data-ucsb-code-arch>{initialArch}</code></pre>
 				</div>
-				<pre class="dddu-ucsb__code"><code data-ucsb-code-arch>{initialArch}</code></pre>
 			</div>
 		</div>
 	</div>
@@ -485,12 +499,15 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 	import {
 		DEFAULT_USE_CASE_SPEC,
 		generateUseCaseArchTest,
+		generateUseCaseAssistantPrompt,
 		generateUseCaseDatasetFilter,
 		generateUseCaseDatasetPrompt,
 		generateUseCasePreview,
 		sampleUseCaseFilePath,
 		useCaseArchFilename,
+		useCasePromptFilename,
 		type UseCaseCqrsSpecConfig,
+		type UseCasePromptMode,
 	} from '../utils/useCaseSpecGenerator';
 
 	function initUseCaseSpecBuilders() {
@@ -507,13 +524,16 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 			const promptEl = root.querySelector<HTMLElement>('[data-ucsb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-ucsb-code-arch]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-ucsb-arch-download]');
+			const promptDownloadBtn = root.querySelector<HTMLButtonElement>('[data-ucsb-prompt-download]');
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ucsb-test-mode]'));
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ucsb-prompt-mode]'));
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ucsb-lang]'));
 			const lang = root.dataset.lang || 'en';
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
 			let testMode: UseCaseCqrsSpecConfig['testMode'] = 'ts-archunit';
+			let promptMode: UseCasePromptMode = 'dataset';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
 
 			const syncLangUI = () => {
@@ -596,12 +616,16 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 				if (previewPathEl) previewPathEl.textContent = pathStr;
 
 				previewEl.textContent = generateUseCasePreview(cfg, lang, codeLang);
-				promptEl.textContent = generateUseCaseDatasetPrompt(cfg, lang, codeLang);
+				promptEl.textContent =
+					promptMode === 'assistant'
+						? generateUseCaseAssistantPrompt(cfg, lang, codeLang)
+						: generateUseCaseDatasetPrompt(cfg, lang, codeLang);
 				archEl.textContent =
 					cfg.testMode === 'ts-archunit'
 						? generateUseCaseArchTest(cfg, lang, codeLang)
 						: generateUseCaseDatasetFilter(cfg, lang, codeLang);
 
+				if (promptDownloadBtn) promptDownloadBtn.dataset.filename = useCasePromptFilename(promptMode);
 				if (archDownloadBtn) archDownloadBtn.dataset.filename = useCaseArchFilename(cfg.testMode, codeLang);
 				syncLangUI();
 
@@ -664,6 +688,16 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 						folderCustom = true;
 						render(true);
 					}
+				});
+			});
+
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.ucsbPromptMode as UseCasePromptMode;
+					if (!next || next === promptMode) return;
+					promptMode = next;
+					promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(false);
 				});
 			});
 
@@ -994,8 +1028,21 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 	.dddu-ucsb__row-split > .dddu-ucsb__option {
 		flex: 1 1 280px;
 	}
-	.dddu-ucsb__btn,
+	.dddu-ucsb__btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		padding: 0.28rem 0.65rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-size: 0.74rem;
+		font-weight: 400;
+		cursor: pointer;
+		text-decoration: none;
+	}
 	.dddu-ucsb__chip {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		padding: 0.25rem 0.55rem;
 		border-radius: 3px;
@@ -1020,62 +1067,108 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 		font-weight: 700;
 	}
 	.dddu-ucsb__outputs {
-		margin-top: 1rem;
+		margin-top: 1.5rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
-		overflow: hidden;
-		background: var(--dddu-surface-strong);
+		overflow: clip;
+		background: var(--dddu-bg);
 	}
 	.dddu-ucsb__tabs {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-ucsb__tabs::-webkit-scrollbar {
+		display: none;
 	}
 	.dddu-ucsb__tab {
+		position: relative;
+		flex: none;
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
-		padding: 0.6rem 1rem;
+		padding: 0.7rem 1rem;
 		border: 0;
-		border-bottom: 2px solid transparent;
 		background: transparent;
 		color: var(--dddu-muted);
-		font-weight: 600;
 		font-size: 0.78rem;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.dddu-ucsb__tab[aria-selected='true'] {
-		color: var(--dddu-accent);
-		border-bottom-color: var(--dddu-accent);
+		color: var(--dddu-text);
+	}
+	.dddu-ucsb__tab[aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+	.dddu-ucsb__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
 	}
 	.dddu-ucsb__panel-bar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 0.55rem 0.9rem;
-		border-bottom: 1px solid var(--dddu-border);
-		font-family: var(--dddu-font-mono);
-		font-size: 0.76rem;
-		color: var(--dddu-muted);
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
 	}
 	.dddu-ucsb__panel-bar--wrap {
 		flex-wrap: wrap;
 	}
-	.dddu-ucsb__mode-toggle,
-	.dddu-ucsb__panel-actions {
-		display: flex;
+	.dddu-ucsb__panel-meta {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-ucsb__mode-switch {
+		display: inline-flex;
 		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.dddu-ucsb__mode-btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.26rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-ucsb__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-ucsb__panel-actions {
+		display: inline-flex;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.45rem;
 	}
 	.dddu-ucsb__code {
-		margin: 0;
-		padding: 1rem;
+		margin: 0 !important;
+		padding: 0.85rem;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
 		overflow: auto;
 		max-height: 30rem;
 		background: var(--dddu-surface);
 		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
 		line-height: 1.5;
+	}
+	.dddu-ucsb__code--wrap {
+		white-space: pre-wrap;
+		word-break: break-word;
 	}
 </style>

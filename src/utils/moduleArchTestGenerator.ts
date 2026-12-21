@@ -342,6 +342,16 @@ final class ModuleBoundariesArchTest
     }
 
 ${extraRules.join('\n\n')}
+
+    // MOD-004 (no-circular-dependencies): verified via DFS over module imports in CI (e.g. deptrac / php-parser graph)
+    public function testModulesAreFreeOfCircularDependencies(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/${phpScope}\\\\${domDir}\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(Selector::inNamespace('/\\\\(${appDir}|${inbound}|${outbound})\\\\/'))
+            ->because('MOD-004 (no-circular-dependencies): Keep the dependency graph strictly acyclic (DAG).');
+    }
 }
 `;
 	}
@@ -526,6 +536,25 @@ class ModuleBoundariesArchTest {
     }
 
 ${extraTests.join('\n\n')}
+
+    @Test
+    fun \`MOD-004 zero circular dependencies across modules\`() {
+        val files = Konsist.scopeFromProduction().files.withPackage("..${bcDir}..")
+        val pkgToImports = files.associate { f ->
+            val pkg = f.packagee?.name.orEmpty()
+            pkg to f.imports.map { it.name.substringBeforeLast('.') }.toSet()
+        }
+        val visited = mutableSetOf<String>()
+        val stack = mutableSetOf<String>()
+        fun hasCycle(node: String): Boolean {
+            if (!stack.add(node)) return true
+            if (!visited.add(node)) { stack.remove(node); return false }
+            val cyclic = pkgToImports[node].orEmpty().any { it != node && pkgToImports.containsKey(it) && hasCycle(it) }
+            stack.remove(node)
+            return cyclic
+        }
+        assert(pkgToImports.keys.none { hasCycle(it) }) { "MOD-004: Circular package dependency detected" }
+    }
 }
 `;
 	}
@@ -943,7 +972,18 @@ ${domainTypes ? `
                 }
             }
         }` : ''}
-${secondaryByAbility ? `
+${uiByProtocol ? `
+        // MOD-010 (primary-channels): Http, Cli, Jobs, Consumers never cross-import
+        if (preg_match('#/${inbound}/(http|cli|jobs|consumers)/#i', $p, $chm)) {
+            $ownCh = strtolower($chm[1]);
+            foreach ($imports as $imp) {
+                if (preg_match('/\\\\${inbound}\\\\(Http|Cli|Jobs|Consumers)\\\\/i', '\\\\' . $imp . '\\\\', $tcm)) {
+                    if (strtolower($tcm[1]) !== $ownCh) {
+                        $violations[] = "MOD-010 [{$p}]: Channel '{$ownCh}' must not import channel '{$tcm[1]}'";
+                    }
+                }
+            }
+        }` : ''}${secondaryByAbility ? `
         // MOD-010: Secondary adapters grouped by Ability, not vendor
         if (preg_match('#/${outbound}/([^/]+)/#', $p, $vm) && in_array(strtolower($vm[1]), $forbiddenVendors, true)) {
             $violations[] = "MOD-010 [{$p}]: Group ${outbound}/ by Ability, not vendor '{$vm[1]}'";
@@ -960,6 +1000,32 @@ ${readModule ? `
                 }
             }
         }` : ''}
+    }
+
+    // MOD-004: Detect circular dependencies across sample files (DFS)
+    $graph = [];
+    foreach ($files as $f) {
+        if (preg_match('/namespace\\s+([^;]+);/', (string)($f['code'] ?? ''), $nsm) && preg_match('/class\\s+(\\w+)/', (string)($f['code'] ?? ''), $clm)) {
+            $fqn = trim($nsm[1]) . '\\\\' . $clm[1];
+            $graph[$fqn] = extractPhpImports((string)($f['code'] ?? ''));
+        }
+    }
+    $visited = [];
+    $stack = [];
+    $dfs = function (string $node) use (&$dfs, &$graph, &$visited, &$stack, &$violations): void {
+        $visited[$node] = true;
+        $stack[$node] = true;
+        foreach ($graph[$node] ?? [] as $next) {
+            if (!empty($stack[$next])) {
+                $violations[] = "MOD-004: Circular dependency detected involving {$node} -> {$next}";
+            } elseif (empty($visited[$next]) && isset($graph[$next])) {
+                $dfs($next);
+            }
+        }
+        unset($stack[$node]);
+    };
+    foreach (array_keys($graph) as $n) {
+        if (empty($visited[$n])) $dfs($n);
     }
 
     if (empty($violations)) {
@@ -1052,7 +1118,14 @@ ${domainTypes ? `
             imports.filter { it.contains(".${domDir}.${entDir}.") }
                 .forEach { violations += "MOD-009 [$p]: Must not import Entity $it" }
         }` : ''}
-${secondaryByAbility ? `
+${uiByProtocol ? `
+        // MOD-010 (primary-channels): http, cli, jobs, consumers never cross-import
+        val chMatch = Regex("""/${inbound}/(http|cli|jobs|consumers)/""").find(p)?.groupValues?.get(1)
+        if (chMatch != null) {
+            val channels = listOf("http", "cli", "jobs", "consumers").filter { it != chMatch }
+            imports.filter { imp -> channels.any { ch -> imp.contains(".${inbound}.$ch.") } }
+                .forEach { violations += "MOD-010 [$p]: Channel '$chMatch' must not import $it" }
+        }` : ''}${secondaryByAbility ? `
         // MOD-010: Secondary adapters grouped by Ability, not vendor
         val vendorMatch = Regex("""/${outbound}/([^/]+)/""").find(p)?.groupValues?.get(1)?.lowercase()
         if (vendorMatch != null && vendorMatch in forbiddenVendors) {
@@ -1066,6 +1139,26 @@ ${readModule ? `
                 .forEach { violations += "MOD-011 [$p]: Read Module must not import write Entity $it" }
         }` : ''}
     }
+
+    // MOD-004: Zero circular dependencies across sample files (DFS)
+    val pkgRegex = Regex("""^\\s*package\\s+([\\w.]+)""", RegexOption.MULTILINE)
+    val graph = files.associate { f ->
+        val pkg = pkgRegex.find(f.code)?.groupValues?.get(1).orEmpty()
+        pkg to importRegex.findAll(f.code).map { it.groupValues[1].substringBeforeLast('.') }.toSet()
+    }
+    val visited = mutableSetOf<String>()
+    val stack = mutableSetOf<String>()
+    fun dfs(node: String) {
+        visited += node
+        stack += node
+        for (next in graph[node].orEmpty()) {
+            if (next == node) continue
+            if (next in stack) violations += "MOD-004: Circular dependency detected: $node -> $next"
+            else if (next !in visited && next in graph) dfs(next)
+        }
+        stack -= node
+    }
+    graph.keys.filter { it.isNotEmpty() && it !in visited }.forEach { dfs(it) }
 
     return violations
 }

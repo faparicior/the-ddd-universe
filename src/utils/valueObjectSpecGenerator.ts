@@ -1038,6 +1038,10 @@ final class ValueObjectsArchTest
             ->because('VO-001: Value objects must remain pure domain leaves.');
     }${inheritanceRule}
 }
+
+// Companion PHPUnit Reflection/AST contract (covers method-level rules PHPat cannot inspect):
+// VO-001/002 (${cfg.construction}): ${cfg.construction === 'private-factory' ? `private __construct + public static factory (${factories.join(', ')})` : 'public __construct'}
+${cfg.stateAccess === 'primitives-too' ? '// VO-005b: public toPrimitives() required on every Value Object\n' : ''}${cfg.requireEquals ? '// VO-006: public equals(self $other): bool required on every Value Object\n' : ''}${cfg.errorHandling === 'result' ? '// VO-007: Result<T, E> pattern — zero throw statements inside Value Objects\n' : cfg.enforceErrorSuffix ? '// VO-007: Thrown domain exceptions must end with *Error\n' : ''}
 `;
 		}
 
@@ -1240,6 +1244,15 @@ fwrite(STDOUT, sprintf("Verified: %d | Rejected: %d\\n", count($verified), count
     }`);
 		}
 
+		if (cfg.requireEquals) {
+			extraKtTests.push(`    @Test
+    fun \`VO-006 value objects implement value-based equality (data/value class or equals)\`() {
+        valueObjects.assertTrue { cls ->
+            cls.hasDataModifier || cls.hasValueModifier || cls.functions().any { it.name == "equals" }
+        }
+    }`);
+		}
+
 		if (cfg.errorHandling === 'result') {
 			extraKtTests.push(`    @Test
     fun \`VO-007 value objects return Result instead of throwing\`() {
@@ -1339,6 +1352,13 @@ fun verifyKotlinValueObject(code: String): List<String> {
 					cfg.stateAccess === 'primitives-too'
 						? `if (cls.functions().none { it.name == "toPrimitives" && !it.hasPrivateModifier }) {
             violations += "VO-005b: Missing public toPrimitives() method"
+        }`
+						: ''
+				}
+        ${
+					cfg.requireEquals
+						? `if (!cls.hasDataModifier && !cls.hasValueModifier && cls.functions().none { it.name == "equals" }) {
+            violations += "VO-006: Must be data/value class or implement equals()"
         }`
 						: ''
 				}

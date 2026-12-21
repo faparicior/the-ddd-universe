@@ -226,6 +226,62 @@ export function generateUseCaseDatasetPrompt(
 \`\`\``;
 }
 
+export type UseCasePromptMode = 'assistant' | 'dataset';
+
+export function useCasePromptFilename(promptMode: UseCasePromptMode = 'dataset'): string {
+	return promptMode === 'assistant' ? 'use-cases-assistant-prompt.txt' : 'use-cases-dataset-prompt.txt';
+}
+
+export function generateUseCaseAssistantPrompt(
+	cfg: UseCaseCqrsSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	const es = lang === 'es';
+	const profile = getLanguageProfile(codeLang);
+	const samplePath = sampleUseCaseFilePath(cfg, codeLang);
+	const whitelist = parseWhitelist(cfg.legacyWhitelistClasses);
+	const method = cfg.entryMethodName === '__invoke' && codeLang !== 'php' ? (codeLang === 'kotlin' ? 'invoke' : 'execute') : cfg.entryMethodName;
+
+	if (es) {
+		return `Actúa como un arquitecto DDD senior en **${profile.label}**. Cuando crees o refactorices cualquier **Command**, **Query**, **Use Case** o **Response** en este repositorio, cumple estrictamente este contrato (verificado automáticamente en CI con ${profile.archTestTool}):
+
+## Ubicación y fronteras
+- **Carpeta:** \`${cfg.folderGlob}\` (ejemplo: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **Naming de archivo:** \`${cfg.fileNaming}\`.` : ''}
+- **Imports prohibidos (APP-005):** CERO dependencias de adaptadores concretos (\`infrastructure/\`, \`ui/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), frameworks HTTP ni SDKs de feature flags.
+- **Orquestación plana (APP-006):** un \`*UseCase\` NUNCA inyecta ni llama a otro \`*UseCase\` (extrae reglas compartidas a un Domain Service/Policy o comunica por eventos).
+
+## Contrato interno obligatorio
+- **Método de entrada único (APP-001):** \`${method}\` en cada \`*UseCase\`.
+- **Retorno de Command (CQS):** ${cfg.commandReturnStyle === 'void' ? '\`void\` estricto (CQS puro).' : cfg.commandReturnStyle === 'id-only' ? 'Solo el ID creado (string/VO) para respuestas HTTP 201.' : 'Wrapper \`Result<T, E>\`.'}
+- **Frontera transaccional (APP-002):** ${cfg.transactionBoundary === 'use-case' ? 'En el propio Use Case.' : cfg.transactionBoundary === 'bus-middleware' ? 'Middleware / decorador del Command Bus (cero lógica de transacción manual o `@Transactional` en el Use Case).' : 'UnitOfWork explícito inyectado (sin `@Transactional`).'}
+- **Lecturas en Queries:** ${cfg.queryReadStrategy === 'direct-read-model' ? 'Consultar un puerto \`*ReadModel\` / proyección optimizada saltando el modelo de escritura.' : 'Consultar el puerto de repositorio de dominio y mapear a \`*Response\`.'}
+- **Colaboradores compartidos (APP-003):** ${cfg.sharedCollaborators === 'forbidden' ? 'PROHIBIDOS \`*Helper\`, \`*Manager\` y \`*ApplicationService\` en \`application/\`.' : `Ratchet de migración: prohibidos salvo whitelist explícita (${whitelist.length ? whitelist.join(', ') : 'vacía'}).`}
+- **Contratos puros de Command (APP-005):** CERO propiedades con nombre de flag (\`/(flag|toggle|feature|experiment)/i\`). Los booleanos de negocio legítimos (\`isGift\`, \`acceptTerms\`) SÍ están permitidos.${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** probar el caso de uso con puertos/fakes en memoria sin infraestructura real.` : ''}
+
+## Tarea
+[Describe aquí el Command, Query o Use Case que necesitas crear o refactorizar]`;
+	}
+
+	return `Act as a senior DDD architect in **${profile.label}**. Whenever you create or refactor a **Command**, **Query**, **Use Case**, or **Response** in this repository, strictly follow this contract (automatically enforced in CI by ${profile.archTestTool}):
+
+## Placement & boundaries
+- **Folder:** \`${cfg.folderGlob}\` (example: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **File naming:** \`${cfg.fileNaming}\`.` : ''}
+- **Forbidden imports (APP-005):** ZERO concrete adapters (\`infrastructure/\`, \`ui/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), HTTP frameworks, or feature-flag SDKs.
+- **Flat orchestration (APP-006):** a \`*UseCase\` NEVER injects or calls another \`*UseCase\` (extract shared domain logic to a Domain Service/Policy or communicate via events).
+
+## Mandatory internal contract
+- **Single entry method (APP-001):** \`${method}\` on every \`*UseCase\`.
+- **Command return style (CQS):** ${cfg.commandReturnStyle === 'void' ? 'Strict \`void\` (pure CQS).' : cfg.commandReturnStyle === 'id-only' ? 'Created ID only for HTTP 201 responses.' : '\`Result<T, E>\` wrapper.'}
+- **Transaction boundary (APP-002):** ${cfg.transactionBoundary === 'use-case' ? 'Owned by the Use Case.' : cfg.transactionBoundary === 'bus-middleware' ? 'Command Bus middleware / decorator (no manual transactions or `@Transactional` in the Use Case).' : 'Explicit injected UnitOfWork (no `@Transactional`).'}
+- **Query read strategy:** ${cfg.queryReadStrategy === 'direct-read-model' ? 'Bypass the write domain model via a dedicated \`*ReadModel\` / projection read port.' : 'Query via domain repository port and map to \`*Response\`.'}
+- **Shared collaborators (APP-003):** ${cfg.sharedCollaborators === 'forbidden' ? 'FORBID \`*Helper\`, \`*Manager\`, and \`*ApplicationService\` in \`application/\`.' : `Migration ratchet: forbidden except explicit whitelist (${whitelist.length ? whitelist.join(', ') : 'empty'}).`}
+- **Pure Command contracts (APP-005):** ZERO flag/toggle field names (\`/(flag|toggle|feature|experiment)/i\`). Legitimate business booleans (\`isGift\`, \`acceptTerms\`) ARE allowed.${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** test the use case with in-memory fakes/ports and zero real I/O.` : ''}
+
+## Task
+[Describe here the Command, Query, or Use Case to create or refactor]`;
+}
+
 export function generateUseCaseArchTest(
 	cfg: UseCaseCqrsSpecConfig,
 	lang: string,
@@ -235,6 +291,22 @@ export function generateUseCaseArchTest(
 	const whitelist = parseWhitelist(cfg.legacyWhitelistClasses);
 	const wlTs = JSON.stringify(whitelist);
 	const wlKt = whitelist.map((c) => `"${c}"`).join(', ');
+	const tsMethod = cfg.entryMethodName === '__invoke' ? 'execute' : cfg.entryMethodName;
+	const ktMethod = cfg.entryMethodName === '__invoke' ? 'invoke' : cfg.entryMethodName;
+	const fileRegex =
+		cfg.fileNaming === 'pascal' ? '^[A-Z][A-Za-z0-9]*\\.ts$' : '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.ts$';
+	const tsReturnRegex =
+		cfg.commandReturnStyle === 'void'
+			? '/^(Promise<void>|void)$/'
+			: cfg.commandReturnStyle === 'id-only'
+				? '/^(Promise<)?(string|[A-Z][A-Za-z0-9]*Id)>?$/'
+				: '/^(Promise<)?Result</';
+	const ktReturnCheck =
+		cfg.commandReturnStyle === 'void'
+			? `ret == null || ret == "Unit"`
+			: cfg.commandReturnStyle === 'id-only'
+				? `ret == "String" || ret?.endsWith("Id") == true`
+				: `ret?.startsWith("Result") == true`;
 
 	if (codeLang === 'php') {
 		return `<?php
@@ -256,7 +328,7 @@ final class UseCasesAndCqrsArchTest
             ->classes(Selector::inNamespace('/\\\\Application\\\\/'))
             ->shouldNotDependOn()
             ->classes(
-                Selector::inNamespace('/\\\\(Infrastructure|PrimaryAdapters|SecondaryAdapters|Ui)\\\\/'),
+                Selector::inNamespace('/\\\\(Infrastructure|PrimaryAdapters|SecondaryAdapters|Ui|Interfaces|Driving|Driven|Inbound|Outbound)\\\\/'),
                 Selector::inNamespace('Symfony\\Component\\HttpFoundation'),
                 Selector::inNamespace('Psr\\Http\\Message'),
             )
@@ -270,7 +342,35 @@ final class UseCasesAndCqrsArchTest
             ->shouldNotBeNamed('/(Helper|Manager|ApplicationService)$/')
             ->because('APP-003: Extract shared business rules to DomainService/Policy or external steps to Ability ports.');
     }
+
+    public function testUseCasesDoNotDependOnOtherUseCases(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::classname('/UseCase$/', true))
+            ->shouldNotDependOn()
+            ->classes(Selector::classname('/UseCase$/', true))
+            ->because('APP-006: A UseCase never injects or calls another UseCase directly.');
+    }${
+			cfg.queryReadStrategy === 'direct-read-model'
+				? `
+
+    public function testQueriesBypassWriteDomainEntities(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Application\\\\Queries\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\Entities\\\\/'))
+            ->because('APP-007: Queries in direct-read-model mode read from ReadModels/projections, never write Entities.');
+    }`
+				: ''
+		}
 }
+
+// Companion PHPUnit Reflection/AST contract (method-level rules beyond PHPat):
+// APP-001: Every *UseCase exposes public ${cfg.entryMethodName}()
+// APP-002 (${cfg.transactionBoundary}): ${cfg.transactionBoundary === 'bus-middleware' ? 'No manual transactions or @Transactional inside UseCases' : cfg.transactionBoundary === 'unit-of-work' ? 'Use injected UnitOfWork, no @Transactional' : 'Transaction owned by UseCase'}
+// APP-003 (ratchet whitelist): ${whitelist.length ? whitelist.join(', ') : 'none'}
+// APP-004 (CQS return style): Command UseCases return ${cfg.commandReturnStyle}
 `;
 	}
 
@@ -291,6 +391,48 @@ class UseCasesAndCqrsArchTest {
     private val legacyWhitelist = setOf(${wlKt})
 
     @Test
+    fun \`APP-001 & APP-004 every UseCase exposes (${ktMethod}) and CommandUseCases honor return style (${cfg.commandReturnStyle})\`() {
+        appClasses.withNameEndingWith("UseCase").assertTrue { uc ->
+            val entry = uc.functions().firstOrNull { it.name == "${ktMethod}" && !it.hasPrivateModifier } ?: return@assertTrue false
+            if (uc.packagee?.name?.contains(".commands.") == true || uc.name.endsWith("CommandUseCase")) {
+                val ret = entry.returnType?.name
+                ${ktReturnCheck}
+            } else true
+        }
+    }${
+			cfg.queryReadStrategy === 'direct-read-model'
+				? `
+
+    @Test
+    fun \`APP-007 queries bypass write domain entities (direct-read-model)\`() {
+        appClasses.withPackage("..application.queries..").assertFalse { q ->
+            q.containingFile.imports.any { it.name.contains(".domain.entities.") }
+        }
+    }`
+				: ''
+		}
+${
+	cfg.transactionBoundary === 'bus-middleware'
+		? `
+    @Test
+    fun \`APP-002 bus-middleware mode forbids manual transactions inside UseCases\`() {
+        appClasses.withNameEndingWith("UseCase").assertFalse { uc ->
+            uc.text.contains("@Transactional") || uc.text.contains("UnitOfWork")
+        }
+    }
+`
+		: cfg.transactionBoundary === 'unit-of-work'
+			? `
+    @Test
+    fun \`APP-002 unit-of-work mode forbids @Transactional annotations inside UseCases\`() {
+        appClasses.withNameEndingWith("UseCase").assertFalse { uc ->
+            uc.text.contains("@Transactional")
+        }
+    }
+`
+			: ''
+}
+    @Test
     fun \`APP-003 no catch-all helpers or managers in application (ratchet)\`() {
         val forbidden = listOf("Helper", "Manager", "ApplicationService")
         appClasses
@@ -299,11 +441,21 @@ class UseCasesAndCqrsArchTest {
     }
 
     @Test
-    fun \`APP-005 commands have zero HTTP or flag-toggle leakage\`() {
+    fun \`APP-005 application classes and commands have zero adapter, HTTP, or flag-toggle leakage\`() {
+        val forbidden = listOf(".infrastructure.", ".ui.", ".interfaces.", ".primaryadapters.", ".secondaryadapters.", ".driving.", ".driven.", ".inbound.", ".outbound.")
         val flagPattern = Regex("(flag|toggle|feature|experiment)", RegexOption.IGNORE_CASE)
+        appClasses.assertFalse { cls ->
+            cls.containingFile.imports.any { imp -> forbidden.any { imp.name.contains(it) } || imp.name.contains("servlet") || imp.name.contains("http") }
+        }
         appClasses.withNameEndingWith("Command").assertTrue { cmd ->
-            cmd.containingFile.imports.none { it.name.contains("servlet") || it.name.contains("http") } &&
-                cmd.properties().none { flagPattern.containsMatchIn(it.name) }
+            cmd.properties().none { flagPattern.containsMatchIn(it.name) }
+        }
+    }
+
+    @Test
+    fun \`APP-006 use cases never inject another UseCase\`() {
+        appClasses.withNameEndingWith("UseCase").assertTrue { uc ->
+            uc.primaryConstructor?.parameters?.none { it.type.name.endsWith("UseCase") } ?: true
         }
     }
 }
@@ -319,9 +471,11 @@ import fs from 'node:fs';
 import { globSync } from 'glob';
 
 const APP_GLOB = '${cfg.folderGlob}';
+const FILE_NAME_RE = new RegExp('${fileRegex}');
 const LEGACY_WHITELIST = new Set<string>(${wlTs});
 const FORBIDDEN_HELPERS = /(Helper|Manager|ApplicationService)$/;
 const FLAG_FIELD_REGEX = /(flag|toggle|feature|experiment)/i;
+const COMMAND_RETURN_RE = ${tsReturnRegex};
 
 describe('Architecture ADR — Commands, Queries & Use Cases', () => {
   it('APP-005a: Application layer never imports concrete adapters or HTTP frameworks', async () => {
@@ -329,15 +483,32 @@ describe('Architecture ADR — Commands, Queries & Use Cases', () => {
       .matchingPattern(APP_GLOB)
       .shouldNot()
       .dependOnFiles()
-      .matchingPattern('**/(infrastructure|primary-adapters|secondary-adapters|ui)/**');
+      .matchingPattern('**/(infrastructure|primary-adapters|secondary-adapters|ui|interfaces|driving|driven|inbound|outbound)/**');
 
     await expect(rule).toPassAsync();
   });
+${
+	cfg.queryReadStrategy === 'direct-read-model'
+		? `
+  it('APP-007 (direct-read-model): Queries bypass write domain/entities/', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('**/application/queries/**')
+      .shouldNot()
+      .dependOnFiles()
+      .matchingPattern('**/domain/entities/**');
 
-  it('APP-003 & APP-005b: No catch-all helpers (with ratchet whitelist) and pure Command fields', () => {
+    await expect(rule).toPassAsync();
+  });
+`
+		: ''
+}
+  it('APP-000..APP-006: File naming, entry method, CQS return type, transactions, ratchet helpers, pure Commands & flat UseCases', () => {
     const files = globSync(APP_GLOB, { nodir: true }).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
     for (const file of files) {
-      const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+      const baseName = file.split('/').pop() ?? '';
+      expect(FILE_NAME_RE.test(baseName), \`APP-000: Unexpected filename "\${baseName}" (expected ${cfg.fileNaming})\`).toBe(true);
+      const code = fs.readFileSync(file, 'utf8');
+      const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
       for (const cls of sf.statements.filter(ts.isClassDeclaration)) {
         const name = cls.name?.text ?? '';
         if (!LEGACY_WHITELIST.has(name)) {
@@ -351,6 +522,21 @@ describe('Architecture ADR — Commands, Queries & Use Cases', () => {
           }
         }
         if (name.endsWith('UseCase')) {
+          const entry = cls.members.find(
+            (m): m is ts.MethodDeclaration => ts.isMethodDeclaration(m) && !m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.PrivateKeyword) && m.name.getText(sf) === '${tsMethod}',
+          );
+          expect(Boolean(entry), \`APP-001: \${name} must expose public ${tsMethod}()\`).toBe(true);
+          if ((file.includes('/commands/') || name.endsWith('CommandUseCase')) && entry?.type) {
+            const retText = entry.type.getText(sf).replace(/\\s+/g, '');
+            expect(COMMAND_RETURN_RE.test(retText), \`APP-004: \${name}.${tsMethod}() return "\${retText}" violates ${cfg.commandReturnStyle} CQS contract\`).toBe(true);
+          }
+${
+	cfg.transactionBoundary === 'bus-middleware'
+		? `          expect(/@Transactional|UnitOfWork|beginTransaction/.test(code), \`APP-002: \${name} must not manage transactions manually in bus-middleware mode\`).toBe(false);`
+		: cfg.transactionBoundary === 'unit-of-work'
+			? `          expect(/@Transactional/.test(code), \`APP-002: \${name} must use injected UnitOfWork instead of @Transactional\`).toBe(false);`
+			: ''
+}
           const ctor = cls.members.find(ts.isConstructorDeclaration);
           for (const p of ctor?.parameters ?? []) {
             const typeText = p.type ? p.type.getText(sf) : '';
@@ -370,25 +556,78 @@ export function generateUseCaseDatasetFilter(
 	codeLang: BlueprintLanguage = 'ts'
 ): string {
 	const es = lang === 'es';
+	const whitelist = parseWhitelist(cfg.legacyWhitelistClasses);
+	const wlTs = JSON.stringify(whitelist);
+	const wlPhp = whitelist.map((c) => `'${c}'`).join(', ');
+	const wlKt = whitelist.map((c) => `"${c}"`).join(', ');
+	const tsMethod = cfg.entryMethodName === '__invoke' ? 'execute' : cfg.entryMethodName;
+	const ktMethod = cfg.entryMethodName === '__invoke' ? 'invoke' : cfg.entryMethodName;
+	const phpMethod = cfg.entryMethodName;
+	const tsReturnRegex =
+		cfg.commandReturnStyle === 'void'
+			? '/^(Promise<void>|void)$/'
+			: cfg.commandReturnStyle === 'id-only'
+				? '/^(Promise<)?(string|[A-Z][A-Za-z0-9]*Id)>?$/'
+				: '/^(Promise<)?Result</';
+	const phpReturnRegex =
+		cfg.commandReturnStyle === 'void'
+			? 'void'
+			: cfg.commandReturnStyle === 'id-only'
+				? '(string|[A-Z]\\w*Id)'
+				: 'Result';
+	const ktReturnCheck =
+		cfg.commandReturnStyle === 'void'
+			? `ret == null || ret == "Unit"`
+			: cfg.commandReturnStyle === 'id-only'
+				? `ret == "String" || ret?.endsWith("Id") == true`
+				: `ret?.startsWith("Result") == true`;
+
 	if (codeLang === 'php') {
 		return `<?php
 // scripts/filter-use-case-dataset.php
 // ${es ? 'Filtro AST standalone para validar Use Cases y Commands PHP' : 'Standalone AST filter to validate PHP Use Cases & Commands'}
+// Usage: php scripts/filter-use-case-dataset.php raw.jsonl verified.jsonl rejected.jsonl
 declare(strict_types=1);
+
+$legacyWhitelist = [${wlPhp}];
+$verified = [];
+$rejected = [];
 
 foreach (file($argv[1] ?? 'php://stdin', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     $row = json_decode($line, true);
-    $code = $row['messages'][2]['content'] ?? '';
-    if (!preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $code, $m)) continue;
+    $code = $row['messages'][2]['content'] ?? ($row['code'] ?? '');
+    if (!preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $code, $m)) {
+        $rejected[] = json_encode([...($row ?? []), 'violations' => ['APP-000: Missing PHP code block']]);
+        continue;
+    }
+    $src = $m[1];
     $violations = [];
-    if (preg_match('/(HttpFoundation|Psr\\\\Http|\\\\Infrastructure\\\\|\\\\SecondaryAdapters\\\\)/', $m[1])) {
+    if (preg_match('/(HttpFoundation|Psr\\\\Http|\\\\(Infrastructure|PrimaryAdapters|SecondaryAdapters|Ui|Interfaces|Driving|Driven|Inbound|Outbound)\\\\)/', $src)) {
         $violations[] = 'APP-005: HTTP or adapter import inside application/';
     }
-    if (preg_match('/class\\s+\\w+(Helper|Manager|ApplicationService)\\b/', $m[1])) {
-        $violations[] = 'APP-003: Catch-all helper/manager class detected';
+    if (preg_match('/class\\s+(\\w+(?:Helper|Manager|ApplicationService))\\b/', $src, $cm) && !in_array($cm[1], $legacyWhitelist, true)) {
+        $violations[] = "APP-003: Catch-all helper/manager class {$cm[1]}";
     }
-    echo ($violations === [] ? 'PASS' : 'FAIL: ' . implode(', ', $violations)) . "\\n";
+    if (preg_match('/class\\s+(\\w+UseCase)\\b/', $src, $um)) {
+        if (!preg_match('/public\\s+function\\s+${phpMethod}\\s*\\(/', $src)) {
+            $violations[] = 'APP-001: Missing public ${phpMethod}() entry method';
+        }
+        if ((str_contains($src, '\\\\Commands\\\\') || str_ends_with($um[1], 'CommandUseCase')) && !preg_match('/public\\s+function\\s+${phpMethod}\\s*\\([^)]*\\)\\s*:\\s*${phpReturnRegex}\\b/', $src)) {
+            $violations[] = 'APP-004: Command UseCase return type violates ${cfg.commandReturnStyle} CQS contract';
+        }
+        ${cfg.transactionBoundary === 'bus-middleware' ? `if (preg_match('/@Transactional|UnitOfWork|beginTransaction/', $src)) { $violations[] = 'APP-002: Manual transaction forbidden in bus-middleware mode'; }` : cfg.transactionBoundary === 'unit-of-work' ? `if (str_contains($src, '@Transactional')) { $violations[] = 'APP-002: Use UnitOfWork instead of @Transactional'; }` : ''}
+        if (preg_match('/__construct\\([^)]*\\w+UseCase\\s+\\$/s', $src)) {
+            $violations[] = 'APP-006: UseCase must not inject another UseCase';
+        }
+    }
+    ${cfg.queryReadStrategy === 'direct-read-model' ? `if (str_contains($src, '\\\\Queries\\\\') && str_contains($src, '\\\\Domain\\\\Entities\\\\')) { $violations[] = 'APP-007: Query in direct-read-model mode must not import write Entities'; }` : ''}
+    if ($violations === []) $verified[] = $line;
+    else $rejected[] = json_encode([...$row, 'violations' => $violations]);
 }
+
+file_put_contents($argv[2] ?? 'verified.jsonl', implode("\\n", $verified) . ($verified ? "\\n" : ''));
+file_put_contents($argv[3] ?? 'rejected.jsonl', implode("\\n", $rejected) . ($rejected ? "\\n" : ''));
+echo 'Verified: ' . count($verified) . ' | Rejected: ' . count($rejected) . "\\n";
 `;
 	}
 
@@ -402,15 +641,35 @@ fun verifyKotlinUseCase(code: String): List<String> {
     val tmp = File.createTempFile("uc-sample-", ".kt")
     tmp.writeText(code)
     val violations = mutableListOf<String>()
+    val legacyWhitelist = setOf(${wlKt})
+    val forbidden = listOf(".infrastructure.", ".ui.", ".interfaces.", ".primaryadapters.", ".secondaryadapters.", ".driving.", ".driven.", ".inbound.", ".outbound.")
+    val flagPattern = Regex("(flag|toggle|feature|experiment)", RegexOption.IGNORE_CASE)
     try {
         val file = Konsist.scopeFromFile(tmp.absolutePath).files.firstOrNull()
         val cls = file?.classes()?.firstOrNull() ?: return listOf("APP-000: Missing class")
-        if (listOf("Helper", "Manager", "ApplicationService").any { cls.name.endsWith(it) }) {
+        if (cls.name !in legacyWhitelist && listOf("Helper", "Manager", "ApplicationService").any { cls.name.endsWith(it) }) {
             violations += "APP-003: Forbidden catch-all class \${cls.name}"
         }
-        if (file.imports.any { it.name.contains(".infrastructure.") || it.name.contains("HttpServlet") }) {
+        if (file.imports.any { imp -> forbidden.any { imp.name.contains(it) } || imp.name.contains("HttpServlet") }) {
             violations += "APP-005: Adapter or HTTP import inside application/"
         }
+        if (cls.name.endsWith("Command") && cls.properties().any { flagPattern.containsMatchIn(it.name) }) {
+            violations += "APP-005: Feature flag field leakage in Command"
+        }
+        if (cls.name.endsWith("UseCase")) {
+            val entry = cls.functions().firstOrNull { it.name == "${ktMethod}" && !it.hasPrivateModifier }
+            if (entry == null) {
+                violations += "APP-001: Missing public ${ktMethod}() entry method"
+            } else if (file.packagee?.name?.contains(".commands.") == true || cls.name.endsWith("CommandUseCase")) {
+                val ret = entry.returnType?.name
+                if (!(${ktReturnCheck})) violations += "APP-004: Return type '\$ret' violates ${cfg.commandReturnStyle} CQS contract"
+            }
+            ${cfg.transactionBoundary === 'bus-middleware' ? `if (code.contains("@Transactional") || code.contains("UnitOfWork")) violations += "APP-002: Manual transaction forbidden in bus-middleware mode"` : cfg.transactionBoundary === 'unit-of-work' ? `if (code.contains("@Transactional")) violations += "APP-002: Use UnitOfWork instead of @Transactional"` : ''}
+            if (cls.primaryConstructor?.parameters?.any { it.type.name.endsWith("UseCase") } == true) {
+                violations += "APP-006: UseCase must not inject another UseCase"
+            }
+        }
+        ${cfg.queryReadStrategy === 'direct-read-model' ? `if (file.packagee?.name?.contains(".queries.") == true && file.imports.any { it.name.contains(".domain.entities.") }) violations += "APP-007: Query in direct-read-model mode must not import write Entities"` : ''}
     } finally {
         tmp.delete()
     }
@@ -421,27 +680,34 @@ fun verifyKotlinUseCase(code: String): List<String> {
 
 	return `// scripts/filter-use-case-dataset.ts
 // ${es ? 'Filtro AST standalone (TypeScript Compiler API) para validar Use Cases y Commands' : 'Standalone AST filter (TypeScript Compiler API) to validate Use Cases & Commands'}
+// Usage: npx tsx scripts/filter-use-case-dataset.ts raw.jsonl verified.jsonl rejected.jsonl
 import ts from 'typescript';
+import fs from 'node:fs';
 
-const FORBIDDEN_IMPORTS = /(infrastructure|primary-adapters|secondary-adapters|express|fastify|next\/server|unleash|launchdarkly)/i;
+const LEGACY_WHITELIST = new Set<string>(${wlTs});
+const FORBIDDEN_IMPORTS = /(infrastructure|primary-adapters|secondary-adapters|ui|interfaces|driving|driven|inbound|outbound|express|fastify|next\\/server|unleash|launchdarkly)/i;
 const FORBIDDEN_HELPERS = /(Helper|Manager|ApplicationService)$/;
 const FLAG_FIELD_REGEX = /(flag|toggle|feature|experiment)/i;
+const COMMAND_RETURN_RE = ${tsReturnRegex};
 
-export function verifyUseCaseCode(code: string): string[] {
+export function verifyUseCaseCode(code: string, filePath = ''): string[] {
   const violations: string[] = [];
-  const sf = ts.createSourceFile('use-case.ts', code, ts.ScriptTarget.Latest, true);
+  const sf = ts.createSourceFile(filePath || 'use-case.ts', code, ts.ScriptTarget.Latest, true);
 
   sf.forEachChild((node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       if (FORBIDDEN_IMPORTS.test(node.moduleSpecifier.text)) {
         violations.push(\`APP-005: Forbidden import "\${node.moduleSpecifier.text}"\`);
       }
+      ${cfg.queryReadStrategy === 'direct-read-model' ? `if ((filePath.includes('/queries/') || /QueryUseCase/.test(code)) && node.moduleSpecifier.text.includes('/entities/')) { violations.push('APP-007: Query in direct-read-model mode must not import write Entities'); }` : ''}
     }
   });
 
   for (const cls of sf.statements.filter(ts.isClassDeclaration)) {
     const name = cls.name?.text ?? '';
-    if (FORBIDDEN_HELPERS.test(name)) violations.push(\`APP-003: Forbidden helper "\${name}"\`);
+    if (!LEGACY_WHITELIST.has(name) && FORBIDDEN_HELPERS.test(name)) {
+      violations.push(\`APP-003: Forbidden helper "\${name}"\`);
+    }
     if (name.endsWith('Command')) {
       const ctor = cls.members.find(ts.isConstructorDeclaration);
       for (const p of ctor?.parameters ?? []) {
@@ -450,8 +716,55 @@ export function verifyUseCaseCode(code: string): string[] {
         }
       }
     }
+    if (name.endsWith('UseCase')) {
+      const entry = cls.members.find(
+        (m): m is ts.MethodDeclaration => ts.isMethodDeclaration(m) && !m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.PrivateKeyword) && m.name.getText(sf) === '${tsMethod}',
+      );
+      if (!entry) violations.push(\`APP-001: \${name} must expose public ${tsMethod}()\`);
+      else if ((filePath.includes('/commands/') || name.endsWith('CommandUseCase')) && entry.type) {
+        const retText = entry.type.getText(sf).replace(/\\s+/g, '');
+        if (!COMMAND_RETURN_RE.test(retText)) {
+          violations.push(\`APP-004: \${name}.${tsMethod}() return "\${retText}" violates ${cfg.commandReturnStyle} CQS contract\`);
+        }
+      }
+${
+	cfg.transactionBoundary === 'bus-middleware'
+		? `      if (/@Transactional|UnitOfWork|beginTransaction/.test(code)) violations.push('APP-002: Manual transaction forbidden in bus-middleware mode');`
+		: cfg.transactionBoundary === 'unit-of-work'
+			? `      if (/@Transactional/.test(code)) violations.push('APP-002: Use injected UnitOfWork instead of @Transactional');`
+			: ''
+}
+      const ctor = cls.members.find(ts.isConstructorDeclaration);
+      for (const p of ctor?.parameters ?? []) {
+        const typeText = p.type?.getText(sf) ?? '';
+        if (typeText.endsWith('UseCase')) violations.push(\`APP-006: \${name} must not inject "\${typeText}"\`);
+      }
+    }
   }
   return violations;
+}
+
+const [, , inputPath, verifiedPath = 'verified.jsonl', rejectedPath = 'rejected.jsonl'] = process.argv;
+if (inputPath) {
+  const lines = fs.readFileSync(inputPath, 'utf8').split(/\\r?\\n/).filter(Boolean);
+  const verified: string[] = [];
+  const rejected: string[] = [];
+  for (const line of lines) {
+    try {
+      const row = JSON.parse(line);
+      const assistant = row.messages?.find((m: { role: string }) => m.role === 'assistant')?.content ?? row.code ?? '';
+      const match = assistant.match(/\`\`\`(?:ts|typescript)\\n([\\s\\S]*?)\`\`\`/);
+      const code = match ? match[1] : assistant;
+      const violations = verifyUseCaseCode(code);
+      if (violations.length === 0) verified.push(line);
+      else rejected.push(JSON.stringify({ ...row, violations }));
+    } catch (err) {
+      rejected.push(JSON.stringify({ raw: line, violations: [\`JSON_PARSE_ERROR: \${String(err)}\`] }));
+    }
+  }
+  fs.writeFileSync(verifiedPath, verified.join('\\n') + (verified.length ? '\\n' : ''));
+  fs.writeFileSync(rejectedPath, rejected.join('\\n') + (rejected.length ? '\\n' : ''));
+  console.log(\`Verified: \${verified.length} | Rejected: \${rejected.length}\`);
 }
 `;
 }

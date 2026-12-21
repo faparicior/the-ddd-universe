@@ -11,7 +11,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "review:status": "node scripts/review-status.mjs"
+    "review:status": "node scripts/review-status.mjs",
+    "audit:specs": "npx -y tsx scripts/audit-executable-specs.ts"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.1",

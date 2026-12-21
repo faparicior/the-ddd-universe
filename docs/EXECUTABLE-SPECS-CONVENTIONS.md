@@ -41,6 +41,13 @@ Cuando el prompt genera ejemplos sintéticos que luego valida un test de arquite
   2. El **Filtro de dataset AST standalone** (en TS, PHP y Kotlin).
   3. El catálogo oficial inmutable en `src/utils/archRuleCatalog.ts` (IDs *append-only*, nunca renumerados).
 - **Decisiones puramente semánticas** (ej. si un Module corresponde a un Aggregate Root o a una Capacidad de negocio) no son verificables por AST y quedan explícitamente en el prompt / rúbrica.
+- **Auditoría obligatoria opción-a-opción (checklist previo a cerrar una estación)**:
+  - Antes de dar por completada o commitear cualquier estación (`01`–`10`), cruzar **cada campo/opción del formulario** (`*SpecConfig`) contra:
+    1. Prompt asistente y Prompt dataset (`.jsonl`).
+    2. ADR CI nativo (TS, PHP y Kotlin).
+    3. Filtro de dataset AST standalone (TS, PHP y Kotlin, con salida `verified.jsonl` / `rejected.jsonl`).
+  - Si alguna opción del formulario es verificable por AST/sistema de ficheros (`fileNaming`, tipos de retorno, whitelists, fronteras de lectura/escritura, sufijos, visibilidad, etc.) y no aparece en los 6 outputs de test, **se implementa antes de cerrar**.
+  - **Puerta automática obligatoria**: ejecutar `npm run audit:specs` (`scripts/audit-executable-specs.ts`) y `npm run build` antes de hacer commit, añadiendo la estación recién convergida a `scripts/audit-executable-specs.ts`.
 - **Formato `.jsonl` coherente**:
   - Estaciones de 1 archivo (`02`–`10`): `{"prompt":"...","filePath":"...","code":"...","tests":"...","metadata":{...}}`.
   - Estación multi-archivo (`01 · Module`): `{"prompt":"...","files":[{"path":"...","code":"..."}],"metadata":{...}}`.
@@ -55,7 +62,7 @@ Cuando el prompt genera ejemplos sintéticos que luego valida un test de arquite
 | `02 · Value Objects` | Sí | Sí | Sí | Sí (`VO-000`..`VO-008`) |
 | `03 · Entities & Aggregates` | Sí | Sí | Sí | Sí (`ENT-001`..`ENT-011`) |
 | `04 · Domain Services` | Sí | Sí | Sí | Sí (`DS-001`..`DS-004`) |
-| `05 · Use Cases & CQRS` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
+| `05 · Use Cases & CQRS` | Sí | Sí | Sí | Sí (`APP-000`..`APP-007`) |
 | `06 · Events` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
 | `07 · Error Handling` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
 | `08 · Persistence` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |

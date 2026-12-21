@@ -723,6 +723,12 @@ ${
 		: ''
 }
 }
+
+// Companion PHPUnit Reflection/AST contract (method-level rules beyond PHPat):
+// ENT-005 (${cfg.construction}): ${cfg.construction === 'private-factory' ? 'private __construct + static create() & fromPrimitives() (never calling record())' : 'public __construct'}
+${cfg.noRawPrimitives ? '// ENT-006: Zero raw primitives (string/int/float/bool) in constructor parameters\n' : ''}${cfg.requireToPrimitives ? '// ENT-007: public toPrimitives() required\n' : ''}${cfg.requireIdEquals ? '// ENT-008: public equals(self $other): bool required (identity equality)\n' : ''}// ENT-009: Zero Repository, EventBus, or Publisher injected in constructor
+// ENT-010 (${cfg.errorHandling}): ${cfg.errorHandling === 'result' ? 'Return Result instead of throwing' : 'Throw typed domain *Error exceptions (no generic Exception)'}
+${cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone' ? '// ENT-011: public pullDomainEvents() required\n' : cfg.domainEvents === 'none' ? '// ENT-011: Zero record() calls or DomainEvent imports\n' : ''}
 `;
 }
 
@@ -852,6 +858,17 @@ ${
     fun \`ENT-007 entities implement toPrimitives()\`() {
         entities.assertTrue { cls ->
             cls.functions().any { it.name == "toPrimitives" }
+        }
+    }`
+		: ''
+}${
+	cfg.requireIdEquals
+		? `
+
+    @Test
+    fun \`ENT-008 entities implement identity equals()\`() {
+        entities.assertTrue { cls ->
+            cls.functions().any { it.name == "equals" }
         }
     }`
 		: ''

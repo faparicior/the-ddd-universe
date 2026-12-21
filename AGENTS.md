@@ -10,7 +10,7 @@ Manage the background server with `astro dev stop`, `astro dev status`, and `ast
 
 ## Executable Specs & Questionnaires
 
-Before modifying or adding any Executable Spec station (`01`–`10`), questionnaire, or AST generator, read and follow [docs/EXECUTABLE-SPECS-CONVENTIONS.md](docs/EXECUTABLE-SPECS-CONVENTIONS.md) (3-tab output layout, dual Assistant/Dataset prompts, dual CI/Standalone AST validators with TS/PHP/Kotlin parity, and contextual `Ver doc` + return-pill navigation).
+Before modifying or adding any Executable Spec station (`01`–`10`), questionnaire, or AST generator, read and follow [docs/EXECUTABLE-SPECS-CONVENTIONS.md](docs/EXECUTABLE-SPECS-CONVENTIONS.md) (3-tab output layout, dual Assistant/Dataset prompts, dual CI/Standalone AST validators with TS/PHP/Kotlin parity, mandatory option-by-option form↔AST audit before closing, and contextual `Ver doc` + return-pill navigation). Always run `npm run audit:specs && npm run build` (and extend `scripts/audit-executable-specs.ts` for any newly converged station) before committing.
 
 ## Documentation
 
