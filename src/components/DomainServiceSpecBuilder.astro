@@ -94,9 +94,12 @@ const copy = isEs
 			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
-			tabPrompt: 'Prompt Dataset (JSONL)',
+			tabPrompt: 'Prompt IA / Dataset',
+			promptModeLabel: 'Modo del prompt de IA',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			tabArch: 'Test de Arquitectura',
-			testModeLabel: 'Formato del script:',
+			testModeLabel: 'Modo del test de arquitectura',
 			testModeArchUnit: 'ADR / CI (nativo)',
 			testModeFilter: 'Filtro de Dataset (AST standalone)',
 			copyLabel: 'Copiar',
@@ -168,9 +171,12 @@ const copy = isEs
 			datasetSizeLabel: 'Target examples in prompt',
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'AI / Dataset Prompt',
+			promptModeLabel: 'AI prompt mode',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			tabArch: 'Architecture Test',
-			testModeLabel: 'Script format:',
+			testModeLabel: 'Architecture test mode',
 			testModeArchUnit: 'ADR / CI (native)',
 			testModeFilter: 'Dataset Filter (standalone AST)',
 			copyLabel: 'Copy',
@@ -407,43 +413,51 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 			</div>
 
 			<div class="dddu-dssb__panel" data-dssb-panel="preview">
-				<div class="dddu-dssb__panel-bar">
-					<code data-dssb-preview-path>{initialPath}</code>
-					<div class="dddu-dssb__panel-actions">
-						<button type="button" class="dddu-dssb__btn" data-dssb-copy="preview">{copy.copyLabel}</button>
+				<div class="dddu-dssb__panel-inner">
+					<div class="dddu-dssb__panel-bar">
+						<span class="dddu-dssb__panel-meta" data-dssb-preview-path>{initialPath}</span>
+						<div class="dddu-dssb__panel-actions">
+							<button type="button" class="dddu-dssb__btn" data-dssb-copy="preview">{copy.copyLabel}</button>
+						</div>
 					</div>
+					<pre class="dddu-dssb__code"><code data-dssb-code-preview>{initialPreview}</code></pre>
 				</div>
-				<pre class="dddu-dssb__code"><code data-dssb-code-preview>{initialPreview}</code></pre>
 			</div>
 
 			<div class="dddu-dssb__panel" data-dssb-panel="prompt" hidden>
-				<div class="dddu-dssb__panel-bar">
-					<span>domain-service-dataset-prompt.md</span>
-					<div class="dddu-dssb__panel-actions">
-						<button type="button" class="dddu-dssb__btn" data-dssb-copy="prompt">{copy.copyLabel}</button>
-						<button type="button" class="dddu-dssb__btn" data-dssb-download="prompt" data-filename="domain-service-dataset-prompt.md">
-							{copy.downloadLabel}
-						</button>
+				<div class="dddu-dssb__panel-inner">
+					<div class="dddu-dssb__panel-bar dddu-dssb__panel-bar--wrap">
+						<div class="dddu-dssb__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+							<button type="button" class="dddu-dssb__mode-btn" aria-pressed="false" data-dssb-prompt-mode="assistant">{copy.promptModeAssistant}</button>
+							<button type="button" class="dddu-dssb__mode-btn" aria-pressed="true" data-dssb-prompt-mode="dataset">{copy.promptModeDataset}</button>
+						</div>
+						<div class="dddu-dssb__panel-actions">
+							<button type="button" class="dddu-dssb__btn" data-dssb-copy="prompt">{copy.copyLabel}</button>
+							<button type="button" class="dddu-dssb__btn" data-dssb-download="prompt" data-dssb-prompt-download data-filename="domain-service-dataset-prompt.txt">
+								{copy.downloadLabel}
+							</button>
+						</div>
 					</div>
+					<pre class="dddu-dssb__code dddu-dssb__code--wrap"><code data-dssb-code-prompt>{initialPrompt}</code></pre>
 				</div>
-				<pre class="dddu-dssb__code"><code data-dssb-code-prompt>{initialPrompt}</code></pre>
 			</div>
 
 			<div class="dddu-dssb__panel" data-dssb-panel="arch" hidden>
-				<div class="dddu-dssb__panel-bar dddu-dssb__panel-bar--wrap">
-					<div class="dddu-dssb__mode-toggle">
-						<span class="dddu-dssb__hint">{copy.testModeLabel}</span>
-						<button type="button" class="dddu-dssb__chip" aria-pressed="true" data-dssb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
-						<button type="button" class="dddu-dssb__chip" aria-pressed="false" data-dssb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+				<div class="dddu-dssb__panel-inner">
+					<div class="dddu-dssb__panel-bar dddu-dssb__panel-bar--wrap">
+						<div class="dddu-dssb__mode-switch" role="group" aria-label={copy.testModeLabel}>
+							<button type="button" class="dddu-dssb__mode-btn" aria-pressed="true" data-dssb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+							<button type="button" class="dddu-dssb__mode-btn" aria-pressed="false" data-dssb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+						</div>
+						<div class="dddu-dssb__panel-actions">
+							<button type="button" class="dddu-dssb__btn" data-dssb-copy="arch">{copy.copyLabel}</button>
+							<button type="button" class="dddu-dssb__btn" data-dssb-download="arch" data-dssb-arch-download data-filename={domainServiceArchFilename('ts-archunit', 'ts')}>
+								{copy.downloadLabel}
+							</button>
+						</div>
 					</div>
-					<div class="dddu-dssb__panel-actions">
-						<button type="button" class="dddu-dssb__btn" data-dssb-copy="arch">{copy.copyLabel}</button>
-						<button type="button" class="dddu-dssb__btn" data-dssb-download="arch" data-dssb-arch-download data-filename={domainServiceArchFilename('ts-archunit', 'ts')}>
-							{copy.downloadLabel}
-						</button>
-					</div>
+					<pre class="dddu-dssb__code"><code data-dssb-code-arch>{initialArch}</code></pre>
 				</div>
-				<pre class="dddu-dssb__code"><code data-dssb-code-arch>{initialArch}</code></pre>
 			</div>
 		</div>
 	</div>
@@ -461,11 +475,14 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 	import {
 		DEFAULT_DOMAIN_SERVICE_SPEC,
 		domainServiceArchFilename,
+		domainServicePromptFilename,
 		generateDomainServiceArchTest,
+		generateDomainServiceAssistantPrompt,
 		generateDomainServiceDatasetFilter,
 		generateDomainServiceDatasetPrompt,
 		generateDomainServicePreview,
 		sampleDomainServiceFilePath,
+		type DomainServicePromptMode,
 		type DomainServiceSpecConfig,
 	} from '../utils/domainServiceSpecGenerator';
 
@@ -482,12 +499,15 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 			const promptEl = root.querySelector<HTMLElement>('[data-dssb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-dssb-code-arch]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-dssb-arch-download]');
+			const promptDownloadBtn = root.querySelector<HTMLButtonElement>('[data-dssb-prompt-download]');
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dssb-test-mode]'));
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dssb-prompt-mode]'));
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dssb-lang]'));
 			const lang = root.dataset.lang || 'en';
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
+			let promptMode: DomainServicePromptMode = 'dataset';
 			let testMode: DomainServiceSpecConfig['testMode'] = 'ts-archunit';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
 
@@ -570,12 +590,16 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 				if (previewPathEl) previewPathEl.textContent = pathStr;
 
 				previewEl.textContent = generateDomainServicePreview(cfg, lang, codeLang);
-				promptEl.textContent = generateDomainServiceDatasetPrompt(cfg, lang, codeLang);
+				promptEl.textContent =
+					promptMode === 'assistant'
+						? generateDomainServiceAssistantPrompt(cfg, lang, codeLang)
+						: generateDomainServiceDatasetPrompt(cfg, lang, codeLang);
 				archEl.textContent =
 					cfg.testMode === 'ts-archunit'
 						? generateDomainServiceArchTest(cfg, lang, codeLang)
 						: generateDomainServiceDatasetFilter(cfg, lang, codeLang);
 
+				if (promptDownloadBtn) promptDownloadBtn.dataset.filename = domainServicePromptFilename(promptMode);
 				if (archDownloadBtn) archDownloadBtn.dataset.filename = domainServiceArchFilename(cfg.testMode, codeLang);
 				syncLangUI();
 
@@ -642,6 +666,16 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 						folderCustom = true;
 						render(true);
 					}
+				});
+			});
+
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.dssbPromptMode as DomainServicePromptMode;
+					if (!next || next === promptMode) return;
+					promptMode = next;
+					promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(false);
 				});
 			});
 
@@ -987,8 +1021,21 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 	.dddu-dssb__row-split > .dddu-dssb__option {
 		flex: 1 1 280px;
 	}
-	.dddu-dssb__btn,
+	.dddu-dssb__btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		padding: 0.28rem 0.65rem;
+		border-radius: 3px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-text);
+		font-size: 0.74rem;
+		font-weight: 400;
+		cursor: pointer;
+		text-decoration: none;
+	}
 	.dddu-dssb__chip {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		padding: 0.25rem 0.55rem;
 		border-radius: 3px;
@@ -1013,62 +1060,108 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 		font-weight: 700;
 	}
 	.dddu-dssb__outputs {
-		margin-top: 1rem;
+		margin-top: 1.5rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
-		overflow: hidden;
-		background: var(--dddu-surface-strong);
+		overflow: clip;
+		background: var(--dddu-bg);
 	}
 	.dddu-dssb__tabs {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-dssb__tabs::-webkit-scrollbar {
+		display: none;
 	}
 	.dddu-dssb__tab {
+		position: relative;
+		flex: none;
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
-		padding: 0.6rem 1rem;
+		padding: 0.7rem 1rem;
 		border: 0;
-		border-bottom: 2px solid transparent;
 		background: transparent;
 		color: var(--dddu-muted);
-		font-weight: 600;
 		font-size: 0.78rem;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.dddu-dssb__tab[aria-selected='true'] {
-		color: var(--dddu-accent);
-		border-bottom-color: var(--dddu-accent);
+		color: var(--dddu-text);
+	}
+	.dddu-dssb__tab[aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+	.dddu-dssb__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
 	}
 	.dddu-dssb__panel-bar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 0.55rem 0.9rem;
-		border-bottom: 1px solid var(--dddu-border);
-		font-family: var(--dddu-font-mono);
-		font-size: 0.76rem;
-		color: var(--dddu-muted);
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
 	}
 	.dddu-dssb__panel-bar--wrap {
 		flex-wrap: wrap;
 	}
-	.dddu-dssb__mode-toggle,
-	.dddu-dssb__panel-actions {
-		display: flex;
+	.dddu-dssb__panel-meta {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+	.dddu-dssb__mode-switch {
+		display: inline-flex;
 		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.dddu-dssb__mode-btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.26rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-dssb__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-dssb__panel-actions {
+		display: inline-flex;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.45rem;
 	}
 	.dddu-dssb__code {
-		margin: 0;
-		padding: 1rem;
+		margin: 0 !important;
+		padding: 0.85rem;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
 		overflow: auto;
 		max-height: 30rem;
 		background: var(--dddu-surface);
 		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
 		line-height: 1.5;
+	}
+	.dddu-dssb__code--wrap {
+		white-space: pre-wrap;
+		word-break: break-word;
 	}
 </style>

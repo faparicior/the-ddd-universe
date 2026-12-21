@@ -249,6 +249,53 @@ export function generateDomainServiceDatasetPrompt(
 \`\`\``;
 }
 
+export type DomainServicePromptMode = 'assistant' | 'dataset';
+
+export function domainServicePromptFilename(promptMode: DomainServicePromptMode = 'dataset'): string {
+	return promptMode === 'assistant' ? 'domain-service-assistant-prompt.txt' : 'domain-service-dataset-prompt.txt';
+}
+
+export function generateDomainServiceAssistantPrompt(
+	cfg: DomainServiceSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	const es = lang === 'es';
+	const profile = getLanguageProfile(codeLang);
+	const samplePath = sampleDomainServiceFilePath(cfg, codeLang);
+	const suffixes = (cfg.namingSuffixes.length ? cfg.namingSuffixes : ['Service', 'Policy']).join(', ');
+
+	if (es) {
+		return `Actúa como un arquitecto DDD senior en **${profile.label}**. Cuando crees o refactorices cualquier **Domain Service**, **Policy** o **Specification** en este repositorio, cumple estrictamente este contrato (verificado automáticamente en CI con ${profile.archTestTool}):
+
+## Ubicación y fronteras
+- **Carpeta:** \`${cfg.folderGlob}\` (${cfg.folderLayout === 'services-and-policies' ? 'separando `domain/services/` y `domain/policies/`' : 'agrupado en `domain/services/`'}; ejemplo: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **Naming de archivo:** \`${cfg.fileNaming}\`.` : ''}
+- **Acceso a repositorios (DS-001):** ${cfg.repositoryAccess === 'pure-no-repos' ? '**Núcleo funcional puro (Khorikov):** CERO repositorios, puertos ni I/O. El Use Case carga los datos y pasa valores puros.' : '**Puertos de lectura únicamente (Evans/Vernon):** `domain/policies/` sigue 100 % puro; `domain/services/` solo puede inyectar puertos de lectura (`*Finder`, `*Checker`, `*QueryPort`) de `domain/`.'}
+- **Línea roja innegociable (DS-003):** CERO dependencias de capas exteriores (\`application/\`, \`infrastructure/\`, \`ui/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), NUNCA \`save()\`/\`persist()\`/\`delete()\`, NUNCA \`@Transactional\`, NUNCA \`EventBus\` ni ORMs (${profile.forbiddenOrms}).
+
+## Contrato interno obligatorio
+- **Stateless (DS-002):** ${cfg.requireStateless ? 'Todas las propiedades deben ser inmutables (`readonly` / `val` / `final readonly`); cero estado mutable entre llamadas.' : 'Mantener sin estado mutable por defecto.'}
+- **Naming semántico (DS-004):** terminar la clase con uno de los sufijos permitidos (${suffixes}). **PROHIBIDOS** nombres CRUD anémicos (\`*Manager\`, \`*Helper\`, \`*Updater\`, \`*Creator\`).${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** cubrir reglas de negocio, casos límite y pureza sin I/O.` : ''}
+
+## Tarea
+[Describe aquí el Domain Service, Policy o Specification que necesitas crear o refactorizar]`;
+	}
+
+	return `Act as a senior DDD architect in **${profile.label}**. Whenever you create or refactor a **Domain Service**, **Policy**, or **Specification** in this repository, strictly follow this contract (automatically enforced in CI by ${profile.archTestTool}):
+
+## Placement & boundaries
+- **Folder:** \`${cfg.folderGlob}\` (${cfg.folderLayout === 'services-and-policies' ? 'splitting `domain/services/` and `domain/policies/`' : 'grouped under `domain/services/`'}; example: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **File naming:** \`${cfg.fileNaming}\`.` : ''}
+- **Repository access (DS-001):** ${cfg.repositoryAccess === 'pure-no-repos' ? '**Pure Functional Core (Khorikov):** ZERO repositories, ports, or I/O. The Use Case pre-loads all facts and passes pure values.' : '**Read-only domain ports (Evans/Vernon):** `domain/policies/` stays 100% pure; `domain/services/` may inject only read-only ports (`*Finder`, `*Checker`, `*QueryPort`) from `domain/`.'}
+- **Non-negotiable red line (DS-003):** ZERO outer-layer imports (\`application/\`, \`infrastructure/\`, \`ui/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), NEVER \`save()\`/\`persist()\`/\`delete()\`, NEVER \`@Transactional\`, NEVER \`EventBus\`, and NEVER ORMs (${profile.forbiddenOrms}).
+
+## Mandatory internal contract
+- **Stateless (DS-002):** ${cfg.requireStateless ? 'All properties must be immutable (`readonly` / `val` / `final readonly`); zero mutable state across calls.' : 'Keep stateless by default.'}
+- **Semantic naming (DS-004):** class name must end with an allowed suffix (${suffixes}). **FORBID** anemic CRUD names (\`*Manager\`, \`*Helper\`, \`*Updater\`, \`*Creator\`).${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** cover business rules, edge cases, and I/O-free purity.` : ''}
+
+## Task
+[Describe here the Domain Service, Policy, or Specification to create or refactor]`;
+}
+
 export function generateDomainServiceArchTest(
 	cfg: DomainServiceSpecConfig,
 	lang: string,
@@ -256,6 +303,8 @@ export function generateDomainServiceArchTest(
 ): string {
 	const es = lang === 'es';
 	const pure = cfg.repositoryAccess === 'pure-no-repos';
+	const suffixes = cfg.namingSuffixes.length ? cfg.namingSuffixes : ['Service', 'Policy', 'Specification'];
+	const suffixPattern = suffixes.join('|');
 
 	if (codeLang === 'php') {
 		return `<?php
@@ -277,13 +326,29 @@ final class DomainServicesArchTest
             ->classes(Selector::inNamespace('/\\\\Domain\\\\(Services|Policies)\\\\/'))
             ->shouldNotDependOn()
             ->classes(
-                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|PrimaryAdapters|SecondaryAdapters)\\\\/'),
+                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|Interfaces|PrimaryAdapters|SecondaryAdapters|Driving|Driven|Inbound|Outbound)\\\\/'),
                 Selector::classname('/EventBus$/'),
+                Selector::inNamespace('Doctrine\\ORM'),
                 ${pure ? `Selector::inNamespace('/\\\\Domain\\\\(Ports|Repositories)\\\\/'),` : ''}
             )
             ->because('DS-001/DS-003: Domain services and policies stay pure and never touch infra or EventBus.');
     }
-
+${
+	!pure && cfg.folderLayout === 'services-and-policies'
+		? `
+    public function testPoliciesStayStrictlyPure(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\Policies\\\\/'))
+            ->shouldNotDependOn()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\(Ports|Repositories)\\\\/'))
+            ->because('DS-001: Policies in domain/policies/ never inject ports or repositories.');
+    }
+`
+		: ''
+}${
+	cfg.requireStateless
+		? `
     public function testDomainServicesAreFinalAndReadonly(): Rule
     {
         return PHPat::rule()
@@ -293,11 +358,22 @@ final class DomainServicesArchTest
             ->shouldBeReadonly()
             ->because('DS-002: Domain services and policies must be stateless.');
     }
+`
+		: ''
+}
+    public function testDomainServicesUseSemanticNaming(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\(Services|Policies)\\\\/'))
+            ->shouldBeNamed('/(${suffixPattern})$/', true)
+            ->because('DS-004: Domain services must use configured semantic suffixes (${suffixes.join(', ')}) and never Manager/Helper/Updater/Creator.');
+    }
 }
 `;
 	}
 
 	if (codeLang === 'kotlin') {
+		const ktSuffixes = suffixes.map((s) => `"${s}"`).join(', ');
 		return `// src/test/kotlin/com/acme/architecture/DomainServicesArchTest.kt
 // ${es ? 'ADR ejecutable para Domain Services & Policies con Konsist + JUnit 5' : 'Executable ADR for Domain Services & Policies with Konsist + JUnit 5'}
 package com.acme.architecture
@@ -314,28 +390,50 @@ class DomainServicesArchTest {
         .withPackage("..domain.services..", "..domain.policies..")
 
     @Test
-    fun \`DS-001 & DS-003 no outer-layer, transaction, EventBus, or forbidden repo imports\`() {
+    fun \`DS-001 & DS-003 no outer-layer, transaction, EventBus, save(), or forbidden repo imports\`() {
+        val forbidden = listOf(
+            ".infrastructure.", ".application.", ".ui.", ".interfaces.",
+            ".primaryadapters.", ".secondaryadapters.", ".driving.", ".driven.",
+            ".inbound.", ".outbound."
+        )
         services.assertFalse { cls ->
             cls.containingFile.imports.any { imp ->
-                imp.name.contains(".infrastructure.") ||
-                    imp.name.contains(".application.") ||
+                forbidden.any { imp.name.contains(it) } ||
                     imp.name.contains("EventBus") ||
                     imp.name.contains("Transactional")${pure ? ` || imp.name.contains(".ports.") || imp.name.endsWith("Repository")` : ''}
-            }
+            } || cls.text.contains(Regex("""\\.(save|persist|delete|publish)\\s*\\("""))
         }
     }
-
+${
+	!pure && cfg.folderLayout === 'services-and-policies'
+		? `
+    @Test
+    fun \`DS-001 policies stay strictly pure (no ports or repositories)\`() {
+        Konsist.scopeFromProduction().classes().withPackage("..domain.policies..").assertFalse { cls ->
+            cls.containingFile.imports.any { it.name.contains(".ports.") || it.name.endsWith("Repository") }
+        }
+    }
+`
+		: ''
+}${
+	cfg.requireStateless
+		? `
     @Test
     fun \`DS-002 domain services and policies are stateless (val only)\`() {
         services.assertTrue { cls ->
             cls.properties().none { it.hasVarModifier }
         }
     }
-
+`
+		: ''
+}
     @Test
-    fun \`DS-004 no anemic CRUD manager or helper names\`() {
+    fun \`DS-004 semantic naming (no anemic CRUD manager or helper names)\`() {
+        val allowed = listOf(${ktSuffixes})
         val forbidden = listOf("Manager", "Helper", "Updater", "Creator")
-        services.assertFalse { cls -> forbidden.any { cls.name.endsWith(it) } }
+        services.assertTrue { cls ->
+            allowed.any { cls.name.endsWith(it) } && forbidden.none { cls.name.endsWith(it) }
+        }
     }
 }
 `;
@@ -350,7 +448,9 @@ import fs from 'node:fs';
 import { globSync } from 'glob';
 
 const SERVICE_GLOB = '${cfg.folderGlob}';
+const ALLOWED_SUFFIXES = /(${suffixPattern})$/;
 const FORBIDDEN_NAMES = /(Manager|Helper|Updater|Creator)$/;
+const FORBIDDEN_CALLS = /\\.(save|persist|delete|publish)\\s*\\(|@Transactional/;
 
 describe('Architecture ADR — Domain Services & Policies', () => {
   it('DS-001 & DS-003: Zero outer-layer, EventBus, transaction, or forbidden port imports', async () => {
@@ -358,25 +458,56 @@ describe('Architecture ADR — Domain Services & Policies', () => {
       .matchingPattern(SERVICE_GLOB)
       .shouldNot()
       .dependOnFiles()
-      .matchingPattern('**/(infrastructure|application|interfaces|primary-adapters|secondary-adapters${pure ? '|repositories|ports' : ''})/**');
+      .matchingPattern('**/(infrastructure|application|interfaces|ui|primary-adapters|secondary-adapters|driving|driven|inbound|outbound|event-bus${pure ? '|repositories|ports' : ''})/**');
 
     await expect(rule).toPassAsync();
   });
+${
+	!pure && cfg.folderLayout === 'services-and-policies'
+		? `
+  it('DS-001 (policies): domain/policies/ stays 100% pure (zero ports or repositories)', async () => {
+    const rule = filesOfProject()
+      .matchingPattern('**/domain/policies/**')
+      .shouldNot()
+      .dependOnFiles()
+      .matchingPattern('**/(repositories|ports)/**');
 
-  it('DS-002 & DS-004: Stateless classes and non-anemic naming', () => {
+    await expect(rule).toPassAsync();
+  });
+`
+		: ''
+}
+  it('DS-002..DS-004: Stateless classes, no write/tx calls, and semantic naming', () => {
     const files = globSync(SERVICE_GLOB, { nodir: true }).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
     for (const file of files) {
-      const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+      const code = fs.readFileSync(file, 'utf8');
+      expect(FORBIDDEN_CALLS.test(code), \`DS-003: Persistence write, publish(), or @Transactional in \${file}\`).toBe(false);
+
+      const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
       for (const stmt of sf.statements.filter(ts.isClassDeclaration)) {
         const name = stmt.name?.text ?? file;
         expect(FORBIDDEN_NAMES.test(name), \`DS-004: Anemic name "\${name}"\`).toBe(false);
-
+        expect(ALLOWED_SUFFIXES.test(name), \`DS-004: "\${name}" must end with (${suffixes.join(', ')})\`).toBe(true);
+${
+	cfg.requireStateless
+		? `
         for (const member of stmt.members) {
           if (ts.isPropertyDeclaration(member)) {
             const isReadonly = member.modifiers?.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword);
             expect(isReadonly, \`DS-002: Mutable field in \${name}\`).toBe(true);
           }
-        }
+          if (ts.isConstructorDeclaration(member)) {
+            for (const p of member.parameters) {
+              const isParamProp = p.modifiers?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.PublicKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword);
+              if (isParamProp) {
+                const isReadonly = p.modifiers?.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword);
+                expect(isReadonly, \`DS-002: Mutable constructor parameter property in \${name}\`).toBe(true);
+              }
+            }
+          }
+        }`
+		: ''
+}
       }
     }
   });
@@ -391,11 +522,14 @@ export function generateDomainServiceDatasetFilter(
 ): string {
 	const es = lang === 'es';
 	const pure = cfg.repositoryAccess === 'pure-no-repos';
+	const suffixes = cfg.namingSuffixes.length ? cfg.namingSuffixes : ['Service', 'Policy', 'Specification'];
+	const suffixPattern = suffixes.join('|');
 
 	if (codeLang === 'php') {
 		return `<?php
 // scripts/filter-domain-service-dataset.php
 // ${es ? 'Filtro AST standalone (nikic/php-parser) para Domain Services & Policies' : 'Standalone AST filter (nikic/php-parser) for Domain Services & Policies'}
+// Usage: php scripts/filter-domain-service-dataset.php raw.jsonl verified.jsonl rejected.jsonl
 declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -405,24 +539,50 @@ use PhpParser\\ParserFactory;
 
 $parser = (new ParserFactory())->createForNewestSupportedVersion();
 $finder = new NodeFinder();
+$verified = [];
+$rejected = [];
+
 foreach (file($argv[1] ?? 'php://stdin', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     $row = json_decode($line, true);
-    $code = $row['messages'][2]['content'] ?? '';
-    if (!preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $code, $m)) continue;
-    $violations = [];
-    if (preg_match('/(EventBus|Transactional|->save\\(|->persist\\(|\\\\Infrastructure\\\\|\\\\Application\\\\${pure ? '|Repository' : ''})/', $m[1])) {
-        $violations[] = 'DS-001/DS-003: Forbidden dependency or persistence call';
+    $code = $row['messages'][2]['content'] ?? ($row['code'] ?? '');
+    if (!preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $code, $m)) {
+        $rejected[] = json_encode([...($row ?? []), 'violations' => ['DS-000: Missing PHP code block']]);
+        continue;
     }
-    $ast = $parser->parse($m[1]) ?? [];
-    /** @var Class_|null $cls */
-    $cls = $finder->findFirstInstanceOf($ast, Class_::class);
-    if (!$cls || !$cls->isReadonly()) $violations[] = 'DS-002: Must be readonly (stateless)';
-    echo ($violations === [] ? 'PASS' : 'FAIL: ' . implode(', ', $violations)) . "\\n";
+    $violations = [];
+    if (preg_match('/(EventBus|Transactional|->save\\(|->persist\\(|->delete\\(|->publish\\(|Doctrine\\\\ORM|\\\\(Infrastructure|Application|Ui|Interfaces|PrimaryAdapters|SecondaryAdapters|Driving|Driven|Inbound|Outbound)\\\\${pure ? '|Repository|\\\\Ports\\\\' : ''})/', $m[1])) {
+        $violations[] = 'DS-001/DS-003: Forbidden dependency or persistence/EventBus call';
+    }
+    try {
+        $ast = $parser->parse($m[1]) ?? [];
+        /** @var Class_|null $cls */
+        $cls = $finder->findFirstInstanceOf($ast, Class_::class);
+        if (!$cls) {
+            $violations[] = 'DS-000: Missing class declaration';
+        } else {
+            $name = $cls->name?->toString() ?? '';
+            ${cfg.requireStateless ? `if (!$cls->isReadonly()) $violations[] = 'DS-002: Must be readonly (stateless)';` : ''}
+            if (preg_match('/(Manager|Helper|Updater|Creator)$/', $name)) {
+                $violations[] = "DS-004: Anemic class name {$name}";
+            } elseif (!preg_match('/(${suffixPattern})$/', $name)) {
+                $violations[] = "DS-004: Class {$name} must end with (${suffixes.join(', ')})";
+            }
+        }
+    } catch (\\Throwable $e) {
+        $violations[] = 'DS-000: Parse error — ' . $e->getMessage();
+    }
+    if ($violations === []) $verified[] = $line;
+    else $rejected[] = json_encode([...$row, 'violations' => $violations]);
 }
+
+file_put_contents($argv[2] ?? 'verified.jsonl', implode("\\n", $verified) . ($verified ? "\\n" : ''));
+file_put_contents($argv[3] ?? 'rejected.jsonl', implode("\\n", $rejected) . ($rejected ? "\\n" : ''));
+echo 'Verified: ' . count($verified) . ' | Rejected: ' . count($rejected) . "\\n";
 `;
 	}
 
 	if (codeLang === 'kotlin') {
+		const ktSuffixes = suffixes.map((s) => `"${s}"`).join(', ');
 		return `// scripts/FilterDomainServiceDataset.kt
 // ${es ? 'Filtro AST standalone con Konsist para Domain Services & Policies' : 'Standalone AST filter with Konsist for Domain Services & Policies'}
 import com.lemonappdev.konsist.api.Konsist
@@ -432,14 +592,23 @@ fun verifyKotlinDomainService(code: String): List<String> {
     val tmp = File.createTempFile("ds-sample-", ".kt")
     tmp.writeText(code)
     val violations = mutableListOf<String>()
+    val forbiddenImports = listOf(".infrastructure.", ".application.", ".ui.", ".interfaces.", ".primaryadapters.", ".secondaryadapters.", ".driving.", ".driven.", ".inbound.", ".outbound.")
+    val allowedSuffixes = listOf(${ktSuffixes})
+    val forbiddenSuffixes = listOf("Manager", "Helper", "Updater", "Creator")
     try {
         val file = Konsist.scopeFromFile(tmp.absolutePath).files.firstOrNull()
         val cls = file?.classes()?.firstOrNull() ?: return listOf("DS-000: Missing class")
-        if (cls.properties().any { it.hasVarModifier }) violations += "DS-002: Mutable var detected"
-        if (code.contains("@Transactional") || code.contains("EventBus") || code.contains(".save(")) {
-            violations += "DS-003: Transaction, EventBus, or save() detected"
+        if (file.imports.any { imp -> forbiddenImports.any { imp.name.contains(it) } }) {
+            violations += "DS-001: Forbidden outer-layer import"
         }
-        ${pure ? `if (file.imports.any { it.name.endsWith("Repository") }) violations += "DS-001: Repository import forbidden in pure mode"` : ''}
+        ${cfg.requireStateless ? `if (cls.properties().any { it.hasVarModifier }) violations += "DS-002: Mutable var detected"` : ''}
+        if (code.contains("@Transactional") || code.contains("EventBus") || code.contains(Regex("""\\.(save|persist|delete|publish)\\s*\\("""))) {
+            violations += "DS-003: Transaction, EventBus, or persistence write detected"
+        }
+        ${pure ? `if (file.imports.any { it.name.endsWith("Repository") || it.name.contains(".ports.") }) violations += "DS-001: Repository/port import forbidden in pure mode"` : ''}
+        if (forbiddenSuffixes.any { cls.name.endsWith(it) } || allowedSuffixes.none { cls.name.endsWith(it) }) {
+            violations += "DS-004: Class \${cls.name} violates semantic naming (${suffixes.joinToString(", ")})"
+        }
     } finally {
         tmp.delete()
     }
@@ -450,11 +619,13 @@ fun verifyKotlinDomainService(code: String): List<String> {
 
 	return `// scripts/filter-domain-service-dataset.ts
 // ${es ? 'Filtro AST standalone (TypeScript Compiler API) para validar Domain Services & Policies' : 'Standalone AST filter (TypeScript Compiler API) to validate Domain Services & Policies'}
+// Usage: npx tsx scripts/filter-domain-service-dataset.ts raw.jsonl verified.jsonl rejected.jsonl
 import ts from 'typescript';
 import fs from 'node:fs';
 
-const FORBIDDEN_IMPORTS = /(infrastructure|application|interfaces|primary-adapters|secondary-adapters|event-bus${pure ? '|repositories|ports' : ''})/i;
+const FORBIDDEN_IMPORTS = /(infrastructure|application|interfaces|ui|primary-adapters|secondary-adapters|driving|driven|inbound|outbound|event-bus${pure ? '|repositories|ports' : ''})/i;
 const FORBIDDEN_CALLS = /\\.(save|persist|delete|publish)\\s*\\(/;
+const ALLOWED_SUFFIXES = /(${suffixPattern})$/;
 const FORBIDDEN_NAMES = /(Manager|Helper|Updater|Creator)$/;
 
 export function verifyDomainServiceCode(code: string): string[] {
@@ -475,14 +646,51 @@ export function verifyDomainServiceCode(code: string): string[] {
 
   const cls = sf.statements.find(ts.isClassDeclaration);
   if (!cls) return [...violations, 'DS-000: Missing class declaration'];
-  if (cls.name && FORBIDDEN_NAMES.test(cls.name.text)) violations.push(\`DS-004: Anemic class name "\${cls.name.text}"\`);
-
+  const name = cls.name?.text ?? '';
+  if (FORBIDDEN_NAMES.test(name)) violations.push(\`DS-004: Anemic class name "\${name}"\`);
+  else if (!ALLOWED_SUFFIXES.test(name)) violations.push(\`DS-004: Class "\${name}" must end with (${suffixes.join(', ')})\`);
+${
+	cfg.requireStateless
+		? `
   for (const m of cls.members) {
     if (ts.isPropertyDeclaration(m) && !m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
       violations.push('DS-002: Mutable property detected (must be stateless)');
     }
-  }
+    if (ts.isConstructorDeclaration(m)) {
+      for (const p of m.parameters) {
+        const isParamProp = p.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.PrivateKeyword || mod.kind === ts.SyntaxKind.PublicKeyword || mod.kind === ts.SyntaxKind.ProtectedKeyword);
+        if (isParamProp && !p.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
+          violations.push('DS-002: Mutable constructor parameter property detected');
+        }
+      }
+    }
+  }`
+		: ''
+}
   return violations;
+}
+
+const [, , inputPath, verifiedPath = 'verified.jsonl', rejectedPath = 'rejected.jsonl'] = process.argv;
+if (inputPath) {
+  const lines = fs.readFileSync(inputPath, 'utf8').split(/\\r?\\n/).filter(Boolean);
+  const verified: string[] = [];
+  const rejected: string[] = [];
+  for (const line of lines) {
+    try {
+      const row = JSON.parse(line);
+      const assistant = row.messages?.find((m: { role: string }) => m.role === 'assistant')?.content ?? row.code ?? '';
+      const match = assistant.match(/\`\`\`(?:ts|typescript)\\n([\\s\\S]*?)\`\`\`/);
+      const code = match ? match[1] : assistant;
+      const violations = verifyDomainServiceCode(code);
+      if (violations.length === 0) verified.push(line);
+      else rejected.push(JSON.stringify({ ...row, violations }));
+    } catch (err) {
+      rejected.push(JSON.stringify({ raw: line, violations: [\`JSON_PARSE_ERROR: \${String(err)}\`] }));
+    }
+  }
+  fs.writeFileSync(verifiedPath, verified.join('\\n') + (verified.length ? '\\n' : ''));
+  fs.writeFileSync(rejectedPath, rejected.join('\\n') + (rejected.length ? '\\n' : ''));
+  console.log(\`Verified: \${verified.length} | Rejected: \${rejected.length}\`);
 }
 `;
 }
