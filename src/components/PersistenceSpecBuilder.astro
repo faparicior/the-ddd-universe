@@ -10,9 +10,10 @@ import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_PERSISTENCE_SPEC,
 	generatePersistenceArchTest,
-	generatePersistenceDatasetPrompt,
+	generatePersistenceAssistantPrompt,
 	generatePersistencePreview,
 	persistenceArchFilename,
+	persistencePromptFilename,
 	samplePersistenceFilePath,
 } from '../utils/persistenceSpecGenerator';
 
@@ -93,8 +94,11 @@ const copy = isEs
 			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'Prompt IA / Dataset',
 			tabArch: 'Test de Arquitectura',
+			promptModeLabel: 'Modo del prompt:',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			testModeLabel: 'Formato del script:',
 			testModeArchUnit: 'ADR / CI (nativo)',
 			testModeFilter: 'Filtro de Dataset (AST standalone)',
@@ -165,8 +169,11 @@ const copy = isEs
 			datasetSizeLabel: 'Target examples in prompt',
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'AI Prompt / Dataset',
 			tabArch: 'Architecture Test',
+			promptModeLabel: 'Prompt mode:',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			testModeLabel: 'Script format:',
 			testModeArchUnit: 'ADR / CI (native)',
 			testModeFilter: 'Dataset Filter (standalone AST)',
@@ -178,7 +185,7 @@ const copy = isEs
 
 const initialPath = samplePersistenceFilePath(DEFAULT_PERSISTENCE_SPEC);
 const initialPreview = generatePersistencePreview(DEFAULT_PERSISTENCE_SPEC, lang);
-const initialPrompt = generatePersistenceDatasetPrompt(DEFAULT_PERSISTENCE_SPEC, lang);
+const initialPrompt = generatePersistenceAssistantPrompt(DEFAULT_PERSISTENCE_SPEC, lang);
 const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 ---
 
@@ -397,36 +404,47 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 			</div>
 
 			<div class="dddu-pesb__panel" data-pesb-panel="preview">
-				<div class="dddu-pesb__panel-bar">
-					<span class="dddu-pesb__panel-file" data-pesb-preview-path>{initialPath}</span>
-					<button type="button" class="dddu-pesb__btn" data-pesb-copy="preview">{copy.copyLabel}</button>
+				<div class="dddu-pesb__panel-inner">
+					<div class="dddu-pesb__panel-bar">
+						<span class="dddu-pesb__panel-meta" data-pesb-preview-path>{initialPath}</span>
+						<div class="dddu-pesb__panel-actions">
+							<button type="button" class="dddu-pesb__btn" data-pesb-copy="preview">{copy.copyLabel}</button>
+						</div>
+					</div>
+					<pre class="dddu-pesb__code"><code data-pesb-code-preview>{initialPreview}</code></pre>
 				</div>
-				<pre class="dddu-pesb__pre"><code data-pesb-code-preview>{initialPreview}</code></pre>
 			</div>
 
 			<div class="dddu-pesb__panel" data-pesb-panel="prompt" hidden>
-				<div class="dddu-pesb__panel-bar">
-					<span class="dddu-pesb__panel-file">persistence-dataset-prompt.md</span>
-					<div class="dddu-pesb__panel-actions">
-						<button type="button" class="dddu-pesb__btn" data-pesb-copy="prompt">{copy.copyLabel}</button>
-						<button type="button" class="dddu-pesb__btn" data-pesb-download="prompt" data-filename="persistence-dataset-prompt.md">{copy.downloadLabel}</button>
+				<div class="dddu-pesb__panel-inner">
+					<div class="dddu-pesb__panel-bar dddu-pesb__panel-bar--wrap">
+						<div class="dddu-pesb__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+							<button type="button" class="dddu-pesb__mode-btn" aria-pressed="true" data-pesb-prompt-mode="assistant">{copy.promptModeAssistant}</button>
+							<button type="button" class="dddu-pesb__mode-btn" aria-pressed="false" data-pesb-prompt-mode="dataset">{copy.promptModeDataset}</button>
+						</div>
+						<div class="dddu-pesb__panel-actions">
+							<button type="button" class="dddu-pesb__btn" data-pesb-copy="prompt">{copy.copyLabel}</button>
+							<button type="button" class="dddu-pesb__btn" data-pesb-download="prompt" data-pesb-prompt-download data-filename={persistencePromptFilename('assistant')}>{copy.downloadLabel}</button>
+						</div>
 					</div>
+					<pre class="dddu-pesb__code dddu-pesb__code--wrap"><code data-pesb-code-prompt>{initialPrompt}</code></pre>
 				</div>
-				<pre class="dddu-pesb__pre"><code data-pesb-code-prompt>{initialPrompt}</code></pre>
 			</div>
 
 			<div class="dddu-pesb__panel" data-pesb-panel="arch" hidden>
-				<div class="dddu-pesb__panel-bar">
-					<div class="dddu-pesb__mode-group" role="group" aria-label={copy.testModeLabel}>
-						<button type="button" class="dddu-pesb__chip" aria-pressed="true" data-pesb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
-						<button type="button" class="dddu-pesb__chip" aria-pressed="false" data-pesb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+				<div class="dddu-pesb__panel-inner">
+					<div class="dddu-pesb__panel-bar dddu-pesb__panel-bar--wrap">
+						<div class="dddu-pesb__mode-switch" role="group" aria-label={copy.testModeLabel}>
+							<button type="button" class="dddu-pesb__mode-btn" aria-pressed="true" data-pesb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+							<button type="button" class="dddu-pesb__mode-btn" aria-pressed="false" data-pesb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+						</div>
+						<div class="dddu-pesb__panel-actions">
+							<button type="button" class="dddu-pesb__btn" data-pesb-copy="arch">{copy.copyLabel}</button>
+							<button type="button" class="dddu-pesb__btn" data-pesb-download="arch" data-pesb-arch-download data-filename={persistenceArchFilename(DEFAULT_PERSISTENCE_SPEC)}>{copy.downloadLabel}</button>
+						</div>
 					</div>
-					<div class="dddu-pesb__panel-actions">
-						<button type="button" class="dddu-pesb__btn" data-pesb-copy="arch">{copy.copyLabel}</button>
-						<button type="button" class="dddu-pesb__btn" data-pesb-download="arch" data-pesb-arch-download data-filename="persistence.arch.spec.ts">{copy.downloadLabel}</button>
-					</div>
+					<pre class="dddu-pesb__code"><code data-pesb-code-arch>{initialArch}</code></pre>
 				</div>
-				<pre class="dddu-pesb__pre"><code data-pesb-code-arch>{initialArch}</code></pre>
 			</div>
 		</div>
 	</div>
@@ -444,10 +462,13 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 	import {
 		DEFAULT_PERSISTENCE_SPEC,
 		generatePersistenceArchTest,
+		generatePersistenceAssistantPrompt,
 		generatePersistenceDatasetPrompt,
 		generatePersistencePreview,
 		persistenceArchFilename,
+		persistencePromptFilename,
 		samplePersistenceFilePath,
+		type PersistencePromptMode,
 		type PersistenceSpecConfig,
 	} from '../utils/persistenceSpecGenerator';
 
@@ -463,7 +484,9 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 			const previewEl = root.querySelector<HTMLElement>('[data-pesb-code-preview]');
 			const promptEl = root.querySelector<HTMLElement>('[data-pesb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-pesb-code-arch]');
+			const promptDownloadBtn = root.querySelector<HTMLButtonElement>('[data-pesb-prompt-download]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-pesb-arch-download]');
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-pesb-prompt-mode]'));
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-pesb-test-mode]'));
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-pesb-lang]'));
 			const lang: 'en' | 'es' = root.dataset.lang === 'es' ? 'es' : 'en';
@@ -471,6 +494,7 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
+			let promptMode: PersistencePromptMode = 'assistant';
 			let testMode: PersistenceSpecConfig['testMode'] = 'ts-archunit';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
 
@@ -552,7 +576,11 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 				if (livePathEl) livePathEl.textContent = path;
 				if (previewPathEl) previewPathEl.textContent = path;
 				previewEl.textContent = generatePersistencePreview(cfg, lang, codeLang);
-				promptEl.textContent = generatePersistenceDatasetPrompt(cfg, lang, codeLang);
+				promptEl.textContent =
+					promptMode === 'assistant'
+						? generatePersistenceAssistantPrompt(cfg, lang, codeLang)
+						: generatePersistenceDatasetPrompt(cfg, lang, codeLang);
+				if (promptDownloadBtn) promptDownloadBtn.dataset.filename = persistencePromptFilename(promptMode);
 				archEl.textContent = generatePersistenceArchTest(cfg, lang, codeLang);
 				if (archDownloadBtn) archDownloadBtn.dataset.filename = persistenceArchFilename(cfg, codeLang);
 
@@ -614,6 +642,16 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 						if (folderInput) folderInput.value = fresh.folderGlob;
 					}
 					render(true);
+				});
+			});
+
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.pesbPromptMode as PersistencePromptMode;
+					if (!next) return;
+					promptMode = next;
+					promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(false);
 				});
 			});
 
@@ -961,58 +999,97 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 		color: var(--dddu-accent);
 	}
 	.dddu-pesb__outputs {
-		margin-top: 1.35rem;
+		margin-top: 1.5rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		overflow: clip;
-		background: var(--dddu-surface-strong);
+		background: var(--dddu-bg);
 	}
 	.dddu-pesb__tabs {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-pesb__tabs::-webkit-scrollbar {
+		display: none;
 	}
 	.dddu-pesb__tab {
+		position: relative;
+		flex: none;
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
-		font-size: 0.76rem;
-		padding: 0.55rem 0.9rem;
+		padding: 0.7rem 1rem;
 		border: 0;
-		border-bottom: 2px solid transparent;
 		background: transparent;
 		color: var(--dddu-muted);
+		font-size: 0.78rem;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.dddu-pesb__tab[aria-selected='true'] {
-		color: var(--dddu-accent);
-		border-bottom-color: var(--dddu-accent);
-		font-weight: 700;
+		color: var(--dddu-text);
+	}
+	.dddu-pesb__tab[aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+	.dddu-pesb__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
 	}
 	.dddu-pesb__panel-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
-		padding: 0.5rem 0.85rem;
-		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
 	}
-	.dddu-pesb__panel-file {
+	.dddu-pesb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+	.dddu-pesb__panel-meta {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		color: var(--dddu-muted);
 	}
-	.dddu-pesb__panel-actions,
-	.dddu-pesb__mode-group {
+	.dddu-pesb__mode-switch {
 		display: inline-flex;
 		flex-wrap: wrap;
 		gap: 0.35rem;
 	}
-	.dddu-pesb__btn {
+	.dddu-pesb__mode-btn {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.72rem;
-		padding: 0.24rem 0.58rem;
+		padding: 0.26rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-pesb__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-pesb__panel-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.dddu-pesb__btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.26rem 0.58rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 3px;
 		background: var(--dddu-surface-strong);
@@ -1023,14 +1100,23 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 		border-color: var(--dddu-accent);
 		color: var(--dddu-accent);
 	}
-	.dddu-pesb__pre {
-		margin: 0;
-		padding: 0.9rem 1rem;
-		overflow-x: auto;
+	.dddu-pesb__code {
+		margin: 0 !important;
+		padding: 0.85rem;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: auto;
+		max-height: 30rem;
+		background: var(--dddu-surface);
 		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
 		line-height: 1.5;
 		color: var(--dddu-text);
-		background: var(--dddu-surface-strong);
+	}
+	.dddu-pesb__code--wrap {
+		white-space: pre-wrap;
+		word-break: break-word;
 	}
 </style>

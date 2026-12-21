@@ -61,6 +61,13 @@ import {
 	generateErrorHandlingDatasetPrompt,
 	generateErrorHandlingPreview,
 } from '../src/utils/errorHandlingSpecGenerator';
+import {
+	DEFAULT_PERSISTENCE_SPEC,
+	generatePersistenceArchTest,
+	generatePersistenceAssistantPrompt,
+	generatePersistenceDatasetPrompt,
+	generatePersistencePreview,
+} from '../src/utils/persistenceSpecGenerator';
 
 const LANGS: BlueprintLanguage[] = ['ts', 'php', 'kotlin'];
 const MODES = ['ts-archunit', 'dataset-filter'] as const;
@@ -83,7 +90,7 @@ function assertNonEmpty(label: string, output: string): void {
 	}
 }
 
-console.log('Auditing Executable Specs Studio (stations 01-07)...');
+console.log('Auditing Executable Specs Studio (stations 01-08)...');
 
 // ── 01 · Module ───────────────────────────────────────────────────────────────
 for (const l of LANGS) {
@@ -333,6 +340,44 @@ for (const l of LANGS) {
 	}
 }
 
+// ── 08 · Persistence & Repositories ───────────────────────────────────────────
+const perCfg = {
+	...DEFAULT_PERSISTENCE_SPEC,
+	repositoryPortLocation: 'domain-ports' as const,
+	persistenceStrategy: 'sql-query-builder' as const,
+	hydrationStyle: 'primitives-snapshot' as const,
+	collectionContract: 'find-or-throw' as const,
+	forbidOrmInDomain: true,
+	enforceOneRepoPerAggregate: true,
+	fileNaming: 'kebab' as const,
+	includeUnitTests: true,
+};
+for (const l of LANGS) {
+	for (const ui of UI_LANGS) {
+		assertNonEmpty(`08-per/${l}/${ui}/preview`, generatePersistencePreview(perCfg, ui, l));
+		const ap = generatePersistenceAssistantPrompt(perCfg, ui, l);
+		const dp = generatePersistenceDatasetPrompt(perCfg, ui, l);
+		assertNonEmpty(`08-per/${l}/${ui}/assistant`, ap);
+		assertNonEmpty(`08-per/${l}/${ui}/dataset`, dp);
+		assertCheck(`08-per/${l}/${ui}/assistant-runner`, ap, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+		assertCheck(`08-per/${l}/${ui}/dataset-runner`, dp, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+	}
+	for (const m of MODES) {
+		const out = generatePersistenceArchTest({ ...perCfg, testMode: m }, 'en', l);
+		const rules: Array<[string, RegExp]> = [
+			['PER-001(orm)', /PER-001/],
+			['PER-002(port)', /PER-002/],
+			['PER-003(location)', /PER-003/],
+			['PER-004(contract)', /PER-004/],
+			['PER-005(hydration)', /PER-005/],
+			['PER-005(executable)', /fromPrimitives/],
+		];
+		if (l === 'ts') rules.push(['PER-000(naming)', /PER-000/]);
+		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		assertCheck(`08-per/${l}/${m}`, out, rules);
+	}
+}
+
 // ── Built dist/ doc-link & anchor check (if dist/ exists) ─────────────────────
 const distDir = path.resolve('dist');
 let checkedLinks = 0;
@@ -375,6 +420,6 @@ if (failures > 0) {
 }
 
 console.log(
-	`Audit PASSED: 7 converged stations x 3 languages x 2 modes (42/42 cells, 0 missing)` +
+	`Audit PASSED: 8 converged stations x 3 languages x 2 modes (48/48 cells, 0 missing)` +
 		(checkedLinks > 0 ? ` + ${checkedLinks} doc links verified in dist/.` : '.')
 );
