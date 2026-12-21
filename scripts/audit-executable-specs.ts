@@ -54,6 +54,13 @@ import {
 	generateEventsDatasetPrompt,
 	generateEventsPreview,
 } from '../src/utils/eventsSpecGenerator';
+import {
+	DEFAULT_ERROR_HANDLING_SPEC,
+	generateErrorHandlingArchTest,
+	generateErrorHandlingAssistantPrompt,
+	generateErrorHandlingDatasetPrompt,
+	generateErrorHandlingPreview,
+} from '../src/utils/errorHandlingSpecGenerator';
 
 const LANGS: BlueprintLanguage[] = ['ts', 'php', 'kotlin'];
 const MODES = ['ts-archunit', 'dataset-filter'] as const;
@@ -76,7 +83,7 @@ function assertNonEmpty(label: string, output: string): void {
 	}
 }
 
-console.log('Auditing Executable Specs Studio (stations 01-06)...');
+console.log('Auditing Executable Specs Studio (stations 01-07)...');
 
 // ── 01 · Module ───────────────────────────────────────────────────────────────
 for (const l of LANGS) {
@@ -281,10 +288,47 @@ for (const l of LANGS) {
 			['EVT-003(versioning)', /EVT-003/],
 			['EVT-003(outside-domain)', /outsideDomain|outside domain|shouldNotBeNamed|must not live inside domain/i],
 			['EVT-004(outbox)', /EVT-004/],
+			['EVT-004(outbox-relay)', /OutboxRelay|outbox.*relay/i],
 		];
 		if (l === 'ts') rules.push(['EVT-000(naming)', /EVT-000/]);
 		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
 		assertCheck(`06-ev/${l}/${m}`, out, rules);
+	}
+}
+
+// ── 07 · Error Handling & Exceptions ──────────────────────────────────────────
+const errCfg = {
+	...DEFAULT_ERROR_HANDLING_SPEC,
+	domainErrorStyle: 'domain-error' as const,
+	infraTranslation: 'adapter-translates' as const,
+	transportMapping: 'central-error-mapper' as const,
+	forbidHttpStatusInDomain: true,
+	requireErrorCode: true,
+	fileNaming: 'kebab' as const,
+	includeUnitTests: true,
+};
+for (const l of LANGS) {
+	for (const ui of UI_LANGS) {
+		assertNonEmpty(`07-err/${l}/${ui}/preview`, generateErrorHandlingPreview(errCfg, ui, l));
+		const ap = generateErrorHandlingAssistantPrompt(errCfg, ui, l);
+		const dp = generateErrorHandlingDatasetPrompt(errCfg, ui, l);
+		assertNonEmpty(`07-err/${l}/${ui}/assistant`, ap);
+		assertNonEmpty(`07-err/${l}/${ui}/dataset`, dp);
+		assertCheck(`07-err/${l}/${ui}/assistant-runner`, ap, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+		assertCheck(`07-err/${l}/${ui}/dataset-runner`, dp, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+	}
+	for (const m of MODES) {
+		const out = generateErrorHandlingArchTest({ ...errCfg, testMode: m }, 'en', l);
+		const rules: Array<[string, RegExp]> = [
+			['ERR-001(httpStatus)', /ERR-001/],
+			['ERR-002(drivers+outer)', /ERR-002/],
+			['ERR-002(outer)', /PrimaryAdapters|primary-adapters|primaryadapters/i],
+			['ERR-003(code)', /ERR-003/],
+			['ERR-004(style)', /ERR-004/],
+		];
+		if (l === 'ts') rules.push(['ERR-000(naming)', /ERR-000/]);
+		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		assertCheck(`07-err/${l}/${m}`, out, rules);
 	}
 }
 
@@ -330,6 +374,6 @@ if (failures > 0) {
 }
 
 console.log(
-	`Audit PASSED: 6 converged stations x 3 languages x 2 modes (36/36 cells, 0 missing)` +
+	`Audit PASSED: 7 converged stations x 3 languages x 2 modes (42/42 cells, 0 missing)` +
 		(checkedLinks > 0 ? ` + ${checkedLinks} doc links verified in dist/.` : '.')
 );

@@ -370,13 +370,13 @@ function describeContractLines(
 			codeLang === 'ts'
 				? `- Naming de archivo (EVT-000): ${cfg.fileNaming === 'pascal' ? 'PascalCase (OrderPlaced.ts)' : 'kebab-case (order-placed.ts)'}.`
 				: `- Naming de archivo: ${codeLang === 'php' ? 'PSR-4 PascalCase (OrderPlaced.php)' : 'Kotlin PascalCase (OrderPlaced.kt)'}.`,
-			`- Separación de eventos: ${cfg.eventSplit === 'separate-integration' ? 'Domain Events internos en domain/events/ + Integration Events versionados fuera de domain/ (traducidos por un mapper en el borde, nunca creados dentro del Aggregate).' : 'Solo Domain Events internos (comunicación in-process dentro del mismo BC).'}`,
-			`- Estrategia de payload: ${cfg.payloadStrategy === 'slim-event' ? 'Slim Event (IDs + marca temporal; el consumidor consulta si necesita más).' : cfg.payloadStrategy === 'full-event' ? 'Full Event / ECST (snapshot autocontenido en primitivos serializables).' : 'Híbrido: Slim en Domain Events internos y Full (ECST) en Integration Events entre BCs.'}`,
+			`- Separación de eventos: ${cfg.eventSplit === 'separate-integration' ? 'Domain Events internos en domain/events/ + Integration Events versionados fuera de domain/ (promoción selectiva: no publiques todos los Domain Events 1:1; traduce solo los del Published Language antes de persistir en Outbox, nunca dentro del Aggregate).' : 'Solo Domain Events internos (comunicación in-process dentro del mismo BC).'}`,
+			`- Estrategia de payload: ${cfg.payloadStrategy === 'slim-event' ? 'Slim Event (IDs + marca temporal; el consumidor consulta si necesita más).' : cfg.payloadStrategy === 'full-event' ? 'Full Event / ECST (snapshot autocontenido en primitivos serializables).' : 'Híbrido: Slim en Domain Events internos y Full (ECST) en Integration Events entre BCs (captura el snapshot dentro de T1; no consultes repositorios más tarde en un listener/relay asíncrono).'}`,
 			`- Garantía de entrega: ${deliveryText}`,
 			`- Regla EVT-001 (OBLIGATORIA): Prohibido importar brokers/SDKs de mensajería (${sdks}) o capas externas (infrastructure, application, ui, primary/secondary adapters, driving/driven, inbound/outbound) desde domain/events/.`,
 			`- Regla EVT-002 (${cfg.payloadPrimitivesOnly ? 'OBLIGATORIA' : 'Recomendada'}): Eventos 100% inmutables (readonly/val); prohibido importar o embeber Entities/AggregateRoots mutables en el payload (solo primitivos o Value Objects inmutables).`,
 			`- Regla EVT-003 (${cfg.eventSplit === 'separate-integration' ? 'OBLIGATORIA' : 'Opcional'}): Los *IntegrationEvent nunca pueden vivir dentro de domain/ (deben residir en ${integrationGlob})${cfg.requireEventVersioning ? ` y declaran ${codeLang === 'php' ? 'EVENT_NAME y SCHEMA_VERSION' : 'eventName y schemaVersion'} explícitos` : ''}; nombres siempre en pasado (OrderPlaced, PaymentDeclined).`,
-			`- Regla EVT-004 (${cfg.deliveryGuarantee === 'transactional-outbox' ? 'OBLIGATORIA' : 'Informativa'}): ${cfg.deliveryGuarantee === 'transactional-outbox' ? 'Sin publicación directa a brokers (kafka.send, channel.publish, sns.publish) desde el flujo de escritura o domain/events/; persiste en la tabla/puerto Outbox dentro de la misma transacción.' : cfg.deliveryGuarantee === 'in-process-pre-commit' ? 'Listeners in-process pre-commit corren dentro de T1 solo para Read Models locales (cero brokers ni HTTP externos).' : 'Publicación post-commit vía puerto EventBus desacoplado.'}`,
+			`- Regla EVT-004 (${cfg.deliveryGuarantee === 'transactional-outbox' ? 'OBLIGATORIA' : 'Informativa'}): ${cfg.deliveryGuarantee === 'transactional-outbox' ? 'Sin publicación directa a brokers (kafka.send, channel.publish, sns.publish) desde el flujo de escritura o domain/events/; traduce antes de persistir en outbox_events (dentro de T1) y mantén *OutboxRelay sin importar domain/events/.' : cfg.deliveryGuarantee === 'in-process-pre-commit' ? 'Listeners in-process pre-commit corren dentro de T1 solo para Read Models locales (cero brokers ni HTTP externos).' : 'Publicación post-commit vía puerto EventBus desacoplado.'}`,
 		];
 		if (cfg.includeUnitTests) {
 			lines.push(
@@ -404,13 +404,13 @@ function describeContractLines(
 		codeLang === 'ts'
 			? `- File naming (EVT-000): ${cfg.fileNaming === 'pascal' ? 'PascalCase (OrderPlaced.ts)' : 'kebab-case (order-placed.ts)'}.`
 			: `- File naming: ${codeLang === 'php' ? 'PSR-4 PascalCase (OrderPlaced.php)' : 'Kotlin PascalCase (OrderPlaced.kt)'}.`,
-		`- Event boundary split: ${cfg.eventSplit === 'separate-integration' ? 'Internal Domain Events in domain/events/ + versioned Integration Events outside domain/ (translated by a boundary mapper, never instantiated by the Aggregate).' : 'Internal Domain Events only (in-process within the same BC).'}`,
-		`- Payload strategy: ${cfg.payloadStrategy === 'slim-event' ? 'Slim Event (IDs + timestamp; consumer queries for extra state).' : cfg.payloadStrategy === 'full-event' ? 'Full Event / ECST (self-contained serializable primitive snapshot).' : 'Hybrid: Slim for internal Domain Events and Full (ECST) for cross-BC Integration Events.'}`,
+		`- Event boundary split: ${cfg.eventSplit === 'separate-integration' ? 'Internal Domain Events in domain/events/ + versioned Integration Events outside domain/ (selective promotion: never publish every Domain Event 1:1; translate only Published Language facts before writing to Outbox, never inside the Aggregate).' : 'Internal Domain Events only (in-process within the same BC).'}`,
+		`- Payload strategy: ${cfg.payloadStrategy === 'slim-event' ? 'Slim Event (IDs + timestamp; consumer queries for extra state).' : cfg.payloadStrategy === 'full-event' ? 'Full Event / ECST (self-contained serializable primitive snapshot).' : 'Hybrid: Slim for internal Domain Events and Full (ECST) for cross-BC Integration Events (capture the snapshot inside T1; never query repositories later in an async listener/relay).'}`,
 		`- Delivery guarantee: ${deliveryText}`,
 		`- Rule EVT-001 (MANDATORY): Forbid importing broker/messaging SDKs (${sdks}) or outer layers (infrastructure, application, ui, primary/secondary adapters, driving/driven, inbound/outbound) inside domain/events/.`,
 		`- Rule EVT-002 (${cfg.payloadPrimitivesOnly ? 'MANDATORY' : 'Recommended'}): 100% immutable events (readonly/val); never import or embed mutable Entities/AggregateRoots in payloads (primitives or immutable Value Objects only).`,
 		`- Rule EVT-003 (${cfg.eventSplit === 'separate-integration' ? 'MANDATORY' : 'Optional'}): *IntegrationEvent classes/types must never live inside domain/ (they live in ${integrationGlob})${cfg.requireEventVersioning ? ` and declare explicit ${codeLang === 'php' ? 'EVENT_NAME and SCHEMA_VERSION' : 'eventName and schemaVersion'}` : ''}; always named in past tense (OrderPlaced, PaymentDeclined).`,
-		`- Rule EVT-004 (${cfg.deliveryGuarantee === 'transactional-outbox' ? 'MANDATORY' : 'Informational'}): ${cfg.deliveryGuarantee === 'transactional-outbox' ? 'No direct broker publish calls (kafka.send, channel.publish, sns.publish) in domain/events/ or write handlers; persist into Outbox within the same DB transaction.' : cfg.deliveryGuarantee === 'in-process-pre-commit' ? 'Pre-commit in-process listeners run inside T1 for local Read Models only (zero external brokers or HTTP calls).' : 'Post-commit publish through a decoupled EventBus port.'}`,
+		`- Rule EVT-004 (${cfg.deliveryGuarantee === 'transactional-outbox' ? 'MANDATORY' : 'Informational'}): ${cfg.deliveryGuarantee === 'transactional-outbox' ? 'No direct broker publish calls (kafka.send, channel.publish, sns.publish) in domain/events/ or write handlers; translate before writing to outbox_events (inside T1) and keep *OutboxRelay free of domain/events/ imports.' : cfg.deliveryGuarantee === 'in-process-pre-commit' ? 'Pre-commit in-process listeners run inside T1 for local Read Models only (zero external brokers or HTTP calls).' : 'Post-commit publish through a decoupled EventBus port.'}`,
 	];
 	if (cfg.includeUnitTests) {
 		lines.push(
@@ -558,9 +558,12 @@ function validateEventSample(string $code, string $label): array
         }
     }
 
-    // EVT-004: Transactional Outbox forbids direct broker publish calls
+    // EVT-004: Transactional Outbox forbids direct broker publish calls & OutboxRelay importing Domain\Events
     if (ENFORCE_OUTBOX && preg_match('/->\\s*(publishToBroker|basic_publish|produce|sendMessage)\\s*\\(/i', $code)) {
         $errors[] = "EVT-004: Direct broker publish detected; use Transactional Outbox persistence in {$label}";
+    }
+    if (ENFORCE_OUTBOX && preg_match('/class\\s+\\w*Outbox(Relay|Worker)\\b/', $code) && preg_match('/use\\s+[^;]*\\\\Domain\\\\Events\\\\/', $code)) {
+        $errors[] = "EVT-004: OutboxRelay must not import Domain\\\\Events\\\\; translate before persisting into outbox_events ({$label})";
     }
 
     return $errors;
@@ -681,7 +684,8 @@ ${
 }${
 	enforceOutbox
 		? `
-    // EVT-004: Transactional Outbox — Domain Events never depend on direct broker publishers
+    // EVT-004: Transactional Outbox — Domain Events never depend on direct broker publishers,
+    // and OutboxRelay never imports Domain\Events (translation happens before writing to outbox_events)
     public function test_transactional_outbox_forbids_direct_broker_publishers_in_domain_events(): Rule
     {
         return PHPat::rule()
@@ -689,6 +693,15 @@ ${
             ->shouldNotDependOn()
             ->classes(Selector::classname('/(Kafka|Rabbit|Amqp|Sns|Sqs).*(Producer|Publisher)/', true))
             ->because('EVT-004: Persist events via Transactional Outbox in the same DB transaction instead of publishing directly to a broker.');
+    }
+
+    public function test_outbox_relay_does_not_depend_on_domain_events(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::classname('/Outbox(Relay|Worker)$/', true))
+            ->shouldNotDependOn()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\Events\\\\/'))
+            ->because('EVT-004: Translate Domain Events to Integration Events before inserting into outbox_events, never inside the async relay.');
     }
 `
 		: ''
@@ -762,9 +775,14 @@ ${outerChecks}
             }
         }
 
-        // EVT-004: Transactional Outbox forbids direct broker publish calls
+        // EVT-004: Transactional Outbox forbids direct broker publish calls & OutboxRelay importing domain.events
         if (ENFORCE_OUTBOX && Regex("(kafkaTemplate|rabbitTemplate|snsClient|producer)\\.(send|publish)\\s*\\(").containsMatchIn(code)) {
             errors += "EVT-004: Direct broker publish detected; persist via Transactional Outbox in $label"
+        }
+        if (ENFORCE_OUTBOX && Regex("class\\s+\\w*Outbox(Relay|Worker)\\b").containsMatchIn(code) &&
+            imports.any { it.contains(".domain.events.") }
+        ) {
+            errors += "EVT-004: OutboxRelay must not import domain.events; translate before writing to outbox_events in $label"
         }
 
         return errors
@@ -871,13 +889,20 @@ ${
 	enforceOutbox
 		? `
     @Test
-    fun \`EVT-004 transactional outbox forbids direct broker publish in domain events\`() {
+    fun \`EVT-004 transactional outbox forbids direct broker publish in domain events and keeps OutboxRelay decoupled\`() {
         Konsist.scopeFromProject()
             .files
             .filter { it.path.contains("/domain/events/") }
             .assertFalse { file ->
                 Regex("(kafkaTemplate|rabbitTemplate|snsClient|producer)\\\\.(send|publish)\\\\s*\\\\(")
                     .containsMatchIn(file.text)
+            }
+
+        Konsist.scopeFromProject()
+            .classes()
+            .filter { it.name.endsWith("OutboxRelay") || it.name.endsWith("OutboxWorker") }
+            .assertFalse { cls ->
+                cls.containingFile.imports.any { it.name.contains(".domain.events.") }
             }
     }
 `
@@ -972,12 +997,21 @@ export function validateEventSample(code, filePath = '${cfg.fileNaming === 'pasc
       }
     }
 
-    // EVT-004: Transactional Outbox forbids direct broker publish calls
+    // EVT-004: Transactional Outbox forbids direct broker publish calls & OutboxRelay importing domain/events/
     if (ENFORCE_OUTBOX && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callText = node.expression.getText(sf);
       if (/(kafka|producer|channel|sns|sqs|nats)\\.(send|publish)$/i.test(callText)) {
         errors.push(\`EVT-004: Direct broker publish "\${callText}()" forbidden under Transactional Outbox\`);
       }
+    }
+    if (
+      ENFORCE_OUTBOX &&
+      /outbox[-_]?(relay|worker)/i.test(filePath) &&
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      /\\/domain\\/events\\//i.test(node.moduleSpecifier.text)
+    ) {
+      errors.push(\`EVT-004: OutboxRelay must not import domain/events/ ("\${node.moduleSpecifier.text}"); translate before writing to outbox_events\`);
     }
 
     ts.forEachChild(node, visit);
@@ -1123,7 +1157,7 @@ ${
 }${
 	enforceOutbox
 		? `
-  it('EVT-004: Transactional Outbox forbids direct broker publish calls in domain/events/', () => {
+  it('EVT-004: Transactional Outbox forbids direct broker publish and keeps OutboxRelay decoupled from domain/events/', () => {
     const files = globSync('${cfg.folderGlob}/*.ts', { ignore: ['**/*.spec.ts', '**/*.test.ts'] });
     const violations: string[] = [];
 
@@ -1139,6 +1173,16 @@ ${
         ts.forEachChild(node, visit);
       };
       visit(sf);
+    }
+
+    const relayFiles = globSync('src/**/*outbox*{relay,worker}*.ts', { ignore: ['**/*.spec.ts', '**/*.test.ts'], nocase: true });
+    for (const file of relayFiles) {
+      const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+      sf.forEachChild((node) => {
+        if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && /\\/domain\\/events\\//i.test(node.moduleSpecifier.text)) {
+          violations.push(\`\${file} imports domain/events/ ("\${node.moduleSpecifier.text}"); translate before writing to outbox_events\`);
+        }
+      });
     }
 
     expect(violations).toEqual([]);

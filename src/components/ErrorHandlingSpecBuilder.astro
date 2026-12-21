@@ -10,8 +10,9 @@ import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_ERROR_HANDLING_SPEC,
 	errorHandlingArchFilename,
+	errorHandlingPromptFilename,
 	generateErrorHandlingArchTest,
-	generateErrorHandlingDatasetPrompt,
+	generateErrorHandlingAssistantPrompt,
 	generateErrorHandlingPreview,
 	sampleErrorFilePath,
 } from '../utils/errorHandlingSpecGenerator';
@@ -108,8 +109,11 @@ const copy = isEs
 			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'Prompt IA / Dataset',
 			tabArch: 'Test de Arquitectura',
+			promptModeLabel: 'Modo del prompt:',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			testModeLabel: 'Formato del script:',
 			testModeArchUnit: 'ADR / CI (nativo)',
 			testModeFilter: 'Filtro de Dataset (AST standalone)',
@@ -195,8 +199,11 @@ const copy = isEs
 			datasetSizeLabel: 'Target examples in prompt',
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'AI Prompt / Dataset',
 			tabArch: 'Architecture Test',
+			promptModeLabel: 'Prompt mode:',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			testModeLabel: 'Script format:',
 			testModeArchUnit: 'ADR / CI (native)',
 			testModeFilter: 'Dataset Filter (standalone AST)',
@@ -208,7 +215,7 @@ const copy = isEs
 
 const initialPath = sampleErrorFilePath(DEFAULT_ERROR_HANDLING_SPEC);
 const initialPreview = generateErrorHandlingPreview(DEFAULT_ERROR_HANDLING_SPEC, lang);
-const initialPrompt = generateErrorHandlingDatasetPrompt(DEFAULT_ERROR_HANDLING_SPEC, lang);
+const initialPrompt = generateErrorHandlingAssistantPrompt(DEFAULT_ERROR_HANDLING_SPEC, lang);
 const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, lang);
 ---
 
@@ -409,36 +416,47 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 			</div>
 
 			<div class="dddu-ehsb__panel" data-ehsb-panel="preview">
-				<div class="dddu-ehsb__panel-bar">
-					<span class="dddu-ehsb__panel-file" data-ehsb-preview-path>{initialPath}</span>
-					<button type="button" class="dddu-ehsb__btn" data-ehsb-copy="preview">{copy.copyLabel}</button>
+				<div class="dddu-ehsb__panel-inner">
+					<div class="dddu-ehsb__panel-bar">
+						<span class="dddu-ehsb__panel-meta" data-ehsb-preview-path>{initialPath}</span>
+						<div class="dddu-ehsb__panel-actions">
+							<button type="button" class="dddu-ehsb__btn" data-ehsb-copy="preview">{copy.copyLabel}</button>
+						</div>
+					</div>
+					<pre class="dddu-ehsb__code"><code data-ehsb-code-preview>{initialPreview}</code></pre>
 				</div>
-				<pre class="dddu-ehsb__pre"><code data-ehsb-code-preview>{initialPreview}</code></pre>
 			</div>
 
 			<div class="dddu-ehsb__panel" data-ehsb-panel="prompt" hidden>
-				<div class="dddu-ehsb__panel-bar">
-					<span class="dddu-ehsb__panel-file">error-handling-dataset-prompt.md</span>
-					<div class="dddu-ehsb__panel-actions">
-						<button type="button" class="dddu-ehsb__btn" data-ehsb-copy="prompt">{copy.copyLabel}</button>
-						<button type="button" class="dddu-ehsb__btn" data-ehsb-download="prompt" data-filename="error-handling-dataset-prompt.md">{copy.downloadLabel}</button>
+				<div class="dddu-ehsb__panel-inner">
+					<div class="dddu-ehsb__panel-bar dddu-ehsb__panel-bar--wrap">
+						<div class="dddu-ehsb__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+							<button type="button" class="dddu-ehsb__mode-btn" aria-pressed="true" data-ehsb-prompt-mode="assistant">{copy.promptModeAssistant}</button>
+							<button type="button" class="dddu-ehsb__mode-btn" aria-pressed="false" data-ehsb-prompt-mode="dataset">{copy.promptModeDataset}</button>
+						</div>
+						<div class="dddu-ehsb__panel-actions">
+							<button type="button" class="dddu-ehsb__btn" data-ehsb-copy="prompt">{copy.copyLabel}</button>
+							<button type="button" class="dddu-ehsb__btn" data-ehsb-download="prompt" data-ehsb-prompt-download data-filename={errorHandlingPromptFilename('assistant')}>{copy.downloadLabel}</button>
+						</div>
 					</div>
+					<pre class="dddu-ehsb__code dddu-ehsb__code--wrap"><code data-ehsb-code-prompt>{initialPrompt}</code></pre>
 				</div>
-				<pre class="dddu-ehsb__pre"><code data-ehsb-code-prompt>{initialPrompt}</code></pre>
 			</div>
 
 			<div class="dddu-ehsb__panel" data-ehsb-panel="arch" hidden>
-				<div class="dddu-ehsb__panel-bar">
-					<div class="dddu-ehsb__mode-group" role="group" aria-label={copy.testModeLabel}>
-						<button type="button" class="dddu-ehsb__chip" aria-pressed="true" data-ehsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
-						<button type="button" class="dddu-ehsb__chip" aria-pressed="false" data-ehsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+				<div class="dddu-ehsb__panel-inner">
+					<div class="dddu-ehsb__panel-bar dddu-ehsb__panel-bar--wrap">
+						<div class="dddu-ehsb__mode-switch" role="group" aria-label={copy.testModeLabel}>
+							<button type="button" class="dddu-ehsb__mode-btn" aria-pressed="true" data-ehsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+							<button type="button" class="dddu-ehsb__mode-btn" aria-pressed="false" data-ehsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+						</div>
+						<div class="dddu-ehsb__panel-actions">
+							<button type="button" class="dddu-ehsb__btn" data-ehsb-copy="arch">{copy.copyLabel}</button>
+							<button type="button" class="dddu-ehsb__btn" data-ehsb-download="arch" data-ehsb-arch-download data-filename={errorHandlingArchFilename(DEFAULT_ERROR_HANDLING_SPEC)}>{copy.downloadLabel}</button>
+						</div>
 					</div>
-					<div class="dddu-ehsb__panel-actions">
-						<button type="button" class="dddu-ehsb__btn" data-ehsb-copy="arch">{copy.copyLabel}</button>
-						<button type="button" class="dddu-ehsb__btn" data-ehsb-download="arch" data-ehsb-arch-download data-filename="error-handling.arch.spec.ts">{copy.downloadLabel}</button>
-					</div>
+					<pre class="dddu-ehsb__code"><code data-ehsb-code-arch>{initialArch}</code></pre>
 				</div>
-				<pre class="dddu-ehsb__pre"><code data-ehsb-code-arch>{initialArch}</code></pre>
 			</div>
 		</div>
 	</div>
@@ -456,10 +474,13 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 	import {
 		DEFAULT_ERROR_HANDLING_SPEC,
 		errorHandlingArchFilename,
+		errorHandlingPromptFilename,
 		generateErrorHandlingArchTest,
+		generateErrorHandlingAssistantPrompt,
 		generateErrorHandlingDatasetPrompt,
 		generateErrorHandlingPreview,
 		sampleErrorFilePath,
+		type ErrorHandlingPromptMode,
 		type ErrorHandlingSpecConfig,
 	} from '../utils/errorHandlingSpecGenerator';
 
@@ -475,7 +496,9 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 			const previewEl = root.querySelector<HTMLElement>('[data-ehsb-code-preview]');
 			const promptEl = root.querySelector<HTMLElement>('[data-ehsb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-ehsb-code-arch]');
+			const promptDownloadBtn = root.querySelector<HTMLButtonElement>('[data-ehsb-prompt-download]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-ehsb-arch-download]');
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ehsb-prompt-mode]'));
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ehsb-test-mode]'));
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ehsb-lang]'));
 			const lang: 'en' | 'es' = root.dataset.lang === 'es' ? 'es' : 'en';
@@ -483,6 +506,7 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
+			let promptMode: ErrorHandlingPromptMode = 'assistant';
 			let testMode: ErrorHandlingSpecConfig['testMode'] = 'ts-archunit';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
 
@@ -563,7 +587,11 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 				if (livePathEl) livePathEl.textContent = path;
 				if (previewPathEl) previewPathEl.textContent = path;
 				previewEl.textContent = generateErrorHandlingPreview(cfg, lang, codeLang);
-				promptEl.textContent = generateErrorHandlingDatasetPrompt(cfg, lang, codeLang);
+				promptEl.textContent =
+					promptMode === 'assistant'
+						? generateErrorHandlingAssistantPrompt(cfg, lang, codeLang)
+						: generateErrorHandlingDatasetPrompt(cfg, lang, codeLang);
+				if (promptDownloadBtn) promptDownloadBtn.dataset.filename = errorHandlingPromptFilename(promptMode);
 				archEl.textContent = generateErrorHandlingArchTest(cfg, lang, codeLang);
 				if (archDownloadBtn) archDownloadBtn.dataset.filename = errorHandlingArchFilename(cfg, codeLang);
 
@@ -625,6 +653,16 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 						if (folderInput) folderInput.value = fresh.folderGlob;
 					}
 					render(true);
+				});
+			});
+
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.ehsbPromptMode as ErrorHandlingPromptMode;
+					if (!next) return;
+					promptMode = next;
+					promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(false);
 				});
 			});
 
@@ -972,58 +1010,97 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 		color: var(--dddu-accent);
 	}
 	.dddu-ehsb__outputs {
-		margin-top: 1.35rem;
+		margin-top: 1.5rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		overflow: clip;
-		background: var(--dddu-surface-strong);
+		background: var(--dddu-bg);
 	}
 	.dddu-ehsb__tabs {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-ehsb__tabs::-webkit-scrollbar {
+		display: none;
 	}
 	.dddu-ehsb__tab {
+		position: relative;
+		flex: none;
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
-		font-size: 0.76rem;
-		padding: 0.55rem 0.9rem;
+		padding: 0.7rem 1rem;
 		border: 0;
-		border-bottom: 2px solid transparent;
 		background: transparent;
 		color: var(--dddu-muted);
+		font-size: 0.78rem;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.dddu-ehsb__tab[aria-selected='true'] {
-		color: var(--dddu-accent);
-		border-bottom-color: var(--dddu-accent);
-		font-weight: 700;
+		color: var(--dddu-text);
+	}
+	.dddu-ehsb__tab[aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+	.dddu-ehsb__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
 	}
 	.dddu-ehsb__panel-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
-		padding: 0.5rem 0.85rem;
-		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
 	}
-	.dddu-ehsb__panel-file {
+	.dddu-ehsb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+	.dddu-ehsb__panel-meta {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		color: var(--dddu-muted);
 	}
-	.dddu-ehsb__panel-actions,
-	.dddu-ehsb__mode-group {
+	.dddu-ehsb__mode-switch {
 		display: inline-flex;
 		flex-wrap: wrap;
 		gap: 0.35rem;
 	}
-	.dddu-ehsb__btn {
+	.dddu-ehsb__mode-btn {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.72rem;
-		padding: 0.24rem 0.58rem;
+		padding: 0.26rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-ehsb__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-ehsb__panel-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.dddu-ehsb__btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.26rem 0.58rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 3px;
 		background: var(--dddu-surface-strong);
@@ -1034,14 +1111,23 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 		border-color: var(--dddu-accent);
 		color: var(--dddu-accent);
 	}
-	.dddu-ehsb__pre {
-		margin: 0;
-		padding: 0.9rem 1rem;
-		overflow-x: auto;
+	.dddu-ehsb__code {
+		margin: 0 !important;
+		padding: 0.85rem;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: auto;
+		max-height: 30rem;
+		background: var(--dddu-surface);
 		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
 		line-height: 1.5;
 		color: var(--dddu-text);
-		background: var(--dddu-surface-strong);
+	}
+	.dddu-ehsb__code--wrap {
+		white-space: pre-wrap;
+		word-break: break-word;
 	}
 </style>

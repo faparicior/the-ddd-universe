@@ -109,7 +109,7 @@ const copy = isEs
 			folderLabel: 'Carpeta / glob de Domain Events',
 			integrationFolderLabel: 'Carpeta / glob de Integration Events (fuera de domain/)',
 			integrationFolderTip:
-				'Los Integration Events forman parte del Published Language y nunca deben vivir en domain/events/. Elige si viven en application/integration-events/ (por defecto), en un paquete contracts/events/ o en el adaptador de mensajería.',
+				'Los Integration Events forman parte del Published Language y nunca van en domain/events/. La diferencia entre application/integration-events/, contracts/events/ y secondary-adapters/messaging/events/ es quién es dueño del contrato y hacia dónde apuntan las dependencias; en todos los casos traduce antes de guardar en el Outbox (dentro de T1).',
 			integrationPresetApp: 'application/integration-events',
 			integrationPresetContracts: 'contracts/events',
 			integrationPresetMessaging: 'secondary-adapters/messaging/events',
@@ -215,7 +215,7 @@ const copy = isEs
 			folderLabel: 'Domain Events folder glob',
 			integrationFolderLabel: 'Integration Events folder glob (outside domain/)',
 			integrationFolderTip:
-				'Integration Events are your Published Language and must never live inside domain/events/. Place them in application/integration-events/ (default), a dedicated contracts/events/ package, or the outbound messaging adapter.',
+				'Integration Events belong to your Published Language and must never live in domain/events/. Choosing between application/integration-events/, contracts/events/, or secondary-adapters/messaging/events/ decides contract ownership and dependency direction; in all cases, translate before writing to the Outbox (inside T1).',
 			integrationPresetApp: 'application/integration-events',
 			integrationPresetContracts: 'contracts/events',
 			integrationPresetMessaging: 'secondary-adapters/messaging/events',
