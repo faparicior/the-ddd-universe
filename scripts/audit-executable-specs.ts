@@ -11,6 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { ARCH_RULE_CATALOG } from '../src/utils/archRuleCatalog';
 import type { BlueprintLanguage } from '../src/utils/architectureBlueprint';
 import {
 	generateModuleArchTest,
@@ -460,10 +461,45 @@ for (const l of LANGS) {
 	}
 }
 
-// ── Built dist/ doc-link & anchor check (if dist/ exists) ─────────────────────
+// ── Bidirectional Catalog <-> Generators Rule ID sync check ───────────────────
+const catalogIds = new Set(ARCH_RULE_CATALOG.map((r) => r.id));
+const utilsDir = path.resolve('src/utils');
+const generatorIds = new Set<string>();
+for (const file of fs.readdirSync(utilsDir)) {
+	if (!file.endsWith('Generator.ts')) continue;
+	const src = fs.readFileSync(path.join(utilsDir, file), 'utf8');
+	for (const m of src.matchAll(/\b((?:MOD|VO|ENT|DS|APP|EVT|ERR|PER|OBS|EP)-\d{3})\b/g)) {
+		generatorIds.add(m[1]);
+	}
+}
+const missingInGenerators = [...catalogIds].filter((id) => !generatorIds.has(id)).sort();
+const missingInCatalog = [...generatorIds].filter((id) => !catalogIds.has(id)).sort();
+if (missingInGenerators.length > 0) {
+	failures += missingInGenerators.length;
+	console.error(`  FAIL catalog-sync: in ARCH_RULE_CATALOG only (not emitted by generators) -> ${missingInGenerators.join(', ')}`);
+}
+if (missingInCatalog.length > 0) {
+	failures += missingInCatalog.length;
+	console.error(`  FAIL catalog-sync: emitted by generators only (missing in ARCH_RULE_CATALOG) -> ${missingInCatalog.join(', ')}`);
+}
+
+// ── Built dist/ doc-link & catalog anchor check (if dist/ exists) ─────────────
 const distDir = path.resolve('dist');
 let checkedLinks = 0;
+let checkedCatalogAnchors = 0;
 if (fs.existsSync(distDir)) {
+	for (const rule of ARCH_RULE_CATALOG) {
+		for (const prefix of ['07-ai-ddd/executable-specs', 'es/07-ai-ddd/executable-specs']) {
+			const htmlPath = path.join(distDir, prefix, rule.stationSlug, 'index.html');
+			if (!fs.existsSync(htmlPath)) continue;
+			checkedCatalogAnchors++;
+			const html = fs.readFileSync(htmlPath, 'utf8');
+			if (!html.includes(`id="${rule.anchor}"`)) {
+				failures++;
+				console.error(`  FAIL catalog-anchor missing: ${rule.id} -> ${prefix}/${rule.stationSlug}/#${rule.anchor}`);
+			}
+		}
+	}
 	for (const rel of ['07-ai-ddd/executable-specs', 'es/07-ai-ddd/executable-specs']) {
 		const dir = path.join(distDir, rel);
 		if (!fs.existsSync(dir)) continue;
@@ -502,6 +538,6 @@ if (failures > 0) {
 }
 
 console.log(
-	`Audit PASSED: 10 converged stations x 3 languages x 2 modes (60/60 cells, 0 missing)` +
-		(checkedLinks > 0 ? ` + ${checkedLinks} doc links verified in dist/.` : '.')
+	`Audit PASSED: 10 converged stations x 3 languages x 2 modes (60/60 cells, 0 missing) + ${catalogIds.size}/${generatorIds.size} catalog rules synced` +
+		(checkedLinks > 0 ? ` + ${checkedLinks} doc links & ${checkedCatalogAnchors} catalog anchors verified in dist/.` : '.')
 );
