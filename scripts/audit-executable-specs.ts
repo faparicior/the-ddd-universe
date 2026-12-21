@@ -275,6 +275,7 @@ for (const l of LANGS) {
 			['APP-005', /APP-005/],
 			['APP-006', /APP-006/],
 			['APP-007', /APP-007/],
+			['APP-008', /APP-008/],
 		]);
 	}
 }

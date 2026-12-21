@@ -12,6 +12,7 @@ export const DEFAULT_USE_CASE_SPEC: UseCaseCqrsSpecConfig = {
 	queryReadStrategy: 'direct-read-model',
 	sharedCollaborators: 'forbidden',
 	legacyWhitelistClasses: '',
+	enforceSliceColocation: true,
 	fileNaming: 'kebab',
 	includeUnitTests: true,
 	datasetSize: '400',
@@ -218,7 +219,7 @@ export function generateUseCaseDatasetPrompt(
 - **Transaction boundary:** ${cfg.transactionBoundary === 'use-case' ? 'Owned by the Use Case.' : cfg.transactionBoundary === 'bus-middleware' ? 'Command Bus middleware / decorator (no manual transaction code in Use Case).' : 'Explicit injected UnitOfWork.'}
 - **Query read strategy:** ${cfg.queryReadStrategy === 'direct-read-model' ? 'Bypass domain model via a dedicated \`*ReadModel\` / projection read port.' : 'Query via domain repository port and map to \`*Response\`.'}
 - **Shared collaborators (APP-003):** ${cfg.sharedCollaborators === 'forbidden' ? 'FORBID \`*Helper\`, \`*Manager\`, and \`*ApplicationService\` in \`application/\`.' : `Migration ratchet: forbidden except explicit whitelist (${whitelist.length ? whitelist.join(', ') : 'empty'}).`}
-- **Pure Command contracts (APP-005):** ZERO \`HttpRequest\`, zero feature-flag SDKs, zero flag/toggle field names (\`/(flag|toggle|feature|experiment)/i\`). Legitimate business booleans (\`isGift\`, \`acceptTerms\`) ARE allowed.
+- **Pure Command contracts (APP-005):** ZERO \`HttpRequest\`, zero feature-flag SDKs, zero flag/toggle field names (\`/(flag|toggle|feature|experiment)/i\`). Legitimate business booleans (\`isGift\`, \`acceptTerms\`) ARE allowed.${cfg.enforceSliceColocation !== false ? `\n- **Slice co-location (APP-008):** Each Command UseCase lives in the same folder/package as its \`*Command\`; each Query UseCase lives alongside its \`*Query\` and \`*Response\` / \`*ReadModel\`.` : ''}
 
 ## Output format (JSONL — 1 JSON object per line)
 \`\`\`json
@@ -257,7 +258,7 @@ export function generateUseCaseAssistantPrompt(
 - **Frontera transaccional (APP-002):** ${cfg.transactionBoundary === 'use-case' ? 'En el propio Use Case.' : cfg.transactionBoundary === 'bus-middleware' ? 'Middleware / decorador del Command Bus (cero lógica de transacción manual o `@Transactional` en el Use Case).' : 'UnitOfWork explícito inyectado (sin `@Transactional`).'}
 - **Lecturas en Queries:** ${cfg.queryReadStrategy === 'direct-read-model' ? 'Consultar un puerto \`*ReadModel\` / proyección optimizada saltando el modelo de escritura.' : 'Consultar el puerto de repositorio de dominio y mapear a \`*Response\`.'}
 - **Colaboradores compartidos (APP-003):** ${cfg.sharedCollaborators === 'forbidden' ? 'PROHIBIDOS \`*Helper\`, \`*Manager\` y \`*ApplicationService\` en \`application/\`.' : `Ratchet de migración: prohibidos salvo whitelist explícita (${whitelist.length ? whitelist.join(', ') : 'vacía'}).`}
-- **Contratos puros de Command (APP-005):** CERO propiedades con nombre de flag (\`/(flag|toggle|feature|experiment)/i\`). Los booleanos de negocio legítimos (\`isGift\`, \`acceptTerms\`) SÍ están permitidos.${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** probar el caso de uso con puertos/fakes en memoria sin infraestructura real.` : ''}
+- **Contratos puros de Command (APP-005):** CERO propiedades con nombre de flag (\`/(flag|toggle|feature|experiment)/i\`). Los booleanos de negocio legítimos (\`isGift\`, \`acceptTerms\`) SÍ están permitidos.${cfg.enforceSliceColocation !== false ? `\n- **Co-ubicación del slice (APP-008):** Cada Command UseCase convive en la misma carpeta/namespace con su \`*Command\`; cada Query UseCase convive con su \`*Query\` y su \`*Response\` / \`*ReadModel\`.` : ''}${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** probar el caso de uso con puertos/fakes en memoria sin infraestructura real.` : ''}
 
 ## Tarea
 [Describe aquí el Command, Query o Use Case que necesitas crear o refactorizar]`;
@@ -276,7 +277,7 @@ export function generateUseCaseAssistantPrompt(
 - **Transaction boundary (APP-002):** ${cfg.transactionBoundary === 'use-case' ? 'Owned by the Use Case.' : cfg.transactionBoundary === 'bus-middleware' ? 'Command Bus middleware / decorator (no manual transactions or `@Transactional` in the Use Case).' : 'Explicit injected UnitOfWork (no `@Transactional`).'}
 - **Query read strategy:** ${cfg.queryReadStrategy === 'direct-read-model' ? 'Bypass the write domain model via a dedicated \`*ReadModel\` / projection read port.' : 'Query via domain repository port and map to \`*Response\`.'}
 - **Shared collaborators (APP-003):** ${cfg.sharedCollaborators === 'forbidden' ? 'FORBID \`*Helper\`, \`*Manager\`, and \`*ApplicationService\` in \`application/\`.' : `Migration ratchet: forbidden except explicit whitelist (${whitelist.length ? whitelist.join(', ') : 'empty'}).`}
-- **Pure Command contracts (APP-005):** ZERO flag/toggle field names (\`/(flag|toggle|feature|experiment)/i\`). Legitimate business booleans (\`isGift\`, \`acceptTerms\`) ARE allowed.${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** test the use case with in-memory fakes/ports and zero real I/O.` : ''}
+- **Pure Command contracts (APP-005):** ZERO flag/toggle field names (\`/(flag|toggle|feature|experiment)/i\`). Legitimate business booleans (\`isGift\`, \`acceptTerms\`) ARE allowed.${cfg.enforceSliceColocation !== false ? `\n- **Slice co-location (APP-008):** Each Command UseCase lives in the same folder/package as its \`*Command\`; each Query UseCase lives alongside its \`*Query\` and \`*Response\` / \`*ReadModel\`.` : ''}${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** test the use case with in-memory fakes/ports and zero real I/O.` : ''}
 
 ## Task
 [Describe here the Command, Query, or Use Case to create or refactor]`;
@@ -370,7 +371,30 @@ final class UseCasesAndCqrsArchTest
 // APP-001: Every *UseCase exposes public ${cfg.entryMethodName}()
 // APP-002 (${cfg.transactionBoundary}): ${cfg.transactionBoundary === 'bus-middleware' ? 'No manual transactions or @Transactional inside UseCases' : cfg.transactionBoundary === 'unit-of-work' ? 'Use injected UnitOfWork, no @Transactional' : 'Transaction owned by UseCase'}
 // APP-003 (ratchet whitelist): ${whitelist.length ? whitelist.join(', ') : 'none'}
-// APP-004 (CQS return style): Command UseCases return ${cfg.commandReturnStyle}
+// APP-004 (CQS return style): Command UseCases return ${cfg.commandReturnStyle}${
+			cfg.enforceSliceColocation !== false
+				? `
+
+// APP-008 (PHPUnit companion check): Screaming slice co-location
+function assertUseCaseSliceColocation(string $useCaseFilePath): void
+{
+    $dir = dirname($useCaseFilePath);
+    $siblings = array_map('basename', glob($dir . '/*.php') ?: []);
+    if (str_contains($useCaseFilePath, '/Commands/')) {
+        if (!array_filter($siblings, static fn (string $f): bool => str_ends_with($f, 'Command.php'))) {
+            throw new \\RuntimeException("APP-008: Command UseCase in {$dir} must have a sibling *Command.php.");
+        }
+    }
+    if (str_contains($useCaseFilePath, '/Queries/')) {
+        $hasQuery = (bool) array_filter($siblings, static fn (string $f): bool => str_ends_with($f, 'Query.php'));
+        $hasResp = (bool) array_filter($siblings, static fn (string $f): bool => (bool) preg_match('/(Response|ReadModel|Dto)\\.php$/', $f));
+        if (!$hasQuery || !$hasResp) {
+            throw new \\RuntimeException("APP-008: Query UseCase in {$dir} must have sibling *Query.php and *Response.php.");
+        }
+    }
+}`
+				: ''
+		}
 `;
 	}
 
@@ -457,7 +481,25 @@ ${
         appClasses.withNameEndingWith("UseCase").assertTrue { uc ->
             uc.primaryConstructor?.parameters?.none { it.type.name.endsWith("UseCase") } ?: true
         }
-    }
+    }${
+			cfg.enforceSliceColocation !== false
+				? `
+
+    @Test
+    fun \`APP-008 screaming slice co-location (Command+UseCase and Query+UseCase+Response share package)\`() {
+        appClasses.withPackage("..application.commands..").withNameEndingWith("UseCase").assertTrue { uc ->
+            val pkg = uc.packagee?.name ?: return@assertTrue false
+            appClasses.any { it.packagee?.name == pkg && it.name.endsWith("Command") }
+        }
+        appClasses.withPackage("..application.queries..").withNameEndingWith("UseCase").assertTrue { uc ->
+            val pkg = uc.packagee?.name ?: return@assertTrue false
+            val hasQuery = appClasses.any { it.packagee?.name == pkg && it.name.endsWith("Query") }
+            val hasResp = appClasses.any { it.packagee?.name == pkg && (it.name.endsWith("Response") || it.name.endsWith("ReadModel") || it.name.endsWith("Dto")) }
+            hasQuery && hasResp
+        }
+    }`
+				: ''
+		}
 }
 `;
 	}
@@ -545,7 +587,38 @@ ${
         }
       }
     }
-  });
+  });${
+		cfg.enforceSliceColocation !== false
+			? `
+
+  it('APP-008: Screaming slice co-location (Command+UseCase and Query+UseCase+Response in same folder)', () => {
+    const useCaseFiles = globSync('${cfg.folderGlob}/*{use-case,usecase,handler}*.ts', {
+      ignore: ['**/*.spec.ts', '**/*.test.ts'],
+      nocase: true,
+    });
+    const violations: string[] = [];
+
+    for (const file of useCaseFiles) {
+      const dir = path.dirname(file);
+      const siblings = fs.readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts') && !f.endsWith('.test.ts'));
+      if (/\\/commands\\//i.test(file)) {
+        if (!siblings.some((f) => /command\\.ts$/i.test(f))) {
+          violations.push(\`APP-008: Command UseCase "\${file}" has no sibling *command.ts in \${dir}\`);
+        }
+      }
+      if (/\\/queries\\//i.test(file)) {
+        const hasQuery = siblings.some((f) => /query\\.ts$/i.test(f));
+        const hasResp = siblings.some((f) => /(response|read-model|readmodel|dto)\\.ts$/i.test(f));
+        if (!hasQuery || !hasResp) {
+          violations.push(\`APP-008: Query UseCase "\${file}" must have sibling *query.ts and *response.ts in \${dir}\`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });`
+			: ''
+	}
 });
 `;
 }
@@ -621,6 +694,8 @@ foreach (file($argv[1] ?? 'php://stdin', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY
         }
     }
     ${cfg.queryReadStrategy === 'direct-read-model' ? `if (str_contains($src, '\\\\Queries\\\\') && str_contains($src, '\\\\Domain\\\\Entities\\\\')) { $violations[] = 'APP-007: Query in direct-read-model mode must not import write Entities'; }` : ''}
+    ${cfg.enforceSliceColocation !== false ? `if (str_contains($src, '\\\\Commands\\\\') && preg_match('/class\\s+\\w+UseCase\\b/', $src) && !preg_match('/\\w+Command\\b/', $src)) { $violations[] = 'APP-008: Command UseCase must pair with a co-located *Command'; }
+    if (str_contains($src, '\\\\Queries\\\\') && preg_match('/class\\s+\\w+UseCase\\b/', $src) && (!preg_match('/\\w+Query\\b/', $src) || !preg_match('/\\w+(Response|ReadModel|Dto)\\b/', $src))) { $violations[] = 'APP-008: Query UseCase must pair with co-located *Query and *Response'; }` : ''}
     if ($violations === []) $verified[] = $line;
     else $rejected[] = json_encode([...$row, 'violations' => $violations]);
 }
@@ -670,6 +745,8 @@ fun verifyKotlinUseCase(code: String): List<String> {
             }
         }
         ${cfg.queryReadStrategy === 'direct-read-model' ? `if (file.packagee?.name?.contains(".queries.") == true && file.imports.any { it.name.contains(".domain.entities.") }) violations += "APP-007: Query in direct-read-model mode must not import write Entities"` : ''}
+        ${cfg.enforceSliceColocation !== false ? `if (file.packagee?.name?.contains(".commands.") == true && cls.name.endsWith("UseCase") && !Regex("\\w+Command\\b").containsMatchIn(code)) violations += "APP-008: Command UseCase must pair with a co-located *Command"
+        if (file.packagee?.name?.contains(".queries.") == true && cls.name.endsWith("UseCase") && (!Regex("\\w+Query\\b").containsMatchIn(code) || !Regex("\\w+(Response|ReadModel|Dto)\\b").containsMatchIn(code))) violations += "APP-008: Query UseCase must pair with co-located *Query and *Response"` : ''}
     } finally {
         tmp.delete()
     }
@@ -739,6 +816,12 @@ ${
         const typeText = p.type?.getText(sf) ?? '';
         if (typeText.endsWith('UseCase')) violations.push(\`APP-006: \${name} must not inject "\${typeText}"\`);
       }
+      ${cfg.enforceSliceColocation !== false ? `if ((filePath.includes('/commands/') || name.endsWith('CommandUseCase')) && !/\\w+Command\\b/.test(code)) {
+        violations.push(\`APP-008: Command UseCase "\${name}" must pair with a co-located *Command\`);
+      }
+      if ((filePath.includes('/queries/') || name.endsWith('QueryUseCase')) && (!/\\w+Query\\b/.test(code) || !/\\w+(Response|ReadModel|Dto)\\b/.test(code))) {
+        violations.push(\`APP-008: Query UseCase "\${name}" must pair with co-located *Query and *Response\`);
+      }` : ''}
     }
   }
   return violations;

@@ -570,6 +570,18 @@ export const ARCH_RULE_CATALOG: ArchRuleEntry[] = [
 		whyEn: 'Prevents N+1 hydration overhead and keeps read models independently evolvable.',
 		whyEs: 'Evita sobrecoste de hidratación N+1 y permite evolucionar los read models de forma independiente.',
 	},
+	{
+		id: 'APP-008',
+		slug: 'use-case-slice-colocation',
+		station: '05',
+		stationSlug: '05-use-cases-and-cqrs',
+		anchor: 'rule-ucColocation',
+		kind: 'configurable',
+		summaryEn: 'Under Screaming Architecture (useCaseFolders), every Command UseCase lives in the same folder/package as its *Command, and every Query UseCase alongside its *Query and *Response.',
+		summaryEs: 'Con Screaming Architecture (useCaseFolders), cada Command UseCase convive en la misma carpeta/package con su *Command, y cada Query UseCase con su *Query y *Response.',
+		whyEn: 'Keeps vertical slices cohesive so reading or changing a use case touches one folder instead of scattered dto/ directories.',
+		whyEs: 'Mantiene cohesionado cada slice vertical para leer o cambiar un caso de uso en una sola carpeta en lugar de directorios dto/ dispersos.',
+	},
 
 	// 06 · Events & Reliability
 	{

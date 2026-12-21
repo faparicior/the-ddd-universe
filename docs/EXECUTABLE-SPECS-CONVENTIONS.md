@@ -62,7 +62,7 @@ Cuando el prompt genera ejemplos sintéticos que luego valida un test de arquite
 | `02 · Value Objects` | Sí | Sí | Sí | Sí (`VO-000`..`VO-008`) |
 | `03 · Entities & Aggregates` | Sí | Sí | Sí | Sí (`ENT-001`..`ENT-011`) |
 | `04 · Domain Services` | Sí | Sí | Sí | Sí (`DS-001`..`DS-004`) |
-| `05 · Use Cases & CQRS` | Sí | Sí | Sí | Sí (`APP-000`..`APP-007`) |
+| `05 · Use Cases & CQRS` | Sí | Sí | Sí | Sí (`APP-000`..`APP-008`) |
 | `06 · Events` | Sí | Sí | Sí | Sí (`EVT-000`..`EVT-004`) |
 | `07 · Error Handling` | Sí | Sí | Sí | Sí (`ERR-000`..`ERR-005`) |
 | `08 · Persistence` | Sí | Sí | Sí | Sí (`PER-000`..`PER-005`) |

@@ -94,6 +94,8 @@ const copy = isEs
 				{ value: 'kebab', title: 'kebab-case', desc: 'place-order-use-case.ts' },
 				{ value: 'pascal', title: 'PascalCase', desc: 'PlaceOrderUseCase.ts' },
 			],
+			colocationLabel: 'Exigir co-ubicación del slice (Command + UseCase y Query + UseCase + Response en la misma carpeta)',
+			colocationDesc: 'Heredado de Screaming Architecture en 01 · Module. Regla APP-008: cada caso de uso convive con su Command o Query + Response.',
 			block3Title: '3. Cobertura del dataset (Fine-tuning)',
 			unitTestsLabel: 'Pedir tests unitarios con dobles en memoria junto a cada Use Case',
 			unitTestsDesc: 'Verifica orquestación, persistencia y publicación de eventos.',
@@ -177,6 +179,8 @@ const copy = isEs
 				{ value: 'kebab', title: 'kebab-case', desc: 'place-order-use-case.ts' },
 				{ value: 'pascal', title: 'PascalCase', desc: 'PlaceOrderUseCase.ts' },
 			],
+			colocationLabel: 'Enforce slice co-location (Command + UseCase and Query + UseCase + Response in the same folder)',
+			colocationDesc: 'Inherited from Screaming Architecture in 01 · Module. Rule APP-008: each use case lives alongside its Command or Query + Response.',
 			block3Title: '3. Dataset coverage (Fine-tuning)',
 			unitTestsLabel: 'Ask teacher model for in-memory unit tests alongside each Use Case',
 			unitTestsDesc: 'Verifies orchestration, persistence, and event publishing.',
@@ -393,6 +397,14 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 					<input type="text" id={`${idPrefix}-wl`} name="legacyWhitelistClasses" placeholder={copy.whitelistPlaceholder} autocomplete="off" spellcheck="false" class="dddu-ucsb__input" />
 				</div>
 
+				<label class="dddu-ucsb__option" id="rule-ucColocation" for={`${idPrefix}-coloc`}>
+					<input type="checkbox" id={`${idPrefix}-coloc`} name="enforceSliceColocation" value="1" checked={DEFAULT_USE_CASE_SPEC.enforceSliceColocation !== false} />
+					<span class="dddu-ucsb__opt-text">
+						<strong>{copy.colocationLabel}</strong>
+						<span>{copy.colocationDesc}</span>
+					</span>
+				</label>
+
 				<fieldset class="dddu-ucsb__group" data-ts-only>
 					<legend class="dddu-ucsb__legend">{copy.namingLegend}</legend>
 					<div class="dddu-ucsb__options dddu-ucsb__options--2">
@@ -574,6 +586,7 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 					queryReadStrategy: String(data.get('queryReadStrategy') || 'direct-read-model') as UseCaseCqrsSpecConfig['queryReadStrategy'],
 					sharedCollaborators: String(data.get('sharedCollaborators') || 'forbidden') as UseCaseCqrsSpecConfig['sharedCollaborators'],
 					legacyWhitelistClasses: String(data.get('legacyWhitelistClasses') || '').trim(),
+					enforceSliceColocation: data.get('enforceSliceColocation') === '1',
 					fileNaming: String(data.get('fileNaming') || 'kebab') as UseCaseCqrsSpecConfig['fileNaming'],
 					includeUnitTests: data.get('includeUnitTests') === '1',
 					datasetSize: String(data.get('datasetSize') || '400'),
@@ -598,6 +611,8 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 				setRadio('queryReadStrategy', cfg.queryReadStrategy);
 				setRadio('sharedCollaborators', cfg.sharedCollaborators);
 				setRadio('fileNaming', cfg.fileNaming);
+				const coloc = form.querySelector<HTMLInputElement>('input[name="enforceSliceColocation"]');
+				if (coloc) coloc.checked = cfg.enforceSliceColocation !== false;
 				const tests = form.querySelector<HTMLInputElement>('input[name="includeUnitTests"]');
 				if (tests) tests.checked = cfg.includeUnitTests;
 				const sizeSel = form.querySelector<HTMLSelectElement>('select[name="datasetSize"]');
@@ -647,7 +662,12 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 					folderGlob: folderCustom ? bp.useCaseCqrs.folderGlob : derived.folderGlob,
 				});
 			} else if (derived.inheritedFromModule) {
-				applyConfigToForm({ ...DEFAULT_USE_CASE_SPEC, folderGlob: derived.folderGlob, fileNaming: derived.fileNaming });
+				applyConfigToForm({
+					...DEFAULT_USE_CASE_SPEC,
+					folderGlob: derived.folderGlob,
+					fileNaming: derived.fileNaming,
+					enforceSliceColocation: derived.useCaseFolders,
+				});
 			}
 			render(false);
 

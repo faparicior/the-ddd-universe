@@ -114,6 +114,7 @@ export interface UseCaseCqrsBlueprint {
 	queryReadStrategy: 'direct-read-model' | 'repository-port';
 	sharedCollaborators: 'forbidden' | 'legacy-whitelist';
 	legacyWhitelistClasses: string;
+	enforceSliceColocation?: boolean;
 	fileNaming: 'kebab' | 'pascal';
 	includeUnitTests: boolean;
 	datasetSize: string;
