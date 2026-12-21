@@ -118,7 +118,7 @@ const copy = isEs
 			],
 			errorLegend: 'Gestión de invariantes violadas',
 			errorTip:
-				'Conviene mantener el mismo estilo que en 02 · Value Objects para que todo domain/ falle de forma predecible.',
+				'Excepciones de dominio (throw): lanza una clase tipada (ej. OrderAlreadyConfirmedError) que corta el flujo y se traduce en el borde; es lo más directo en OOP. Result<T, E>: devuelve éxito o error explícito en el tipo de retorno (Result.ok / Result.fail) sin lanzar excepciones, obligando al llamador a manejar el fallo. Elige uno y mantenlo igual en 02 · Value Objects, 03 · Entities y 07 · Error Handling.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza una excepción específica del negocio.' },
 				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin lanzar throw.' },
@@ -249,7 +249,7 @@ const copy = isEs
 			],
 			errorLegend: 'Invariant violation handling',
 			errorTip:
-				'Keep this aligned with 02 · Value Objects so all of domain/ signals invariant failures consistently.',
+				'Domain Exceptions (throw): throws a typed domain error (e.g. OrderAlreadyConfirmedError) that short-circuits execution and is mapped at the boundary—most idiomatic in OOP. Result<T, E>: returns success or failure explicitly in the return type (Result.ok / Result.fail) without throwing, forcing callers to handle failures. Pick one and keep it consistent across 02 · Value Objects, 03 · Entities, and 07 · Error Handling.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws a specific business error.' },
 				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing.' },

@@ -103,7 +103,7 @@ const copy = isEs
 			],
 			errorLegend: 'Gestión de invariantes inválidas',
 			errorTip:
-				'Esta elección se propaga a 03 · Entities y 05 · Use Cases. Mantén el mismo estilo en todo domain/ para no confundir a los agentes de IA.',
+				'Excepciones de dominio (throw): lanza una clase tipada (ej. InvalidEmailError) que corta el flujo y se traduce en el borde; es lo más directo en OOP. Result<T, E>: devuelve éxito o error explícito en el tipo de retorno (Result.ok / Result.fail) sin lanzar excepciones, obligando al llamador a manejar el fallo. Elige uno y mantenlo igual en 02 · Value Objects, 03 · Entities y 07 · Error Handling.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Excepción de dominio (throw)', desc: 'Lanza una excepción específica del dominio.' },
 				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Devuelve Result.fail(...) sin lanzar throw.' },
@@ -226,7 +226,7 @@ const copy = isEs
 			],
 			errorLegend: 'Invalid invariant handling',
 			errorTip:
-				'Propagates to 03 · Entities and 05 · Use Cases. Keep one consistent style across domain/ so AI agents never mix throw and Result.',
+				'Domain Exceptions (throw): throws a typed domain error (e.g. InvalidEmailError) that short-circuits execution and is mapped at the boundary—most idiomatic in OOP. Result<T, E>: returns success or failure explicitly in the return type (Result.ok / Result.fail) without throwing, forcing callers to handle failures. Pick one and keep it consistent across 02 · Value Objects, 03 · Entities, and 07 · Error Handling.',
 			errorOpts: [
 				{ value: 'domain-error', title: 'Domain exception (throw)', desc: 'Throws a specific domain error class.' },
 				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Returns Result.fail(...) without throwing.' },

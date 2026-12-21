@@ -28,19 +28,22 @@ const copy = isEs
 			intro:
 				'Guarda tu convención en el Blueprint compartido para los tests AST y el Studio de Executable Specs.',
 			styleLegend: 'Estilo de errores en domain/',
-			styleTip: 'Mantén coherencia con Value Objects y Entities para no mezclar throw y Result.',
+			styleTip:
+				'Excepciones de dominio (throw): lanza una clase tipada que corta el flujo y se traduce en el borde (OOP). Result<T, E>: devuelve éxito o error explícito en el retorno sin lanzar excepciones (estilo funcional). Mantén la misma opción en Value Objects, Entities y Error Handling.',
 			styleOpts: [
 				{ value: 'domain-error', title: 'Excepciones de dominio', desc: 'Clases semánticas con throw.' },
 				{ value: 'result', title: 'Patrón Result<T, E>', desc: 'Errores tipados en el retorno.' },
 			],
 			infraLegend: 'Traducción en secondary-adapters/',
-			infraTip: 'Evita filtrar SQLException o timeouts HTTP hasta application/.',
+			infraTip:
+				'Traducir siempre: el adaptador convierte cualquier error del driver (SQL, ORM, timeout) en una Infrastructure Exception tipada. Solo conflictos recuperables: traduce duplicados/locks y deja que fallos irrecuperables suban al handler global 500.',
 			infraOpts: [
 				{ value: 'adapter-translates', title: 'Traducir siempre en el adaptador', desc: 'Infrastructure Exceptions tipadas.' },
 				{ value: 'let-crash-technical', title: 'Solo conflictos recuperables', desc: 'Fallos críticos al handler global.' },
 			],
 			transportLegend: 'Mapeo a transporte (HTTP / gRPC)',
-			transportTip: 'Un ExceptionMapper central mantiene los controllers limpios y el dominio libre de códigos HTTP.',
+			transportTip:
+				'Mapper centralizado: un middleware traduce DomainError a HTTP 4xx / ProblemDetails sin ensuciar los controllers. Captura en controller: cada endpoint maneja el error y elige su respuesta HTTP.',
 			transportOpts: [
 				{ value: 'central-error-mapper', title: 'Mapper centralizado', desc: 'Middleware -> HTTP 4xx / ProblemDetails.' },
 				{ value: 'controller-try-catch', title: 'Captura en controller', desc: 'Mapeo explícito por endpoint.' },
@@ -56,19 +59,22 @@ const copy = isEs
 			intro:
 				'Save your convention to the shared Blueprint for AST tests and the Executable Specs Studio.',
 			styleLegend: 'Error style in domain/',
-			styleTip: 'Keep aligned with Value Objects and Entities so domain/ never mixes throw and Result.',
+			styleTip:
+				'Domain Exceptions (throw): throws a typed class that short-circuits execution and is mapped at the boundary (OOP). Result<T, E>: returns success or failure explicitly in the return type without throwing (functional style). Keep one choice across Value Objects, Entities, and Error Handling.',
 			styleOpts: [
 				{ value: 'domain-error', title: 'Domain Exceptions', desc: 'Semantic classes with throw.' },
 				{ value: 'result', title: 'Result<T, E> pattern', desc: 'Typed return values.' },
 			],
 			infraLegend: 'Translation in secondary-adapters/',
-			infraTip: 'Prevent raw SQLException or HTTP timeouts from leaking into application/.',
+			infraTip:
+				'Always translate: the adapter wraps every driver error (SQL, ORM, timeout) into a typed Infrastructure Exception. Recoverable conflicts only: translates duplicates/locks and lets unrecoverable failures bubble to the global 500 handler.',
 			infraOpts: [
 				{ value: 'adapter-translates', title: 'Always translate in adapter', desc: 'Typed Infrastructure Exceptions.' },
 				{ value: 'let-crash-technical', title: 'Recoverable conflicts only', desc: 'Critical failures bubble to global handler.' },
 			],
 			transportLegend: 'Transport mapping (HTTP / gRPC)',
-			transportTip: 'A central ExceptionMapper keeps controllers thin and domain/ free of HTTP codes.',
+			transportTip:
+				'Centralized mapper: middleware translates DomainError to HTTP 4xx / ProblemDetails while keeping controllers thin. Controller try/catch: each endpoint catches errors and picks its own HTTP response.',
 			transportOpts: [
 				{ value: 'central-error-mapper', title: 'Centralized mapper', desc: 'Middleware -> HTTP 4xx / ProblemDetails.' },
 				{ value: 'controller-try-catch', title: 'Controller try/catch', desc: 'Explicit per-endpoint mapping.' },

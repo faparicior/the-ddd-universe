@@ -48,7 +48,7 @@ const copy = isEs
 			block1Title: '1. Modelo de errores de dominio y fronteras',
 			styleLegend: 'Estilo de errores en domain/',
 			styleTip:
-				'Conviene mantener el mismo estilo que elegiste en 02 · Value Objects y 03 · Entities para que los agentes de IA no mezclen excepciones con Result<T, E>.',
+				'Excepciones de dominio (throw): lanza una clase tipada (ej. OrderAlreadyConfirmedError) que corta el flujo y se traduce en el borde; es lo más directo en OOP. Result<T, E>: devuelve éxito o error explícito en el tipo de retorno (Result.ok / Result.fail) sin lanzar excepciones, obligando al llamador a manejar el fallo. Elige uno y mantenlo igual en 02 · Value Objects, 03 · Entities y 07 · Error Handling.',
 			styleOpts: [
 				{
 					value: 'domain-error',
@@ -63,7 +63,7 @@ const copy = isEs
 			],
 			infraLegend: 'Traducción de Infrastructure Exceptions',
 			infraTip:
-				'Nunca dejes escapar SQLException, errores de ORM o timeouts HTTP crudos hasta application/. El secondary adapter traduce fallos técnicos a contratos estables.',
+				'El adaptador traduce siempre: captura cualquier error del driver (SQLException, ORM, timeout HTTP) y lanza una Infrastructure Exception tipada, aislando por completo a application/ del proveedor. Solo conflictos recuperables: traduce duplicados, locks o concurrencia (que un caso de uso puede manejar o reintentar) y deja que fallos irrecuperables (BD caída, OOM) suban al handler global como 500.',
 			infraOpts: [
 				{
 					value: 'adapter-translates',
@@ -78,7 +78,7 @@ const copy = isEs
 			],
 			transportLegend: 'Mapeo a transporte (HTTP / gRPC / CLI)',
 			transportTip:
-				'Un ExceptionMapper centralizado en primary-adapters/ mantiene los controllers delgados y evita repetir bloques try/catch por toda la API.',
+				'Mapper centralizado: un middleware o handler global en primary-adapters/ traduce cada DomainError a HTTP 4xx / ProblemDetails; los controllers quedan delgados y no importan domain/exceptions/. Captura en cada controller: cada endpoint envuelve el caso de uso en try/catch (o hace match sobre Result) para decidir su respuesta HTTP; útil si un mismo error necesita códigos distintos según el endpoint.',
 			transportOpts: [
 				{
 					value: 'central-error-mapper',
@@ -138,7 +138,7 @@ const copy = isEs
 			block1Title: '1. Domain Error Model & Boundaries',
 			styleLegend: 'Error style in domain/',
 			styleTip:
-				'Keep this aligned with 02 · Value Objects and 03 · Entities so AI agents never mix exceptions with Result<T, E> inside domain/.',
+				'Domain Exceptions (throw): throws a typed domain error (e.g. OrderAlreadyConfirmedError) that short-circuits execution and is mapped at the boundary—most idiomatic in OOP. Result<T, E>: returns success or failure explicitly in the return type (Result.ok / Result.fail) without throwing, forcing callers to handle failures. Pick one and keep it consistent across 02 · Value Objects, 03 · Entities, and 07 · Error Handling.',
 			styleOpts: [
 				{
 					value: 'domain-error',
@@ -153,7 +153,7 @@ const copy = isEs
 			],
 			infraLegend: 'Infrastructure Exception translation',
 			infraTip:
-				'Never let raw SQLException, ORM errors, or HTTP timeouts leak into application/. Secondary adapters translate driver errors into typed contracts.',
+				'Adapter translates all: catches every driver error (SQLException, ORM, HTTP timeout) and throws a typed Infrastructure Exception, fully isolating application/ from vendor errors. Recoverable conflicts only: translates duplicates, locks, or concurrency conflicts (which a use case can handle or retry) and lets unrecoverable failures (DB down, OOM) bubble to the global 500 handler.',
 			infraOpts: [
 				{
 					value: 'adapter-translates',
@@ -168,7 +168,7 @@ const copy = isEs
 			],
 			transportLegend: 'Transport mapping (HTTP / gRPC / CLI)',
 			transportTip:
-				'A centralized ExceptionMapper in primary-adapters/ keeps controllers thin and avoids duplicating try/catch blocks across endpoints.',
+				'Centralized mapper: a middleware or global handler in primary-adapters/ maps each DomainError to HTTP 4xx / ProblemDetails; controllers stay thin and never import domain/exceptions/. Controller try/catch: each endpoint catches domain errors (or matches Result) to build its own HTTP response; useful when the same domain error maps to different status codes per endpoint.',
 			transportOpts: [
 				{
 					value: 'central-error-mapper',
