@@ -9,8 +9,9 @@ import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_ENTRY_POINTS_SPEC,
 	entryPointsArchFilename,
+	entryPointsPromptFilename,
 	generateEntryPointsArchTest,
-	generateEntryPointsDatasetPrompt,
+	generateEntryPointsAssistantPrompt,
 	generateEntryPointsPreview,
 	sampleEntryPointFilePath,
 } from '../utils/entryPointsSpecGenerator';
@@ -81,8 +82,11 @@ const copy = isEs
 			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'Prompt IA / Dataset',
 			tabArch: 'Test de Arquitectura',
+			promptModeLabel: 'Modo del prompt:',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			testModeLabel: 'Formato del script:',
 			testModeArchUnit: 'ADR / CI (nativo)',
 			testModeFilter: 'Filtro de Dataset (AST standalone)',
@@ -142,8 +146,11 @@ const copy = isEs
 			datasetSizeLabel: 'Target examples in prompt',
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'AI Prompt / Dataset',
 			tabArch: 'Architecture Test',
+			promptModeLabel: 'Prompt mode:',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			testModeLabel: 'Script format:',
 			testModeArchUnit: 'ADR / CI (native)',
 			testModeFilter: 'Dataset Filter (standalone AST)',
@@ -155,7 +162,7 @@ const copy = isEs
 
 const initialPath = sampleEntryPointFilePath(DEFAULT_ENTRY_POINTS_SPEC);
 const initialPreview = generateEntryPointsPreview(DEFAULT_ENTRY_POINTS_SPEC, lang);
-const initialPrompt = generateEntryPointsDatasetPrompt(DEFAULT_ENTRY_POINTS_SPEC, lang);
+const initialPrompt = generateEntryPointsAssistantPrompt(DEFAULT_ENTRY_POINTS_SPEC, lang);
 const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang);
 ---
 
@@ -346,36 +353,47 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 			</div>
 
 			<div class="dddu-epsb__panel" data-epsb-panel="preview">
-				<div class="dddu-epsb__panel-bar">
-					<span class="dddu-epsb__panel-file" data-epsb-preview-path>{initialPath}</span>
-					<button type="button" class="dddu-epsb__btn" data-epsb-copy="preview">{copy.copyLabel}</button>
+				<div class="dddu-epsb__panel-inner">
+					<div class="dddu-epsb__panel-bar">
+						<span class="dddu-epsb__panel-meta" data-epsb-preview-path>{initialPath}</span>
+						<div class="dddu-epsb__panel-actions">
+							<button type="button" class="dddu-epsb__btn" data-epsb-copy="preview">{copy.copyLabel}</button>
+						</div>
+					</div>
+					<pre class="dddu-epsb__code"><code data-epsb-code-preview>{initialPreview}</code></pre>
 				</div>
-				<pre class="dddu-epsb__pre"><code data-epsb-code-preview>{initialPreview}</code></pre>
 			</div>
 
 			<div class="dddu-epsb__panel" data-epsb-panel="prompt" hidden>
-				<div class="dddu-epsb__panel-bar">
-					<span class="dddu-epsb__panel-file">entry-points-dataset-prompt.md</span>
-					<div class="dddu-epsb__panel-actions">
-						<button type="button" class="dddu-epsb__btn" data-epsb-copy="prompt">{copy.copyLabel}</button>
-						<button type="button" class="dddu-epsb__btn" data-epsb-download="prompt" data-filename="entry-points-dataset-prompt.md">{copy.downloadLabel}</button>
+				<div class="dddu-epsb__panel-inner">
+					<div class="dddu-epsb__panel-bar dddu-epsb__panel-bar--wrap">
+						<div class="dddu-epsb__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+							<button type="button" class="dddu-epsb__mode-btn" aria-pressed="true" data-epsb-prompt-mode="assistant">{copy.promptModeAssistant}</button>
+							<button type="button" class="dddu-epsb__mode-btn" aria-pressed="false" data-epsb-prompt-mode="dataset">{copy.promptModeDataset}</button>
+						</div>
+						<div class="dddu-epsb__panel-actions">
+							<button type="button" class="dddu-epsb__btn" data-epsb-copy="prompt">{copy.copyLabel}</button>
+							<button type="button" class="dddu-epsb__btn" data-epsb-download="prompt" data-epsb-prompt-download data-filename={entryPointsPromptFilename('assistant')}>{copy.downloadLabel}</button>
+						</div>
 					</div>
+					<pre class="dddu-epsb__code dddu-epsb__code--wrap"><code data-epsb-code-prompt>{initialPrompt}</code></pre>
 				</div>
-				<pre class="dddu-epsb__pre"><code data-epsb-code-prompt>{initialPrompt}</code></pre>
 			</div>
 
 			<div class="dddu-epsb__panel" data-epsb-panel="arch" hidden>
-				<div class="dddu-epsb__panel-bar">
-					<div class="dddu-epsb__mode-group" role="group" aria-label={copy.testModeLabel}>
-						<button type="button" class="dddu-epsb__chip" aria-pressed="true" data-epsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
-						<button type="button" class="dddu-epsb__chip" aria-pressed="false" data-epsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+				<div class="dddu-epsb__panel-inner">
+					<div class="dddu-epsb__panel-bar dddu-epsb__panel-bar--wrap">
+						<div class="dddu-epsb__mode-switch" role="group" aria-label={copy.testModeLabel}>
+							<button type="button" class="dddu-epsb__mode-btn" aria-pressed="true" data-epsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+							<button type="button" class="dddu-epsb__mode-btn" aria-pressed="false" data-epsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+						</div>
+						<div class="dddu-epsb__panel-actions">
+							<button type="button" class="dddu-epsb__btn" data-epsb-copy="arch">{copy.copyLabel}</button>
+							<button type="button" class="dddu-epsb__btn" data-epsb-download="arch" data-epsb-arch-download data-filename={entryPointsArchFilename(DEFAULT_ENTRY_POINTS_SPEC)}>{copy.downloadLabel}</button>
+						</div>
 					</div>
-					<div class="dddu-epsb__panel-actions">
-						<button type="button" class="dddu-epsb__btn" data-epsb-copy="arch">{copy.copyLabel}</button>
-						<button type="button" class="dddu-epsb__btn" data-epsb-download="arch" data-epsb-arch-download data-filename="entry-points.arch.spec.ts">{copy.downloadLabel}</button>
-					</div>
+					<pre class="dddu-epsb__code"><code data-epsb-code-arch>{initialArch}</code></pre>
 				</div>
-				<pre class="dddu-epsb__pre"><code data-epsb-code-arch>{initialArch}</code></pre>
 			</div>
 		</div>
 	</div>
@@ -393,10 +411,13 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 	import {
 		DEFAULT_ENTRY_POINTS_SPEC,
 		entryPointsArchFilename,
+		entryPointsPromptFilename,
 		generateEntryPointsArchTest,
+		generateEntryPointsAssistantPrompt,
 		generateEntryPointsDatasetPrompt,
 		generateEntryPointsPreview,
 		sampleEntryPointFilePath,
+		type EntryPointsPromptMode,
 		type EntryPointsSpecConfig,
 	} from '../utils/entryPointsSpecGenerator';
 
@@ -412,7 +433,9 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 			const previewEl = root.querySelector<HTMLElement>('[data-epsb-code-preview]');
 			const promptEl = root.querySelector<HTMLElement>('[data-epsb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-epsb-code-arch]');
+			const promptDownloadBtn = root.querySelector<HTMLButtonElement>('[data-epsb-prompt-download]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-epsb-arch-download]');
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-epsb-prompt-mode]'));
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-epsb-test-mode]'));
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-epsb-lang]'));
 			const lang: 'en' | 'es' = root.dataset.lang === 'es' ? 'es' : 'en';
@@ -420,6 +443,7 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
+			let promptMode: EntryPointsPromptMode = 'assistant';
 			let testMode: EntryPointsSpecConfig['testMode'] = 'ts-archunit';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
 
@@ -498,7 +522,11 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 				if (livePathEl) livePathEl.textContent = path;
 				if (previewPathEl) previewPathEl.textContent = path;
 				previewEl.textContent = generateEntryPointsPreview(cfg, lang, codeLang);
-				promptEl.textContent = generateEntryPointsDatasetPrompt(cfg, lang, codeLang);
+				promptEl.textContent =
+					promptMode === 'assistant'
+						? generateEntryPointsAssistantPrompt(cfg, lang, codeLang)
+						: generateEntryPointsDatasetPrompt(cfg, lang, codeLang);
+				if (promptDownloadBtn) promptDownloadBtn.dataset.filename = entryPointsPromptFilename(promptMode);
 				archEl.textContent = generateEntryPointsArchTest(cfg, lang, codeLang);
 				if (archDownloadBtn) archDownloadBtn.dataset.filename = entryPointsArchFilename(cfg, codeLang);
 
@@ -559,6 +587,16 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 						if (folderInput) folderInput.value = fresh.folderGlob;
 					}
 					render(true);
+				});
+			});
+
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.epsbPromptMode as EntryPointsPromptMode;
+					if (!next) return;
+					promptMode = next;
+					promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(false);
 				});
 			});
 
@@ -905,58 +943,97 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 		color: var(--dddu-accent);
 	}
 	.dddu-epsb__outputs {
-		margin-top: 1.35rem;
+		margin-top: 1.5rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		overflow: clip;
-		background: var(--dddu-surface-strong);
+		background: var(--dddu-bg);
 	}
 	.dddu-epsb__tabs {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-epsb__tabs::-webkit-scrollbar {
+		display: none;
 	}
 	.dddu-epsb__tab {
+		position: relative;
+		flex: none;
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
-		font-size: 0.76rem;
-		padding: 0.55rem 0.9rem;
+		padding: 0.7rem 1rem;
 		border: 0;
-		border-bottom: 2px solid transparent;
 		background: transparent;
 		color: var(--dddu-muted);
+		font-size: 0.78rem;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.dddu-epsb__tab[aria-selected='true'] {
-		color: var(--dddu-accent);
-		border-bottom-color: var(--dddu-accent);
-		font-weight: 700;
+		color: var(--dddu-text);
+	}
+	.dddu-epsb__tab[aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+	.dddu-epsb__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
 	}
 	.dddu-epsb__panel-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
-		padding: 0.5rem 0.85rem;
-		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
 	}
-	.dddu-epsb__panel-file {
+	.dddu-epsb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+	.dddu-epsb__panel-meta {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		color: var(--dddu-muted);
 	}
-	.dddu-epsb__panel-actions,
-	.dddu-epsb__mode-group {
+	.dddu-epsb__mode-switch {
 		display: inline-flex;
 		flex-wrap: wrap;
 		gap: 0.35rem;
 	}
-	.dddu-epsb__btn {
+	.dddu-epsb__mode-btn {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.72rem;
-		padding: 0.24rem 0.58rem;
+		padding: 0.26rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-epsb__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-epsb__panel-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.dddu-epsb__btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.26rem 0.58rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 3px;
 		background: var(--dddu-surface-strong);
@@ -967,14 +1044,23 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 		border-color: var(--dddu-accent);
 		color: var(--dddu-accent);
 	}
-	.dddu-epsb__pre {
-		margin: 0;
-		padding: 0.9rem 1rem;
-		overflow-x: auto;
+	.dddu-epsb__code {
+		margin: 0 !important;
+		padding: 0.85rem;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: auto;
+		max-height: 30rem;
+		background: var(--dddu-surface);
 		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
 		line-height: 1.5;
 		color: var(--dddu-text);
-		background: var(--dddu-surface-strong);
+	}
+	.dddu-epsb__code--wrap {
+		white-space: pre-wrap;
+		word-break: break-word;
 	}
 </style>

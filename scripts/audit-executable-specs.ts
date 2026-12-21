@@ -75,6 +75,13 @@ import {
 	generateObservabilityDatasetPrompt,
 	generateObservabilityPreview,
 } from '../src/utils/observabilitySpecGenerator';
+import {
+	DEFAULT_ENTRY_POINTS_SPEC,
+	generateEntryPointsArchTest,
+	generateEntryPointsAssistantPrompt,
+	generateEntryPointsDatasetPrompt,
+	generateEntryPointsPreview,
+} from '../src/utils/entryPointsSpecGenerator';
 
 const LANGS: BlueprintLanguage[] = ['ts', 'php', 'kotlin'];
 const MODES = ['ts-archunit', 'dataset-filter'] as const;
@@ -97,7 +104,7 @@ function assertNonEmpty(label: string, output: string): void {
 	}
 }
 
-console.log('Auditing Executable Specs Studio (stations 01-09)...');
+console.log('Auditing Executable Specs Studio (stations 01-10)...');
 
 // ── 01 · Module ───────────────────────────────────────────────────────────────
 for (const l of LANGS) {
@@ -419,6 +426,40 @@ for (const l of LANGS) {
 	}
 }
 
+// ── 10 · Entry Points (Primary Adapters) ──────────────────────────────────────
+const epCfg = {
+	...DEFAULT_ENTRY_POINTS_SPEC,
+	dispatchStyle: 'command-query-bus' as const,
+	inputValidation: 'schema-at-edge' as const,
+	consumerIdempotency: 'inbox-dedup-table' as const,
+	forbidSecondaryInPrimary: true,
+	fileNaming: 'kebab' as const,
+	includeUnitTests: true,
+};
+for (const l of LANGS) {
+	for (const ui of UI_LANGS) {
+		assertNonEmpty(`10-ep/${l}/${ui}/preview`, generateEntryPointsPreview(epCfg, ui, l));
+		const ap = generateEntryPointsAssistantPrompt(epCfg, ui, l);
+		const dp = generateEntryPointsDatasetPrompt(epCfg, ui, l);
+		assertNonEmpty(`10-ep/${l}/${ui}/assistant`, ap);
+		assertNonEmpty(`10-ep/${l}/${ui}/dataset`, dp);
+		assertCheck(`10-ep/${l}/${ui}/assistant-runner`, ap, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+		assertCheck(`10-ep/${l}/${ui}/dataset-runner`, dp, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+	}
+	for (const m of MODES) {
+		const out = generateEntryPointsArchTest({ ...epCfg, testMode: m }, 'en', l);
+		const rules: Array<[string, RegExp]> = [
+			['EP-001(secondary)', /EP-001/],
+			['EP-002(domain)', /EP-002/],
+			['EP-003(dispatch)', /EP-003/],
+			['EP-004(inbox)', /EP-004/],
+		];
+		if (l === 'ts') rules.push(['EP-000(naming)', /EP-000/]);
+		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		assertCheck(`10-ep/${l}/${m}`, out, rules);
+	}
+}
+
 // ── Built dist/ doc-link & anchor check (if dist/ exists) ─────────────────────
 const distDir = path.resolve('dist');
 let checkedLinks = 0;
@@ -461,6 +502,6 @@ if (failures > 0) {
 }
 
 console.log(
-	`Audit PASSED: 9 converged stations x 3 languages x 2 modes (54/54 cells, 0 missing)` +
+	`Audit PASSED: 10 converged stations x 3 languages x 2 modes (60/60 cells, 0 missing)` +
 		(checkedLinks > 0 ? ` + ${checkedLinks} doc links verified in dist/.` : '.')
 );
