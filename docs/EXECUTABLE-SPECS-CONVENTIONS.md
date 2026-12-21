@@ -63,7 +63,7 @@ Cuando el prompt genera ejemplos sintéticos que luego valida un test de arquite
 | `03 · Entities & Aggregates` | Sí | Sí | Sí | Sí (`ENT-001`..`ENT-011`) |
 | `04 · Domain Services` | Sí | Sí | Sí | Sí (`DS-001`..`DS-004`) |
 | `05 · Use Cases & CQRS` | Sí | Sí | Sí | Sí (`APP-000`..`APP-007`) |
-| `06 · Events` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
+| `06 · Events` | Sí | Sí | Sí | Sí (`EVT-000`..`EVT-004`) |
 | `07 · Error Handling` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
 | `08 · Persistence` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
 | `09 · Observability` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |

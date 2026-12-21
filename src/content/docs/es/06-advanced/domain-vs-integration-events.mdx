@@ -173,6 +173,37 @@ export interface OrderConfirmedFullV1 {
   ]}
 />
 
+## Dónde viven los Integration Events y el traductor
+
+Una duda recurrente al pasar de la teoría al repositorio es **en qué carpeta colocar los *Integration events***. La regla innegociable es: **nunca dentro de `domain/events/`**. Tu dominio expresa el Lenguaje Ubicuo interno y no debe acoplarse a contratos públicos versionados ni a esquemas de serialización para terceros.
+
+En proyectos reales existen **tres ubicaciones limpias**, dependiendo de cómo compartes el *Published Language*:
+
+| Ubicación | Cuándo elegirla | Quién traduce `DomainEvent → IntegrationEvent` |
+| --- | --- | --- |
+| **`application/integration-events/`** *(recomendada por defecto)* | Monolito modular o arquitectura hexagonal estándar. El contrato vive en el borde de `Application`. | Un handler/mapper en `application/` escucha el *Domain event*, construye el *Integration event* en primitivos y lo escribe en el Outbox. |
+| **`contracts/events/`** *(o `packages/<bc>-contracts/`)* | Monorepo o varios equipos que importan el *Published Language* como paquete de contratos sin tocar `domain/` ni `application/`. | El productor implementa el mapper en `application/` importando el contrato público desde `contracts/events/`. |
+| **`secondary-adapters/messaging/events/`** *(o `infrastructure/messaging/events/`)* | Cuando el equipo trata el esquema de integración (JSON Schema, Avro, Protobuf) como puro detalle del adaptador del broker. | El adaptador del `EventBus` / Outbox traduce el *Domain event* justo antes de serializar hacia el broker. |
+
+**Convención de naming**: evita que el *Integration event* y el *Domain event* compartan exactamente el mismo nombre de clase (`OrderPlaced` vs. `OrderPlacedIntegrationEvent` o `OrderPlacedV1`), y declara siempre un identificador estable y versionado en el contrato (`ordering.order.placed.v1` + `schemaVersion: 1`).
+
+### ¿Por qué `application/integration-events/` por defecto frente a `domain/` o `secondary-adapters/`?
+
+En la literatura DDD y en Arquitectura Hexagonal hay consenso en **proteger el dominio del contrato externo**, pero la carpeta exacta depende de cómo traduces del modelo interno al *Published Language*. Este es el criterio preciso según las referencias principales:
+
+1. **Por qué NO mezclarlos en `domain/events/`** *(Vlad Khononov, Learning DDD Cap. 4, 9 y 15)*:
+   - Un *Domain event* pertenece al **Lenguaje Ubicuo** interno del Bounded Context, mientras que un evento público forma parte del **Published Language** (Cap. 4) y de la arquitectura orientada a eventos entre contextos (Cap. 15): exige estabilidad de esquema, retrocompatibilidad `v1`/`v2` y filtrado de PII.
+   - Evita publicar **todos** los *Domain events* 1:1 hacia el exterior: si cada evento interno sale automáticamente al broker, congelas tu modelo interno. Solo promueve a *Integration event* los hechos que forman parte del contrato público. *(Nota: en IDDD Cap. 8 y 13, Vaughn Vernon sí serializa el propio Domain Event dentro de su `NotificationLog`, por lo que los consumidores no comparten clases pero el esquema interno sí sale fuera; separar un contrato público explícito es un paso adicional para ganar independencia de evolución.)*
+2. **Por qué `application/integration-events/` como convención por defecto** *(guía de referencia Microsoft .NET Microservices / eShopOnContainers)*:
+   - Aunque es una **aplicación de referencia** (no una norma universal), popularizó la separación `Domain/Events` vs. `Application/IntegrationEvents` por dos razones estructurales:
+     - **Propiedad del contrato y dirección de dependencias**: coloca la decisión de *qué hechos públicos expone el Bounded Context* en la capa de **Application**, manteniendo a `secondary-adapters/` reducido a serializar y transportar.
+     - **Consistencia del snapshot en `T1`**: si el *Integration event* necesita datos que no estaban en un *Domain event* *Slim*, construirlo dentro del caso de uso en la misma transacción **`T1`** garantiza capturar el estado exacto del hecho. Enriquecerlo más tarde consultando repositorios en un listener o relay asíncrono puede devolver un **estado posterior** al hecho que estás anunciando.
+3. **Cuándo SÍ encaja `secondary-adapters/messaging/events/`** *(Alistair Cockburn — Ports & Adapters; Adam Bellemare — Building Event-Driven Microservices)*:
+   - Es válido mapear `DomainEvent → IntegrationEvent` en el adaptador de mensajería cuando trabajas con **Schema Registry (Avro/Protobuf/JSON Schema)**, el *Domain event* ya lleva todos los datos necesarios (mapeo puro) y **la traducción ocurre antes de guardar en el Outbox** (no en el relay posterior, lo que volvería a acoplar `outbox_events` al esquema interno).
+   - El trade-off no es de testabilidad (un mapper puro se prueba igual en cualquier carpeta), sino de **propiedad del contrato y dependencias**: `application/` deja de conocer el contrato público y el adaptador de mensajería pasa a ser responsable de la traducción al esquema del broker.
+4. **Cuándo extraer a `contracts/events/`** *(Khononov Cap. 4 — Published Language)*:
+   - En un **monorepo** o arquitectura multi-equipo donde otros Bounded Contexts importan directamente los tipos públicos de `contracts/events/` sin tener acceso a `application/` ni a `domain/`.
+
 ## Consumir eventos sin acoplar el `Domain/` entre módulos
 
 Tanto si la reacción ocurre **dentro del mismo Bounded context** (entre dos módulos, por ejemplo `Orders` → `Invoicing`) como **entre Bounded contexts distintos** (`Payments` → `Orders`), la puerta de entrada al módulo receptor es exactamente la misma pieza arquitectónica: un [Event consumer](/es/reference/cards/primary/event-consumer/) en `primary-adapters/`.
@@ -247,4 +278,8 @@ La solución estándar es el **Transactional Outbox Pattern**:
 
 - [What do you mean by "Event-Driven"? (Martin Fowler)](https://martinfowler.com/articles/201701-event-driven.html) *(la referencia clásica que define Event Notification vs. Event-Carried State Transfer)*
 - [Implementing Domain-Driven Design (Vaughn Vernon): Chapter 8 — Domain Events & Chapter 13 — Integrating Bounded Contexts](https://www.goodreads.com/book/show/15756865-implementing-domain-driven-design)
-- [Learning Domain-Driven Design (Vlad Khononov): Chapter 9 — Communication Patterns (Outbox Pattern)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+- [Learning Domain-Driven Design (Vlad Khononov): Chapter 4 (Published Language), Chapter 9 (Communication Patterns & Outbox) & Chapter 15 (Event-Driven Architecture)](https://www.goodreads.com/book/show/57573212-learning-domain-driven-design)
+- [Domain Events: Design and Implementation (.NET Microservices Architecture Guide — eShopOnContainers)](https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/domain-events-design-implementation) *(arquitectura de referencia muy difundida que usa la convención `Domain/Events` vs. `Application/IntegrationEvents`)*
+- [Building Event-Driven Microservices (Adam Bellemare, O'Reilly)](https://www.oreilly.com/library/view/building-event-driven-microservices/9781492057888/) *(Internal vs. Public/Integration Events, Schema Registry y evolución de contratos en brokers como Kafka)*
+- [Enterprise Integration Patterns (Gregor Hohpe & Bobby Woolf)](https://www.enterpriseintegrationpatterns.com/) *(Event Message, Published Language / Canonical Data Model e Idempotent Receiver)*
+- [Designing Data-Intensive Applications (Martin Kleppmann): Chapter 4 & Chapter 11](https://dataintensive.net/) *(evolución de esquemas con compatibilidad hacia atrás/adelante y event logs)*

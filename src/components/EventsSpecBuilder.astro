@@ -10,8 +10,9 @@ import InfoTip from './InfoTip.astro';
 import {
 	DEFAULT_EVENTS_SPEC,
 	eventsArchFilename,
+	eventsPromptFilename,
 	generateEventsArchTest,
-	generateEventsDatasetPrompt,
+	generateEventsAssistantPrompt,
 	generateEventsPreview,
 	sampleEventFilePath,
 } from '../utils/eventsSpecGenerator';
@@ -90,9 +91,14 @@ const copy = isEs
 					desc: 'Misma transacción DB + relay at-least-once + consumidores idempotentes.',
 				},
 				{
+					value: 'in-process-pre-commit',
+					title: 'In-process pre-commit (dentro de T1)',
+					desc: 'Solo proyecciones / Read Models locales en la misma BD (nunca APIs externas ni otro Aggregate).',
+				},
+				{
 					value: 'post-commit-best-effort',
-					title: 'Publicación post-commit (best-effort)',
-					desc: 'Más simple; asume riesgo de pérdida si el proceso cae entre DB y broker.',
+					title: 'Post-commit best-effort (tras T1)',
+					desc: 'Solo efectos no críticos (métricas, caché con TTL); asume pérdida si el proceso cae.',
 				},
 			],
 			block2Title: '2. Contratos AST y ubicación',
@@ -101,6 +107,12 @@ const copy = isEs
 			versioningLabel: 'Exigir eventName y schemaVersion explícitos en Integration Events',
 			versioningDesc: 'Permite evolucionar contratos sin romper consumidores existentes (ordering.order.placed.v1).',
 			folderLabel: 'Carpeta / glob de Domain Events',
+			integrationFolderLabel: 'Carpeta / glob de Integration Events (fuera de domain/)',
+			integrationFolderTip:
+				'Los Integration Events forman parte del Published Language y nunca deben vivir en domain/events/. Elige si viven en application/integration-events/ (por defecto), en un paquete contracts/events/ o en el adaptador de mensajería.',
+			integrationPresetApp: 'application/integration-events',
+			integrationPresetContracts: 'contracts/events',
+			integrationPresetMessaging: 'secondary-adapters/messaging/events',
 			presetInherited: 'Heredado (Module)',
 			namingLegend: 'Naming de archivos (.ts)',
 			namingOpts: [
@@ -113,8 +125,11 @@ const copy = isEs
 			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'Prompt IA / Dataset',
 			tabArch: 'Test de Arquitectura',
+			promptModeLabel: 'Modo del prompt:',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			testModeLabel: 'Formato del script:',
 			testModeArchUnit: 'ADR / CI (nativo)',
 			testModeFilter: 'Filtro de Dataset (AST standalone)',
@@ -182,9 +197,14 @@ const copy = isEs
 					desc: 'Same DB transaction + at-least-once relay + idempotent consumers.',
 				},
 				{
+					value: 'in-process-pre-commit',
+					title: 'In-process pre-commit (inside T1)',
+					desc: 'Local Read Models / projections in the same DB only (never external APIs or another Aggregate).',
+				},
+				{
 					value: 'post-commit-best-effort',
-					title: 'Post-commit publish (best-effort)',
-					desc: 'Simpler setup; accepts message loss if the process crashes between DB and broker.',
+					title: 'Post-commit best-effort (after T1)',
+					desc: 'Non-critical side effects only (metrics, TTL cache); accepts loss on crash.',
 				},
 			],
 			block2Title: '2. AST Contracts & Location',
@@ -193,6 +213,12 @@ const copy = isEs
 			versioningLabel: 'Require explicit eventName and schemaVersion on Integration Events',
 			versioningDesc: 'Allows non-breaking contract evolution across BCs (ordering.order.placed.v1).',
 			folderLabel: 'Domain Events folder glob',
+			integrationFolderLabel: 'Integration Events folder glob (outside domain/)',
+			integrationFolderTip:
+				'Integration Events are your Published Language and must never live inside domain/events/. Place them in application/integration-events/ (default), a dedicated contracts/events/ package, or the outbound messaging adapter.',
+			integrationPresetApp: 'application/integration-events',
+			integrationPresetContracts: 'contracts/events',
+			integrationPresetMessaging: 'secondary-adapters/messaging/events',
 			presetInherited: 'Inherited (Module)',
 			namingLegend: 'File naming (.ts)',
 			namingOpts: [
@@ -205,8 +231,11 @@ const copy = isEs
 			datasetSizeLabel: 'Target examples in prompt',
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'AI Prompt / Dataset',
 			tabArch: 'Architecture Test',
+			promptModeLabel: 'Prompt mode:',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			testModeLabel: 'Script format:',
 			testModeArchUnit: 'ADR / CI (native)',
 			testModeFilter: 'Dataset Filter (standalone AST)',
@@ -218,7 +247,7 @@ const copy = isEs
 
 const initialPath = sampleEventFilePath(DEFAULT_EVENTS_SPEC);
 const initialPreview = generateEventsPreview(DEFAULT_EVENTS_SPEC, lang);
-const initialPrompt = generateEventsDatasetPrompt(DEFAULT_EVENTS_SPEC, lang);
+const initialPrompt = generateEventsAssistantPrompt(DEFAULT_EVENTS_SPEC, lang);
 const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 ---
 
@@ -332,7 +361,7 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 							stationLabel="06 · Events"
 						/>
 					</legend>
-					<div class="dddu-evsb__options dddu-evsb__options--2">
+					<div class="dddu-evsb__options dddu-evsb__options--3">
 						{copy.deliveryOpts.map((opt) => (
 							<label class="dddu-evsb__option" for={`${idPrefix}-dl-${opt.value}`}>
 								<input type="radio" id={`${idPrefix}-dl-${opt.value}`} name="deliveryGuarantee" value={opt.value} checked={opt.value === DEFAULT_EVENTS_SPEC.deliveryGuarantee} />
@@ -368,6 +397,26 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 					<input type="text" id={`${idPrefix}-folder`} name="folderGlob" value={DEFAULT_EVENTS_SPEC.folderGlob} autocomplete="off" spellcheck="false" class="dddu-evsb__input" />
 					<div class="dddu-evsb__presets">
 						<button type="button" class="dddu-evsb__chip" data-evsb-preset-inherited>{copy.presetInherited}</button>
+					</div>
+				</div>
+
+				<div class="dddu-evsb__field" id="rule-evtIntegrationFolder" data-evsb-integration-field>
+					<label for={`${idPrefix}-int-folder`} class="dddu-evsb__label">
+						{copy.integrationFolderLabel}
+						<InfoTip
+							id={`${idPrefix}-tip-int-folder`}
+							label={copy.integrationFolderLabel}
+							text={copy.integrationFolderTip}
+							docHref={isEs ? '/es/06-advanced/domain-vs-integration-events/#dónde-viven-los-integration-events-y-el-traductor' : '/06-advanced/domain-vs-integration-events/#where-integration-events-and-the-translator-live'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="06 · Events"
+						/>
+					</label>
+					<input type="text" id={`${idPrefix}-int-folder`} name="integrationFolderGlob" value={DEFAULT_EVENTS_SPEC.integrationFolderGlob} autocomplete="off" spellcheck="false" class="dddu-evsb__input" />
+					<div class="dddu-evsb__presets">
+						<button type="button" class="dddu-evsb__chip" data-evsb-int-preset="application">{copy.integrationPresetApp}</button>
+						<button type="button" class="dddu-evsb__chip" data-evsb-int-preset="contracts">{copy.integrationPresetContracts}</button>
+						<button type="button" class="dddu-evsb__chip" data-evsb-int-preset="messaging">{copy.integrationPresetMessaging}</button>
 					</div>
 				</div>
 
@@ -419,36 +468,47 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			</div>
 
 			<div class="dddu-evsb__panel" data-evsb-panel="preview">
-				<div class="dddu-evsb__panel-bar">
-					<span class="dddu-evsb__panel-file" data-evsb-preview-path>{initialPath}</span>
-					<button type="button" class="dddu-evsb__btn" data-evsb-copy="preview">{copy.copyLabel}</button>
+				<div class="dddu-evsb__panel-inner">
+					<div class="dddu-evsb__panel-bar">
+						<span class="dddu-evsb__panel-meta" data-evsb-preview-path>{initialPath}</span>
+						<div class="dddu-evsb__panel-actions">
+							<button type="button" class="dddu-evsb__btn" data-evsb-copy="preview">{copy.copyLabel}</button>
+						</div>
+					</div>
+					<pre class="dddu-evsb__code"><code data-evsb-code-preview>{initialPreview}</code></pre>
 				</div>
-				<pre class="dddu-evsb__pre"><code data-evsb-code-preview>{initialPreview}</code></pre>
 			</div>
 
 			<div class="dddu-evsb__panel" data-evsb-panel="prompt" hidden>
-				<div class="dddu-evsb__panel-bar">
-					<span class="dddu-evsb__panel-file">events-dataset-prompt.md</span>
-					<div class="dddu-evsb__panel-actions">
-						<button type="button" class="dddu-evsb__btn" data-evsb-copy="prompt">{copy.copyLabel}</button>
-						<button type="button" class="dddu-evsb__btn" data-evsb-download="prompt" data-filename="events-dataset-prompt.md">{copy.downloadLabel}</button>
+				<div class="dddu-evsb__panel-inner">
+					<div class="dddu-evsb__panel-bar dddu-evsb__panel-bar--wrap">
+						<div class="dddu-evsb__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+							<button type="button" class="dddu-evsb__mode-btn" aria-pressed="true" data-evsb-prompt-mode="assistant">{copy.promptModeAssistant}</button>
+							<button type="button" class="dddu-evsb__mode-btn" aria-pressed="false" data-evsb-prompt-mode="dataset">{copy.promptModeDataset}</button>
+						</div>
+						<div class="dddu-evsb__panel-actions">
+							<button type="button" class="dddu-evsb__btn" data-evsb-copy="prompt">{copy.copyLabel}</button>
+							<button type="button" class="dddu-evsb__btn" data-evsb-download="prompt" data-evsb-prompt-download data-filename={eventsPromptFilename('assistant')}>{copy.downloadLabel}</button>
+						</div>
 					</div>
+					<pre class="dddu-evsb__code dddu-evsb__code--wrap"><code data-evsb-code-prompt>{initialPrompt}</code></pre>
 				</div>
-				<pre class="dddu-evsb__pre"><code data-evsb-code-prompt>{initialPrompt}</code></pre>
 			</div>
 
 			<div class="dddu-evsb__panel" data-evsb-panel="arch" hidden>
-				<div class="dddu-evsb__panel-bar">
-					<div class="dddu-evsb__mode-group" role="group" aria-label={copy.testModeLabel}>
-						<button type="button" class="dddu-evsb__chip" aria-pressed="true" data-evsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
-						<button type="button" class="dddu-evsb__chip" aria-pressed="false" data-evsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+				<div class="dddu-evsb__panel-inner">
+					<div class="dddu-evsb__panel-bar dddu-evsb__panel-bar--wrap">
+						<div class="dddu-evsb__mode-switch" role="group" aria-label={copy.testModeLabel}>
+							<button type="button" class="dddu-evsb__mode-btn" aria-pressed="true" data-evsb-test-mode="ts-archunit">{copy.testModeArchUnit}</button>
+							<button type="button" class="dddu-evsb__mode-btn" aria-pressed="false" data-evsb-test-mode="dataset-filter">{copy.testModeFilter}</button>
+						</div>
+						<div class="dddu-evsb__panel-actions">
+							<button type="button" class="dddu-evsb__btn" data-evsb-copy="arch">{copy.copyLabel}</button>
+							<button type="button" class="dddu-evsb__btn" data-evsb-download="arch" data-evsb-arch-download data-filename={eventsArchFilename(DEFAULT_EVENTS_SPEC)}>{copy.downloadLabel}</button>
+						</div>
 					</div>
-					<div class="dddu-evsb__panel-actions">
-						<button type="button" class="dddu-evsb__btn" data-evsb-copy="arch">{copy.copyLabel}</button>
-						<button type="button" class="dddu-evsb__btn" data-evsb-download="arch" data-evsb-arch-download data-filename="events-reliability.arch.spec.ts">{copy.downloadLabel}</button>
-					</div>
+					<pre class="dddu-evsb__code"><code data-evsb-code-arch>{initialArch}</code></pre>
 				</div>
-				<pre class="dddu-evsb__pre"><code data-evsb-code-arch>{initialArch}</code></pre>
 			</div>
 		</div>
 	</div>
@@ -466,10 +526,13 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 	import {
 		DEFAULT_EVENTS_SPEC,
 		eventsArchFilename,
+		eventsPromptFilename,
 		generateEventsArchTest,
+		generateEventsAssistantPrompt,
 		generateEventsDatasetPrompt,
 		generateEventsPreview,
 		sampleEventFilePath,
+		type EventsPromptMode,
 		type EventsReliabilitySpecConfig,
 	} from '../utils/eventsSpecGenerator';
 
@@ -485,7 +548,9 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			const previewEl = root.querySelector<HTMLElement>('[data-evsb-code-preview]');
 			const promptEl = root.querySelector<HTMLElement>('[data-evsb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-evsb-code-arch]');
+			const promptDownloadBtn = root.querySelector<HTMLButtonElement>('[data-evsb-prompt-download]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-evsb-arch-download]');
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-evsb-prompt-mode]'));
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-evsb-test-mode]'));
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-evsb-lang]'));
 			const lang: 'en' | 'es' = root.dataset.lang === 'es' ? 'es' : 'en';
@@ -493,8 +558,11 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			if (!form || !previewEl || !promptEl || !archEl) return;
 
 			let folderCustom = false;
+			let integrationFolderCustom = false;
+			let promptMode: EventsPromptMode = 'assistant';
 			let testMode: EventsReliabilitySpecConfig['testMode'] = 'ts-archunit';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+			const integrationFieldEl = root.querySelector<HTMLElement>('[data-evsb-integration-field]');
 
 			const syncLangUI = () => {
 				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.evsbLang === codeLang)));
@@ -528,6 +596,10 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 				return {
 					folderGlob: String(data.get('folderGlob') || DEFAULT_EVENTS_SPEC.folderGlob).trim() || DEFAULT_EVENTS_SPEC.folderGlob,
 					folderCustom,
+					integrationFolderGlob:
+						String(data.get('integrationFolderGlob') || DEFAULT_EVENTS_SPEC.integrationFolderGlob).trim() ||
+						DEFAULT_EVENTS_SPEC.integrationFolderGlob,
+					integrationFolderCustom,
 					eventSplit: String(data.get('eventSplit') || 'separate-integration') as EventsReliabilitySpecConfig['eventSplit'],
 					payloadStrategy: String(data.get('payloadStrategy') || 'hybrid') as EventsReliabilitySpecConfig['payloadStrategy'],
 					deliveryGuarantee: String(data.get('deliveryGuarantee') || 'transactional-outbox') as EventsReliabilitySpecConfig['deliveryGuarantee'],
@@ -556,6 +628,7 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 				};
 
 				setVal('folderGlob', cfg.folderGlob);
+				setVal('integrationFolderGlob', cfg.integrationFolderGlob || DEFAULT_EVENTS_SPEC.integrationFolderGlob || '');
 				setRadio('eventSplit', cfg.eventSplit);
 				setRadio('payloadStrategy', cfg.payloadStrategy);
 				setRadio('deliveryGuarantee', cfg.deliveryGuarantee);
@@ -569,11 +642,18 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 
 			const render = (persist: boolean) => {
 				const cfg = readConfig();
+				if (integrationFieldEl) {
+					integrationFieldEl.hidden = cfg.eventSplit !== 'separate-integration';
+				}
 				const path = sampleEventFilePath(cfg, codeLang);
 				if (livePathEl) livePathEl.textContent = path;
 				if (previewPathEl) previewPathEl.textContent = path;
 				previewEl.textContent = generateEventsPreview(cfg, lang, codeLang);
-				promptEl.textContent = generateEventsDatasetPrompt(cfg, lang, codeLang);
+				promptEl.textContent =
+					promptMode === 'assistant'
+						? generateEventsAssistantPrompt(cfg, lang, codeLang)
+						: generateEventsDatasetPrompt(cfg, lang, codeLang);
+				if (promptDownloadBtn) promptDownloadBtn.dataset.filename = eventsPromptFilename(promptMode);
 				archEl.textContent = generateEventsArchTest(cfg, lang, codeLang);
 				if (archDownloadBtn) archDownloadBtn.dataset.filename = eventsArchFilename(cfg, codeLang);
 
@@ -593,15 +673,20 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			const derived = deriveEventsReliabilityContext(bp);
 			if (bp.eventsReliability) {
 				folderCustom = Boolean(bp.eventsReliability.folderCustom);
+				integrationFolderCustom = Boolean(bp.eventsReliability.integrationFolderCustom);
 				applyConfig({
 					...DEFAULT_EVENTS_SPEC,
 					...bp.eventsReliability,
 					folderGlob: folderCustom ? bp.eventsReliability.folderGlob : derived.folderGlob,
+					integrationFolderGlob: integrationFolderCustom
+						? bp.eventsReliability.integrationFolderGlob || derived.integrationFolderGlob
+						: derived.integrationFolderGlob,
 				});
 			} else if (derived.inheritedFromModule) {
 				applyConfig({
 					...DEFAULT_EVENTS_SPEC,
 					folderGlob: derived.folderGlob,
+					integrationFolderGlob: derived.integrationFolderGlob,
 					fileNaming: derived.fileNaming,
 				});
 			}
@@ -610,6 +695,7 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			form.addEventListener('input', (e) => {
 				const target = e.target as HTMLElement | null;
 				if (target instanceof HTMLInputElement && target.name === 'folderGlob') folderCustom = true;
+				if (target instanceof HTMLInputElement && target.name === 'integrationFolderGlob') integrationFolderCustom = true;
 				render(true);
 			});
 			form.addEventListener('change', () => render(true));
@@ -622,18 +708,44 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 				render(true);
 			});
 
+			root.querySelectorAll<HTMLButtonElement>('[data-evsb-int-preset]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const key = btn.dataset.evsbIntPreset as 'application' | 'contracts' | 'messaging' | undefined;
+					if (!key) return;
+					const fresh = deriveEventsReliabilityContext(readBlueprint());
+					const input = form.querySelector<HTMLInputElement>('input[name="integrationFolderGlob"]');
+					if (input) input.value = fresh.integrationFolderPresets[key];
+					integrationFolderCustom = key !== 'application';
+					render(true);
+				});
+			});
+
 			langBtns.forEach((btn) => {
 				btn.addEventListener('click', () => {
 					const next = btn.dataset.evsbLang as BlueprintLanguage;
 					if (!next) return;
 					codeLang = next;
 					updateBlueprintLanguage(codeLang);
+					const fresh = deriveEventsReliabilityContext(readBlueprint());
 					if (!folderCustom) {
-						const fresh = deriveEventsReliabilityContext(readBlueprint());
 						const folderInput = form.querySelector<HTMLInputElement>('input[name="folderGlob"]');
 						if (folderInput) folderInput.value = fresh.folderGlob;
 					}
+					if (!integrationFolderCustom) {
+						const intInput = form.querySelector<HTMLInputElement>('input[name="integrationFolderGlob"]');
+						if (intInput) intInput.value = fresh.integrationFolderGlob;
+					}
 					render(true);
+				});
+			});
+
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.evsbPromptMode as EventsPromptMode;
+					if (!next) return;
+					promptMode = next;
+					promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(false);
 				});
 			});
 
@@ -692,8 +804,14 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 			root.querySelector<HTMLButtonElement>('[data-evsb-reset]')?.addEventListener('click', () => {
 				clearBlueprintSlice('eventsReliability');
 				folderCustom = false;
+				integrationFolderCustom = false;
 				const fresh = deriveEventsReliabilityContext(readBlueprint());
-				applyConfig({ ...DEFAULT_EVENTS_SPEC, folderGlob: fresh.folderGlob, fileNaming: fresh.fileNaming });
+				applyConfig({
+					...DEFAULT_EVENTS_SPEC,
+					folderGlob: fresh.folderGlob,
+					integrationFolderGlob: fresh.integrationFolderGlob,
+					fileNaming: fresh.fileNaming,
+				});
 				render(false);
 			});
 
@@ -979,58 +1097,97 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 		color: var(--dddu-accent);
 	}
 	.dddu-evsb__outputs {
-		margin-top: 1.35rem;
+		margin-top: 1.5rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 4px;
 		overflow: clip;
-		background: var(--dddu-surface-strong);
+		background: var(--dddu-bg);
 	}
 	.dddu-evsb__tabs {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		background: var(--dddu-surface-strong);
+	}
+	.dddu-evsb__tabs::-webkit-scrollbar {
+		display: none;
 	}
 	.dddu-evsb__tab {
+		position: relative;
+		flex: none;
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
-		font-size: 0.76rem;
-		padding: 0.55rem 0.9rem;
+		padding: 0.7rem 1rem;
 		border: 0;
-		border-bottom: 2px solid transparent;
 		background: transparent;
 		color: var(--dddu-muted);
+		font-size: 0.78rem;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.dddu-evsb__tab[aria-selected='true'] {
-		color: var(--dddu-accent);
-		border-bottom-color: var(--dddu-accent);
-		font-weight: 700;
+		color: var(--dddu-text);
+	}
+	.dddu-evsb__tab[aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+	.dddu-evsb__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
 	}
 	.dddu-evsb__panel-bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
-		padding: 0.5rem 0.85rem;
-		border-bottom: 1px solid var(--dddu-border);
-		background: var(--dddu-surface);
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
 	}
-	.dddu-evsb__panel-file {
+	.dddu-evsb__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+	.dddu-evsb__panel-meta {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		color: var(--dddu-muted);
 	}
-	.dddu-evsb__panel-actions,
-	.dddu-evsb__mode-group {
+	.dddu-evsb__mode-switch {
 		display: inline-flex;
 		flex-wrap: wrap;
 		gap: 0.35rem;
 	}
-	.dddu-evsb__btn {
+	.dddu-evsb__mode-btn {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.72rem;
-		padding: 0.24rem 0.58rem;
+		padding: 0.26rem 0.58rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		cursor: pointer;
+	}
+	.dddu-evsb__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+	}
+	.dddu-evsb__panel-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.dddu-evsb__btn {
+		margin: 0 !important;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		padding: 0.26rem 0.58rem;
 		border: 1px solid var(--dddu-border);
 		border-radius: 3px;
 		background: var(--dddu-surface-strong);
@@ -1041,14 +1198,23 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 		border-color: var(--dddu-accent);
 		color: var(--dddu-accent);
 	}
-	.dddu-evsb__pre {
-		margin: 0;
-		padding: 0.9rem 1rem;
-		overflow-x: auto;
+	.dddu-evsb__code {
+		margin: 0 !important;
+		padding: 0.85rem;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: auto;
+		max-height: 30rem;
+		background: var(--dddu-surface);
 		font-family: var(--dddu-font-mono);
 		font-size: 0.78rem;
 		line-height: 1.5;
 		color: var(--dddu-text);
-		background: var(--dddu-surface-strong);
+	}
+	.dddu-evsb__code--wrap {
+		white-space: pre-wrap;
+		word-break: break-word;
 	}
 </style>

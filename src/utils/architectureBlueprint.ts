@@ -138,9 +138,11 @@ export interface ObservabilityBlueprint {
 export interface EventsReliabilityBlueprint {
 	folderGlob: string;
 	folderCustom: boolean;
+	integrationFolderGlob?: string;
+	integrationFolderCustom?: boolean;
 	eventSplit: 'separate-integration' | 'domain-only';
 	payloadStrategy: 'slim-event' | 'full-event' | 'hybrid';
-	deliveryGuarantee: 'transactional-outbox' | 'post-commit-best-effort';
+	deliveryGuarantee: 'transactional-outbox' | 'in-process-pre-commit' | 'post-commit-best-effort';
 	payloadPrimitivesOnly: boolean;
 	requireEventVersioning: boolean;
 	fileNaming: 'kebab' | 'pascal';
@@ -597,6 +599,12 @@ export interface DerivedEventsReliabilityContext {
 	bcName: string | null;
 	domainTypes: boolean;
 	folderGlob: string;
+	integrationFolderGlob: string;
+	integrationFolderPresets: {
+		application: string;
+		contracts: string;
+		messaging: string;
+	};
 	fileNaming: 'kebab' | 'pascal';
 	summary: string;
 }
@@ -608,6 +616,11 @@ export function deriveEventsReliabilityContext(bp: ArchitectureBlueprint): Deriv
 	const domainDir = formatFolderName('domain', language);
 	const evtDir = formatFolderName('events', language);
 	const fileNaming: 'kebab' | 'pascal' = vo?.fileNaming === 'pascal' ? 'pascal' : 'kebab';
+	const integrationFolderPresets = {
+		application: buildLayerGlob(mod, language, ['application', 'integration-events']),
+		contracts: buildLayerGlob(mod, language, ['contracts', 'events']),
+		messaging: buildLayerGlob(mod, language, ['secondary-adapters', 'messaging', 'events']),
+	};
 
 	if (!mod) {
 		return {
@@ -616,6 +629,8 @@ export function deriveEventsReliabilityContext(bp: ArchitectureBlueprint): Deriv
 			bcName: bp.boundedContext?.name ?? null,
 			domainTypes: true,
 			folderGlob: buildLayerGlob(undefined, language, ['domain', 'events']),
+			integrationFolderGlob: integrationFolderPresets.application,
+			integrationFolderPresets,
 			fileNaming,
 			summary: '',
 		};
@@ -633,6 +648,8 @@ export function deriveEventsReliabilityContext(bp: ArchitectureBlueprint): Deriv
 		bcName: bc,
 		domainTypes: mod.domainTypes,
 		folderGlob,
+		integrationFolderGlob: integrationFolderPresets.application,
+		integrationFolderPresets,
 		fileNaming,
 		summary: `${scopeLabel} · ${mod.domainTypes ? `${domainDir}/${evtDir}/` : `${domainDir}/ (flat)`}`,
 	};

@@ -47,6 +47,13 @@ import {
 	generateUseCaseDatasetPrompt,
 	generateUseCasePreview,
 } from '../src/utils/useCaseSpecGenerator';
+import {
+	DEFAULT_EVENTS_SPEC,
+	generateEventsArchTest,
+	generateEventsAssistantPrompt,
+	generateEventsDatasetPrompt,
+	generateEventsPreview,
+} from '../src/utils/eventsSpecGenerator';
 
 const LANGS: BlueprintLanguage[] = ['ts', 'php', 'kotlin'];
 const MODES = ['ts-archunit', 'dataset-filter'] as const;
@@ -69,7 +76,7 @@ function assertNonEmpty(label: string, output: string): void {
 	}
 }
 
-console.log('Auditing Executable Specs Studio (stations 01-05)...');
+console.log('Auditing Executable Specs Studio (stations 01-06)...');
 
 // ── 01 · Module ───────────────────────────────────────────────────────────────
 for (const l of LANGS) {
@@ -243,6 +250,44 @@ for (const l of LANGS) {
 	}
 }
 
+// ── 06 · Events & Reliability ─────────────────────────────────────────────────
+const evCfg = {
+	...DEFAULT_EVENTS_SPEC,
+	eventSplit: 'separate-integration' as const,
+	payloadStrategy: 'hybrid' as const,
+	deliveryGuarantee: 'transactional-outbox' as const,
+	payloadPrimitivesOnly: true,
+	requireEventVersioning: true,
+	fileNaming: 'kebab' as const,
+	includeUnitTests: true,
+};
+for (const l of LANGS) {
+	for (const ui of UI_LANGS) {
+		assertNonEmpty(`06-ev/${l}/${ui}/preview`, generateEventsPreview(evCfg, ui, l));
+		const ap = generateEventsAssistantPrompt(evCfg, ui, l);
+		const dp = generateEventsDatasetPrompt(evCfg, ui, l);
+		assertNonEmpty(`06-ev/${l}/${ui}/assistant`, ap);
+		assertNonEmpty(`06-ev/${l}/${ui}/dataset`, dp);
+		assertCheck(`06-ev/${l}/${ui}/assistant-runner`, ap, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+		assertCheck(`06-ev/${l}/${ui}/dataset-runner`, dp, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+	}
+	for (const m of MODES) {
+		const out = generateEventsArchTest({ ...evCfg, testMode: m }, 'en', l);
+		const rules: Array<[string, RegExp]> = [
+			['EVT-001(brokers)', /EVT-001/],
+			['EVT-001(outer)', /PrimaryAdapters|primary-adapters|primaryadapters/i],
+			['EVT-002(immutable)', /EVT-002/],
+			['EVT-002(entities)', /Entities|entities/],
+			['EVT-003(versioning)', /EVT-003/],
+			['EVT-003(outside-domain)', /outsideDomain|outside domain|shouldNotBeNamed|must not live inside domain/i],
+			['EVT-004(outbox)', /EVT-004/],
+		];
+		if (l === 'ts') rules.push(['EVT-000(naming)', /EVT-000/]);
+		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		assertCheck(`06-ev/${l}/${m}`, out, rules);
+	}
+}
+
 // ── Built dist/ doc-link & anchor check (if dist/ exists) ─────────────────────
 const distDir = path.resolve('dist');
 let checkedLinks = 0;
@@ -285,6 +330,6 @@ if (failures > 0) {
 }
 
 console.log(
-	`Audit PASSED: 5 converged stations x 3 languages x 2 modes (30/30 cells, 0 missing)` +
+	`Audit PASSED: 6 converged stations x 3 languages x 2 modes (36/36 cells, 0 missing)` +
 		(checkedLinks > 0 ? ` + ${checkedLinks} doc links verified in dist/.` : '.')
 );
