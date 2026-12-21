@@ -618,6 +618,63 @@ ${activeStyles}
 \`\`\``;
 }
 
+export type EntityPromptMode = 'assistant' | 'dataset';
+
+export function entityPromptFilename(promptMode: EntityPromptMode = 'dataset'): string {
+	return promptMode === 'assistant' ? 'entity-aggregate-assistant-prompt.txt' : 'entity-aggregate-dataset-prompt.txt';
+}
+
+export function generateEntityAssistantPrompt(
+	cfg: EntityAggregateSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	const es = lang === 'es';
+	const profile = getLanguageProfile(codeLang);
+	const samplePath = sampleEntityFilePath(cfg, codeLang);
+	const idDesc = ID_STRATEGY_LABEL[cfg.idStrategy][es ? 'es' : 'en'];
+
+	if (es) {
+		return `Actúa como un arquitecto DDD senior en **${profile.label}**. Cuando crees o refactorices cualquier **Entity** o **Aggregate Root** en este repositorio, cumple estrictamente este contrato (verificado automáticamente en CI con ${profile.archTestTool}):
+
+## Ubicación y fronteras
+- **Carpeta:** \`${cfg.folderGlob}\` (ejemplo: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **Naming de archivo:** \`${cfg.fileNaming}\` (\`${entityFileName(cfg, 'ts')}\`).` : ''}
+- **Imports prohibidos:** CERO dependencias hacia capas exteriores (\`application/\`, \`infrastructure/\`, \`ui/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), \`repositories/\`, ni ORMs/anotaciones (${profile.forbiddenOrms}).
+- **Cero I/O en el Aggregate:** nunca inyectar \`*Repository\`, \`*EventBus\` ni \`*Publisher\` en el constructor; referenciar otros Aggregates solo por su Value Object de identidad.
+
+## Contrato interno obligatorio
+- **Identidad:** ${idDesc} envuelta en un Value Object tipado.
+- **Primitivos crudos:** ${cfg.noRawPrimitives ? 'PROHIBIDOS en propiedades y parámetros del constructor — usar Value Objects dedicados.' : 'Permitidos solo si se validan en la frontera.'}
+- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas `create()` y `fromPrimitives()` (la reconstitución NUNCA registra eventos).' : '`public constructor` con validación de invariantes.'}
+- **Mutación y encapsulación:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — CERO setters públicos; solo métodos de comportamiento en lenguaje ubicuo.' : 'Inmutable — todas las propiedades `readonly`/`val`; los métodos de comportamiento devuelven una nueva instancia.'}
+- **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Registrar eventos en pasado con `record(event)` y exponer `pullDomainEvents()`.' : cfg.domainEvents === 'return-events' ? 'Devolver los eventos emitidos junto al resultado.' : 'Sin emisión de eventos desde la entidad.'}
+- **Herencia:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extender `AggregateRoot`.' : 'Clase independiente (*standalone*).'}
+- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result` (prohibido `throw`).' : 'Lanzar excepciones tipadas de dominio.'}${cfg.requireToPrimitives ? '\n- **Serialización:** Implementar `toPrimitives()`.' : ''}${cfg.requireIdEquals ? '\n- **Igualdad:** Implementar `equals()` comparando únicamente identidad.' : ''}${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** cubrir transiciones de estado, invariantes, reconstitución sin eventos e igualdad por identidad.` : ''}
+
+## Tarea
+[Describe aquí la Entity o Aggregate Root que necesitas modelar o refactorizar]`;
+	}
+
+	return `Act as a senior DDD architect in **${profile.label}**. Whenever you create or refactor an **Entity** or **Aggregate Root** in this repository, strictly follow this contract (automatically enforced in CI by ${profile.archTestTool}):
+
+## Placement & boundaries
+- **Folder:** \`${cfg.folderGlob}\` (example: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **File naming:** \`${cfg.fileNaming}\` (\`${entityFileName(cfg, 'ts')}\`).` : ''}
+- **Forbidden imports:** ZERO dependencies on outer layers (\`application/\`, \`infrastructure/\`, \`ui/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), \`repositories/\`, or ORM libraries/annotations (${profile.forbiddenOrms}).
+- **Zero I/O in Aggregates:** never inject \`*Repository\`, \`*EventBus\`, or \`*Publisher\` in the constructor; reference other Aggregates by typed Identity VO only.
+
+## Mandatory internal contract
+- **Identity:** ${idDesc} wrapped in a typed Identity Value Object.
+- **Raw primitives:** ${cfg.noRawPrimitives ? 'FORBIDDEN in properties and constructor parameters — wrap in dedicated Value Objects.' : 'Allowed internally only when guarded at boundaries.'}
+- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories `create()` and `fromPrimitives()` (reconstitution NEVER records events).' : '`public constructor` with invariant guards.'}
+- **Mutation & encapsulation:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — ZERO public setters; intent-revealing behavior methods only.' : 'Immutable — all properties `readonly`/`val`; behavior methods return a new instance.'}
+- **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Record past-tense events via `record(event)` and expose `pullDomainEvents()`.' : cfg.domainEvents === 'return-events' ? 'Return emitted events alongside the result.' : 'No event recording on the entity.'}
+- **Inheritance:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extend `AggregateRoot`.' : 'Standalone class.'}
+- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result` (no `throw`).' : 'Throw typed Domain Errors.'}${cfg.requireToPrimitives ? '\n- **Serialization:** Implement `toPrimitives()`.' : ''}${cfg.requireIdEquals ? '\n- **Equality:** Implement identity-based `equals()`.' : ''}${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** cover state transitions, invariants, event-free reconstitution, and identity equality.` : ''}
+
+## Task
+[Describe here the Entity or Aggregate Root to design or refactor]`;
+}
+
 function generatePhpArchTest(cfg: EntityAggregateSpecConfig, es: boolean): string {
 	return `<?php
 // tests/Architecture/EntitiesAndAggregatesArchTest.php
@@ -638,7 +695,7 @@ final class EntitiesAndAggregatesArchTest
             ->classes(Selector::inNamespace('/\\\\Domain\\\\Entities\\\\/'))
             ->shouldNotDependOn()
             ->classes(
-                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|PrimaryAdapters|SecondaryAdapters)\\\\/'),
+                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|Interfaces|PrimaryAdapters|SecondaryAdapters|Driving|Driven|Inbound|Outbound|Repositories)\\\\/'),
                 Selector::inNamespace('Doctrine\\ORM'),
                 Selector::inNamespace('Illuminate\\Database\\Eloquent'),
             )
@@ -687,10 +744,14 @@ class EntitiesAndAggregatesArchTest {
 
     @Test
     fun \`ENT-001 & ENT-004 entities have no outer-layer or ORM imports\`() {
+        val forbidden = listOf(
+            ".infrastructure.", ".application.", ".ui.", ".interfaces.",
+            ".primaryadapters.", ".secondaryadapters.", ".driving.", ".driven.",
+            ".inbound.", ".outbound.", ".repositories."
+        )
         entities.assertFalse { cls ->
             cls.containingFile.imports.any { imp ->
-                imp.name.contains(".infrastructure.") ||
-                    imp.name.contains(".application.") ||
+                forbidden.any { imp.name.contains(it) } ||
                     imp.name.startsWith("jakarta.persistence.") ||
                     imp.name.startsWith("org.hibernate.")
             }
@@ -700,16 +761,76 @@ class EntitiesAndAggregatesArchTest {
     @Test
     fun \`ENT-003 entities expose zero public mutable properties (Tell, don't ask)\`() {
         entities.assertTrue { cls ->
-            cls.properties().none { it.hasVarModifier && it.hasPublicOrDefaultModifier }
+            cls.properties().none { ${cfg.mutationStyle === 'immutable-return' ? 'it.hasVarModifier' : 'it.hasVarModifier && it.hasPublicOrDefaultModifier'} }
         }
     }
+
+    @Test
+    fun \`ENT-009 aggregates never inject Repository or EventBus\`() {
+        val ioSuffixes = Regex("""(Repository|EventBus|Publisher)$""")
+        entities.assertTrue { cls ->
+            cls.primaryConstructor?.parameters?.none { ioSuffixes.containsMatchIn(it.type.name) } ?: true
+        }
+    }${
+	cfg.inheritance === 'aggregate-root-base'
+		? `
+
+    @Test
+    fun \`ENT-005 aggregate roots extend AggregateRoot\`() {
+        entities.assertTrue { cls -> cls.hasParentWithName("AggregateRoot") }
+    }`
+		: ''
+}${
+	cfg.errorHandling === 'result'
+		? `
+
+    @Test
+    fun \`ENT-010 entities return Result instead of throwing\`() {
+        entities.assertFalse { cls -> cls.text.contains(Regex("""\\bthrow\\s+""")) }
+    }`
+		: ''
+}
 ${
 	cfg.construction === 'private-factory'
 		? `
     @Test
-    fun \`ENT-005 entities use private constructor + companion factory\`() {
+    fun \`ENT-005 entities use private constructor + companion factory (fromPrimitives without record)\`() {
         entities.assertTrue { cls ->
-            cls.primaryConstructor?.hasPrivateModifier == true
+            val hasPrivateCtor = cls.primaryConstructor?.hasPrivateModifier == true
+            val companion = cls.objects().firstOrNull { it.hasCompanionModifier }
+            val hasCreate = companion?.functions()?.any { it.name == "create" } == true
+            val fromPrim = companion?.functions()?.firstOrNull { it.name == "fromPrimitives" }
+            val fromPrimClean = fromPrim != null && !fromPrim.text.contains("record(")
+            hasPrivateCtor && hasCreate && fromPrimClean
+        }
+    }`
+		: ''
+}${
+	cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+		? `
+
+    @Test
+    fun \`ENT-011 standalone record-pull entities expose pullDomainEvents()\`() {
+        entities.assertTrue { cls -> cls.functions().any { it.name == "pullDomainEvents" } }
+    }`
+		: cfg.domainEvents === 'none'
+			? `
+
+    @Test
+    fun \`ENT-011 entities do not record or import DomainEvent when events are disabled\`() {
+        entities.assertFalse { cls ->
+            cls.text.contains("record(") || cls.containingFile.imports.any { it.name.endsWith(".DomainEvent") }
+        }
+    }`
+			: ''
+}${
+	cfg.errorHandling === 'domain-error'
+		? `
+
+    @Test
+    fun \`ENT-010 domain errors use typed *Error exceptions (no bare RuntimeException/Exception)\`() {
+        entities.assertFalse { cls ->
+            Regex("""throw\\s+(RuntimeException|IllegalArgumentException|Exception)\\s*\\(""").containsMatchIn(cls.text)
         }
     }`
 		: ''
@@ -768,7 +889,7 @@ describe('Architecture ADR — Entities & Aggregate Roots', () => {
       .matchingPattern(ENTITY_GLOB)
       .shouldNot()
       .dependOnFiles()
-      .matchingPattern('**/(infrastructure|application|interfaces|primary-adapters|secondary-adapters|repositories)/**');
+      .matchingPattern('**/(infrastructure|application|interfaces|ui|primary-adapters|secondary-adapters|driving|driven|inbound|outbound|repositories)/**');
 
     await expect(rule).toPassAsync();
   });
@@ -801,10 +922,15 @@ describe('Architecture ADR — Entities & Aggregate Roots', () => {
 ${
 	cfg.construction === 'private-factory'
 		? `
-        // ENT-005: Private constructor + static factory
+        // ENT-005: Private constructor + static create() & fromPrimitives() (never calling record())
         const ctor = cls.members.find(ts.isConstructorDeclaration);
         const isPrivateCtor = ctor?.modifiers?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword);
-        expect(isPrivateCtor, \`ENT-005: \${className} constructor must be private\`).toBe(true);`
+        expect(isPrivateCtor, \`ENT-005: \${className} constructor must be private\`).toBe(true);
+        const hasCreate = cls.members.some((m) => ts.isMethodDeclaration(m) && m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) && m.name.getText(sf) === 'create');
+        const fromPrim = cls.members.find((m): m is ts.MethodDeclaration => ts.isMethodDeclaration(m) && Boolean(m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword)) && m.name.getText(sf) === 'fromPrimitives');
+        expect(hasCreate, \`ENT-005: \${className} must expose static create()\`).toBe(true);
+        expect(Boolean(fromPrim), \`ENT-005: \${className} must expose static fromPrimitives()\`).toBe(true);
+        expect(/\\brecord\\s*\\(/.test(fromPrim?.body?.getText(sf) ?? ''), \`ENT-005: \${className}.fromPrimitives() must NEVER call record()\`).toBe(false);`
 		: ''
 }${
 	cfg.noRawPrimitives
@@ -836,7 +962,49 @@ ${
         for (const p of ctor?.parameters ?? []) {
           const typeText = p.type ? p.type.getText(sf) : '';
           expect(/(Repository|EventBus|Publisher)$/.test(typeText), \`ENT-009: \${className} must not inject I/O collaborator "\${typeText}"\`).toBe(false);
-        }
+        }${
+					cfg.mutationStyle === 'immutable-return'
+						? `
+
+        // ENT-003b: Immutable style — all properties must be readonly
+        for (const m of cls.members) {
+          if (ts.isPropertyDeclaration(m) && !m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
+            expect.fail(\`ENT-003b: \${className} property "\${m.name.getText(sf)}" must be readonly in immutable-return mode\`);
+          }
+        }`
+						: ''
+				}${
+					cfg.inheritance === 'aggregate-root-base'
+						? `
+
+        // ENT-005b: Extends AggregateRoot
+        const extendsRoot = (cls.heritageClauses ?? []).some((h) => h.types.some((t) => t.expression.getText(sf).startsWith('AggregateRoot')));
+        expect(extendsRoot, \`ENT-005b: \${className} must extend AggregateRoot\`).toBe(true);`
+						: ''
+				}${
+					cfg.errorHandling === 'result'
+						? `
+
+        // ENT-010: Result error style — no throw statements
+        expect(/\\bthrow\\s+new\\b/.test(cls.getText(sf)), \`ENT-010: \${className} must return Result instead of throwing\`).toBe(false);`
+						: `
+
+        // ENT-010: Typed domain exceptions (no bare throw new Error(...))
+        expect(/\\bthrow\\s+new\\s+Error\\s*\\(/.test(cls.getText(sf)), \`ENT-010: \${className} must throw typed domain *Error exceptions, not generic Error\`).toBe(false);`
+				}${
+					cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+						? `
+
+        // ENT-011: Standalone record-pull entities must expose pullDomainEvents()
+        const hasPull = cls.members.some((m) => ts.isMethodDeclaration(m) && m.name.getText(sf) === 'pullDomainEvents');
+        expect(hasPull, \`ENT-011: \${className} must expose pullDomainEvents()\`).toBe(true);`
+						: cfg.domainEvents === 'none'
+							? `
+
+        // ENT-011: Domain events disabled — no record() calls
+        expect(/\\brecord\\s*\\(/.test(cls.getText(sf)), \`ENT-011: \${className} must not call record() when domainEvents is none\`).toBe(false);`
+							: ''
+				}
       }
     }
   });
@@ -877,7 +1045,7 @@ foreach ($lines as $line) {
         continue;
     }
     $violations = [];
-    if (preg_match('/(Doctrine\\\\ORM|Illuminate\\\\Database|\\\\Infrastructure\\\\|\\\\Application\\\\)/', $m[1])) {
+    if (preg_match('/(Doctrine\\\\ORM|Illuminate\\\\Database|\\\\(Infrastructure|Application|Ui|Interfaces|PrimaryAdapters|SecondaryAdapters|Driving|Driven|Inbound|Outbound|Repositories)\\\\)/', $m[1])) {
         $violations[] = 'ENT-001/ENT-004: Forbidden outer-layer or ORM import';
     }
     try {
@@ -892,9 +1060,41 @@ foreach ($lines as $line) {
                     $violations[] = 'ENT-003: Public setter detected';
                 }
             }
-            ${cfg.construction === 'private-factory' ? `if ($cls->getMethod('__construct') && !$cls->getMethod('__construct')->isPrivate()) { $violations[] = 'ENT-005: Constructor must be private'; }` : ''}
+            $ctor = $cls->getMethod('__construct');
+            if ($ctor) {
+                foreach ($ctor->params as $param) {
+                    $typeName = $param->type instanceof \\PhpParser\\Node\\Identifier || $param->type instanceof \\PhpParser\\Node\\Name ? $param->type->toString() : '';
+                    if (preg_match('/(Repository|EventBus|Publisher)$/', $typeName)) {
+                        $violations[] = "ENT-009: Aggregate must not inject I/O collaborator {$typeName}";
+                    }
+                    ${cfg.noRawPrimitives ? `if (in_array(strtolower($typeName), ['string', 'int', 'float', 'bool'], true)) { $violations[] = "ENT-006: Raw primitive {$typeName} in constructor"; }` : ''}
+                }
+            }
+            ${
+							cfg.construction === 'private-factory'
+								? `if ($ctor && !$ctor->isPrivate()) { $violations[] = 'ENT-005: Constructor must be private'; }
+            if (!$cls->getMethod('create')?->isStatic()) { $violations[] = 'ENT-005: Missing static create()'; }
+            $fromPrim = $cls->getMethod('fromPrimitives');
+            if (!$fromPrim?->isStatic()) { $violations[] = 'ENT-005: Missing static fromPrimitives()'; }
+            elseif (preg_match('/->record\\s*\\(/', substr($m[1], $fromPrim->getStartFilePos(), $fromPrim->getEndFilePos() - $fromPrim->getStartFilePos()))) { $violations[] = 'ENT-005: fromPrimitives() must NEVER call record()'; }`
+								: ''
+						}
+            ${cfg.mutationStyle === 'immutable-return' ? `if (!$cls->isReadonly()) { $violations[] = 'ENT-003b: Class must be readonly in immutable-return mode'; }` : ''}
+            ${cfg.inheritance === 'aggregate-root-base' ? `if (($cls->extends?->toString() ?? '') !== 'AggregateRoot') { $violations[] = 'ENT-005b: Must extend AggregateRoot'; }` : ''}
             ${cfg.requireToPrimitives ? `if (!$cls->getMethod('toPrimitives')) { $violations[] = 'ENT-007: Missing toPrimitives()'; }` : ''}
             ${cfg.requireIdEquals ? `if (!$cls->getMethod('equals')) { $violations[] = 'ENT-008: Missing equals()'; }` : ''}
+            ${
+							cfg.errorHandling === 'result'
+								? `if (preg_match('/\\bthrow\\s+new\\b/', $m[1])) { $violations[] = 'ENT-010: Must return Result instead of throwing'; }`
+								: `if (preg_match('/\\bthrow\\s+new\\s+\\\\?(Exception|RuntimeException|InvalidArgumentException)\\b/', $m[1])) { $violations[] = 'ENT-010: Throw typed domain *Error exceptions instead of generic Exception'; }`
+						}
+            ${
+							cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+								? `if (!$cls->getMethod('pullDomainEvents')) { $violations[] = 'ENT-011: Missing pullDomainEvents()'; }`
+								: cfg.domainEvents === 'none'
+									? `if (preg_match('/->record\\s*\\(|DomainEvent/', $m[1])) { $violations[] = 'ENT-011: Domain events are disabled (no record/DomainEvent)'; }`
+									: ''
+						}
         }
     } catch (Throwable $e) {
         $violations[] = 'ENT-000: Parse error — ' . $e->getMessage();
@@ -923,15 +1123,43 @@ fun verifyKotlinEntity(code: String): List<String> {
         val file = Konsist.scopeFromFile(tmp.absolutePath).files.firstOrNull()
         val cls = file?.classes()?.firstOrNull()
         if (cls == null) return listOf("ENT-002: Missing class declaration")
-        if (file.imports.any { it.name.contains(".infrastructure.") || it.name.startsWith("jakarta.persistence.") }) {
+        val forbidden = listOf(".infrastructure.", ".application.", ".ui.", ".interfaces.", ".primaryadapters.", ".secondaryadapters.", ".driving.", ".driven.", ".inbound.", ".outbound.", ".repositories.")
+        if (file.imports.any { imp -> forbidden.any { imp.name.contains(it) } || imp.name.startsWith("jakarta.persistence.") || imp.name.startsWith("org.hibernate.") }) {
             violations += "ENT-001/ENT-004: Forbidden outer-layer or JPA import"
         }
-        if (cls.properties().any { it.hasVarModifier && it.hasPublicOrDefaultModifier }) {
-            violations += "ENT-003: Public mutable var detected"
+        if (cls.properties().any { ${cfg.mutationStyle === 'immutable-return' ? 'it.hasVarModifier' : 'it.hasVarModifier && it.hasPublicOrDefaultModifier'} }) {
+            violations += "ENT-003: Mutable var detected"
         }
-${cfg.construction === 'private-factory' ? `        if (cls.primaryConstructor?.hasPrivateModifier != true) violations += "ENT-005: Constructor must be private"` : ''}
+        val ioSuffixes = Regex("""(Repository|EventBus|Publisher)$""")
+        if (cls.primaryConstructor?.parameters?.any { ioSuffixes.containsMatchIn(it.type.name) } == true) {
+            violations += "ENT-009: Aggregate must not inject I/O collaborator"
+        }
+${
+	cfg.construction === 'private-factory'
+		? `        if (cls.primaryConstructor?.hasPrivateModifier != true) violations += "ENT-005: Constructor must be private"
+        val companion = cls.objects().firstOrNull { it.hasCompanionModifier }
+        if (companion?.functions()?.none { it.name == "create" } != false) violations += "ENT-005: Missing companion create()"
+        val fromPrim = companion?.functions()?.firstOrNull { it.name == "fromPrimitives" }
+        if (fromPrim == null) violations += "ENT-005: Missing companion fromPrimitives()"
+        else if (fromPrim.text.contains("record(")) violations += "ENT-005: fromPrimitives() must NEVER call record()"`
+		: ''
+}
+${cfg.inheritance === 'aggregate-root-base' ? `        if (!cls.hasParentWithName("AggregateRoot")) violations += "ENT-005b: Must extend AggregateRoot"` : ''}
+${cfg.noRawPrimitives ? `        if (cls.primaryConstructor?.parameters?.any { it.type.name in setOf("String", "Int", "Long", "Double", "Boolean") } == true) violations += "ENT-006: Raw primitive in constructor"` : ''}
 ${cfg.requireToPrimitives ? `        if (cls.functions().none { it.name == "toPrimitives" }) violations += "ENT-007: Missing toPrimitives()"` : ''}
 ${cfg.requireIdEquals ? `        if (cls.functions().none { it.name == "equals" }) violations += "ENT-008: Missing equals()"` : ''}
+${
+	cfg.errorHandling === 'result'
+		? `        if (cls.text.contains(Regex("""\\bthrow\\s+"""))) violations += "ENT-010: Must return Result instead of throwing"`
+		: `        if (cls.text.contains(Regex("""throw\\s+(RuntimeException|IllegalArgumentException|Exception)\\s*\\("""))) violations += "ENT-010: Throw typed domain *Error exceptions"`
+}
+${
+	cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+		? `        if (cls.functions().none { it.name == "pullDomainEvents" }) violations += "ENT-011: Missing pullDomainEvents()"`
+		: cfg.domainEvents === 'none'
+			? `        if (cls.text.contains("record(") || file.imports.any { it.name.endsWith(".DomainEvent") }) violations += "ENT-011: Domain events disabled"`
+			: ''
+}
     } finally {
         tmp.delete()
     }
@@ -946,7 +1174,7 @@ ${cfg.requireIdEquals ? `        if (cls.functions().none { it.name == "equals" 
 import ts from 'typescript';
 import fs from 'node:fs';
 
-const FORBIDDEN_IMPORTS = /(infrastructure|application|interfaces|primary-adapters|secondary-adapters|repositories|typeorm|prisma|mongoose)/i;
+const FORBIDDEN_IMPORTS = /(infrastructure|application|interfaces|ui|primary-adapters|secondary-adapters|driving|driven|inbound|outbound|repositories|typeorm|prisma|mongoose)/i;
 const RAW_PRIMITIVES = new Set(['string', 'number', 'boolean']);
 
 function verifyEntityCode(code: string): string[] {
@@ -984,10 +1212,17 @@ function verifyEntityCode(code: string): string[] {
 ${
 	cfg.construction === 'private-factory'
 		? `
-  // ENT-005: Private constructor
+  // ENT-005: Private constructor + static create() & fromPrimitives() (never calling record())
   const ctor = cls.members.find(ts.isConstructorDeclaration);
   if (!ctor?.modifiers?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword)) {
     violations.push('ENT-005: Constructor must be private');
+  }
+  const hasCreate = cls.members.some((m) => ts.isMethodDeclaration(m) && m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) && m.name.getText(sf) === 'create');
+  const fromPrim = cls.members.find((m): m is ts.MethodDeclaration => ts.isMethodDeclaration(m) && Boolean(m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword)) && m.name.getText(sf) === 'fromPrimitives');
+  if (!hasCreate) violations.push('ENT-005: Missing static create()');
+  if (!fromPrim) violations.push('ENT-005: Missing static fromPrimitives()');
+  else if (/\\brecord\\s*\\(/.test(fromPrim.body?.getText(sf) ?? '')) {
+    violations.push('ENT-005: fromPrimitives() must NEVER call record()');
   }`
 		: ''
 }${
@@ -1017,6 +1252,57 @@ ${
   }`
 		: ''
 }
+  // ENT-009: Aggregate never injects Repository, EventBus, or Publisher
+  const ctorForIo = cls.members.find(ts.isConstructorDeclaration);
+  for (const p of ctorForIo?.parameters ?? []) {
+    const t = p.type?.getText(sf) ?? '';
+    if (/(Repository|EventBus|Publisher)$/.test(t)) {
+      violations.push(\`ENT-009: Aggregate must not inject I/O collaborator "\${t}"\`);
+    }
+  }${
+		cfg.mutationStyle === 'immutable-return'
+			? `
+  // ENT-003b: Immutable style — all properties must be readonly
+  for (const m of cls.members) {
+    if (ts.isPropertyDeclaration(m) && !m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
+      violations.push(\`ENT-003b: Property "\${m.name.getText(sf)}" must be readonly\`);
+    }
+  }`
+			: ''
+	}${
+		cfg.inheritance === 'aggregate-root-base'
+			? `
+  // ENT-005b: Extends AggregateRoot
+  const extendsRoot = (cls.heritageClauses ?? []).some((h) => h.types.some((t) => t.expression.getText(sf).startsWith('AggregateRoot')));
+  if (!extendsRoot) violations.push('ENT-005b: Must extend AggregateRoot');`
+			: ''
+	}${
+		cfg.errorHandling === 'result'
+			? `
+  // ENT-010: Result error style — no throw statements
+  if (/\\bthrow\\s+new\\b/.test(cls.getText(sf))) {
+    violations.push('ENT-010: Must return Result instead of throwing');
+  }`
+			: `
+  // ENT-010: Typed domain exceptions (no bare throw new Error(...))
+  if (/\\bthrow\\s+new\\s+Error\\s*\\(/.test(cls.getText(sf))) {
+    violations.push('ENT-010: Throw typed domain *Error exceptions instead of generic Error');
+  }`
+	}${
+		cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
+			? `
+  // ENT-011: Standalone record-pull entities must expose pullDomainEvents()
+  if (!cls.members.some((m) => ts.isMethodDeclaration(m) && m.name.getText(sf) === 'pullDomainEvents')) {
+    violations.push('ENT-011: Missing pullDomainEvents()');
+  }`
+			: cfg.domainEvents === 'none'
+				? `
+  // ENT-011: Domain events disabled — no record() calls
+  if (/\\brecord\\s*\\(/.test(cls.getText(sf))) {
+    violations.push('ENT-011: Must not call record() when domainEvents is none');
+  }`
+				: ''
+	}
   return violations;
 }
 
