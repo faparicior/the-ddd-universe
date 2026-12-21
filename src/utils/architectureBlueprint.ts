@@ -56,7 +56,7 @@ export interface ValueObjectBlueprint {
 	stateAccess: 'value-or-semantic' | 'primitives-too';
 	requireEquals: boolean;
 	errorHandling: 'domain-error' | 'result';
-	inheritance: 'standalone' | 'base-class';
+	inheritance: 'standalone' | 'base-class' | 'primitive-base-classes';
 	primitives: string[];
 	promptStyles: string[];
 	includeUnitTests: boolean;

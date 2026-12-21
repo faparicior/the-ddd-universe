@@ -77,6 +77,8 @@ const copy = isEs
 				},
 			],
 			factoriesLegend: 'Factorías estáticas permitidas',
+			factoriesTip:
+				'create(): factoría principal para crear un VO nuevo validando invariantes. fromData(): reconstruye un VO compuesto desde un objeto plano, DTO o persistencia ({ amount, currency }). fromString(): parsea una cadena (UUID, ISO date, email, código) a su valor validado. of(): fábrica corta estilo Java/Kotlin para VOs simples o concisos (Money.of(100, "EUR")).',
 			immLegend: 'Inmutabilidad y acceso al estado',
 			immTip:
 				'Un Value Object es inmutable y se compara por valor, nunca por referencia. Si algo cambia, se devuelve una nueva instancia.',
@@ -108,10 +110,11 @@ const copy = isEs
 			],
 			inheritanceLegend: 'Herencia / contrato base',
 			inheritanceTip:
-				'Clase independiente evita acoplar todo el dominio a una jerarquía en shared/. extends ValueObject<T> (o StringValueObject) centraliza equals() y toString() a cambio de acoplamiento estructural.',
+				'Clase independiente evita acoplar el dominio a shared/ (y es lo idiomático en Kotlin con @JvmInline value class). extends ValueObject<T> usa una clase base genérica; Clases base por primitivo usa StringValueObject / IntValueObject / UuidValueObject para escalares (los VOs compuestos siguen siendo independientes).',
 			inheritanceOpts: [
 				{ value: 'standalone', title: 'Clase independiente', desc: 'Sin herencia obligatoria y prohíbe implements Self.' },
-				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Exige extender una clase base compartida.' },
+				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Exige extender una clase base genérica compartida.' },
+				{ value: 'primitive-base-classes', title: 'Base por primitivo (StringValueObject…)', desc: 'Escalares extienden String/Int/UuidValueObject; compuestos independientes.' },
 			],
 			block3Title: '3. Cobertura del dataset (Fine-tuning)',
 			primitivesLegend: 'Tipos primitivos y formas a cubrir en el dataset',
@@ -197,6 +200,8 @@ const copy = isEs
 				},
 			],
 			factoriesLegend: 'Allowed static factories',
+			factoriesTip:
+				'create(): primary factory for creating a new VO while validating invariants. fromData(): builds/rehydrates a composite VO from a plain object, DTO, or persistence record ({ amount, currency }). fromString(): parses a string representation (UUID, ISO date, email, code) into a validated VO. of(): concise Java/Kotlin-style factory for scalar or short VOs (Money.of(100, "EUR")).',
 			immLegend: 'Immutability & equality',
 			immTip:
 				'Value Objects are immutable and compared structurally by value, never by reference. Any change returns a new instance.',
@@ -228,10 +233,11 @@ const copy = isEs
 			],
 			inheritanceLegend: 'Inheritance / base contract',
 			inheritanceTip:
-				'Standalone avoids coupling every VO to a shared/ hierarchy. extends ValueObject<T> (or StringValueObject) centralizes equals() and toString() at the cost of base-class coupling.',
+				'Standalone avoids coupling domain/ to shared/ (and is idiomatic in Kotlin with @JvmInline value class). extends ValueObject<T> uses a generic base class; Primitive base classes uses StringValueObject / IntValueObject / UuidValueObject for scalar VOs (composite VOs stay standalone).',
 			inheritanceOpts: [
 				{ value: 'standalone', title: 'Standalone class', desc: 'No base class required; forbids redundant implements Self.' },
-				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Requires extending a shared base class.' },
+				{ value: 'base-class', title: 'extends ValueObject<T>', desc: 'Requires extending a shared generic base class.' },
+				{ value: 'primitive-base-classes', title: 'Primitive base classes (StringValueObject…)', desc: 'Scalars extend String/Int/UuidValueObject; composite VOs stay standalone.' },
 			],
 			block3Title: '3. Fine-tuning dataset coverage',
 			primitivesLegend: 'Primitive types & shapes to cover',
@@ -443,7 +449,17 @@ const archCodeId = `${idPrefix}-code-arch`;
 				</fieldset>
 
 				<fieldset class="dddu-vosb__group" data-vosb-factories-group>
-					<legend class="dddu-vosb__legend">{copy.factoriesLegend}</legend>
+					<legend class="dddu-vosb__legend">
+						{copy.factoriesLegend}
+						<InfoTip
+							id={`${idPrefix}-tip-factories`}
+							label={copy.factoriesLegend}
+							text={copy.factoriesTip}
+							docHref={isEs ? '/es/reference/cards/primary/value-object/' : '/reference/cards/primary/value-object/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="02 · Value Objects"
+						/>
+					</legend>
 					<div class="dddu-vosb__chips-row">
 						{['create', 'fromData', 'fromString', 'of'].map((fn) => (
 							<label class="dddu-vosb__check-chip" for={`${idPrefix}-fn-${fn}`}>
@@ -578,7 +594,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.inheritanceOpts.map((opt) => (
-							<label class="dddu-vosb__option" for={`${idPrefix}-inh-${opt.value}`}>
+							<label class="dddu-vosb__option" for={`${idPrefix}-inh-${opt.value}`} data-vosb-inh-opt={opt.value}>
 								<input
 									type="radio"
 									id={`${idPrefix}-inh-${opt.value}`}
@@ -587,8 +603,8 @@ const archCodeId = `${idPrefix}-code-arch`;
 									checked={opt.value === DEFAULT_VO_SPEC.inheritance}
 								/>
 								<span class="dddu-vosb__opt-text">
-									<strong>{opt.title}</strong>
-									<span>{opt.desc}</span>
+									<strong data-vosb-inh-title>{opt.title}</strong>
+									<span data-vosb-inh-desc>{opt.desc}</span>
 								</span>
 							</label>
 						))}
@@ -861,6 +877,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 			let testMode: ValueObjectSpecConfig['testMode'] = 'ts-archunit';
 			let promptMode: VoPromptMode = 'dataset';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
+			let savedInheritanceBeforeDisable: ValueObjectSpecConfig['inheritance'] | null = null;
 
 			const syncLangUI = () => {
 				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vosbLang === codeLang)));
@@ -886,6 +903,102 @@ const archCodeId = `${idPrefix}-code-arch`;
 									: 'File naming: Kotlin uses PascalCase by convention (ConferenceName.kt).';
 					}
 				}
+
+				const isEsLang = lang === 'es';
+				const inhCopy: Record<
+					BlueprintLanguage,
+					Record<'standalone' | 'base-class' | 'primitive-base-classes', { title: string; desc: string; disabled?: boolean }>
+				> = {
+					ts: {
+						standalone: {
+							title: isEsLang ? 'Clase independiente' : 'Standalone class',
+							desc: isEsLang
+								? 'Sin clase padre (composición pura, cero acoplamiento a Shared).'
+								: 'No parent class (pure composition, zero coupling to Shared).',
+						},
+						'base-class': {
+							title: 'extends ValueObject<T>',
+							desc: isEsLang
+								? 'Hereda igualdad estructural y acceso a props de una clase base genérica.'
+								: 'Inherits structural equality and props access from a generic base class.',
+						},
+						'primitive-base-classes': {
+							title: isEsLang ? 'Base por primitivo (StringValueObject…)' : 'Primitive base classes (StringValueObject…)',
+							desc: isEsLang
+								? 'Extiende StringValueObject, NumberValueObject, UuidValueObject… en Shared.'
+								: 'Extends StringValueObject, NumberValueObject, UuidValueObject… in Shared.',
+						},
+					},
+					php: {
+						standalone: {
+							title: isEsLang ? 'Clase independiente (final readonly)' : 'Standalone (final readonly class)',
+							desc: isEsLang
+								? 'Sin clase padre; composición pura y cero acoplamiento a Shared.'
+								: 'No parent class; pure composition and zero coupling to Shared.',
+						},
+						'base-class': {
+							title: 'extends ValueObject (abstract)',
+							desc: isEsLang
+								? 'Clase base abstracta sin genéricos en runtime (PHP usa @template en PHPStan).'
+								: 'Abstract base class without runtime generics (PHP uses PHPStan @template).',
+						},
+						'primitive-base-classes': {
+							title: isEsLang ? 'Base por primitivo (StringValueObject…)' : 'Primitive base classes (StringValueObject…)',
+							desc: isEsLang
+								? 'Muy habitual en PHP/DDD: StringValueObject, IntValueObject, UuidValueObject…'
+								: 'Common in PHP/DDD: StringValueObject, IntValueObject, UuidValueObject…',
+						},
+					},
+					kotlin: {
+						standalone: {
+							title: '@JvmInline value class / data class',
+							desc: isEsLang
+								? 'Idiomático en Kotlin: igualdad estructural gratis y sin overhead de boxing.'
+								: 'Idiomatic in Kotlin: free structural equality with zero boxing overhead.',
+						},
+						'base-class': {
+							title: 'extends ValueObject<T> (data class)',
+							desc: isEsLang
+								? 'Solo con data class / class; incompatible con @JvmInline value class.'
+								: 'Only with data class / class; incompatible with @JvmInline value class.',
+						},
+						'primitive-base-classes': {
+							title: isEsLang
+								? 'Base por primitivo (no disponible en Kotlin)'
+								: 'Primitive base classes (unavailable in Kotlin)',
+							desc: isEsLang
+								? '@JvmInline value class no puede heredar de una clase base (solo interfaces) y data class ya genera equals/hashCode.'
+								: '@JvmInline value class cannot extend a base class (interfaces only), and data class already generates equals/hashCode.',
+							disabled: true,
+						},
+					},
+				};
+
+				const langInh = inhCopy[codeLang];
+				root.querySelectorAll<HTMLElement>('[data-vosb-inh-opt]').forEach((labelEl) => {
+					const key = labelEl.dataset.vosbInhOpt as 'standalone' | 'base-class' | 'primitive-base-classes' | undefined;
+					if (!key || !langInh[key]) return;
+					const spec = langInh[key];
+					const isDisabled = Boolean(spec.disabled);
+					const radio = labelEl.querySelector<HTMLInputElement>('input[type="radio"]');
+					if (radio) {
+						radio.disabled = isDisabled;
+						if (isDisabled && radio.checked) {
+							savedInheritanceBeforeDisable = key;
+							const fallback = form.querySelector<HTMLInputElement>('input[name="inheritance"][value="standalone"]');
+							if (fallback) fallback.checked = true;
+						} else if (!isDisabled && savedInheritanceBeforeDisable === key) {
+							radio.checked = true;
+							savedInheritanceBeforeDisable = null;
+						}
+					}
+					labelEl.classList.toggle('is-disabled', isDisabled);
+					labelEl.setAttribute('aria-disabled', String(isDisabled));
+					const titleEl = labelEl.querySelector<HTMLElement>('[data-vosb-inh-title]');
+					const descEl = labelEl.querySelector<HTMLElement>('[data-vosb-inh-desc]');
+					if (titleEl) titleEl.textContent = spec.title;
+					if (descEl) descEl.textContent = spec.desc;
+				});
 			};
 
 			const readConfigFromForm = (): ValueObjectSpecConfig => {
@@ -969,6 +1082,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 			};
 
 			const render = (persist = true) => {
+				syncLangUI();
 				const cfg = readConfigFromForm();
 				if (factoriesGroup) {
 					factoriesGroup.hidden = cfg.construction !== 'private-factory';
@@ -995,7 +1109,6 @@ const archCodeId = `${idPrefix}-code-arch`;
 					archDownloadBtn.dataset.vosbFilename = voArchFilename(cfg.testMode, codeLang);
 				}
 
-				syncLangUI();
 				updateSyncBanner();
 			};
 
@@ -1058,8 +1171,11 @@ const archCodeId = `${idPrefix}-code-arch`;
 			// Form events
 			form.addEventListener('submit', (e) => e.preventDefault());
 			form.addEventListener('change', (e) => {
-				if ((e.target as HTMLElement)?.getAttribute('name') === 'folderGlob') {
+				const name = (e.target as HTMLElement)?.getAttribute('name');
+				if (name === 'folderGlob') {
 					folderCustom = true;
+				} else if (name === 'inheritance') {
+					savedInheritanceBeforeDisable = null;
 				}
 				render(true);
 			});
@@ -1099,6 +1215,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 			resetBtn?.addEventListener('click', () => {
 				clearBlueprintSlice('valueObject');
 				folderCustom = false;
+				savedInheritanceBeforeDisable = null;
 				const freshDerived = deriveValueObjectContext(readBlueprint());
 				const resetCfg: ValueObjectSpecConfig = {
 					...DEFAULT_VO_SPEC,
@@ -1495,6 +1612,18 @@ const archCodeId = `${idPrefix}-code-arch`;
 		background: var(--dddu-surface);
 		cursor: pointer;
 		margin: 0 !important;
+	}
+
+	.dddu-vosb__option[hidden] {
+		display: none;
+	}
+
+	.dddu-vosb__option.is-disabled,
+	.dddu-vosb__option:has(input:disabled) {
+		opacity: 0.55;
+		border-style: dashed;
+		background: transparent;
+		cursor: not-allowed;
 	}
 
 	.dddu-vosb__option:has(input:checked) {

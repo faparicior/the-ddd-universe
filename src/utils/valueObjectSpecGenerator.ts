@@ -53,6 +53,8 @@ export function generateSignaturePreview(cfg: ValueObjectSpecConfig, lang: strin
 	const imports: string[] = [];
 	if (cfg.inheritance === 'base-class') {
 		imports.push(`import { ValueObject } from '../value-object.js';`);
+	} else if (cfg.inheritance === 'primitive-base-classes') {
+		imports.push(`import { StringValueObject } from '../../shared/domain/value-objects/string-value-object.js';`);
 	}
 	if (cfg.errorHandling === 'result') {
 		imports.push(`import { Result } from '../result.js';`);
@@ -64,11 +66,13 @@ export function generateSignaturePreview(cfg: ValueObjectSpecConfig, lang: strin
 	const classDecl =
 		cfg.inheritance === 'base-class'
 			? 'export class ConferenceName extends ValueObject<string> {'
-			: 'export class ConferenceName {';
+			: cfg.inheritance === 'primitive-base-classes'
+				? 'export class ConferenceName extends StringValueObject {'
+				: 'export class ConferenceName {';
 
 	const ctorScope = cfg.construction === 'private-factory' ? 'private' : 'public';
 	const freezeLine = cfg.objectFreeze ? '\n    Object.freeze(this);' : '';
-	const superLine = cfg.inheritance === 'base-class' ? '\n    super(_value);' : '';
+	const superLine = cfg.inheritance !== 'standalone' ? '\n    super(_value);' : '';
 
 	let ctorBlock = '';
 	if (cfg.construction === 'private-factory') {
@@ -263,9 +267,13 @@ export function generateDatasetPrompt(cfg: ValueObjectSpecConfig, lang: string):
 			? es
 				? 'Extender de `ValueObject<T>`.'
 				: 'Extend `ValueObject<T>`.'
-			: es
-				? 'Clase independiente (*standalone*). Prohibido el antipatrón `implements Self`.'
-				: 'Standalone class. Do NOT use the redundant `implements Self` anti-pattern.';
+			: cfg.inheritance === 'primitive-base-classes'
+				? es
+					? 'VOs escalares extienden de clases base por primitivo (`StringValueObject`, `IntValueObject`/`NumberValueObject`, `UuidValueObject`, `BooleanValueObject`); los VOs compuestos (`Money`, `DateRange`) son clases independientes.'
+					: 'Scalar VOs extend primitive base classes (`StringValueObject`, `IntValueObject`/`NumberValueObject`, `UuidValueObject`, `BooleanValueObject`); composite VOs (`Money`, `DateRange`) remain standalone classes.'
+				: es
+					? 'Clase independiente (*standalone*). Prohibido el antipatrón `implements Self`.'
+					: 'Standalone class. Do NOT use the redundant `implements Self` anti-pattern.';
 
 	const testsLine = cfg.includeUnitTests
 		? es
@@ -412,11 +420,11 @@ export function generateArchTestTsArchUnit(cfg: ValueObjectSpecConfig): string {
 				: '';
 
 	const inheritanceCheck =
-		cfg.inheritance === 'base-class'
-			? `\n      // VO-008: Base class contract
+		cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes'
+			? `\n      // VO-008: Base class contract (${cfg.inheritance === 'primitive-base-classes' ? 'StringValueObject / NumberValueObject / UuidValueObject / ValueObject<T>' : 'ValueObject<T>'})
       const baseClass = cls.getExtends()?.getText?.() ?? '';
-      if (!baseClass.startsWith('ValueObject')) {
-        add('VO-008', \`Value Object "\${name}" must extend ValueObject<T>.\`);
+      if (!/^[A-Za-z0-9_]*ValueObject(<.*>)?$/.test(baseClass)) {
+        add('VO-008', \`Value Object "\${name}" must extend ${cfg.inheritance === 'primitive-base-classes' ? 'a *ValueObject base class (e.g. StringValueObject, UuidValueObject)' : 'ValueObject<T>'}.\`);
       }`
 			: `\n      // VO-008: No redundant "implements Self" anti-pattern
       const implementsSelf = cls.getImplements().some((i: any) => i.getText().trim() === name);
@@ -757,12 +765,12 @@ export function validateValueObjectSource(sourceCode: string, filePath = '${samp
 
     // VO-008: Inheritance contract
     ${
-			cfg.inheritance === 'base-class'
+			cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes'
 				? `const extendsVo = (cls.heritageClauses ?? []).some(
-      (h) => h.token === ts.SyntaxKind.ExtendsKeyword && h.types.some((t) => t.expression.getText(sf).startsWith('ValueObject')),
+      (h) => h.token === ts.SyntaxKind.ExtendsKeyword && h.types.some((t) => /^[A-Za-z0-9_]*ValueObject$/.test(t.expression.getText(sf))),
     );
     if (!extendsVo) {
-      add('VO-008', \`"\${name}" must extend ValueObject<T>.\`, cls);
+      add('VO-008', \`"\${name}" must extend ${cfg.inheritance === 'primitive-base-classes' ? 'a *ValueObject base class (StringValueObject, UuidValueObject, etc.)' : 'ValueObject<T>'}.\`, cls);
     }`
 				: `const implementsSelf = (cls.heritageClauses ?? []).some(
       (h) => h.token === ts.SyntaxKind.ImplementsKeyword && h.types.some((t) => t.expression.getText(sf).trim() === name),
@@ -857,7 +865,9 @@ export function generateVoSignaturePreview(
 		const classDecl =
 			cfg.inheritance === 'base-class'
 				? 'final readonly class ConferenceName extends ValueObject'
-				: 'final readonly class ConferenceName';
+				: cfg.inheritance === 'primitive-base-classes'
+					? 'final readonly class ConferenceName extends StringValueObject'
+					: 'final readonly class ConferenceName';
 		const factoryBlock =
 			cfg.construction === 'private-factory'
 				? `    public static function create(string $raw): ${cfg.errorHandling === 'result' ? 'Result' : 'self'}
@@ -909,7 +919,7 @@ export function generateVoSignaturePreview(
 	const useInline = cfg.inheritance === 'standalone' && cfg.construction === 'private-factory';
 	const classDecl = useInline
 		? `@JvmInline\nvalue class ConferenceName ${ctorMod}(val value: String)`
-		: `data class ConferenceName ${ctorMod}(val value: String)${cfg.inheritance === 'base-class' ? ' : ValueObject<String>()' : ''}`;
+		: `data class ConferenceName ${ctorMod}(val value: String)${cfg.inheritance === 'base-class' ? ' : ValueObject<String>()' : cfg.inheritance === 'primitive-base-classes' ? ' : StringValueObject(value) // Note: @JvmInline value class cannot extend a base class in Kotlin' : ''}`;
 	const factoryBlock =
 		cfg.construction === 'private-factory'
 			? `    companion object {
@@ -992,15 +1002,15 @@ export function generateVoArchTest(
 	if (codeLang === 'php') {
 		if (testMode === 'ts-archunit') {
 			const inheritanceRule =
-				cfg.inheritance === 'base-class'
+				cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes'
 					? `
     public function testValueObjectsExtendBaseClass(): Rule
     {
         return PHPat::rule()
             ->classes(Selector::inNamespace('/\\\\Domain\\\\ValueObjects\\\\/'))
             ->shouldExtend()
-            ->classes(Selector::classname('ValueObject'))
-            ->because('VO-008: Value objects must extend the shared ValueObject base class.');
+            ->classes(Selector::classname('/ValueObject$/', true))
+            ->because('VO-008: Value objects must extend ${cfg.inheritance === 'primitive-base-classes' ? 'a primitive *ValueObject base class (StringValueObject, IntValueObject, UuidValueObject)' : 'the shared ValueObject base class'}.');
     }`
 					: '';
 
@@ -1172,9 +1182,9 @@ foreach (file($input, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
 				}
 
         ${
-					cfg.inheritance === 'base-class'
-						? `if (($cls->extends?->toString() ?? '') !== 'ValueObject') {
-            $violations[] = 'VO-008: Must extend ValueObject';
+					cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes'
+						? `if (!str_ends_with($cls->extends?->toString() ?? '', 'ValueObject')) {
+            $violations[] = 'VO-008: Must extend a *ValueObject base class (e.g. ValueObject, StringValueObject, UuidValueObject)';
         }`
 						: ''
 				}
@@ -1269,11 +1279,11 @@ fwrite(STDOUT, sprintf("Verified: %d | Rejected: %d\\n", count($verified), count
     }`);
 		}
 
-		if (cfg.inheritance === 'base-class') {
+		if (cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes') {
 			extraKtTests.push(`    @Test
-    fun \`VO-008 value objects extend ValueObject\`() {
+    fun \`VO-008 value objects extend *ValueObject\`() {
         valueObjects.assertTrue { cls ->
-            cls.hasParentWithName("ValueObject")
+            cls.parents().any { it.name.endsWith("ValueObject") }
         }
     }`);
 		}
@@ -1376,9 +1386,9 @@ fun verifyKotlinValueObject(code: String): List<String> {
 							: ''
 				}
         ${
-					cfg.inheritance === 'base-class'
-						? `if (!cls.hasParentWithName("ValueObject")) {
-            violations += "VO-008: Must extend ValueObject"
+					cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes'
+						? `if (cls.parents().none { it.name.endsWith("ValueObject") }) {
+            violations += "VO-008: Must extend *ValueObject"
         }`
 						: ''
 				}
@@ -1451,9 +1461,13 @@ export function generateVoAssistantPrompt(
 			? es
 				? 'Extender la clase base `ValueObject`.'
 				: 'Extend the shared `ValueObject` base class.'
-			: es
-				? 'Clase independiente (*standalone*, sin `implements Self`).'
-				: 'Standalone class (no redundant `implements Self`).';
+			: cfg.inheritance === 'primitive-base-classes'
+				? es
+					? 'VOs escalares extienden de clases base por primitivo (`StringValueObject`, `IntValueObject`/`NumberValueObject`, `UuidValueObject`, `BooleanValueObject`); los VOs compuestos son clases independientes.'
+					: 'Scalar VOs extend primitive base classes (`StringValueObject`, `IntValueObject`/`NumberValueObject`, `UuidValueObject`, `BooleanValueObject`); composite VOs remain standalone.'
+				: es
+					? 'Clase independiente (*standalone*, sin `implements Self`).'
+					: 'Standalone class (no redundant `implements Self`).';
 
 	if (es) {
 		return `Actúa como un arquitecto DDD senior en ${profile.label}. Cuando crees o refactorices cualquier **Value Object** en este repositorio, cumple estrictamente este contrato (verificado automáticamente en CI con ${profile.archTestTool}):
