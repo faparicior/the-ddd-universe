@@ -388,7 +388,14 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				<fieldset class="dddu-easb__group" id="rule-eaIdentity">
 					<legend class="dddu-easb__legend">
 						{copy.idLegend}
-						<InfoTip id={`${idPrefix}-tip-id`} label={copy.idLegend} text={copy.idTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-id`}
+							label={copy.idLegend}
+							text={copy.idTip}
+							docHref={isEs ? '/es/06-advanced/identity-generation/' : '/06-advanced/identity-generation/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="03 · Entities & Aggregates"
+						/>
 					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.idOpts.map((opt) => (
@@ -431,10 +438,17 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 			<div class="dddu-easb__section">
 				<h4 class="dddu-easb__section-title">{copy.block2Title}</h4>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" id="rule-eaConstruction">
 					<legend class="dddu-easb__legend">
 						{copy.constructionLegend}
-						<InfoTip id={`${idPrefix}-tip-ctor`} label={copy.constructionLegend} text={copy.constructionTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-ctor`}
+							label={copy.constructionLegend}
+							text={copy.constructionTip}
+							docHref={isEs ? '/es/03-tactical-patterns/entities/' : '/03-tactical-patterns/entities/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="03 · Entities & Aggregates"
+						/>
 					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.constructionOpts.map((opt) => (
@@ -458,7 +472,14 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 				<fieldset class="dddu-easb__group" id="rule-eaMutation">
 					<legend class="dddu-easb__legend">
 						{copy.mutationLegend}
-						<InfoTip id={`${idPrefix}-tip-mut`} label={copy.mutationLegend} text={copy.mutationTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-mut`}
+							label={copy.mutationLegend}
+							text={copy.mutationTip}
+							docHref={isEs ? '/es/03-tactical-patterns/aggregates/' : '/03-tactical-patterns/aggregates/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="03 · Entities & Aggregates"
+						/>
 					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.mutationOpts.map((opt) => (
@@ -479,10 +500,17 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" id="rule-eaEvents">
 					<legend class="dddu-easb__legend">
 						{copy.eventsLegend}
-						<InfoTip id={`${idPrefix}-tip-evt`} label={copy.eventsLegend} text={copy.eventsTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-evt`}
+							label={copy.eventsLegend}
+							text={copy.eventsTip}
+							docHref={isEs ? '/es/03-tactical-patterns/domain-events/' : '/03-tactical-patterns/domain-events/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="03 · Entities & Aggregates"
+						/>
 					</legend>
 					<div class="dddu-easb__options dddu-easb__options--3">
 						{copy.eventsOpts.map((opt) => (
@@ -503,10 +531,17 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" id="rule-eaInheritance">
 					<legend class="dddu-easb__legend">
 						{copy.inheritanceLegend}
-						<InfoTip id={`${idPrefix}-tip-inh`} label={copy.inheritanceLegend} text={copy.inheritanceTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-inh`}
+							label={copy.inheritanceLegend}
+							text={copy.inheritanceTip}
+							docHref={isEs ? '/es/reference/cards/primary/aggregate-root/' : '/reference/cards/primary/aggregate-root/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="03 · Entities & Aggregates"
+						/>
 					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.inheritanceOpts.map((opt) => (
@@ -527,10 +562,17 @@ const initialArch = generateEntityArchTestTsArchUnit(DEFAULT_ENTITY_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-easb__group">
+				<fieldset class="dddu-easb__group" id="rule-eaErrorHandling">
 					<legend class="dddu-easb__legend">
 						{copy.errorLegend}
-						<InfoTip id={`${idPrefix}-tip-err`} label={copy.errorLegend} text={copy.errorTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-err`}
+							label={copy.errorLegend}
+							text={copy.errorTip}
+							docHref={isEs ? '/es/06-advanced/error-handling-patterns/' : '/06-advanced/error-handling-patterns/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="03 · Entities & Aggregates"
+						/>
 					</legend>
 					<div class="dddu-easb__options dddu-easb__options--2">
 						{copy.errorOpts.map((opt) => (

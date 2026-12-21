@@ -6,7 +6,12 @@
  * (Pagefind) and no-JS reading work out of the box.
  */
 import InfoTip from './InfoTip.astro';
-import { generateModuleArchTest, moduleArchFilename } from '../utils/moduleArchTestGenerator';
+import {
+	generateModuleArchTest,
+	generateModuleDatasetPrompt,
+	moduleArchFilename,
+	modulePromptFilename,
+} from '../utils/moduleArchTestGenerator';
 
 interface Props {
 	lang?: 'en' | 'es';
@@ -190,8 +195,18 @@ const copy = isEs
 			],
 			treeTitle: 'Estructura de carpetas sugerida',
 			rulesTitle: 'Reglas clave para esta combinación',
+			tabsAriaLabel: 'Salidas generadas para Module',
+			tabPreview: 'Árbol y reglas',
+			tabPrompt: 'Prompt IA / Dataset',
+			tabArch: 'Test de Arquitectura',
 			promptTitle: 'Prompt personalizado para IA',
+			promptModeLabel: 'Modo del prompt de IA',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			archTitle: 'Test de Arquitectura (CI / ADR)',
+			testModeLabel: 'Modo del test de arquitectura',
+			testModeArchUnit: 'ADR CI nativo',
+			testModeFilter: 'Filtro dataset AST standalone',
 			copyTreeLabel: 'Copiar árbol',
 			copyPromptLabel: 'Copiar prompt',
 			copyArchLabel: 'Copiar test',
@@ -377,8 +392,18 @@ const copy = isEs
 			],
 			treeTitle: 'Suggested folder structure',
 			rulesTitle: 'Key guardrails for this setup',
+			tabsAriaLabel: 'Generated Module outputs',
+			tabPreview: 'Tree & rules',
+			tabPrompt: 'AI / Dataset prompt',
+			tabArch: 'Architecture Test',
 			promptTitle: 'Tailored AI prompt',
+			promptModeLabel: 'AI prompt mode',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			archTitle: 'Architecture Test (CI / ADR)',
+			testModeLabel: 'Architecture test mode',
+			testModeArchUnit: 'Native CI ADR',
+			testModeFilter: 'Standalone AST dataset filter',
 			copyTreeLabel: 'Copy tree',
 			copyPromptLabel: 'Copy prompt',
 			copyArchLabel: 'Copy test',
@@ -392,8 +417,14 @@ const copy = isEs
 			jumpLabel: 'Jump to result ↓',
 		};
 
-const defaultArchTest = generateModuleArchTest('ordering', 'hexagonal', 'ts', lang);
+const defaultArchTest = generateModuleArchTest('ordering', 'hexagonal', 'ts', lang, 'modular-monolith', false, {
+	packaging: 'feature',
+	traffic: 'events',
+});
 const archId = `${idPrefix}-arch`;
+const tabPreviewId = `${idPrefix}-tab-preview`;
+const tabPromptId = `${idPrefix}-tab-prompt`;
+const tabArchId = `${idPrefix}-tab-arch`;
 
 // Default static output (aggregate + feature + events + archtests, bc = "ordering", outerNaming = "hexagonal")
 const defaultTree = isEs
@@ -555,7 +586,14 @@ const defaultLiveSummary = isEs
 			<fieldset class="dddu-mq__group" id="rule-repoLayout">
 				<legend class="dddu-mq__legend">
 					{copy.repoLayoutLegend}
-					<InfoTip id={`${idPrefix}-tip-layout`} label={copy.repoLayoutLegend} text={copy.repoLayoutTip} />
+					<InfoTip
+						id={`${idPrefix}-tip-layout`}
+						label={copy.repoLayoutLegend}
+						text={copy.repoLayoutTip}
+						docHref={isEs ? '/es/02-strategic-design/module/#bounded-context-frente-a-module' : '/02-strategic-design/module/#bounded-context-vs-module'}
+						docLabel={isEs ? 'Ver doc' : 'Docs'}
+						stationLabel="01 · Module"
+					/>
 				</legend>
 				<div class="dddu-mq__options dddu-mq__options--3">
 					{copy.repoLayoutOpts.map((opt, idx) => (
@@ -586,7 +624,14 @@ const defaultLiveSummary = isEs
 			<fieldset class="dddu-mq__group" id="rule-modOuterNaming">
 				<legend class="dddu-mq__legend">
 					{copy.outerNamingLegend}
-					<InfoTip id={`${idPrefix}-tip-outer`} label={copy.outerNamingLegend} text={copy.outerNamingTip} />
+					<InfoTip
+						id={`${idPrefix}-tip-outer`}
+						label={copy.outerNamingLegend}
+						text={copy.outerNamingTip}
+						docHref={isEs ? '/es/04-architecture/hexagonal-architecture/' : '/04-architecture/hexagonal-architecture/'}
+						docLabel={isEs ? 'Ver doc' : 'Docs'}
+						stationLabel="01 · Module"
+					/>
 				</legend>
 				<div class="dddu-mq__options dddu-mq__options--wide">
 					{copy.outerNamingOpts.map((opt, idx) => (
@@ -607,10 +652,17 @@ const defaultLiveSummary = isEs
 				</div>
 			</fieldset>
 
-			<fieldset class="dddu-mq__group">
+			<fieldset class="dddu-mq__group" id="rule-modModelAxis">
 				<legend class="dddu-mq__legend">
 					{copy.q1Legend}
-					<InfoTip id={`${idPrefix}-tip-q1`} label={copy.q1Legend} text={copy.q1Tip} />
+					<InfoTip
+						id={`${idPrefix}-tip-q1`}
+						label={copy.q1Legend}
+						text={copy.q1Tip}
+						docHref={isEs ? '/es/reference/cards/transversal/module/#dos-decisiones-no-una' : '/reference/cards/transversal/module/#two-decisions-not-one'}
+						docLabel={isEs ? 'Ver doc' : 'Docs'}
+						stationLabel="01 · Module"
+					/>
 				</legend>
 				<div class="dddu-mq__options">
 					{copy.q1Opts.map((opt, idx) => (
@@ -634,7 +686,14 @@ const defaultLiveSummary = isEs
 			<fieldset class="dddu-mq__group" id="rule-modPackaging">
 				<legend class="dddu-mq__legend">
 					{copy.q2Legend}
-					<InfoTip id={`${idPrefix}-tip-q2`} label={copy.q2Legend} text={copy.q2Tip} />
+					<InfoTip
+						id={`${idPrefix}-tip-q2`}
+						label={copy.q2Legend}
+						text={copy.q2Tip}
+						docHref={isEs ? '/es/reference/cards/transversal/module/#package-by-feature-paquete-por-funcionalidad' : '/reference/cards/transversal/module/#package-by-feature'}
+						docLabel={isEs ? 'Ver doc' : 'Docs'}
+						stationLabel="01 · Module"
+					/>
 				</legend>
 				<div class="dddu-mq__options">
 					{copy.q2Opts.map((opt, idx) => (
@@ -655,10 +714,17 @@ const defaultLiveSummary = isEs
 				</div>
 			</fieldset>
 
-			<fieldset class="dddu-mq__group">
+			<fieldset class="dddu-mq__group" id="rule-modComms">
 				<legend class="dddu-mq__legend">
 					{copy.q3Legend}
-					<InfoTip id={`${idPrefix}-tip-q3`} label={copy.q3Legend} text={copy.q3Tip} />
+					<InfoTip
+						id={`${idPrefix}-tip-q3`}
+						label={copy.q3Legend}
+						text={copy.q3Tip}
+						docHref={isEs ? '/es/02-strategic-design/module/#tres-reglas-de-higiene-para-modules-sanos' : '/02-strategic-design/module/#three-hygiene-rules-for-healthy-modules'}
+						docLabel={isEs ? 'Ver doc' : 'Docs'}
+						stationLabel="01 · Module"
+					/>
 				</legend>
 				<div class="dddu-mq__options">
 					{copy.q3Opts.map((opt, idx) => (
@@ -682,7 +748,14 @@ const defaultLiveSummary = isEs
 			<fieldset class="dddu-mq__group" id="rule-modEnforcement">
 				<legend class="dddu-mq__legend">
 					{copy.q4Legend}
-					<InfoTip id={`${idPrefix}-tip-q4`} label={copy.q4Legend} text={copy.q4Tip} />
+					<InfoTip
+						id={`${idPrefix}-tip-q4`}
+						label={copy.q4Legend}
+						text={copy.q4Tip}
+						docHref={isEs ? '/es/reference/cards/transversal/module/#qué-criterio-escoger-para-segmentar-el-bounded-context-en-modules' : '/reference/cards/transversal/module/#which-criterion-to-choose-for-segmenting-the-bounded-context-into-modules'}
+						docLabel={isEs ? 'Ver doc' : 'Docs'}
+						stationLabel="01 · Module"
+					/>
 				</legend>
 				<div class="dddu-mq__options">
 					{copy.q4Opts.map((opt, idx) => (
@@ -706,7 +779,14 @@ const defaultLiveSummary = isEs
 			<fieldset class="dddu-mq__group" id="rule-modOptionalFolders">
 				<legend class="dddu-mq__legend">
 					{copy.q5Legend}
-					<InfoTip id={`${idPrefix}-tip-q5`} label={copy.q5Legend} text={copy.q5Tip} />
+					<InfoTip
+						id={`${idPrefix}-tip-q5`}
+						label={copy.q5Legend}
+						text={copy.q5Tip}
+						docHref={isEs ? '/es/02-strategic-design/module/#por-qué-importan-las-carpetas-screaming-architecture' : '/02-strategic-design/module/#why-folder-structure-matters-screaming-architecture'}
+						docLabel={isEs ? 'Ver doc' : 'Docs'}
+						stationLabel="01 · Module"
+					/>
 				</legend>
 				<div class="dddu-mq__options dddu-mq__options--wide">
 					{copy.q5Checks.map((chk) => (
@@ -727,81 +807,174 @@ const defaultLiveSummary = isEs
 			</fieldset>
 		</form>
 
-		<div class="dddu-mq__output" id={outputId} aria-live="polite">
-			<div class="dddu-mq__panel">
-				<div class="dddu-mq__panel-head">
-					<span>{copy.treeTitle}</span>
-					<span class="dddu-mq__copy-wrap">
-						<button
-							type="button"
-							class="dddu-mq__copy-btn"
-							command="--copy"
-							commandfor={treeId}
-						>
-							{copy.copyTreeLabel}
-						</button>
-						<span class="dddu-mq__copy-tip" role="status"></span>
-					</span>
-				</div>
-				<pre class="dddu-mq__code"><code id={treeId} data-mq-tree>{defaultTree}</code></pre>
+		<div class="dddu-mq__outputs" id={outputId} aria-live="polite">
+			<div
+				class="dddu-mq__tablist"
+				role="tablist"
+				aria-label={copy.tabsAriaLabel}
+				data-mq-tablist
+			>
+				<button
+					type="button"
+					role="tab"
+					id={tabPreviewId}
+					aria-selected="true"
+					tabindex="0"
+					data-mq-tab="preview"
+				>
+					{copy.tabPreview}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					id={tabPromptId}
+					aria-selected="false"
+					tabindex="-1"
+					data-mq-tab="prompt"
+				>
+					{copy.tabPrompt}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					id={tabArchId}
+					aria-selected="false"
+					tabindex="-1"
+					data-mq-tab="arch"
+				>
+					{copy.tabArch}
+				</button>
 			</div>
 
-			<div class="dddu-mq__rules-box">
-				<div class="dddu-mq__panel-head">
-					<span>{copy.rulesTitle}</span>
-				</div>
-				<ul class="dddu-mq__rules" id={rulesId} data-mq-rules>
-					{defaultRules.map((rule) => <li>{rule}</li>)}
-				</ul>
-			</div>
+			<div class="dddu-mq__panels">
+				{/* TAB 1: FOLDER TREE + GUARDRAILS */}
+				<div role="tabpanel" aria-labelledby={tabPreviewId} data-mq-panel="preview">
+					<div class="dddu-mq__panel-inner dddu-mq__panel-stack">
+						<div>
+							<div class="dddu-mq__panel-bar">
+								<span class="dddu-mq__panel-meta">{copy.treeTitle}</span>
+								<div class="dddu-mq__copy-wrap">
+									<button
+										type="button"
+										class="dddu-mq__copy-btn"
+										command="--copy"
+										commandfor={treeId}
+									>
+										{copy.copyTreeLabel}
+									</button>
+									<span class="dddu-mq__copy-tip" role="status"></span>
+								</div>
+							</div>
+							<pre class="dddu-mq__code"><code id={treeId} data-mq-tree>{defaultTree}</code></pre>
+						</div>
 
-			<div class="dddu-mq__panel">
-				<div class="dddu-mq__panel-head">
-					<span>⌘ {copy.promptTitle}</span>
-					<span class="dddu-mq__copy-wrap">
-						<button
-							type="button"
-							class="dddu-mq__copy-btn"
-							command="--copy"
-							commandfor={promptId}
-						>
-							{copy.copyPromptLabel}
-						</button>
-						<span class="dddu-mq__copy-tip" role="status"></span>
-					</span>
-				</div>
-				<pre class="dddu-mq__code dddu-mq__code--wrap"><code id={promptId} data-mq-prompt>{defaultPrompt}</code></pre>
-			</div>
+						<div class="dddu-mq__rules-box">
+							<div class="dddu-mq__panel-head">
+								<span>{copy.rulesTitle}</span>
+							</div>
+							<ul class="dddu-mq__rules" id={rulesId} data-mq-rules>
+								{defaultRules.map((rule) => <li>{rule}</li>)}
+							</ul>
+						</div>
 
-			<div class="dddu-mq__panel">
-				<div class="dddu-mq__panel-head">
-					<span>⛨ {copy.archTitle} · <code data-mq-arch-name>{moduleArchFilename('ts')}</code></span>
-					<span class="dddu-mq__copy-wrap">
-						<button
-							type="button"
-							class="dddu-mq__copy-btn"
-							command="--copy"
-							commandfor={archId}
-						>
-							{copy.copyArchLabel}
-						</button>
-						<button
-							type="button"
-							class="dddu-mq__copy-btn"
-							data-mq-arch-download
-							data-filename={moduleArchFilename('ts')}
-						>
-							{copy.downloadArchLabel}
-						</button>
-						<span class="dddu-mq__copy-tip" role="status"></span>
-					</span>
+						<p class="dddu-mq__glossary">
+							<strong>{copy.glossaryLabel}</strong> {copy.glossaryText}
+						</p>
+					</div>
 				</div>
-				<pre class="dddu-mq__code"><code id={archId} data-mq-arch>{defaultArchTest}</code></pre>
-			</div>
 
-			<p class="dddu-mq__glossary">
-				<strong>{copy.glossaryLabel}</strong> {copy.glossaryText}
-			</p>
+				{/* TAB 2: AI / DATASET PROMPT */}
+				<div role="tabpanel" aria-labelledby={tabPromptId} hidden="until-found" data-mq-panel="prompt">
+					<div class="dddu-mq__panel-inner">
+						<div class="dddu-mq__panel-bar dddu-mq__panel-bar--wrap">
+							<div class="dddu-mq__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+								<button
+									type="button"
+									class="dddu-mq__mode-btn"
+									data-mq-prompt-mode="assistant"
+									aria-pressed="true"
+								>
+									{copy.promptModeAssistant}
+								</button>
+								<button
+									type="button"
+									class="dddu-mq__mode-btn"
+									data-mq-prompt-mode="dataset"
+									aria-pressed="false"
+								>
+									{copy.promptModeDataset}
+								</button>
+							</div>
+							<div class="dddu-mq__copy-wrap">
+								<button
+									type="button"
+									class="dddu-mq__copy-btn"
+									command="--copy"
+									commandfor={promptId}
+								>
+									{copy.copyPromptLabel}
+								</button>
+								<button
+									type="button"
+									class="dddu-mq__copy-btn"
+									data-mq-prompt-download
+									data-filename={modulePromptFilename('assistant')}
+								>
+									{copy.downloadArchLabel}
+								</button>
+								<span class="dddu-mq__copy-tip" role="status"></span>
+							</div>
+						</div>
+						<pre class="dddu-mq__code dddu-mq__code--wrap"><code id={promptId} data-mq-prompt>{defaultPrompt}</code></pre>
+					</div>
+				</div>
+
+				{/* TAB 3: ARCHITECTURE TEST */}
+				<div role="tabpanel" aria-labelledby={tabArchId} hidden="until-found" data-mq-panel="arch">
+					<div class="dddu-mq__panel-inner">
+						<div class="dddu-mq__panel-bar dddu-mq__panel-bar--wrap">
+							<div class="dddu-mq__mode-switch" role="group" aria-label={copy.testModeLabel}>
+								<button
+									type="button"
+									class="dddu-mq__mode-btn"
+									data-mq-test-mode="ts-archunit"
+									aria-pressed="true"
+								>
+									{copy.testModeArchUnit}
+								</button>
+								<button
+									type="button"
+									class="dddu-mq__mode-btn"
+									data-mq-test-mode="dataset-filter"
+									aria-pressed="false"
+								>
+									{copy.testModeFilter}
+								</button>
+							</div>
+							<div class="dddu-mq__copy-wrap">
+								<button
+									type="button"
+									class="dddu-mq__copy-btn"
+									command="--copy"
+									commandfor={archId}
+								>
+									{copy.copyArchLabel}
+								</button>
+								<button
+									type="button"
+									class="dddu-mq__copy-btn"
+									data-mq-arch-download
+									data-filename={moduleArchFilename('ts', 'ts-archunit')}
+								>
+									{copy.downloadArchLabel}
+								</button>
+								<span class="dddu-mq__copy-tip" role="status"></span>
+							</div>
+						</div>
+						<pre class="dddu-mq__code"><code id={archId} data-mq-arch>{defaultArchTest}</code></pre>
+					</div>
+				</div>
+			</div>
 		</div>
 	</div>
 </section>
@@ -818,8 +991,14 @@ const defaultLiveSummary = isEs
 		type ModuleBlueprint,
 		type OuterFolderNaming,
 	} from '../utils/architectureBlueprint';
-	import InfoTip from './InfoTip.astro';
-import { generateModuleArchTest, moduleArchFilename } from '../utils/moduleArchTestGenerator';
+	import {
+		generateModuleArchTest,
+		generateModuleDatasetPrompt,
+		moduleArchFilename,
+		modulePromptFilename,
+		type ModulePromptMode,
+		type ModuleTestMode,
+	} from '../utils/moduleArchTestGenerator';
 
 	function outerFolderPair(outerNaming: OuterFolderNaming, codeLang: BlueprintLanguage): { inDir: string; outDir: string; label: string } {
 		const d = (kebab: string) => formatFolderName(kebab, codeLang);
@@ -1521,6 +1700,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 						uiByProtocol,
 						secondaryByAbility,
 						readModule,
+						testMode: currentTestMode,
 					});
 				}
 
@@ -1584,13 +1764,46 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					const panel = treeEl.closest<HTMLElement>('.dddu-mq__panel');
 					if (panel) flashEl(panel);
 				}
-				promptEl.textContent = out.prompt;
+				const promptNameEl = root.querySelector<HTMLElement>('[data-mq-prompt-name]');
+				const promptDlBtn = root.querySelector<HTMLButtonElement>('[data-mq-prompt-download]');
+				promptEl.textContent =
+					currentPromptMode === 'dataset'
+						? generateModuleDatasetPrompt(bc, outerNaming, codeLang, lang, repoLayout, {
+								packaging,
+								traffic,
+								cqrs,
+								useCaseFolders,
+								domainTypes,
+								domainPorts,
+								applicationPorts,
+								uiByProtocol,
+								secondaryByAbility,
+								readModule,
+							})
+						: out.prompt;
+				const promptFile = modulePromptFilename(currentPromptMode);
+				if (promptNameEl) promptNameEl.textContent = promptFile;
+				if (promptDlBtn) promptDlBtn.dataset.filename = promptFile;
 
 				const archEl = root.querySelector<HTMLElement>('[data-mq-arch]');
 				const archNameEl = root.querySelector<HTMLElement>('[data-mq-arch-name]');
 				const archDlBtn = root.querySelector<HTMLButtonElement>('[data-mq-arch-download]');
-				if (archEl) archEl.textContent = generateModuleArchTest(bc, outerNaming, codeLang, lang, repoLayout, scopeArchTestsToBc);
-				const archFile = moduleArchFilename(codeLang);
+				if (archEl) {
+					archEl.textContent = generateModuleArchTest(bc, outerNaming, codeLang, lang, repoLayout, scopeArchTestsToBc, {
+						packaging,
+						traffic,
+						cqrs,
+						useCaseFolders,
+						domainTypes,
+						domainPorts,
+						applicationPorts,
+						uiByProtocol,
+						secondaryByAbility,
+						readModule,
+						testMode: currentTestMode,
+					});
+				}
+				const archFile = moduleArchFilename(codeLang, currentTestMode);
 				if (archNameEl) archNameEl.textContent = archFile;
 				if (archDlBtn) archDlBtn.dataset.filename = archFile;
 
@@ -1605,10 +1818,24 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-mq-lang]'));
 			const langInput = form.querySelector<HTMLInputElement>('[data-mq-lang-input]');
+			const testModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-mq-test-mode]'));
+			let currentTestMode: ModuleTestMode = 'ts-archunit';
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-mq-prompt-mode]'));
+			let currentPromptMode: ModulePromptMode = 'assistant';
 
 			const setLangUI = (val: BlueprintLanguage) => {
 				if (langInput) langInput.value = val;
 				langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mqLang === val)));
+			};
+
+			const setTestModeUI = (val: ModuleTestMode) => {
+				currentTestMode = val;
+				testModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mqTestMode === val)));
+			};
+
+			const setPromptModeUI = (val: ModulePromptMode) => {
+				currentPromptMode = val;
+				promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mqPromptMode === val)));
 			};
 
 			// Hydrate from shared Architecture Blueprint if previously configured.
@@ -1643,9 +1870,73 @@ Justify what each Module owns and which CI or build rules you would add.`;
 					setCheck('uiByProtocol', savedModule.uiByProtocol);
 					setCheck('secondaryByAbility', savedModule.secondaryByAbility);
 					setCheck('readModule', savedModule.readModule);
+					if (savedModule.testMode === 'ts-archunit' || savedModule.testMode === 'dataset-filter') {
+						setTestModeUI(savedModule.testMode);
+					}
 				}
 				render(false);
 			}
+
+			testModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.mqTestMode as ModuleTestMode;
+					if (!next || next === currentTestMode) return;
+					setTestModeUI(next);
+					render(true);
+				});
+			});
+
+			const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-mq-tab]'));
+			const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-mq-panel]'));
+			const activateTab = (name: string) => {
+				tabs.forEach((t) => {
+					const active = t.dataset.mqTab === name;
+					t.setAttribute('aria-selected', String(active));
+					t.tabIndex = active ? 0 : -1;
+				});
+				panels.forEach((p) => {
+					if (p.dataset.mqPanel === name) {
+						p.removeAttribute('hidden');
+					} else {
+						p.setAttribute('hidden', 'until-found');
+					}
+				});
+			};
+
+			tabs.forEach((tab, idx) => {
+				tab.addEventListener('click', () => {
+					const name = tab.dataset.mqTab;
+					if (name) activateTab(name);
+				});
+				tab.addEventListener('keydown', (ev) => {
+					let nextIdx = -1;
+					if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+					else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+					else if (ev.key === 'Home') nextIdx = 0;
+					else if (ev.key === 'End') nextIdx = tabs.length - 1;
+					if (nextIdx >= 0) {
+						ev.preventDefault();
+						const target = tabs[nextIdx];
+						target.focus();
+						if (target.dataset.mqTab) activateTab(target.dataset.mqTab);
+					}
+				});
+			});
+
+			panels.forEach((panel) => {
+				panel.addEventListener('beforematch', () => {
+					if (panel.dataset.mqPanel) activateTab(panel.dataset.mqPanel);
+				});
+			});
+
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const next = btn.dataset.mqPromptMode as ModulePromptMode;
+					if (!next || next === currentPromptMode) return;
+					setPromptModeUI(next);
+					render(false);
+				});
+			});
 
 			langBtns.forEach((btn) => {
 				btn.addEventListener('click', () => {
@@ -1666,7 +1957,22 @@ Justify what each Module owns and which CI or build rules you would add.`;
 				clearBlueprintSlice('module');
 				form.reset();
 				setLangUI(readBlueprint().language ?? 'ts');
+				setTestModeUI('ts-archunit');
+				setPromptModeUI('assistant');
 				render(false);
+			});
+
+			root.querySelector<HTMLButtonElement>('[data-mq-prompt-download]')?.addEventListener('click', (e) => {
+				const btn = e.currentTarget as HTMLButtonElement;
+				const text = root.querySelector<HTMLElement>('[data-mq-prompt]')?.textContent || '';
+				const filename = btn.dataset.filename || 'module-assistant-prompt.txt';
+				const blob = new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = filename;
+				a.click();
+				URL.revokeObjectURL(url);
 			});
 
 			root.querySelector<HTMLButtonElement>('[data-mq-arch-download]')?.addEventListener('click', (e) => {
@@ -2174,21 +2480,20 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 	.dddu-mq__copy-wrap {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.45rem;
 	}
 
 	.dddu-mq__copy-btn {
+		margin: 0 !important;
 		background: var(--dddu-surface);
 		border: 1px solid var(--dddu-border);
-		border-radius: 4px;
+		border-radius: 3px;
 		color: var(--dddu-text);
 		font-family: var(--dddu-font-mono);
-		font-size: 0.72rem;
-		padding-block: 0.25rem;
-		padding-inline: 0.6rem;
-		min-inline-size: 24px;
-		min-block-size: 28px;
+		font-size: 0.74rem;
+		padding: 0.28rem 0.65rem;
 		cursor: pointer;
 	}
 
@@ -2204,7 +2509,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 	.dddu-mq__copy-tip {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.7rem;
+		font-size: 0.72rem;
 		color: var(--dddu-accent);
 		opacity: 0;
 		transition: opacity 0.15s ease;
@@ -2217,16 +2522,20 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 	.dddu-mq__code {
 		margin: 0 !important;
-		padding: 1rem !important;
-		background: var(--dddu-bg) !important;
-		border: 0 !important;
-		overflow-x: auto;
+		padding: 0.85rem !important;
+		width: 100%;
+		box-sizing: border-box;
+		border: 1px solid var(--dddu-border) !important;
+		border-radius: 4px;
+		background: var(--dddu-surface) !important;
+		overflow: auto;
+		max-height: 30rem;
 	}
 
 	.dddu-mq__code code {
 		font-family: var(--dddu-font-mono);
-		font-size: 0.8rem;
-		line-height: 1.65;
+		font-size: 0.78rem;
+		line-height: 1.5;
 		color: var(--dddu-text);
 		background: none;
 		padding: 0;
@@ -2235,6 +2544,7 @@ Justify what each Module owns and which CI or build rules you would add.`;
 
 	.dddu-mq__code--wrap code {
 		white-space: pre-wrap;
+		word-break: break-word;
 	}
 
 	.dddu-mq__rules {
@@ -2258,6 +2568,132 @@ Justify what each Module owns and which CI or build rules you would add.`;
 		border-radius: 0 4px 4px 0;
 		font-size: 0.9rem;
 		color: var(--dddu-muted);
+	}
+
+	.dddu-mq__outputs {
+		margin-top: 1.5rem;
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		background: var(--dddu-bg);
+		overflow: clip;
+		scroll-margin-top: calc(var(--sl-nav-height, 3.5rem) + 7.5rem);
+	}
+
+	.dddu-mq__tablist {
+		display: flex;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		border-bottom: 1px solid var(--dddu-border);
+		background: var(--dddu-surface-strong);
+	}
+
+	.dddu-mq__tablist::-webkit-scrollbar {
+		display: none;
+	}
+
+	.dddu-mq__tablist [role='tab'] {
+		position: relative;
+		flex: none;
+		padding: 0.7rem 1rem;
+		margin: 0 !important;
+		border: 0;
+		background: transparent;
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.dddu-mq__tablist [role='tab'][aria-selected='true'] {
+		color: var(--dddu-text);
+	}
+
+	.dddu-mq__tablist [role='tab'][aria-selected='true']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		border-block-end: 3px solid var(--dddu-accent);
+	}
+
+	.dddu-mq__panels {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.dddu-mq__panels > [role='tabpanel'] {
+		grid-area: 1 / 1;
+		min-inline-size: 0;
+		width: 100%;
+		position: relative;
+		z-index: 1;
+	}
+
+	.dddu-mq__panels > [role='tabpanel'][hidden] {
+		pointer-events: none;
+		z-index: 0;
+	}
+
+	.dddu-mq__panel-inner {
+		padding: 0.85rem;
+		min-inline-size: 0;
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.dddu-mq__panel-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.dddu-mq__panel-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		margin-bottom: 0.65rem;
+	}
+
+	.dddu-mq__panel-bar--wrap {
+		flex-wrap: wrap;
+	}
+
+	.dddu-mq__panel-meta {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.75rem;
+		color: var(--dddu-muted);
+	}
+
+	.dddu-mq__mode-switch {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+
+	.dddu-mq__mode-btn {
+		padding: 0.26rem 0.58rem;
+		margin: 0 !important;
+		border: 1px solid var(--dddu-border);
+		border-radius: 3px;
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 400;
+		cursor: pointer;
+	}
+
+	.dddu-mq__mode-btn:hover {
+		border-color: var(--dddu-accent);
+		color: var(--dddu-text);
+	}
+
+	.dddu-mq__mode-btn[aria-pressed='true'] {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
 	}
 
 	.dddu-mq__glossary strong {

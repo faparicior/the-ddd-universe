@@ -272,10 +272,17 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 			<div class="dddu-obsb__section">
 				<h4 class="dddu-obsb__section-title">{copy.block1Title}</h4>
 
-				<fieldset class="dddu-obsb__group">
+				<fieldset class="dddu-obsb__group" id="rule-obsFlags">
 					<legend class="dddu-obsb__legend">
 						{copy.flagsLegend}
-						<InfoTip id={`${idPrefix}-tip-flags`} label={copy.flagsLegend} text={copy.flagsTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-flags`}
+							label={copy.flagsLegend}
+							text={copy.flagsTip}
+							docHref={isEs ? '/es/reference/cards/ability/feature-flags/' : '/reference/cards/ability/feature-flags/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="09 · Observability"
+						/>
 					</legend>
 					<div class="dddu-obsb__options dddu-obsb__options--2">
 						{copy.flagsOpts.map((opt) => (
@@ -290,10 +297,17 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-obsb__group">
+				<fieldset class="dddu-obsb__group" id="rule-obsMetrics">
 					<legend class="dddu-obsb__legend">
 						{copy.metricsLegend}
-						<InfoTip id={`${idPrefix}-tip-metrics`} label={copy.metricsLegend} text={copy.metricsTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-metrics`}
+							label={copy.metricsLegend}
+							text={copy.metricsTip}
+							docHref={isEs ? '/es/reference/cards/ability/metrics/' : '/reference/cards/ability/metrics/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="09 · Observability"
+						/>
 					</legend>
 					<div class="dddu-obsb__options dddu-obsb__options--3">
 						{copy.metricsOpts.map((opt) => (
@@ -315,7 +329,14 @@ const initialArch = generateObservabilityArchTest(DEFAULT_OBSERVABILITY_SPEC, la
 				<fieldset class="dddu-obsb__group" id="rule-obsTrace">
 					<legend class="dddu-obsb__legend">
 						{copy.traceLegend}
-						<InfoTip id={`${idPrefix}-tip-trace`} label={copy.traceLegend} text={copy.traceTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-trace`}
+							label={copy.traceLegend}
+							text={copy.traceTip}
+							docHref={isEs ? '/es/06-advanced/correlation-and-causation/' : '/06-advanced/correlation-and-causation/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="09 · Observability"
+						/>
 					</legend>
 					<div class="dddu-obsb__options dddu-obsb__options--2">
 						{copy.traceOpts.map((opt) => (

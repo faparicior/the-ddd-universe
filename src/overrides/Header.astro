@@ -127,6 +127,17 @@ const tabs = [
 	</nav>
 </div>
 
+<script>
+	import { initReturnPill } from '../utils/returnPill';
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', () => initReturnPill(), { once: true });
+	} else {
+		initReturnPill();
+	}
+	document.addEventListener('astro:after-swap', () => initReturnPill());
+</script>
+
 <style>
 	.dddu-header {
 		display: flex;

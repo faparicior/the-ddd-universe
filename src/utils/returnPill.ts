@@ -1,15 +1,117 @@
 /**
- * Contextual return navigation for bidirectional jumps between the
- * Official AST Rule Catalog (07-ai-ddd/executable-specs/) and individual
- * station form sections (#rule-*).
+ * Contextual return navigation for bidirectional jumps:
+ * 1) Official AST Rule Catalog (07-ai-ddd/executable-specs/) -> station form sections (#rule-*)
+ *    Activated via `?from=catalog&rule=MOD-001`.
+ * 2) Blueprint station forms -> documentation sections (cards, architecture, tactical patterns, etc.)
+ *    Activated via `?from=blueprint&back=/path/#rule-id&station=01+%C2%B7+Module`,
+ *    or dynamically for same-page jumps via `showSamePageReturnPill(...)`.
  *
- * Activated when a station page is opened with `?from=catalog&rule=MOD-001`.
  * Renders BOTH:
- * 1) An inline return strip right above the targeted `#rule-*` element (where the eye lands).
+ * 1) An inline return strip right above the targeted element (where the eye lands).
  * 2) A high-contrast floating return pill fixed at bottom-right (always reachable while scrolling).
  */
 
 const RULE_ID_RE = /^[A-Z]{2,5}-\d{3}$/;
+
+function isSafeRelativePath(value: string): boolean {
+	return (
+		value.startsWith('/') &&
+		!value.startsWith('//') &&
+		!/[\r\n\0]/.test(value)
+	);
+}
+
+function mountReturnUI(opts: {
+	href: string;
+	label: string;
+	inlineHint: string;
+	closeLabel: string;
+	inlineTarget?: HTMLElement | null;
+}): void {
+	document.getElementById('dddu-return-pill')?.remove();
+	document.getElementById('dddu-return-inline')?.remove();
+
+	// 1) Inline strip directly above the targeted element (or top of article content)
+	const targetEl = opts.inlineTarget ?? null;
+	if (targetEl && targetEl.parentNode) {
+		const inline = document.createElement('div');
+		inline.id = 'dddu-return-inline';
+		inline.className = 'dddu-return-inline not-content';
+
+		const hint = document.createElement('span');
+		hint.className = 'dddu-return-inline__hint';
+		hint.textContent = opts.inlineHint;
+
+		const backLink = document.createElement('a');
+		backLink.className = 'dddu-return-inline__link';
+		backLink.href = opts.href;
+		backLink.textContent = `← ${opts.label}`;
+
+		inline.appendChild(hint);
+		inline.appendChild(backLink);
+
+		// If targeting a heading wrapped by Starlight's `.sl-heading-wrapper`, insert before the wrapper
+		const anchorNode =
+			targetEl.parentElement?.classList.contains('sl-heading-wrapper')
+				? targetEl.parentElement
+				: targetEl;
+		anchorNode.parentNode?.insertBefore(inline, anchorNode);
+	}
+
+	// 2) High-contrast floating pill fixed at bottom-right
+	const wrap = document.createElement('div');
+	wrap.id = 'dddu-return-pill';
+	wrap.className = 'dddu-return-pill not-content';
+	wrap.setAttribute('role', 'region');
+	wrap.setAttribute('aria-label', opts.label);
+
+	const link = document.createElement('a');
+	link.className = 'dddu-return-pill__link';
+	link.href = opts.href;
+	link.textContent = `← ${opts.label}`;
+
+	const closeBtn = document.createElement('button');
+	closeBtn.type = 'button';
+	closeBtn.className = 'dddu-return-pill__close';
+	closeBtn.setAttribute('aria-label', opts.closeLabel);
+	closeBtn.textContent = '×';
+	closeBtn.addEventListener('click', () => {
+		wrap.remove();
+		document.getElementById('dddu-return-inline')?.remove();
+	});
+
+	wrap.appendChild(link);
+	wrap.appendChild(closeBtn);
+	document.body.appendChild(wrap);
+}
+
+export function showSamePageReturnPill(returnAnchor: string, stationLabel?: string): void {
+	if (typeof window === 'undefined' || typeof document === 'undefined') return;
+	const isEs = window.location.pathname.includes('/es/');
+	const cleanStation = (stationLabel || '').trim();
+	const label = isEs
+		? cleanStation
+			? `Volver al formulario · ${cleanStation}`
+			: 'Volver al formulario'
+		: cleanStation
+			? `Back to form · ${cleanStation}`
+			: 'Back to form';
+	const inlineHint = isEs
+		? 'Consultando documentación desde el cuestionario'
+		: 'Reading documentation from the questionnaire';
+	const closeLabel = isEs ? 'Cerrar aviso' : 'Dismiss';
+
+	const hashId = window.location.hash.replace(/^#/, '');
+	const targetEl = hashId ? document.getElementById(decodeURIComponent(hashId)) : null;
+
+	mountReturnUI({
+		href: `#${returnAnchor}`,
+		label,
+		inlineHint,
+		closeLabel,
+		inlineTarget: targetEl,
+	});
+}
 
 export function initReturnPill(): void {
 	if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -19,60 +121,74 @@ export function initReturnPill(): void {
 
 	const params = new URLSearchParams(window.location.search);
 	const from = params.get('from');
-	const ruleId = (params.get('rule') || '').toUpperCase().trim();
-
-	if (from !== 'catalog' || !RULE_ID_RE.test(ruleId)) return;
-
-	const isEs = window.location.pathname.startsWith('/es/');
-	const catalogHref = `${isEs ? '/es' : ''}/07-ai-ddd/executable-specs/#catalog-${ruleId.toLowerCase()}`;
-	const label = isEs ? `Volver al catálogo · ${ruleId}` : `Back to catalog · ${ruleId}`;
-	const inlineHint = isEs
-		? `Llegaste desde la regla ${ruleId} del catálogo AST`
-		: `Jumped from AST catalog rule ${ruleId}`;
+	const isEs = window.location.pathname.startsWith('/es/') || window.location.pathname.includes('/es/');
 	const closeLabel = isEs ? 'Cerrar aviso' : 'Dismiss';
 
-	// 1) Inline strip directly above the targeted #rule-* element
-	const hashId = window.location.hash.replace(/^#/, '');
-	const targetEl = hashId ? document.getElementById(hashId) : null;
-	if (targetEl && targetEl.parentNode) {
-		const inline = document.createElement('div');
-		inline.id = 'dddu-return-inline';
-		inline.className = 'dddu-return-inline not-content';
+	// Mode 1: AST Rule Catalog -> Blueprint station form
+	if (from === 'catalog') {
+		const ruleId = (params.get('rule') || '').toUpperCase().trim();
+		if (!RULE_ID_RE.test(ruleId)) return;
 
-		const hint = document.createElement('span');
-		hint.className = 'dddu-return-inline__hint';
-		hint.textContent = inlineHint;
+		const basePrefix = window.location.pathname.match(/^(.*?)(?:\/es)?\/07-ai-ddd\//)?.[1] ?? '';
+		const catalogHref = `${basePrefix}${isEs ? '/es' : ''}/07-ai-ddd/executable-specs/#catalog-${ruleId.toLowerCase()}`;
+		const label = isEs ? `Volver al catálogo · ${ruleId}` : `Back to catalog · ${ruleId}`;
+		const inlineHint = isEs
+			? `Llegaste desde la regla ${ruleId} del catálogo AST`
+			: `Jumped from AST catalog rule ${ruleId}`;
 
-		const backLink = document.createElement('a');
-		backLink.className = 'dddu-return-inline__link';
-		backLink.href = catalogHref;
-		backLink.textContent = `← ${label}`;
+		const hashId = window.location.hash.replace(/^#/, '');
+		const targetEl = hashId ? document.getElementById(decodeURIComponent(hashId)) : null;
 
-		inline.appendChild(hint);
-		inline.appendChild(backLink);
-		targetEl.parentNode.insertBefore(inline, targetEl);
+		mountReturnUI({
+			href: catalogHref,
+			label,
+			inlineHint,
+			closeLabel,
+			inlineTarget: targetEl,
+		});
+		return;
 	}
 
-	// 2) High-contrast floating pill fixed at bottom-right
-	const wrap = document.createElement('div');
-	wrap.id = 'dddu-return-pill';
-	wrap.className = 'dddu-return-pill not-content';
-	wrap.setAttribute('role', 'region');
-	wrap.setAttribute('aria-label', label);
+	// Mode 2: Blueprint station form -> Documentation page
+	if (from === 'blueprint') {
+		const back = (params.get('back') || '').trim();
+		if (!isSafeRelativePath(back)) return;
 
-	const link = document.createElement('a');
-	link.className = 'dddu-return-pill__link';
-	link.href = catalogHref;
-	link.textContent = `← ${label}`;
+		const station = (params.get('station') || '').trim().slice(0, 60);
+		const label = isEs
+			? station
+				? `Volver · ${station}`
+				: 'Volver al Blueprint'
+			: station
+				? `Back · ${station}`
+				: 'Back to Blueprint';
+		const inlineHint = isEs
+			? station
+				? `Consultando documentación desde ${station}`
+				: 'Consultando documentación desde el Blueprint'
+			: station
+				? `Reading documentation from ${station}`
+				: 'Reading documentation from the Blueprint';
 
-	const closeBtn = document.createElement('button');
-	closeBtn.type = 'button';
-	closeBtn.className = 'dddu-return-pill__close';
-	closeBtn.setAttribute('aria-label', closeLabel);
-	closeBtn.textContent = '×';
-	closeBtn.addEventListener('click', () => wrap.remove());
+		const hashId = window.location.hash.replace(/^#/, '');
+		let targetEl: HTMLElement | null = null;
+		if (hashId) {
+			try {
+				targetEl = document.getElementById(decodeURIComponent(hashId));
+			} catch {
+				targetEl = document.getElementById(hashId);
+			}
+		}
+		if (!targetEl) {
+			targetEl = document.querySelector<HTMLElement>('.sl-markdown-content > :first-child');
+		}
 
-	wrap.appendChild(link);
-	wrap.appendChild(closeBtn);
-	document.body.appendChild(wrap);
+		mountReturnUI({
+			href: back,
+			label,
+			inlineHint,
+			closeLabel,
+			inlineTarget: targetEl,
+		});
+	}
 }

@@ -39,6 +39,7 @@ export interface ModuleBlueprint {
 	uiByProtocol?: boolean;
 	secondaryByAbility?: boolean;
 	readModule?: boolean;
+	testMode?: 'ts-archunit' | 'dataset-filter';
 	updatedAt?: string;
 }
 

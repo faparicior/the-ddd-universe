@@ -273,7 +273,14 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 				<fieldset class="dddu-evsb__group" id="rule-evtSplit">
 					<legend class="dddu-evsb__legend">
 						{copy.splitLegend}
-						<InfoTip id={`${idPrefix}-tip-split`} label={copy.splitLegend} text={copy.splitTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-split`}
+							label={copy.splitLegend}
+							text={copy.splitTip}
+							docHref={isEs ? '/es/06-advanced/domain-vs-integration-events/' : '/06-advanced/domain-vs-integration-events/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="06 · Events"
+						/>
 					</legend>
 					<div class="dddu-evsb__options dddu-evsb__options--2">
 						{copy.splitOpts.map((opt) => (
@@ -288,10 +295,17 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-evsb__group">
+				<fieldset class="dddu-evsb__group" id="rule-evtPayload">
 					<legend class="dddu-evsb__legend">
 						{copy.payloadLegend}
-						<InfoTip id={`${idPrefix}-tip-payload`} label={copy.payloadLegend} text={copy.payloadTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-payload`}
+							label={copy.payloadLegend}
+							text={copy.payloadTip}
+							docHref={isEs ? '/es/reference/cards/strategy/full-event/' : '/reference/cards/strategy/full-event/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="06 · Events"
+						/>
 					</legend>
 					<div class="dddu-evsb__options dddu-evsb__options--3">
 						{copy.payloadOpts.map((opt) => (
@@ -306,10 +320,17 @@ const initialArch = generateEventsArchTest(DEFAULT_EVENTS_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-evsb__group">
+				<fieldset class="dddu-evsb__group" id="rule-evtDelivery">
 					<legend class="dddu-evsb__legend">
 						{copy.deliveryLegend}
-						<InfoTip id={`${idPrefix}-tip-delivery`} label={copy.deliveryLegend} text={copy.deliveryTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-delivery`}
+							label={copy.deliveryLegend}
+							text={copy.deliveryTip}
+							docHref={isEs ? '/es/06-advanced/transactional-outbox/' : '/06-advanced/transactional-outbox/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="06 · Events"
+						/>
 					</legend>
 					<div class="dddu-evsb__options dddu-evsb__options--2">
 						{copy.deliveryOpts.map((opt) => (

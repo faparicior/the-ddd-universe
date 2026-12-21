@@ -230,10 +230,17 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 			<div class="dddu-pesb__section">
 				<h4 class="dddu-pesb__section-title">{copy.block1Title}</h4>
 
-				<fieldset class="dddu-pesb__group">
+				<fieldset class="dddu-pesb__group" id="rule-persStrategy">
 					<legend class="dddu-pesb__legend">
 						{copy.strategyLegend}
-						<InfoTip id={`${idPrefix}-tip-st`} label={copy.strategyLegend} text={copy.strategyTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-st`}
+							label={copy.strategyLegend}
+							text={copy.strategyTip}
+							docHref={isEs ? '/es/04-architecture/persistence/' : '/04-architecture/persistence/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="08 · Persistence"
+						/>
 					</legend>
 					<div class="dddu-pesb__options dddu-pesb__options--2">
 						{copy.strategyOpts.map((opt) => (
@@ -248,10 +255,17 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-pesb__group">
+				<fieldset class="dddu-pesb__group" id="rule-persHydration">
 					<legend class="dddu-pesb__legend">
 						{copy.hydrationLegend}
-						<InfoTip id={`${idPrefix}-tip-hy`} label={copy.hydrationLegend} text={copy.hydrationTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-hy`}
+							label={copy.hydrationLegend}
+							text={copy.hydrationTip}
+							docHref={isEs ? '/es/04-architecture/persistence/' : '/04-architecture/persistence/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="08 · Persistence"
+						/>
 					</legend>
 					<div class="dddu-pesb__options dddu-pesb__options--2">
 						{copy.hydrationOpts.map((opt) => (
@@ -266,10 +280,17 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-pesb__group">
+				<fieldset class="dddu-pesb__group" id="rule-persContract">
 					<legend class="dddu-pesb__legend">
 						{copy.contractLegend}
-						<InfoTip id={`${idPrefix}-tip-ct`} label={copy.contractLegend} text={copy.contractTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-ct`}
+							label={copy.contractLegend}
+							text={copy.contractTip}
+							docHref={isEs ? '/es/reference/cards/ability/persistence/' : '/reference/cards/ability/persistence/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="08 · Persistence"
+						/>
 					</legend>
 					<div class="dddu-pesb__options dddu-pesb__options--2">
 						{copy.contractOpts.map((opt) => (
@@ -284,10 +305,17 @@ const initialArch = generatePersistenceArchTest(DEFAULT_PERSISTENCE_SPEC, lang);
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-pesb__group">
+				<fieldset class="dddu-pesb__group" id="rule-persPort">
 					<legend class="dddu-pesb__legend">
 						{copy.portLegend}
-						<InfoTip id={`${idPrefix}-tip-pt`} label={copy.portLegend} text={copy.portTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-pt`}
+							label={copy.portLegend}
+							text={copy.portTip}
+							docHref={isEs ? '/es/04-architecture/adapters/' : '/04-architecture/adapters/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="08 · Persistence"
+						/>
 					</legend>
 					<div class="dddu-pesb__options dddu-pesb__options--2">
 						{copy.portOpts.map((opt) => (

@@ -4,14 +4,25 @@
  * `interestfor` + `popovertarget`, CSS Anchor Positioning with `@supports` progressive
  * enhancement, and a capturing `beforetoggle`/`toggle` fallback for `aria-expanded` and
  * browsers without `popover="hint"`.
+ *
+ * Optionally renders a compact inline documentation link (`docHref`) right next to the
+ * toggletip that navigates to the relevant documentation section with automatic return-pill
+ * context (`?from=blueprint&back=...`) so users can read the docs and jump right back.
  */
+import { withBase } from '../utils/url';
+
 interface Props {
 	id: string;
 	label: string;
 	text: string;
+	docHref?: string;
+	docLabel?: string;
+	stationLabel?: string;
 }
 
-const { id, label, text } = Astro.props;
+const { id, label, text, docHref, docLabel, stationLabel } = Astro.props;
+const resolvedDocHref = docHref ? withBase(docHref) : undefined;
+const resolvedDocLabel = docLabel || 'Docs';
 ---
 
 <span class="dddu-tip">
@@ -29,9 +40,25 @@ const { id, label, text } = Astro.props;
 	<div id={id} class="dddu-tip__pop" role="tooltip" {...({ popover: 'hint' } as any)}>
 		{text}
 	</div>
+	{resolvedDocHref && (
+		<a
+			href={resolvedDocHref}
+			class="dddu-tip__doc"
+			data-dddu-doc-link
+			data-dddu-station={stationLabel}
+			aria-label={`${resolvedDocLabel}: ${label}`}
+		>
+			<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+			</svg>
+			<span>{resolvedDocLabel}</span>
+		</a>
+	)}
 </span>
 
 <script>
+	import { showSamePageReturnPill } from '../utils/returnPill';
+
 	declare global {
 		interface Window {
 			__ddduInfoTipInit?: boolean;
@@ -78,6 +105,44 @@ const { id, label, text } = Astro.props;
 			},
 			true
 		);
+
+		// Attach return context (`?from=blueprint&back=...`) when clicking a Blueprint doc link
+		document.addEventListener('click', (ev) => {
+			if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+				return;
+			}
+			const link = (ev.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[data-dddu-doc-link]');
+			if (!link) return;
+
+			const fieldset = link.closest<HTMLElement>('fieldset[id]');
+			const returnAnchor = fieldset?.id || '';
+			const station = link.dataset.ddduStation || '';
+
+			let targetUrl: URL;
+			try {
+				targetUrl = new URL(link.href, window.location.origin);
+			} catch {
+				return;
+			}
+
+			if (targetUrl.origin !== window.location.origin) return;
+
+			// Same-page jump (e.g., ModuleQuestionnaire embedded inside the Module card page)
+			if (targetUrl.pathname === window.location.pathname) {
+				if (returnAnchor) {
+					setTimeout(() => showSamePageReturnPill(returnAnchor, station), 0);
+				}
+				return;
+			}
+
+			// Cross-page jump: attach `?from=blueprint&back=...&station=...`
+			ev.preventDefault();
+			const back = `${window.location.pathname}${returnAnchor ? `#${returnAnchor}` : ''}`;
+			targetUrl.searchParams.set('from', 'blueprint');
+			targetUrl.searchParams.set('back', back);
+			if (station) targetUrl.searchParams.set('station', station);
+			window.location.assign(targetUrl.toString());
+		});
 	}
 </script>
 
@@ -85,6 +150,7 @@ const { id, label, text } = Astro.props;
 	.dddu-tip {
 		display: inline-flex;
 		align-items: center;
+		gap: 0.35rem;
 		vertical-align: middle;
 		margin-inline-start: 0.3rem;
 	}
@@ -114,6 +180,40 @@ const { id, label, text } = Astro.props;
 		border-color: var(--dddu-accent);
 		background: var(--dddu-accent-low);
 		color: var(--dddu-accent);
+	}
+
+	.dddu-tip__doc {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.24rem;
+		padding: 0.14rem 0.45rem;
+		margin: 0 !important;
+		border-radius: 999px;
+		border: 1px solid var(--dddu-border);
+		background: var(--dddu-surface);
+		color: var(--dddu-muted);
+		font-family: var(--dddu-font-mono);
+		font-size: 0.64rem;
+		font-weight: 600;
+		line-height: 1.2;
+		text-decoration: none;
+		text-transform: none;
+		letter-spacing: 0.01em;
+		white-space: nowrap;
+		transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+	}
+
+	.dddu-tip__doc:hover,
+	.dddu-tip__doc:focus-visible {
+		border-color: var(--dddu-accent);
+		background: var(--dddu-accent-low);
+		color: var(--dddu-accent);
+		text-decoration: none;
+	}
+
+	.dddu-tip__doc svg {
+		flex-shrink: 0;
+		opacity: 0.85;
 	}
 
 	.dddu-tip__pop {

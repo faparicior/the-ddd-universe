@@ -260,10 +260,17 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 			<div class="dddu-ehsb__section">
 				<h4 class="dddu-ehsb__section-title">{copy.block1Title}</h4>
 
-				<fieldset class="dddu-ehsb__group">
+				<fieldset class="dddu-ehsb__group" id="rule-errStyle">
 					<legend class="dddu-ehsb__legend">
 						{copy.styleLegend}
-						<InfoTip id={`${idPrefix}-tip-style`} label={copy.styleLegend} text={copy.styleTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-style`}
+							label={copy.styleLegend}
+							text={copy.styleTip}
+							docHref={isEs ? '/es/06-advanced/error-handling-patterns/' : '/06-advanced/error-handling-patterns/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="07 · Error Handling"
+						/>
 					</legend>
 					<div class="dddu-ehsb__options dddu-ehsb__options--2">
 						{copy.styleOpts.map((opt) => (
@@ -281,7 +288,14 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 				<fieldset class="dddu-ehsb__group" id="rule-errInfraTranslation">
 					<legend class="dddu-ehsb__legend">
 						{copy.infraLegend}
-						<InfoTip id={`${idPrefix}-tip-infra`} label={copy.infraLegend} text={copy.infraTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-infra`}
+							label={copy.infraLegend}
+							text={copy.infraTip}
+							docHref={isEs ? '/es/reference/cards/flow/infrastructure-exception/' : '/reference/cards/flow/infrastructure-exception/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="07 · Error Handling"
+						/>
 					</legend>
 					<div class="dddu-ehsb__options dddu-ehsb__options--2">
 						{copy.infraOpts.map((opt) => (
@@ -296,10 +310,17 @@ const initialArch = generateErrorHandlingArchTest(DEFAULT_ERROR_HANDLING_SPEC, l
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-ehsb__group">
+				<fieldset class="dddu-ehsb__group" id="rule-errTransport">
 					<legend class="dddu-ehsb__legend">
 						{copy.transportLegend}
-						<InfoTip id={`${idPrefix}-tip-tr`} label={copy.transportLegend} text={copy.transportTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-tr`}
+							label={copy.transportLegend}
+							text={copy.transportTip}
+							docHref={isEs ? '/es/06-advanced/exception-handling/' : '/06-advanced/exception-handling/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="07 · Error Handling"
+						/>
 					</legend>
 					<div class="dddu-ehsb__options dddu-ehsb__options--2">
 						{copy.transportOpts.map((opt) => (

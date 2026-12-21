@@ -468,7 +468,7 @@ ${ctorCheck}
         add('VO-003', \`Value Object "\${name}" must not define setters: \${setters.map((s: any) => s.getName()).join(', ')}.\`);
       }
 
-      // VO-004: Immutability — all class & constructor parameter properties must be readonly
+      // VO-004: Immutability — all class & constructor parameter properties must be private readonly
       const ctor = cls.getConstructors()[0];
       const classProps = cls.getProperties().filter((prop: any) => !prop.isStatic());
       const paramProps = (ctor?.getParameters() ?? []).filter((param: any) => param.isParameterProperty());
@@ -476,6 +476,9 @@ ${ctorCheck}
       for (const prop of [...classProps, ...paramProps]) {
         if (!prop.isReadonly()) {
           add('VO-004', \`Property "\${prop.getName()}" in "\${name}" must be readonly.\`, prop.getStartLineNumber?.() ?? 0);
+        }
+        if (prop.getScope?.() !== 'private') {
+          add('VO-004', \`Property "\${prop.getName()}" in "\${name}" must be private readonly.\`, prop.getStartLineNumber?.() ?? 0);
         }
       }${freezeCheck}
 
@@ -515,7 +518,21 @@ describe('Value Object Architecture ADR', () => {
       .and()
       .notImportFrom('**/application/**')
       .and()
-      .notImportFrom('**/interfaces/**')${extraForbiddenImports}
+      .notImportFrom('**/interfaces/**')
+      .and()
+      .notImportFrom('**/ui/**')
+      .and()
+      .notImportFrom('**/primary-adapters/**')
+      .and()
+      .notImportFrom('**/secondary-adapters/**')
+      .and()
+      .notImportFrom('**/driving/**')
+      .and()
+      .notImportFrom('**/driven/**')
+      .and()
+      .notImportFrom('**/inbound/**')
+      .and()
+      .notImportFrom('**/outbound/**')${extraForbiddenImports}
       .because('Value Objects are pure domain building blocks')
       .check();
   });
@@ -531,6 +548,13 @@ export function generateDatasetFilterScript(cfg: ValueObjectSpecConfig): string 
 		'/infrastructure/',
 		'/application/',
 		'/interfaces/',
+		'/ui/',
+		'/primary-adapters/',
+		'/secondary-adapters/',
+		'/driving/',
+		'/driven/',
+		'/inbound/',
+		'/outbound/',
 		...(cfg.blockEntitiesRepos ? ['/entities/', '/repositories/'] : []),
 	];
 
@@ -640,6 +664,9 @@ export function validateValueObjectSource(sourceCode: string, filePath = '${samp
         if (!hasModifier(member, ts.SyntaxKind.ReadonlyKeyword)) {
           add('VO-004', \`Property "\${member.name.getText(sf)}" in "\${name}" must be readonly.\`, member);
         }
+        if (!hasModifier(member, ts.SyntaxKind.PrivateKeyword)) {
+          add('VO-004', \`Property "\${member.name.getText(sf)}" in "\${name}" must be private readonly.\`, member);
+        }
       }
     }
 
@@ -653,6 +680,9 @@ export function validateValueObjectSource(sourceCode: string, filePath = '${samp
     for (const param of paramProps) {
       if (!hasModifier(param, ts.SyntaxKind.ReadonlyKeyword)) {
         add('VO-004', \`Parameter property "\${param.name.getText(sf)}" in "\${name}" must be readonly.\`, param);
+      }
+      if (!hasModifier(param, ts.SyntaxKind.PrivateKeyword)) {
+        add('VO-004', \`Parameter property "\${param.name.getText(sf)}" in "\${name}" must be private readonly.\`, param);
       }
     }
 
@@ -706,6 +736,40 @@ export function validateValueObjectSource(sourceCode: string, filePath = '${samp
       add('VO-006', \`"\${name}" must implement public instance equals(other).\`, cls);
     }`
 				: ''
+		}
+
+    // VO-007: Error handling contract
+    ${
+			cfg.errorHandling === 'result'
+				? `const clsText = cls.getText(sf);
+    if (/\\bthrow\\s+new\\b/.test(clsText)) {
+      add('VO-007', \`"\${name}" must return Result<T, E> instead of throwing exceptions.\`, cls);
+    }`
+				: cfg.enforceErrorSuffix
+					? `const clsText = cls.getText(sf);
+    for (const match of clsText.matchAll(/throw\\s+new\\s+([A-Za-z0-9_]+)/g)) {
+      if (!match[1].endsWith('Error')) {
+        add('VO-007', \`Thrown exception "\${match[1]}" in "\${name}" must end with "Error".\`, cls);
+      }
+    }`
+					: ''
+		}
+
+    // VO-008: Inheritance contract
+    ${
+			cfg.inheritance === 'base-class'
+				? `const extendsVo = (cls.heritageClauses ?? []).some(
+      (h) => h.token === ts.SyntaxKind.ExtendsKeyword && h.types.some((t) => t.expression.getText(sf).startsWith('ValueObject')),
+    );
+    if (!extendsVo) {
+      add('VO-008', \`"\${name}" must extend ValueObject<T>.\`, cls);
+    }`
+				: `const implementsSelf = (cls.heritageClauses ?? []).some(
+      (h) => h.token === ts.SyntaxKind.ImplementsKeyword && h.types.some((t) => t.expression.getText(sf).trim() === name),
+    );
+    if (implementsSelf) {
+      add('VO-008', \`"\${name}" has redundant "implements \${name}".\`, cls);
+    }`
 		}
 
     // Strict typing: no explicit \`any\`
@@ -923,8 +987,23 @@ export function generateVoArchTest(
 		return testMode === 'ts-archunit' ? generateArchTestTsArchUnit(cfg) : generateDatasetFilterScript(cfg);
 	}
 
+	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
+
 	if (codeLang === 'php') {
 		if (testMode === 'ts-archunit') {
+			const inheritanceRule =
+				cfg.inheritance === 'base-class'
+					? `
+    public function testValueObjectsExtendBaseClass(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('/\\\\Domain\\\\ValueObjects\\\\/'))
+            ->shouldExtend()
+            ->classes(Selector::classname('ValueObject'))
+            ->because('VO-008: Value objects must extend the shared ValueObject base class.');
+    }`
+					: '';
+
 			return `<?php
 // tests/Architecture/ValueObjectsArchTest.php (PHPat / PHPStan)
 declare(strict_types=1);
@@ -944,7 +1023,7 @@ final class ValueObjectsArchTest
             ->shouldBeFinal()
             ->andClasses(Selector::inNamespace('/\\\\Domain\\\\ValueObjects\\\\/'))
             ->shouldBeReadonly()
-            ->because('VO-003: Value objects must be strictly immutable.');
+            ->because('VO-003/004: Value objects must be final readonly and strictly immutable.');
     }
 
     public function testValueObjectsDoNotDependOnOuterLayers(): Rule
@@ -953,40 +1032,239 @@ final class ValueObjectsArchTest
             ->classes(Selector::inNamespace('/\\\\Domain\\\\ValueObjects\\\\/'))
             ->shouldNotDependOn()
             ->classes(
-                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|PrimaryAdapters|SecondaryAdapters)\\\\/'),
+                Selector::inNamespace('/\\\\(Infrastructure|Application|Ui|Interfaces|PrimaryAdapters|SecondaryAdapters|Driving|Driven|Inbound|Outbound)\\\\/'),
                 ${cfg.blockEntitiesRepos ? `Selector::inNamespace('/\\\\Domain\\\\(Entities|Repositories)\\\\/'),` : ''}
             )
             ->because('VO-001: Value objects must remain pure domain leaves.');
-    }
+    }${inheritanceRule}
 }
 `;
 		}
+
+		const phpFactories = factories.map((f) => `'${f}'`).join(', ');
+		const phpForbiddenNs = [
+			'Infrastructure',
+			'Application',
+			'Ui',
+			'Interfaces',
+			'PrimaryAdapters',
+			'SecondaryAdapters',
+			'Driving',
+			'Driven',
+			'Inbound',
+			'Outbound',
+			...(cfg.blockEntitiesRepos ? ['Entities', 'Repositories'] : []),
+		].join('|');
+
 		return `<?php
-// scripts/validate-vo-dataset.php (nikic/php-parser standalone filter)
+// scripts/validate-vo-dataset.php (nikic/php-parser standalone JSONL filter)
+// Usage: php scripts/validate-vo-dataset.php raw.jsonl verified.jsonl rejected.jsonl
 declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
+use PhpParser\\Node\\Expr\\Throw_;
 use PhpParser\\Node\\Stmt\\Class_;
+use PhpParser\\Node\\Stmt\\Use_;
 use PhpParser\\NodeFinder;
 use PhpParser\\ParserFactory;
 
+$input = $argv[1] ?? 'php://stdin';
+$verifiedPath = $argv[2] ?? 'verified.jsonl';
+$rejectedPath = $argv[3] ?? 'rejected.jsonl';
+
 $parser = (new ParserFactory())->createForNewestSupportedVersion();
 $finder = new NodeFinder();
-foreach (file($argv[1] ?? 'php://stdin', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+$allowedFactories = [${phpFactories}];
+$verified = [];
+$rejected = [];
+
+foreach (file($input, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     $row = json_decode($line, true);
-    $code = $row['messages'][2]['content'] ?? '';
-    if (!preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $code, $m)) continue;
-    $ast = $parser->parse($m[1]) ?? [];
+    $code = $row['messages'][2]['content'] ?? ($row['code'] ?? '');
+    if (preg_match('/\`\`\`php\\n([\\s\\S]*?)\`\`\`/', $code, $m)) {
+        $code = $m[1];
+    }
+
+    $violations = [];
+    try {
+        $ast = $parser->parse($code) ?? [];
+    } catch (\\Throwable $e) {
+        $rejected[] = json_encode([...$row, 'violations' => ['PHP-SYNTAX: ' . $e->getMessage()]]);
+        continue;
+    }
+
+    // VO-BOUNDARY: Forbidden outer or domain collaborator imports
+    foreach ($finder->findInstanceOf($ast, Use_::class) as $use) {
+        foreach ($use->uses as $u) {
+            $fqn = $u->name->toString();
+            if (preg_match('/\\\\(${phpForbiddenNs})\\\\/', '\\\\' . $fqn . '\\\\')) {
+                $violations[] = "VO-BOUNDARY: Forbidden import {$fqn}";
+            }
+        }
+    }
+
     /** @var Class_|null $cls */
     $cls = $finder->findFirstInstanceOf($ast, Class_::class);
-    $ok = $cls && $cls->isFinal() && $cls->isReadonly();
-    echo ($ok ? 'PASS' : 'FAIL') . "\\n";
+    if (!$cls) {
+        $violations[] = 'VO-CLASS: Missing Value Object class';
+    } else {
+        // VO-003/004: Final + readonly
+        if (!$cls->isFinal() || !$cls->isReadonly()) {
+            $violations[] = 'VO-004: Class must be final readonly';
+        }
+
+        // VO-001/002: Construction & factories
+        $ctor = $cls->getMethod('__construct');
+        ${
+					cfg.construction === 'private-factory'
+						? `if (!$ctor || !$ctor->isPrivate()) {
+            $violations[] = 'VO-001: Constructor must be private';
+        }
+        $hasFactory = false;
+        foreach ($cls->getMethods() as $method) {
+            if ($method->isStatic() && $method->isPublic() && in_array($method->name->toString(), $allowedFactories, true)) {
+                $hasFactory = true;
+                break;
+            }
+        }
+        if (!$hasFactory) {
+            $violations[] = 'VO-002: Missing public static factory (' . implode(', ', $allowedFactories) . ')';
+        }`
+						: `if (!$ctor || !$ctor->isPublic()) {
+            $violations[] = 'VO-001: Constructor must be public';
+        }`
+				}
+
+        ${
+					cfg.stateAccess === 'primitives-too'
+						? `if (!$cls->getMethod('toPrimitives')?->isPublic()) {
+            $violations[] = 'VO-005b: Missing public toPrimitives() method';
+        }`
+						: ''
+				}
+
+        ${
+					cfg.requireEquals
+						? `if (!$cls->getMethod('equals')?->isPublic()) {
+            $violations[] = 'VO-006: Missing public equals() method';
+        }`
+						: ''
+				}
+
+        ${
+					cfg.errorHandling === 'result'
+						? `if ($finder->findFirstInstanceOf([$cls], Throw_::class) !== null) {
+            $violations[] = 'VO-007: Must return Result instead of throwing exceptions';
+        }`
+						: cfg.enforceErrorSuffix
+							? `if (preg_match_all('/throw\\s+new\\s+([A-Za-z0-9_]+)/', $code, $tm)) {
+            foreach ($tm[1] as $errName) {
+                if (!str_ends_with($errName, 'Error')) {
+                    $violations[] = "VO-007: Thrown exception {$errName} must end with Error";
+                }
+            }
+        }`
+							: ''
+				}
+
+        ${
+					cfg.inheritance === 'base-class'
+						? `if (($cls->extends?->toString() ?? '') !== 'ValueObject') {
+            $violations[] = 'VO-008: Must extend ValueObject';
+        }`
+						: ''
+				}
+    }
+
+    if (empty($violations)) {
+        $verified[] = json_encode($row);
+    } else {
+        $rejected[] = json_encode([...$row, 'violations' => $violations]);
+    }
 }
+
+file_put_contents($verifiedPath, implode("\\n", $verified) . ($verified ? "\\n" : ''));
+file_put_contents($rejectedPath, implode("\\n", $rejected) . ($rejected ? "\\n" : ''));
+fwrite(STDOUT, sprintf("Verified: %d | Rejected: %d\\n", count($verified), count($rejected)));
 `;
 	}
 
 	// Kotlin (Konsist + JUnit 5)
+	const ktFactories = factories.map((f) => `"${f}"`).join(', ');
+	const ktForbiddenImports = [
+		'.infrastructure.',
+		'.application.',
+		'.ui.',
+		'.interfaces.',
+		'.primaryadapters.',
+		'.secondaryadapters.',
+		'.driving.',
+		'.driven.',
+		'.inbound.',
+		'.outbound.',
+		...(cfg.blockEntitiesRepos ? ['.entities.', '.repositories.'] : []),
+	]
+		.map((t) => `"${t}"`)
+		.join(', ');
+
 	if (testMode === 'ts-archunit') {
+		const extraKtTests: string[] = [];
+
+		if (cfg.construction === 'private-factory') {
+			extraKtTests.push(`    @Test
+    fun \`VO-001/002 value objects use private constructor + companion factory\`() {
+        val allowedFactories = setOf(${ktFactories})
+        valueObjects.assertTrue { cls ->
+            val hasPrivateCtor = cls.primaryConstructor?.hasPrivateModifier == true
+            val hasFactory = cls.objects().any { obj ->
+                obj.hasCompanionModifier && obj.functions().any { fn -> !fn.hasPrivateModifier && fn.name in allowedFactories }
+            }
+            hasPrivateCtor && hasFactory
+        }
+    }`);
+		} else {
+			extraKtTests.push(`    @Test
+    fun \`VO-001 value objects expose a public constructor\`() {
+        valueObjects.assertTrue { cls ->
+            cls.primaryConstructor?.hasPrivateModifier != true
+        }
+    }`);
+		}
+
+		if (cfg.stateAccess === 'primitives-too') {
+			extraKtTests.push(`    @Test
+    fun \`VO-005b value objects expose toPrimitives()\`() {
+        valueObjects.assertTrue { cls ->
+            cls.functions().any { it.name == "toPrimitives" && !it.hasPrivateModifier }
+        }
+    }`);
+		}
+
+		if (cfg.errorHandling === 'result') {
+			extraKtTests.push(`    @Test
+    fun \`VO-007 value objects return Result instead of throwing\`() {
+        valueObjects.assertFalse { cls ->
+            cls.text.contains(Regex("""\\bthrow\\s+"""))
+        }
+    }`);
+		} else if (cfg.enforceErrorSuffix) {
+			extraKtTests.push(`    @Test
+    fun \`VO-007 thrown domain exceptions end with Error\`() {
+        valueObjects.assertTrue { cls ->
+            Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).all { it.groupValues[1].endsWith("Error") }
+        }
+    }`);
+		}
+
+		if (cfg.inheritance === 'base-class') {
+			extraKtTests.push(`    @Test
+    fun \`VO-008 value objects extend ValueObject\`() {
+        valueObjects.assertTrue { cls ->
+            cls.hasParentWithName("ValueObject")
+        }
+    }`);
+		}
+
 		return `// src/test/kotlin/com/acme/architecture/ValueObjectsArchTest.kt (Konsist + JUnit 5)
 package com.acme.architecture
 
@@ -1002,36 +1280,26 @@ class ValueObjectsArchTest {
         .withPackage("..domain.valueobjects..")
 
     @Test
-    fun \`VO-001 value objects have zero outer-layer imports\`() {
+    fun \`VO-001 value objects have zero outer-layer or forbidden collaborator imports\`() {
+        val forbidden = listOf(${ktForbiddenImports})
         valueObjects.assertFalse { cls ->
-            cls.containingFile.imports.any {
-                it.name.contains(".infrastructure.") || it.name.contains(".application.")
-            }
+            cls.containingFile.imports.any { imp -> forbidden.any { imp.name.contains(it) } }
         }
     }
 
     @Test
-    fun \`VO-003 value objects are strictly immutable (val only)\`() {
+    fun \`VO-003/004 value objects are strictly immutable (val only)\`() {
         valueObjects.assertTrue { cls ->
             cls.properties().none { it.hasVarModifier }
         }
     }
-${
-	cfg.construction === 'private-factory'
-		? `
-    @Test
-    fun \`VO-004 value objects use private constructor + companion factory\`() {
-        valueObjects.assertTrue { cls ->
-            cls.primaryConstructor?.hasPrivateModifier == true
-        }
-    }`
-		: ''
-}
+
+${extraKtTests.join('\n\n')}
 }
 `;
 	}
 
-	return `// scripts/ValidateVoDataset.kt (Konsist standalone filter)
+	return `// scripts/ValidateVoDataset.kt (Konsist standalone dataset filter)
 import com.lemonappdev.konsist.api.Konsist
 import java.io.File
 
@@ -1039,15 +1307,165 @@ fun verifyKotlinValueObject(code: String): List<String> {
     val tmp = File.createTempFile("vo-sample-", ".kt")
     tmp.writeText(code)
     val violations = mutableListOf<String>()
+    val forbiddenImports = listOf(${ktForbiddenImports})
+    val allowedFactories = setOf(${ktFactories})
     try {
-        val cls = Konsist.scopeFromFile(tmp.absolutePath).classes().firstOrNull()
-            ?: return listOf("VO-000: Missing class")
-        if (cls.properties().any { it.hasVarModifier }) violations += "VO-003: Mutable var detected"
-        ${cfg.construction === 'private-factory' ? `if (cls.primaryConstructor?.hasPrivateModifier != true) violations += "VO-004: Constructor must be private"` : ''}
+        val scope = Konsist.scopeFromFile(tmp.absolutePath)
+        val cls = scope.classes().firstOrNull()
+            ?: return listOf("VO-CLASS: Missing Value Object class")
+
+        if (cls.containingFile.imports.any { imp -> forbiddenImports.any { imp.name.contains(it) } }) {
+            violations += "VO-BOUNDARY: Forbidden outer-layer or collaborator import"
+        }
+        if (cls.properties().any { it.hasVarModifier }) {
+            violations += "VO-003/004: Mutable var detected"
+        }
+        ${
+					cfg.construction === 'private-factory'
+						? `if (cls.primaryConstructor?.hasPrivateModifier != true) {
+            violations += "VO-001: Constructor must be private"
+        }
+        val hasFactory = cls.objects().any { obj ->
+            obj.hasCompanionModifier && obj.functions().any { fn -> !fn.hasPrivateModifier && fn.name in allowedFactories }
+        }
+        if (!hasFactory) {
+            violations += "VO-002: Missing public companion factory (\${allowedFactories.joinToString(", ")})"
+        }`
+						: `if (cls.primaryConstructor?.hasPrivateModifier == true) {
+            violations += "VO-001: Constructor must be public"
+        }`
+				}
+        ${
+					cfg.stateAccess === 'primitives-too'
+						? `if (cls.functions().none { it.name == "toPrimitives" && !it.hasPrivateModifier }) {
+            violations += "VO-005b: Missing public toPrimitives() method"
+        }`
+						: ''
+				}
+        ${
+					cfg.errorHandling === 'result'
+						? `if (cls.text.contains(Regex("""\\bthrow\\s+"""))) {
+            violations += "VO-007: Must return Result instead of throwing"
+        }`
+						: cfg.enforceErrorSuffix
+							? `Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).forEach { m ->
+            if (!m.groupValues[1].endsWith("Error")) {
+                violations += "VO-007: Thrown exception \${m.groupValues[1]} must end with Error"
+            }
+        }`
+							: ''
+				}
+        ${
+					cfg.inheritance === 'base-class'
+						? `if (!cls.hasParentWithName("ValueObject")) {
+            violations += "VO-008: Must extend ValueObject"
+        }`
+						: ''
+				}
     } finally {
         tmp.delete()
     }
     return violations
 }
 `;
+}
+
+export type VoPromptMode = 'assistant' | 'dataset';
+
+export function voPromptFilename(promptMode: VoPromptMode = 'dataset'): string {
+	return promptMode === 'assistant' ? 'value-object-assistant-prompt.txt' : 'value-object-dataset-prompt.txt';
+}
+
+export function generateVoAssistantPrompt(
+	cfg: ValueObjectSpecConfig,
+	lang: string,
+	codeLang: BlueprintLanguage = 'ts'
+): string {
+	const es = lang === 'es';
+	const profile = getLanguageProfile(codeLang);
+	const samplePath = voSampleFilePath(cfg, codeLang);
+	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
+
+	const constructionLine =
+		cfg.construction === 'private-factory'
+			? es
+				? `Constructor \`private\` + factoría estática pública (${factories.map((f) => `\`${f}()\``).join(', ')}).`
+				: `\`private\` constructor + public static factory (${factories.map((f) => `\`${f}()\``).join(', ')}).`
+			: es
+				? 'Constructor `public` validando todas las invariantes antes de asignar.'
+				: '`public` constructor validating all invariants before assignment.';
+
+	const immutabilityLine =
+		codeLang === 'php'
+			? es
+				? '`final readonly class` sin setters ni mutación.'
+				: '`final readonly class` with zero setters or mutation.'
+			: codeLang === 'kotlin'
+				? es
+					? '`@JvmInline value class` (1 propiedad) o `data class` con propiedades `val` únicamente (cero `var`).'
+					: '`@JvmInline value class` (single property) or `data class` with `val` properties only (zero `var`).'
+				: es
+					? `Todas las propiedades (de clase y *parameter properties*) \`private readonly\`, cero setters${cfg.objectFreeze ? ' y `Object.freeze(this)` en el constructor' : ''}.`
+					: `All properties (class fields and parameter properties) \`private readonly\`, zero setters${cfg.objectFreeze ? ', and `Object.freeze(this)` in the constructor' : ''}.`;
+
+	const errorLine =
+		cfg.errorHandling === 'result'
+			? es
+				? 'Devolver `Result<T, E>` (prohibido `throw` para invariantes de dominio).'
+				: 'Return `Result<T, E>` (no `throw` for domain invariant failures).'
+			: es
+				? `Lanzar excepciones de dominio específicas desde \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' terminadas en `Error`' : ''}.`
+				: `Throw typed domain exceptions from \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}.`;
+
+	const stateLine =
+		cfg.stateAccess === 'primitives-too'
+			? es
+				? '`get value()` en VOs simples, getters semánticos en compuestos, y método `toPrimitives()`.'
+				: '`get value()` on single-property VOs, semantic getters on composites, plus `toPrimitives()`.'
+			: es
+				? '`get value()` en VOs simples y getters públicos semánticos en compuestos.'
+				: '`get value()` on single-property VOs and semantic public getters on composites.';
+
+	const inheritanceLine =
+		cfg.inheritance === 'base-class'
+			? es
+				? 'Extender la clase base `ValueObject`.'
+				: 'Extend the shared `ValueObject` base class.'
+			: es
+				? 'Clase independiente (*standalone*, sin `implements Self`).'
+				: 'Standalone class (no redundant `implements Self`).';
+
+	if (es) {
+		return `Actúa como un arquitecto DDD senior en ${profile.label}. Cuando crees o refactorices cualquier **Value Object** en este repositorio, cumple estrictamente este contrato (verificado automáticamente en CI con ${profile.archTestTool}):
+
+## Ubicación y fronteras
+- **Carpeta:** \`${cfg.folderGlob}\` (ejemplo: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **Naming de archivo:** \`${cfg.fileNaming}\` (\`${FILE_NAMING_EXAMPLE[cfg.fileNaming]}\`).` : ''}
+- **Imports prohibidos:** nunca importar desde capas exteriores (\`application/\`, \`infrastructure/\`, \`ui/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), frameworks ni ORMs (${profile.forbiddenOrms})${cfg.blockEntitiesRepos ? ', ni desde `domain/entities/` o `domain/repositories/`' : ''}.
+
+## Contrato interno obligatorio
+- **Construcción:** ${constructionLine}
+- **Inmutabilidad:** ${immutabilityLine}
+- **Acceso al estado:** ${stateLine}${cfg.requireEquals ? '\n- **Igualdad:** Implementar igualdad estructural por valor (`equals`).' : ''}
+- **Errores de invariantes:** ${errorLine}
+- **Herencia:** ${inheritanceLine}${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** incluir happy path, límites de invariantes, igualdad por valor e inmutabilidad.` : ''}
+
+## Tarea
+[Describe aquí el Value Object que necesitas crear o el primitivo/clase que quieres refactorizar]`;
+	}
+
+	return `Act as a senior DDD architect in ${profile.label}. Whenever you create or refactor a **Value Object** in this repository, strictly follow this contract (automatically enforced in CI by ${profile.archTestTool}):
+
+## Placement & boundaries
+- **Folder:** \`${cfg.folderGlob}\` (example: \`${samplePath}\`).${codeLang === 'ts' ? `\n- **File naming:** \`${cfg.fileNaming}\` (\`${FILE_NAMING_EXAMPLE[cfg.fileNaming]}\`).` : ''}
+- **Forbidden imports:** never import from outer layers (\`application/\`, \`infrastructure/\`, \`ui/\`, \`primary-adapters/\`, \`secondary-adapters/\`, \`driving/\`, \`driven/\`, \`inbound/\`, \`outbound/\`), frameworks, or ORMs (${profile.forbiddenOrms})${cfg.blockEntitiesRepos ? ', nor from `domain/entities/` or `domain/repositories/`' : ''}.
+
+## Mandatory internal contract
+- **Construction:** ${constructionLine}
+- **Immutability:** ${immutabilityLine}
+- **State access:** ${stateLine}${cfg.requireEquals ? '\n- **Equality:** Implement value-based structural equality (`equals`).' : ''}
+- **Invariant errors:** ${errorLine}
+- **Inheritance:** ${inheritanceLine}${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** cover happy path, boundary invariants, value equality, and immutability.` : ''}
+
+## Task
+[Describe here the Value Object to create or the primitive/class to refactor]`;
 }

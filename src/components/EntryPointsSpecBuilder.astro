@@ -210,7 +210,14 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 				<fieldset class="dddu-epsb__group" id="rule-epDispatch">
 					<legend class="dddu-epsb__legend">
 						{copy.dispatchLegend}
-						<InfoTip id={`${idPrefix}-tip-ds`} label={copy.dispatchLegend} text={copy.dispatchTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-ds`}
+							label={copy.dispatchLegend}
+							text={copy.dispatchTip}
+							docHref={isEs ? '/es/04-architecture/adapters/' : '/04-architecture/adapters/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="10 · Entry Points"
+						/>
 					</legend>
 					<div class="dddu-epsb__options dddu-epsb__options--2">
 						{copy.dispatchOpts.map((opt) => (
@@ -225,10 +232,17 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-epsb__group">
+				<fieldset class="dddu-epsb__group" id="rule-epValidation">
 					<legend class="dddu-epsb__legend">
 						{copy.validationLegend}
-						<InfoTip id={`${idPrefix}-tip-vl`} label={copy.validationLegend} text={copy.validationTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-vl`}
+							label={copy.validationLegend}
+							text={copy.validationTip}
+							docHref={isEs ? '/es/reference/cards/primary/command-controller/' : '/reference/cards/primary/command-controller/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="10 · Entry Points"
+						/>
 					</legend>
 					<div class="dddu-epsb__options dddu-epsb__options--2">
 						{copy.validationOpts.map((opt) => (
@@ -243,10 +257,17 @@ const initialArch = generateEntryPointsArchTest(DEFAULT_ENTRY_POINTS_SPEC, lang)
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-epsb__group">
+				<fieldset class="dddu-epsb__group" id="rule-epIdempotency">
 					<legend class="dddu-epsb__legend">
 						{copy.idempotencyLegend}
-						<InfoTip id={`${idPrefix}-tip-id`} label={copy.idempotencyLegend} text={copy.idempotencyTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-id`}
+							label={copy.idempotencyLegend}
+							text={copy.idempotencyTip}
+							docHref={isEs ? '/es/03-tactical-patterns/commands-and-use-cases/' : '/03-tactical-patterns/commands-and-use-cases/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="10 · Entry Points"
+						/>
 					</legend>
 					<div class="dddu-epsb__options dddu-epsb__options--2">
 						{copy.idempotencyOpts.map((opt) => (

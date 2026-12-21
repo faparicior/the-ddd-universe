@@ -245,10 +245,17 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 			<div class="dddu-ucsb__section">
 				<h4 class="dddu-ucsb__section-title">{copy.block1Title}</h4>
 
-				<fieldset class="dddu-ucsb__group">
+				<fieldset class="dddu-ucsb__group" id="rule-ucMethod">
 					<legend class="dddu-ucsb__legend">
 						{copy.methodLegend}
-						<InfoTip id={`${idPrefix}-tip-method`} label={copy.methodLegend} text={copy.methodTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-method`}
+							label={copy.methodLegend}
+							text={copy.methodTip}
+							docHref={isEs ? '/es/03-tactical-patterns/commands-and-use-cases/' : '/03-tactical-patterns/commands-and-use-cases/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="05 · Use Cases & CQRS"
+						/>
 					</legend>
 					<div class="dddu-ucsb__options dddu-ucsb__options--3">
 						{copy.methodOpts.map((opt) => (
@@ -266,7 +273,14 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 				<fieldset class="dddu-ucsb__group" id="rule-ucCommandReturn">
 					<legend class="dddu-ucsb__legend">
 						{copy.returnLegend}
-						<InfoTip id={`${idPrefix}-tip-ret`} label={copy.returnLegend} text={copy.returnTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-ret`}
+							label={copy.returnLegend}
+							text={copy.returnTip}
+							docHref={isEs ? '/es/03-tactical-patterns/responses/' : '/03-tactical-patterns/responses/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="05 · Use Cases & CQRS"
+						/>
 					</legend>
 					<div class="dddu-ucsb__options dddu-ucsb__options--3">
 						{copy.returnOpts.map((opt) => (
@@ -281,10 +295,17 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-ucsb__group">
+				<fieldset class="dddu-ucsb__group" id="rule-ucTx">
 					<legend class="dddu-ucsb__legend">
 						{copy.txLegend}
-						<InfoTip id={`${idPrefix}-tip-tx`} label={copy.txLegend} text={copy.txTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-tx`}
+							label={copy.txLegend}
+							text={copy.txTip}
+							docHref={isEs ? '/es/06-advanced/transactions-read-and-write/' : '/06-advanced/transactions-read-and-write/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="05 · Use Cases & CQRS"
+						/>
 					</legend>
 					<div class="dddu-ucsb__options dddu-ucsb__options--3">
 						{copy.txOpts.map((opt) => (
@@ -299,10 +320,17 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-ucsb__group">
+				<fieldset class="dddu-ucsb__group" id="rule-ucQuery">
 					<legend class="dddu-ucsb__legend">
 						{copy.queryLegend}
-						<InfoTip id={`${idPrefix}-tip-q`} label={copy.queryLegend} text={copy.queryTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-q`}
+							label={copy.queryLegend}
+							text={copy.queryTip}
+							docHref={isEs ? '/es/06-advanced/read-models-and-projections/' : '/06-advanced/read-models-and-projections/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="05 · Use Cases & CQRS"
+						/>
 					</legend>
 					<div class="dddu-ucsb__options dddu-ucsb__options--2">
 						{copy.queryOpts.map((opt) => (
@@ -332,7 +360,14 @@ const initialArch = generateUseCaseArchTest(DEFAULT_USE_CASE_SPEC, lang, 'ts');
 				<fieldset class="dddu-ucsb__group" id="rule-ucCollaborators">
 					<legend class="dddu-ucsb__legend">
 						{copy.collabLegend}
-						<InfoTip id={`${idPrefix}-tip-collab`} label={copy.collabLegend} text={copy.collabTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-collab`}
+							label={copy.collabLegend}
+							text={copy.collabTip}
+							docHref={isEs ? '/es/reference/cards/primary/command-use-case/' : '/reference/cards/primary/command-use-case/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="05 · Use Cases & CQRS"
+						/>
 					</legend>
 					<div class="dddu-ucsb__options dddu-ucsb__options--2">
 						{copy.collabOpts.map((opt) => (

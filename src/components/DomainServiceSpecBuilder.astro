@@ -236,7 +236,14 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 				<fieldset class="dddu-dssb__group" id="rule-dsRepoAccess">
 					<legend class="dddu-dssb__legend">
 						{copy.repoLegend}
-						<InfoTip id={`${idPrefix}-tip-repo`} label={copy.repoLegend} text={copy.repoTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-repo`}
+							label={copy.repoLegend}
+							text={copy.repoTip}
+							docHref={isEs ? '/es/reference/cards/primary/domain-service/' : '/reference/cards/primary/domain-service/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="04 · Domain Services"
+						/>
 					</legend>
 					<div class="dddu-dssb__options dddu-dssb__options--2">
 						{copy.repoOpts.map((opt) => (
@@ -257,10 +264,17 @@ const initialArch = generateDomainServiceArchTest(DEFAULT_DOMAIN_SERVICE_SPEC, l
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-dssb__group">
+				<fieldset class="dddu-dssb__group" id="rule-dsLayout">
 					<legend class="dddu-dssb__legend">
 						{copy.layoutLegend}
-						<InfoTip id={`${idPrefix}-tip-layout`} label={copy.layoutLegend} text={copy.layoutTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-layout`}
+							label={copy.layoutLegend}
+							text={copy.layoutTip}
+							docHref={isEs ? '/es/06-advanced/policy-specification-factory/' : '/06-advanced/policy-specification-factory/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="04 · Domain Services"
+						/>
 					</legend>
 					<div class="dddu-dssb__options dddu-dssb__options--2">
 						{copy.layoutOpts.map((opt) => (

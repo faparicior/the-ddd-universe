@@ -136,7 +136,10 @@ const copy = isEs
 			datasetSizeLabel: 'Ejemplos objetivo en el prompt',
 			tabsAriaLabel: 'Salidas generadas',
 			tabPreview: 'Firma (Preview)',
-			tabPrompt: 'Prompt Dataset (JSONL)',
+			tabPrompt: 'Prompt IA / Dataset',
+			promptModeLabel: 'Modo del prompt de IA',
+			promptModeAssistant: 'Prompt asistente (código)',
+			promptModeDataset: 'Prompt dataset (.jsonl)',
 			tabArch: 'Test de Arquitectura',
 			testModeLabel: 'Formato del script:',
 			testModeArchUnit: 'ADR / CI (nativo)',
@@ -253,7 +256,10 @@ const copy = isEs
 			datasetSizeLabel: 'Target examples in prompt',
 			tabsAriaLabel: 'Generated outputs',
 			tabPreview: 'Signature (Preview)',
-			tabPrompt: 'Dataset Prompt (JSONL)',
+			tabPrompt: 'AI / Dataset Prompt',
+			promptModeLabel: 'AI prompt mode',
+			promptModeAssistant: 'Assistant prompt (code)',
+			promptModeDataset: 'Dataset prompt (.jsonl)',
 			tabArch: 'Architecture Test (.ts)',
 			testModeLabel: 'Script flavor:',
 			testModeArchUnit: 'ADR / CI (@nielspeter/ts-archunit + Vitest)',
@@ -408,7 +414,14 @@ const archCodeId = `${idPrefix}-code-arch`;
 				<fieldset class="dddu-vosb__group" id="rule-voConstruction">
 					<legend class="dddu-vosb__legend">
 						{copy.constructionLegend}
-						<InfoTip id={`${idPrefix}-tip-ctor`} label={copy.constructionLegend} text={copy.constructionTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-ctor`}
+							label={copy.constructionLegend}
+							text={copy.constructionTip}
+							docHref={isEs ? '/es/03-tactical-patterns/value-objects/' : '/03-tactical-patterns/value-objects/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="02 · Value Objects"
+						/>
 					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.constructionOpts.map((opt) => (
@@ -450,7 +463,14 @@ const archCodeId = `${idPrefix}-code-arch`;
 				<fieldset class="dddu-vosb__group" id="rule-voImmutability">
 					<legend class="dddu-vosb__legend">
 						{copy.immLegend}
-						<InfoTip id={`${idPrefix}-tip-imm`} label={copy.immLegend} text={copy.immTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-imm`}
+							label={copy.immLegend}
+							text={copy.immTip}
+							docHref={isEs ? '/es/reference/cards/primary/value-object/' : '/reference/cards/primary/value-object/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="02 · Value Objects"
+						/>
 					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						<label class="dddu-vosb__option" for={`${idPrefix}-freeze`} data-ts-only>
@@ -482,10 +502,17 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-vosb__group">
+				<fieldset class="dddu-vosb__group" id="rule-voState">
 					<legend class="dddu-vosb__legend">
 						{copy.stateLegend}
-						<InfoTip id={`${idPrefix}-tip-state`} label={copy.stateLegend} text={copy.stateTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-state`}
+							label={copy.stateLegend}
+							text={copy.stateTip}
+							docHref={isEs ? '/es/03-tactical-patterns/value-objects/' : '/03-tactical-patterns/value-objects/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="02 · Value Objects"
+						/>
 					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.stateOpts.map((opt) => (
@@ -509,7 +536,14 @@ const archCodeId = `${idPrefix}-code-arch`;
 				<fieldset class="dddu-vosb__group" id="rule-voErrorHandling">
 					<legend class="dddu-vosb__legend">
 						{copy.errorLegend}
-						<InfoTip id={`${idPrefix}-tip-err`} label={copy.errorLegend} text={copy.errorTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-err`}
+							label={copy.errorLegend}
+							text={copy.errorTip}
+							docHref={isEs ? '/es/06-advanced/error-handling-patterns/' : '/06-advanced/error-handling-patterns/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="02 · Value Objects"
+						/>
 					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.errorOpts.map((opt) => (
@@ -530,10 +564,17 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</div>
 				</fieldset>
 
-				<fieldset class="dddu-vosb__group">
+				<fieldset class="dddu-vosb__group" id="rule-voInheritance">
 					<legend class="dddu-vosb__legend">
 						{copy.inheritanceLegend}
-						<InfoTip id={`${idPrefix}-tip-inh`} label={copy.inheritanceLegend} text={copy.inheritanceTip} />
+						<InfoTip
+							id={`${idPrefix}-tip-inh`}
+							label={copy.inheritanceLegend}
+							text={copy.inheritanceTip}
+							docHref={isEs ? '/es/reference/cards/primary/value-object/' : '/reference/cards/primary/value-object/'}
+							docLabel={isEs ? 'Ver doc' : 'Docs'}
+							stationLabel="02 · Value Objects"
+						/>
 					</legend>
 					<div class="dddu-vosb__options dddu-vosb__options--2">
 						{copy.inheritanceOpts.map((opt) => (
@@ -682,11 +723,28 @@ const archCodeId = `${idPrefix}-code-arch`;
 					</div>
 				</div>
 
-				{/* PANEL 2: DATASET PROMPT */}
+				{/* PANEL 2: AI / DATASET PROMPT */}
 				<div role="tabpanel" aria-labelledby={tabPromptId} hidden="until-found" data-vosb-panel="prompt">
 					<div class="dddu-vosb__panel-inner">
-						<div class="dddu-vosb__panel-bar">
-							<span class="dddu-vosb__panel-meta">value-object-dataset-prompt.txt</span>
+						<div class="dddu-vosb__panel-bar dddu-vosb__panel-bar--wrap">
+							<div class="dddu-vosb__mode-switch" role="group" aria-label={copy.promptModeLabel}>
+								<button
+									type="button"
+									class="dddu-vosb__mode-btn"
+									data-vosb-prompt-mode="assistant"
+									aria-pressed="false"
+								>
+									{copy.promptModeAssistant}
+								</button>
+								<button
+									type="button"
+									class="dddu-vosb__mode-btn"
+									data-vosb-prompt-mode="dataset"
+									aria-pressed="true"
+								>
+									{copy.promptModeDataset}
+								</button>
+							</div>
 							<div class="dddu-vosb__panel-actions">
 								<button type="button" class="dddu-vosb__btn" data-vosb-copy={promptCodeId}>
 									{copy.copyLabel}
@@ -695,6 +753,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 									type="button"
 									class="dddu-vosb__btn"
 									data-vosb-download={promptCodeId}
+									data-vosb-prompt-download
 									data-vosb-filename="value-object-dataset-prompt.txt"
 								>
 									{copy.downloadLabel}
@@ -767,8 +826,11 @@ const archCodeId = `${idPrefix}-code-arch`;
 		generateVoDatasetPrompt,
 		generateVoSignaturePreview,
 		voArchFilename,
+		generateVoAssistantPrompt,
+		voPromptFilename,
 		voSampleFilePath,
 		type ValueObjectSpecConfig,
+		type VoPromptMode,
 	} from '../utils/valueObjectSpecGenerator';
 
 	function initValueObjectSpecBuilders() {
@@ -786,8 +848,10 @@ const archCodeId = `${idPrefix}-code-arch`;
 			const promptEl = root.querySelector<HTMLElement>('[data-vosb-code-prompt]');
 			const archEl = root.querySelector<HTMLElement>('[data-vosb-code-arch]');
 			const archDownloadBtn = root.querySelector<HTMLButtonElement>('[data-vosb-arch-download]');
+			const promptDownloadBtn = root.querySelector<HTMLButtonElement>('[data-vosb-prompt-download]');
 			const livePillEl = root.querySelector<HTMLElement>('[data-vosb-live-pill]');
 			const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vosb-test-mode]'));
+			const promptModeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vosb-prompt-mode]'));
 			const langBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vosb-lang]'));
 			const lang = root.dataset.lang || 'en';
 
@@ -795,6 +859,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 
 			let folderCustom = false;
 			let testMode: ValueObjectSpecConfig['testMode'] = 'ts-archunit';
+			let promptMode: VoPromptMode = 'dataset';
 			let codeLang: BlueprintLanguage = readBlueprint().language ?? 'ts';
 
 			const syncLangUI = () => {
@@ -917,9 +982,15 @@ const archCodeId = `${idPrefix}-code-arch`;
 				if (previewPathEl) previewPathEl.textContent = pathStr;
 
 				previewEl.textContent = generateVoSignaturePreview(cfg, lang, codeLang);
-				promptEl.textContent = generateVoDatasetPrompt(cfg, lang, codeLang);
+				promptEl.textContent =
+					promptMode === 'assistant'
+						? generateVoAssistantPrompt(cfg, lang, codeLang)
+						: generateVoDatasetPrompt(cfg, lang, codeLang);
 				archEl.textContent = generateVoArchTest(cfg, cfg.testMode, codeLang);
 
+				if (promptDownloadBtn) {
+					promptDownloadBtn.dataset.vosbFilename = voPromptFilename(promptMode);
+				}
 				if (archDownloadBtn) {
 					archDownloadBtn.dataset.vosbFilename = voArchFilename(cfg.testMode, codeLang);
 				}
@@ -1000,6 +1071,17 @@ const archCodeId = `${idPrefix}-code-arch`;
 				} else if (name === 'exceptionsFolder') {
 					render(true);
 				}
+			});
+
+			// Prompt mode switcher
+			promptModeBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const nextMode = btn.dataset.vosbPromptMode as VoPromptMode | undefined;
+					if (!nextMode || nextMode === promptMode) return;
+					promptMode = nextMode;
+					promptModeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+					render(false);
+				});
 			});
 
 			// Test mode switcher
@@ -1558,6 +1640,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 	}
 
 	.dddu-vosb__btn {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.74rem;
 		padding: 0.28rem 0.65rem;
@@ -1586,6 +1669,7 @@ const archCodeId = `${idPrefix}-code-arch`;
 	}
 
 	.dddu-vosb__mode-btn {
+		margin: 0 !important;
 		font-family: var(--dddu-font-mono);
 		font-size: 0.72rem;
 		padding: 0.26rem 0.58rem;
