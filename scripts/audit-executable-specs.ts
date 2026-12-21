@@ -68,6 +68,13 @@ import {
 	generatePersistenceDatasetPrompt,
 	generatePersistencePreview,
 } from '../src/utils/persistenceSpecGenerator';
+import {
+	DEFAULT_OBSERVABILITY_SPEC,
+	generateObservabilityArchTest,
+	generateObservabilityAssistantPrompt,
+	generateObservabilityDatasetPrompt,
+	generateObservabilityPreview,
+} from '../src/utils/observabilitySpecGenerator';
 
 const LANGS: BlueprintLanguage[] = ['ts', 'php', 'kotlin'];
 const MODES = ['ts-archunit', 'dataset-filter'] as const;
@@ -90,7 +97,7 @@ function assertNonEmpty(label: string, output: string): void {
 	}
 }
 
-console.log('Auditing Executable Specs Studio (stations 01-08)...');
+console.log('Auditing Executable Specs Studio (stations 01-09)...');
 
 // ── 01 · Module ───────────────────────────────────────────────────────────────
 for (const l of LANGS) {
@@ -378,6 +385,40 @@ for (const l of LANGS) {
 	}
 }
 
+// ── 09 · Observability & Runtime Control ──────────────────────────────────────
+const obsCfg = {
+	...DEFAULT_OBSERVABILITY_SPEC,
+	featureFlagsStyle: 'edge-only' as const,
+	metricsStyle: 'events-only' as const,
+	traceEnvelope: 'otel-only' as const,
+	forbidSdksInCore: true,
+	fileNaming: 'kebab' as const,
+	includeUnitTests: true,
+};
+for (const l of LANGS) {
+	for (const ui of UI_LANGS) {
+		assertNonEmpty(`09-obs/${l}/${ui}/preview`, generateObservabilityPreview(obsCfg, ui, l));
+		const ap = generateObservabilityAssistantPrompt(obsCfg, ui, l);
+		const dp = generateObservabilityDatasetPrompt(obsCfg, ui, l);
+		assertNonEmpty(`09-obs/${l}/${ui}/assistant`, ap);
+		assertNonEmpty(`09-obs/${l}/${ui}/dataset`, dp);
+		assertCheck(`09-obs/${l}/${ui}/assistant-runner`, ap, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+		assertCheck(`09-obs/${l}/${ui}/dataset-runner`, dp, [['unitTestRunner', /Vitest|PHPUnit|JUnit 5/]]);
+	}
+	for (const m of MODES) {
+		const out = generateObservabilityArchTest({ ...obsCfg, testMode: m }, 'en', l);
+		const rules: Array<[string, RegExp]> = [
+			['OBS-001(sdks)', /OBS-001/],
+			['OBS-002(tracing)', /OBS-002/],
+			['OBS-003(flags)', /OBS-003/],
+			['OBS-004(metrics)', /OBS-004/],
+		];
+		if (l === 'ts') rules.push(['OBS-000(naming)', /OBS-000/]);
+		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		assertCheck(`09-obs/${l}/${m}`, out, rules);
+	}
+}
+
 // ── Built dist/ doc-link & anchor check (if dist/ exists) ─────────────────────
 const distDir = path.resolve('dist');
 let checkedLinks = 0;
@@ -420,6 +461,6 @@ if (failures > 0) {
 }
 
 console.log(
-	`Audit PASSED: 8 converged stations x 3 languages x 2 modes (48/48 cells, 0 missing)` +
+	`Audit PASSED: 9 converged stations x 3 languages x 2 modes (54/54 cells, 0 missing)` +
 		(checkedLinks > 0 ? ` + ${checkedLinks} doc links verified in dist/.` : '.')
 );

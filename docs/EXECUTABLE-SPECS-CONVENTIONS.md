@@ -66,5 +66,5 @@ Cuando el prompt genera ejemplos sintéticos que luego valida un test de arquite
 | `06 · Events` | Sí | Sí | Sí | Sí (`EVT-000`..`EVT-004`) |
 | `07 · Error Handling` | Sí | Sí | Sí | Sí (`ERR-000`..`ERR-005`) |
 | `08 · Persistence` | Sí | Sí | Sí | Sí (`PER-000`..`PER-005`) |
-| `09 · Observability` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
+| `09 · Observability` | Sí | Sí | Sí | Sí (`OBS-000`..`OBS-004`) |
 | `10 · Entry Points` | Sí | Sí | Pendiente modo Asistente | Revisar paridad PHP/Kotlin y filtro standalone |
