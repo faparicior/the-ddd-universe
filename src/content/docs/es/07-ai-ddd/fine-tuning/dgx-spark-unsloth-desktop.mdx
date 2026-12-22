@@ -85,6 +85,11 @@ npm run dataset:vo:pack
 
 > Si quieres hacer una primera prueba rápida solo con la mitad de Qwen antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL"` y `pack` justo al terminar la Pasada 1.
 
+### Notas operativas durante lotes grandes
+
+- **Errores aislados `Unterminated string in JSON at position ~18000–23000`:** suelen aparecer en el bloque `composite` (los VOs más largos) cuando algún *outlier* genera una suite de Vitest de más de 20 KB y alcanza el techo de `codeGen.maxTokens` (`6144`). **No hace falta parar el lote ni corrompe `vo-raw.*.jsonl`** (el runner solo escribe JSONs válidos). En la GB10 entrenamos a `max_seq_length = 8192` para no truncar ejemplos largos (y si entrenas a `4096`, empaqueta con `npm run dataset:vo:pack -- --max-tokens 4096` para filtrar los que excedan ese tope). Si al acabar quieres reintentar ese ~2–3 %, relanza sin `--fresh` (o sube `maxTokens` a `8192`).
+- **Variaciones en `filePath` (`src/domain/value-objects/...`, `domain/value-objects/...`, `src/domain/<ctx>/value-objects/...`):** `DEFAULT_VO_SPEC` usa el wildcard `**/domain/value-objects/**` y la regla AST `VO-000` valida el nombre del archivo (`kebab-case.ts`), no el prefijo de carpeta. Para un *coder* DDD general esa variedad es sana (la estructura concreta de carpetas la marca `01 · Module Structure` o el agente del IDE); solo conviene endurecer `folderGlob` si entrenas un adaptador cerrado a un único monorepo corporativo.
+
 ---
 
 ## 2. Configuración en Unsloth Desktop (DGX Spark GB10)
@@ -125,7 +130,7 @@ npm run dataset:vo:pack
 
 | Parámetro | Valor recomendado | Rango seguro / notas |
 | --- | :---: | --- |
-| **Max Sequence Length** | **`4096`** | Un VO + tests ronda 800–2.000 tokens; `4096` cubre de sobra el piloto (`8192` para `01 · Module`) |
+| **Max Sequence Length** | **`8192`** *(en GB10)* | Garantiza **0 % de truncado** incluso en VOs `composite` largos generados con `codeGen.maxTokens = 6144`. Si usas una GPU de 16 GB y entrenas a `4096`, empaqueta antes con `npm run dataset:vo:pack -- --max-tokens 4096` |
 | **Epochs** | **`2`** | Entre `1.5` y `3` para ~1.200 ejemplos; más de 3 épocas suele memorizar y empeorar `eval_ood` |
 | **Per-Device Batch Size** | **`2`** *(o `4` en GB10)* | Ajusta junto a *Grad Accum* para mantener un **batch efectivo de `8` o `16`** |
 | **Gradient Accumulation Steps** | **`4`** *(con batch 2 → efectivo 8)* | Suaviza las actualizaciones sin ruido |

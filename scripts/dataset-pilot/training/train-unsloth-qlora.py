@@ -16,6 +16,7 @@ Usage (BF16 LoRA on DGX Spark GB10 128 GB UMA):
     python scripts/dataset-pilot/training/train-unsloth-qlora.py \
         --model unsloth/Qwen4-35B-A3B \
         --bf16-lora \
+        --max-seq-length 8192 \
         --output scripts/dataset-pilot/out/adapters/vo-qwen4-35b-a3b
 """
 

@@ -44,10 +44,23 @@ function readJsonl(filePath: string): QloraExample[] {
 		.map((l) => JSON.parse(l) as QloraExample);
 }
 
-function parseArgs(): { replayRatio?: number; valRatio: number; outDir?: string } {
+function estTokens(ex: QloraExample): number {
+	const totalChars = ex.messages.reduce((sum, m) => sum + m.content.length, 0);
+	// Conservative code-oriented estimate (~3.5 chars/token)
+	return Math.ceil(totalChars / 3.5);
+}
+
+function percentile(sorted: number[], p: number): number {
+	if (sorted.length === 0) return 0;
+	const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+	return sorted[idx];
+}
+
+function parseArgs(): { replayRatio?: number; valRatio: number; maxTokens: number; outDir?: string } {
 	const args = process.argv.slice(2);
 	let replayRatio: number | undefined;
 	let valRatio = 0.05;
+	let maxTokens = 8192;
 	let outDir: string | undefined;
 
 	for (let i = 0; i < args.length; i++) {
@@ -55,15 +68,21 @@ function parseArgs(): { replayRatio?: number; valRatio: number; outDir?: string 
 			replayRatio = Number(args[++i]);
 		} else if (args[i] === '--val-ratio' && args[i + 1]) {
 			valRatio = Number(args[++i]);
+		} else if (args[i] === '--max-tokens' && args[i + 1]) {
+			const val = Number(args[++i]);
+			if (!Number.isFinite(val) || val < 0) {
+				throw new Error(`Invalid --max-tokens "${args[i]}" (use a non-negative integer; 0 disables filtering)`);
+			}
+			maxTokens = Math.floor(val);
 		} else if (args[i] === '--out-dir' && args[i + 1]) {
 			outDir = args[++i];
 		}
 	}
-	return { replayRatio, valRatio, outDir };
+	return { replayRatio, valRatio, maxTokens, outDir };
 }
 
 function main(): void {
-	const { replayRatio: cliRatio, valRatio, outDir: cliOutDir } = parseArgs();
+	const { replayRatio: cliRatio, valRatio, maxTokens, outDir: cliOutDir } = parseArgs();
 	const outDir = cliOutDir
 		? path.resolve(cliOutDir)
 		: process.env.DATASET_OUT_DIR
@@ -75,14 +94,23 @@ function main(): void {
 	const voFile = path.join(outDir, 'vo-qlora.train.jsonl');
 	const replayFile = path.join(outDir, 'replay-qlora.train.jsonl');
 
-	const voExamples = readJsonl(voFile);
-	if (voExamples.length === 0) {
+	const rawVoExamples = readJsonl(voFile);
+	if (rawVoExamples.length === 0) {
 		throw new Error(
 			`No verified VO examples found at ${voFile}. Run "npm run dataset:vo:verify" first.`
 		);
 	}
 
-	const replayPool = readJsonl(replayFile);
+	const rawReplayPool = readJsonl(replayFile);
+	const voExamples = maxTokens > 0 ? rawVoExamples.filter((ex) => estTokens(ex) <= maxTokens) : rawVoExamples;
+	const replayPool = maxTokens > 0 ? rawReplayPool.filter((ex) => estTokens(ex) <= maxTokens) : rawReplayPool;
+	const droppedVo = rawVoExamples.length - voExamples.length;
+	const droppedReplay = rawReplayPool.length - replayPool.length;
+	if (voExamples.length === 0) {
+		throw new Error(
+			`All ${rawVoExamples.length} VO examples exceed --max-tokens ${maxTokens}. Increase --max-tokens or pass --max-tokens 0.`
+		);
+	}
 	const rng = mulberry32(cfg.rngSeed);
 
 	// Target replay count so replay / (vo + replay) ≈ targetRatio
@@ -128,18 +156,23 @@ function main(): void {
 
 	const actualReplayPct =
 		combined.length > 0 ? ((selectedReplay.length / combined.length) * 100).toFixed(1) : '0.0';
-	const avgChars = Math.round(
-		combined.reduce(
-			(sum, ex) => sum + ex.messages.reduce((mSum, m) => mSum + m.content.length, 0),
-			0
-		) / combined.length
-	);
+	const tokenCounts = combined.map(estTokens).sort((a, b) => a - b);
+	const avgTokens = Math.round(tokenCounts.reduce((sum, n) => sum + n, 0) / tokenCounts.length);
+	const p50Tokens = percentile(tokenCounts, 50);
+	const p95Tokens = percentile(tokenCounts, 95);
+	const maxObservedTokens = tokenCounts[tokenCounts.length - 1] ?? 0;
+	const over4kCount = tokenCounts.filter((t) => t > 4096).length;
+	const totalDropped = droppedVo + droppedReplay;
 
 	console.log(`✓ Packed QLoRA dataset:`);
-	console.log(`  • VO examples:     ${voExamples.length}`);
-	console.log(`  • Replay examples: ${selectedReplay.length} (${actualReplayPct}% actual ratio)`);
+	console.log(`  • VO examples:     ${voExamples.length}${droppedVo > 0 ? ` (dropped ${droppedVo} >${maxTokens} tok)` : ''}`);
+	console.log(`  • Replay examples: ${selectedReplay.length} (${actualReplayPct}% actual ratio)${droppedReplay > 0 ? ` (dropped ${droppedReplay} >${maxTokens} tok)` : ''}`);
 	console.log(`  • Total:           ${combined.length} (train: ${trainSlice.length}, valid: ${validSlice.length})`);
-	console.log(`  • Avg length:      ~${avgChars} chars (~${Math.round(avgChars / 4)} tokens)`);
+	console.log(`  • Token filter:    ${maxTokens > 0 ? `<= ${maxTokens} est. tokens (dropped ${totalDropped})` : 'disabled'}`);
+	console.log(`  • Est. tokens:     avg=~${avgTokens} | p50=~${p50Tokens} | p95=~${p95Tokens} | max=~${maxObservedTokens}`);
+	if (over4kCount > 0) {
+		console.log(`  ⚠ ${over4kCount} examples exceed 4096 est. tokens — use max_seq_length=8192 in Unsloth Desktop (recommended on GB10) or repack with --max-tokens 4096.`);
+	}
 	console.log(`  → ${path.relative(process.cwd(), trainOut)}`);
 	if (validSlice.length > 0) {
 		console.log(`  → ${path.relative(process.cwd(), validOut)}`);
