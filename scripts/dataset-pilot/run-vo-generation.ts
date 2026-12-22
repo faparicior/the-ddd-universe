@@ -151,7 +151,7 @@ function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
 	return intersection / (a.size + b.size - intersection);
 }
 
-function pickCodeGenTeacher(cfg: TeacherConfig, index: number): string {
+export function pickCodeGenTeacher(cfg: TeacherConfig, index: number): string {
 	const totalWeight = cfg.codeGen.teachers.reduce((sum, t) => sum + t.weight, 0);
 	const bucket = index % totalWeight;
 	let acc = 0;

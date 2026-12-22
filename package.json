@@ -18,7 +18,10 @@
     "dataset:vo:smoke": "npx -y tsx scripts/dataset-pilot/run-vo-generation.ts --split train --limit 10",
     "dataset:vo:generate": "npx -y tsx scripts/dataset-pilot/run-vo-generation.ts --split train",
     "dataset:vo:verify": "npx -y tsx scripts/dataset-pilot/verify-vo-dataset.ts --split train",
-    "dataset:vo:verify:repair": "npx -y tsx scripts/dataset-pilot/verify-vo-dataset.ts --split train --self-repair"
+    "dataset:vo:verify:repair": "npx -y tsx scripts/dataset-pilot/verify-vo-dataset.ts --split train --self-repair",
+    "dataset:vo:replay:smoke": "npx -y tsx scripts/dataset-pilot/generate-replay-mix.ts --limit 10",
+    "dataset:vo:replay": "npx -y tsx scripts/dataset-pilot/generate-replay-mix.ts",
+    "dataset:vo:pack": "node scripts/dataset-pilot/pack-qlora-dataset.ts"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.1",

@@ -1,0 +1,63 @@
+{
+  "version": "1.0.0",
+  "station": "02-value-objects",
+  "language": "typescript",
+  "rngSeed": 20261222,
+  "replayRatio": 0.2,
+  "targetReplayCount": 200,
+  "includeUnitTestsRate": 0.75,
+  "languages": {
+    "es": 50,
+    "en": 50
+  },
+  "categories": [
+    {
+      "id": "pure-functions",
+      "weight": 18,
+      "description": "Pure algorithmic or data transformation functions (pagination, chunking, debounce logic, diffing, slugify helper, weighted averages)",
+      "examples": ["paginate array", "chunk items", "deep merge plain objects", "compute moving average", "top-k selector"]
+    },
+    {
+      "id": "parsers-formatters",
+      "weight": 16,
+      "description": "String, CSV, query-string, log line, or markdown/template parsers and formatters",
+      "examples": ["parse CSV line", "serialize query params", "parse key=value env lines", "format byte sizes", "mask sensitive JSON fields"]
+    },
+    {
+      "id": "http-dtos",
+      "weight": 14,
+      "description": "Plain TypeScript interfaces/types and mapper functions for REST/JSON request and response payloads",
+      "examples": ["map DB row to HTTP response DTO", "build paginated API envelope", "flatten validation errors to ProblemDetails", "parse HTTP Link header"]
+    },
+    {
+      "id": "collection-utilities",
+      "weight": 14,
+      "description": "Generic array, Map, and Set helpers (groupBy, indexBy, partition, deduplicateBy, topological sort)",
+      "examples": ["groupBy generic helper", "partition array by predicate", "deduplicate preserving order", "indexBy key selector", "set difference and intersection"]
+    },
+    {
+      "id": "async-helpers",
+      "weight": 12,
+      "description": "Promise concurrency, retry/backoff, timeout wrapper, and batching utilities",
+      "examples": ["retry with exponential backoff", "promise timeout wrapper", "map with concurrency limit", "sequential async queue", "batch async requests"]
+    },
+    {
+      "id": "type-guards",
+      "weight": 10,
+      "description": "Runtime TypeScript type guards and narrowers for unknown JSON payloads",
+      "examples": ["isRecord type guard", "narrow discriminated union", "validate plain webhook payload shape", "exhaustive switch assertNever"]
+    },
+    {
+      "id": "error-mapping",
+      "weight": 8,
+      "description": "Mapping infrastructure/HTTP errors to status codes or structured log entries",
+      "examples": ["map error to HTTP status", "extract safe error message from unknown", "redact stack trace paths", "aggregate validation errors"]
+    },
+    {
+      "id": "date-math-helpers",
+      "weight": 8,
+      "description": "Stateless date/time or numeric calculation helpers (business days, clamping, rounding, histograms)",
+      "examples": ["add business days skipping weekends", "clamp number to bounds", "round banker's rounding", "bucket timestamps by hour"]
+    }
+  ]
+}

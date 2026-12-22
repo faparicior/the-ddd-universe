@@ -126,6 +126,11 @@ La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-
    # o con 1 intento automático de self-repair + exportación de pares DPO:
    npm run dataset:vo:verify:repair
    ```
-6. Revisa `scripts/dataset-pilot/out/vo-verified.train.jsonl` y `vo-rejected.train.jsonl`. Si el paso supera el ~80 % y los prompts suenan naturales, lanza el lote completo (`npm run dataset:vo:generate`) y repite para `--split eval_ood`.
+6. Revisa `scripts/dataset-pilot/out/vo-verified.train.jsonl` y `vo-rejected.train.jsonl`. Si el paso supera el ~80 % y los prompts suenan naturales, lanza el lote completo (`npm run dataset:vo:generate`), repite para `--split eval_ood`, genera el 20 % de *Replay Mix* y empaqueta el dataset final para MLX / Unsloth:
+   ```bash
+   npm run dataset:vo:replay
+   npm run dataset:vo:pack
+   ```
+   El *holdout* humano de evaluación vive versionado en `scripts/dataset-pilot/eval-human.vo.jsonl` (30 prompts escritos a mano: 25 VOs + 5 tareas negativas sin VO).
 
 
