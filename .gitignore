@@ -27,3 +27,4 @@ pnpm-debug.log*
 scripts/dataset-pilot/out/
 scripts/dataset-pilot/sandbox/node_modules/
 scripts/dataset-pilot/sandbox/.tmp/
+scripts/dataset-pilot/sandbox/package-lock.json

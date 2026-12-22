@@ -6,9 +6,11 @@ import {
 	generateDatasetFilterScript,
 } from '../../src/utils/valueObjectSpecGenerator';
 import {
+	CODE_RECORD_JSON_SCHEMA,
 	callChatCompletion,
 	extractJsonObject,
 	loadTeacherConfig,
+	parseBaseUrls,
 	resolveOutDir,
 	type RawGeneratedRecord,
 } from './run-vo-generation';
@@ -17,6 +19,9 @@ import {
 	runSandboxChecks,
 	type SandboxAvailability,
 } from './sandbox-check';
+
+const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
+const VALIDATOR_CACHE_DIR = path.join(SCRIPT_DIR, 'sandbox', '.tmp');
 
 interface Violation {
 	rule: string;
@@ -32,6 +37,7 @@ function parseArgs(): {
 	baseUrl: string | null;
 	outDir: string | null;
 	repairModel: string | null;
+	noThinking: boolean;
 } {
 	const args = process.argv.slice(2);
 	let split: 'train' | 'eval_ood' = 'train';
@@ -41,6 +47,7 @@ function parseArgs(): {
 	let baseUrl: string | null = null;
 	let outDir: string | null = null;
 	let repairModel: string | null = null;
+	let noThinking = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -61,9 +68,11 @@ function parseArgs(): {
 			outDir = args[++i];
 		} else if (args[i] === '--repair-model' && args[i + 1]) {
 			repairModel = args[++i];
+		} else if (args[i] === '--no-thinking') {
+			noThinking = true;
 		}
 	}
-	return { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir, repairModel };
+	return { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir, repairModel, noThinking };
 }
 
 function formatAssistantReply(rec: RawGeneratedRecord): string {
@@ -80,9 +89,9 @@ function formatAssistantReply(rec: RawGeneratedRecord): string {
 	return sections.join('\n');
 }
 
-async function loadStandaloneValidator(outDir: string): Promise<(code: string, filePath?: string) => Violation[]> {
-	fs.mkdirSync(outDir, { recursive: true });
-	const validatorPath = path.join(outDir, 'vo-ast-validator.ts');
+async function loadStandaloneValidator(): Promise<(code: string, filePath?: string) => Violation[]> {
+	fs.mkdirSync(VALIDATOR_CACHE_DIR, { recursive: true });
+	const validatorPath = path.join(VALIDATOR_CACHE_DIR, 'vo-ast-validator.ts');
 	const scriptSource = generateDatasetFilterScript(DEFAULT_VO_SPEC);
 	fs.writeFileSync(validatorPath, scriptSource, 'utf8');
 	const mod = (await import(pathToFileURL(validatorPath).href)) as {
@@ -92,7 +101,7 @@ async function loadStandaloneValidator(outDir: string): Promise<(code: string, f
 }
 
 async function main(): Promise<void> {
-	const { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, repairModel } = parseArgs();
+	const { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, repairModel, noThinking } = parseArgs();
 	const cfg = loadTeacherConfig();
 	if (baseUrl) {
 		cfg.provider.baseUrl = baseUrl;
@@ -123,7 +132,7 @@ async function main(): Promise<void> {
 		console.log(`ℹ Sandbox checks active: ${active.join(' + ')}`);
 	}
 
-	const validate = await loadStandaloneValidator(outDir);
+	const validate = await loadStandaloneValidator();
 	const evaluateRecord = (rec: RawGeneratedRecord): Violation[] => {
 		const astViolations = validate(rec.code, rec.filePath);
 		const sandboxViolations = skipSandbox
@@ -157,6 +166,8 @@ async function main(): Promise<void> {
 	}[] = [];
 
 	let repairedCount = 0;
+	let repairAttemptIdx = 0;
+	const endpoints = parseBaseUrls(baseUrl || cfg.provider.baseUrl);
 
 	for (const rec of records) {
 		let violations = evaluateRecord(rec);
@@ -184,7 +195,12 @@ ${rec.tests}
 					repairModel || rec.metadata.teacherModel,
 					[{ role: 'user', content: repairPrompt }],
 					cfg.selfRepair.temperature,
-					cfg.codeGen.maxTokens
+					cfg.codeGen.maxTokens,
+					{
+						enableThinking: noThinking ? false : cfg.selfRepair.enableThinking,
+						responseFormat: CODE_RECORD_JSON_SCHEMA,
+						baseUrl: endpoints[repairAttemptIdx++ % endpoints.length],
+					}
 				);
 				const parsed = extractJsonObject(repairedRaw);
 				const candidate: RawGeneratedRecord = {

@@ -1,0 +1,200 @@
+---
+title: "DGX Spark (GB10) + Unsloth Desktop"
+description: "Guía práctica con todos los parámetros exactos para generar datasets con un solo modelo cargado a la vez, entrenar LoRA BF16 en NVIDIA DGX Spark (GB10 · 128 GB UMA) con Unsloth Desktop y exportar tu coder local para Mac."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 2
+estMinutes: 12
+sidebar:
+  label: "DGX Spark + Unsloth Desktop"
+  order: 2
+reviewStatus: reviewed
+reviewedAt: 2026-12-22
+questionnaire: na
+reviewNotes: "Guía operativa para el flujo NVIDIA DGX Spark (GB10 · 128 GB UMA) con Unsloth Desktop hacia inferencia local en Mac."
+---
+
+Esta guía recoge la configuración exacta para usar una **NVIDIA DGX Spark (GB10 · 128 GB de memoria unificada)** con **Unsloth Desktop** como fábrica de datasets y entrenamiento, manteniendo un flujo limpio de dos máquinas:
+
+```text
+[DGX Spark · GB10 · 128 GB UMA]                    [Mac · Apple Silicon]
+  1. Teachers secuenciales (1 modelo a la vez)        5. Inferencia diaria en IDE
+     Qwen4-35B-A3B (50%) → GLM (50%)                     • GGUF (Ollama / LM Studio)
+  2. Verificación determinista (AST + tsc + vitest)      • o MLX (mlx_lm.server)
+  3. Empaquetado JSONL (vo-train/valid-final.jsonl)   6. Eval Base vs. LoRA
+  4. Entrenamiento BF16 LoRA en Unsloth Desktop          (--suite human / ood)
+```
+
+---
+
+## 1. Preparar el dataset en un directorio externo (1 modelo a la vez)
+
+Para no escribir datasets dentro del repositorio de la web ni tener que cargar dos *teachers* simultáneamente en memoria, exporta tu URL del servidor local y la ruta del repositorio de datasets:
+
+```bash
+cd ~/src/ddd-universe/the-ddd-universe-website
+
+export DATASET_BASE_URL="http://<host>:<puerto>/v1"
+export DATASET_OUT_DIR="$HOME/src/ddd-universe/train-datasets-ddd/02-value-objects"
+
+# 1) Comprueba el ID exacto del modelo cargado (debe coincidir con scripts/dataset-pilot/teacher-config.json)
+curl -s "$DATASET_BASE_URL/models" | grep '"id"'
+
+# 2) Una sola vez: genera semillas estratificadas (1.200 train + 120 eval_ood) e instala sandbox tsc + vitest
+npm run dataset:vo:seeds
+npm run dataset:vo:sandbox:install
+```
+
+### Pasada 1 — Solo Qwen levantado (75 % de las semillas en `teacher-config.json`)
+
+```bash
+export QWEN_MODEL="qwen-4-35b"   # ajusta si /v1/models devuelve otro ID
+# Multi-nodo opcional (6 workers en tars + 6 en chappie = 12 en paralelo en un solo proceso):
+export DATASET_BASE_URL="http://tars:8000/v1,http://chappie:8000/v1"
+
+# Prueba de humo de 5 ejemplos antes del lote grande:
+npm run dataset:vo:generate -- --teacher "$QWEN_MODEL" --same-prompt-model --limit 5
+npm run dataset:vo:verify
+
+# Lote completo de Qwen (resumible por seedId si lo detienes):
+npm run dataset:vo:generate -- --teacher "$QWEN_MODEL" --same-prompt-model
+npm run dataset:vo:generate -- --split eval_ood --teacher "$QWEN_MODEL" --same-prompt-model
+npm run dataset:vo:replay -- --teacher "$QWEN_MODEL" --same-prompt-model
+```
+
+> `teacher-config.json` usa por defecto `75 % qwen-4-35b / 25 % glm-5.3` y `concurrency: 6` por nodo (`--concurrency <n>` para ajustarlo). Al pasar dos URLs separadas por comas en `DATASET_BASE_URL`, un único proceso Node reparte la cola entre `tars` y `chappie` sin pisar el JSONL ni duplicar semillas.
+
+### Pasada 2 — Cambias el servidor a GLM (50 % restante) y empaquetas
+
+```bash
+export GLM_MODEL="glm-5.3"          # ajusta si /v1/models devuelve otro ID
+
+npm run dataset:vo:generate -- --teacher "$GLM_MODEL" --same-prompt-model
+npm run dataset:vo:generate -- --split eval_ood --teacher "$GLM_MODEL" --same-prompt-model
+npm run dataset:vo:replay -- --teacher "$GLM_MODEL" --same-prompt-model
+
+# Verificación AST + tsc + vitest con 1 intento de self-repair:
+npm run dataset:vo:verify:repair -- --repair-model "$GLM_MODEL"
+npm run dataset:vo:verify:repair -- --split eval_ood --repair-model "$GLM_MODEL"
+
+# Empaquetado final para Unsloth Desktop (genera vo-train-final.jsonl y vo-valid-final.jsonl):
+npm run dataset:vo:pack
+```
+
+> Si quieres hacer una primera prueba rápida solo con la mitad de Qwen antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL"` y `pack` justo al terminar la Pasada 1.
+
+---
+
+## 2. Configuración en Unsloth Desktop (DGX Spark GB10)
+
+`npm run dataset:vo:pack` genera archivos JSONL en formato conversacional estándar `{"messages": [{"role": "system"|"user"|"assistant", "content": "..."}]}` que **Unsloth Desktop** consume directamente sin scripts adicionales.
+
+### 2.1 Sección *Model*
+
+| Campo en Unsloth Desktop | Valor recomendado | Alternativas / notas |
+| --- | --- | --- |
+| **Base Model** | **`unsloth/Qwen3.5-9B`** | Ligero 4B: `unsloth/Qwen3.5-4B` o `Gemma 4 E4B` · MoE en DGX: `unsloth/Qwen4-35B-A3B` |
+| **Training Method / Precision** | **`LoRA (16-bit / BF16)`** | Con **128 GB UMA** en la GB10, un 9B en BF16 entrena mucho más limpio y preciso que 4-bit QLoRA. Usa **QLoRA 4-bit** solo si entrenas en una GPU discreta de 16–24 GB |
+| **Backend CUDA (entorno GB10)** | **PyTorch `cu130` (`sm_121`)** | Evita kernels en modo compatibilidad heredada sobre Blackwell GB10 |
+
+### 2.2 Sección *Dataset*
+
+| Campo en Unsloth Desktop | Valor recomendado | Por qué importa |
+| --- | --- | --- |
+| **Train Dataset** | `$DATASET_OUT_DIR/vo-train-final.jsonl` | ~1.000 VOs verificados + ~20 % *replay mix* (negativos sin VO) |
+| **Validation Dataset** | `$DATASET_OUT_DIR/vo-valid-final.jsonl` | Corte determinista del 5 % para vigilar *overfitting* |
+| **Dataset Format** | **Conversational / Chat (`messages`)** | Esquema nativo `{ "messages": [...] }` ya limpio de metadatos |
+| **Train on responses only** *(Mask prompt)* | **Activado (`true`)** | Calcula la *loss* **solo** sobre la respuesta del `assistant` (código + tests), no sobre la pregunta |
+| **Thinking / Reasoning mode** | **Desactivado (`/no_think`, SFT directo)** | Para `02 · Value Objects` las reglas AST son mecánicas; el SFT directo es 3–5× más rápido en el IDE |
+
+### 2.3 Sección *LoRA Parameters*
+
+| Parámetro | Valor piloto (`02 · VO`) | Valor suite completa (`01`–`10`) | Motivo |
+| --- | :---: | :---: | --- |
+| **LoRA Rank (`r`)** | **`32`** | **`64`** | Capacidad suficiente para reglas AST + tipado estricto TS sin sobreajustar |
+| **LoRA Alpha (`lora_alpha`)** | **`64`** | **`64` o `128`** | Relación `alpha = 2 × r` (o `1 × r` si subes a 64) muy estable en código |
+| **LoRA Dropout** | **`0`** *(o `0.05`)* | **`0.05`** | Con `0` Unsloth aplica sus kernels más rápidos; sube a `0.05` si ves *overfitting* en `eval_loss` |
+| **Target Modules** | **All linear layers** (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) | **All linear layers** | Adaptar las capas MLP (`gate/up/down`) además de atención mejora mucho el respeto a invariantes |
+| **Bias** | **`none`** | **`none`** | Estándar optimizado en Unsloth |
+
+> **Si entrenas un MoE (`Qwen3.6-35B-A3B` / `Qwen4-35B-A3B`) en la GB10:** usa **BF16 LoRA** (~64–74 GB) o **Unsloth GGUF QLoRA** (evita `bitsandbytes` 4-bit clásico), mantén congelados el codificador de visión, el *router* y las cabezas MTP/*drafter*, y alinea el formato de *thinking* con el modelo base para no perder tasa de aceptación en *speculative decoding*.
+
+### 2.4 Sección *Training / Hyperparameters*
+
+| Parámetro | Valor recomendado | Rango seguro / notas |
+| --- | :---: | --- |
+| **Max Sequence Length** | **`4096`** | Un VO + tests ronda 800–2.000 tokens; `4096` cubre de sobra el piloto (`8192` para `01 · Module`) |
+| **Epochs** | **`2`** | Entre `1.5` y `3` para ~1.200 ejemplos; más de 3 épocas suele memorizar y empeorar `eval_ood` |
+| **Per-Device Batch Size** | **`2`** *(o `4` en GB10)* | Ajusta junto a *Grad Accum* para mantener un **batch efectivo de `8` o `16`** |
+| **Gradient Accumulation Steps** | **`4`** *(con batch 2 → efectivo 8)* | Suaviza las actualizaciones sin ruido |
+| **Learning Rate** | **`1e-4`** | Conservador para no degradar TS/JS general; si la *loss* baja muy despacio, prueba `2e-4` |
+| **LR Scheduler** | **`cosine`** | Caída suave hasta el final de las épocas |
+| **Warmup Ratio** | **`0.05`** (5 %) | Evita picos de gradiente en los primeros pasos |
+| **Weight Decay** | **`0.01`** | Regularización ligera |
+| **Optimizer** | **`adamw_8bit`** *(o `adamw_torch`)* | Ambos van sobrados en 128 GB UMA |
+| **Packing** | **`false`** *(primera corrida)* | Más seguro con *Train on responses only*; si quieres más velocidad luego, prueba `true` |
+| **Gradient Checkpointing** | **`unsloth`** | Reduce drásticamente el consumo de memoria |
+| **Eval / Save Steps** | Eval cada **`100`** · Save cada **`200`** | Permite recuperar el mejor *checkpoint* si la última época sobreajusta |
+| **Seed** | **`20261222`** | Reproducibilidad entre experimentos A/B |
+
+---
+
+## 3. Señales de salud durante el entrenamiento
+
+Vigila la gráfica de `train_loss` frente a `eval_loss` en Unsloth Desktop:
+
+- **Sano:** `train_loss` baja de forma progresiva (p. ej. de ~`1.2`–`1.6` a ~`0.35`–`0.55`) y `eval_loss` acompaña bajando o estabilizándose.
+- **Overfitting (para o usa un checkpoint anterior):** `train_loss` cae por debajo de `0.20` mientras `eval_loss` empieza a subir de nuevo. En ese caso, exporta el checkpoint del paso donde `eval_loss` fue mínimo o baja a `epochs = 1.5` / `dropout = 0.05`.
+- **Underfitting:** `eval_loss` apenas se mueve tras la primera época → sube el learning rate a `2e-4` o revisa que el *chat template* coincida con el modelo base.
+
+---
+
+## 4. Exportación desde Unsloth Desktop y despliegue en Mac
+
+Al terminar, elige el formato según el runtime que uses en tu Mac:
+
+### Opción A — GGUF (Ollama / LM Studio / `llama.cpp`)
+Exporta directamente desde la pestaña *Export* de Unsloth Desktop:
+- **`Q8_0`** (~9,5 GB en un 9B): máxima fidelidad en reglas AST y tipos TypeScript si tu Mac tiene ≥ 16–24 GB.
+- **`Q4_K_M`** (~5,5 GB en un 9B): máxima velocidad en portátiles de 16 GB.
+
+### Opción B — MLX nativo en Apple Silicon (`mlx_lm.server`)
+1. En Unsloth Desktop exporta el modelo **merged en Safetensors (16-bit)** a una carpeta (p. ej. `vo-qwen35-9b-merged`).
+2. Cópialo al Mac y cuantízalo a MLX en un solo comando:
+
+```bash
+pip install -U mlx-lm
+
+mlx_lm.convert \
+  --hf-path ./vo-qwen35-9b-merged \
+  --mlx-path ./vo-qwen35-9b-mlx-4bit \
+  -q
+
+mlx_lm.server --model ./vo-qwen35-9b-mlx-4bit --port 8080
+```
+
+---
+
+## 5. Evaluación objetiva: Modelo Base vs. Modelo afinado
+
+No te fíes solo de la *loss*: evalúa el modelo base y el afinado sobre el **mismo *holdout* humano** (`30` prompts: 25 VOs + 5 tareas negativas sin VO) y sobre **`eval_ood`** (4 dominios nunca vistos):
+
+```bash
+export DATASET_OUT_DIR="$HOME/src/ddd-universe/train-datasets-ddd/02-value-objects"
+
+# 1) Evalúa el modelo base:
+npm run dataset:vo:eval -- --base-url http://localhost:8080/v1 --model <id-modelo-base> --label base --suite human
+
+# 2) Evalúa tu modelo afinado (y también --suite ood):
+npm run dataset:vo:eval -- --base-url http://localhost:8080/v1 --model <id-modelo-lora> --label lora --suite human
+
+# 3) Tabla comparativa (% compila, % AST, % tests, % sin sobre-disparo y latencia):
+npm run dataset:vo:eval -- --compare \
+  "$DATASET_OUT_DIR/eval-base-human.json" \
+  "$DATASET_OUT_DIR/eval-lora-human.json"
+```
+
+## Volver / Siguiente paso
+
+- [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases, pesos de semillas y estrategia de modelos.
+- [02 · Value Objects (Spec Ejecutable)](/es/07-ai-ddd/executable-specs/02-value-objects/) — ajusta las reglas AST y el Prompt Dataset del piloto.

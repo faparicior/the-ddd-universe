@@ -16,22 +16,26 @@ export interface TeacherConfig {
 		apiKeyEnv: string;
 		defaultApiKey: string;
 		timeoutMs: number;
+		structuredOutputs?: boolean;
 	};
 	promptGen: {
 		model: string;
 		temperature: number;
 		maxTokens: number;
+		enableThinking?: boolean;
 		dedupJaccardThreshold: number;
 	};
 	codeGen: {
 		temperature: number;
 		maxTokens: number;
+		enableThinking?: boolean;
 		teachers: { model: string; weight: number }[];
 	};
 	selfRepair: {
 		enabled: boolean;
 		maxRetries: number;
 		temperature: number;
+		enableThinking?: boolean;
 	};
 	execution: {
 		concurrency: number;
@@ -72,6 +76,15 @@ export function resolveOutDir(cliOutDir?: string | null): string {
 	return DEFAULT_OUT_DIR;
 }
 
+/** Parse one or more comma-separated OpenAI-compatible base URLs (e.g. "http://tars:8000/v1,http://chappie:8000/v1"). */
+export function parseBaseUrls(raw: string): string[] {
+	const urls = raw
+		.split(',')
+		.map((s) => s.trim().replace(/\/+$/, ''))
+		.filter(Boolean);
+	return urls.length > 0 ? urls : ['http://localhost:11434/v1'];
+}
+
 export function loadTeacherConfig(): TeacherConfig {
 	const raw = fs.readFileSync(TEACHER_CONFIG_PATH, 'utf8');
 	const cfg = JSON.parse(raw) as TeacherConfig;
@@ -81,17 +94,52 @@ export function loadTeacherConfig(): TeacherConfig {
 	return cfg;
 }
 
+/** JSON Schema used for guided decoding on OpenAI-compatible servers (vLLM, LM Studio, OpenAI, etc.). */
+export const CODE_RECORD_JSON_SCHEMA: Record<string, unknown> = {
+	type: 'json_schema',
+	json_schema: {
+		name: 'code_record',
+		strict: true,
+		schema: {
+			type: 'object',
+			properties: {
+				filePath: { type: 'string' },
+				code: { type: 'string' },
+				tests: { type: 'string' },
+			},
+			required: ['filePath', 'code', 'tests'],
+			additionalProperties: false,
+		},
+	},
+};
+
 export async function callChatCompletion(
 	cfg: TeacherConfig,
 	model: string,
 	messages: { role: 'system' | 'user' | 'assistant'; content: string }[],
 	temperature: number,
-	maxTokens: number
+	maxTokens: number,
+	options?: { enableThinking?: boolean; responseFormat?: Record<string, unknown>; baseUrl?: string }
 ): Promise<string> {
-	const baseUrl = (cfg.provider.baseUrl || process.env.DATASET_BASE_URL || 'http://localhost:11434/v1').replace(/\/+$/, '');
+	const baseUrl = (
+		options?.baseUrl || parseBaseUrls(cfg.provider.baseUrl || process.env.DATASET_BASE_URL || '')[0]
+	).replace(/\/+$/, '');
 	const apiKey = process.env[cfg.provider.apiKeyEnv] || cfg.provider.defaultApiKey;
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), cfg.provider.timeoutMs);
+
+	const payload: Record<string, unknown> = {
+		model,
+		messages,
+		temperature,
+		max_tokens: maxTokens,
+	};
+	if (options?.enableThinking !== undefined) {
+		payload.chat_template_kwargs = { enable_thinking: options.enableThinking };
+	}
+	if (options?.responseFormat && cfg.provider.structuredOutputs !== false) {
+		payload.response_format = options.responseFormat;
+	}
 
 	try {
 		const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -100,12 +148,7 @@ export async function callChatCompletion(
 				'Content-Type': 'application/json',
 				Authorization: `Bearer ${apiKey}`,
 			},
-			body: JSON.stringify({
-				model,
-				messages,
-				temperature,
-				max_tokens: maxTokens,
-			}),
+			body: JSON.stringify(payload),
 			signal: controller.signal,
 		});
 
@@ -115,10 +158,37 @@ export async function callChatCompletion(
 		}
 
 		const data = (await res.json()) as {
-			choices?: { message?: { content?: string } }[];
+			choices?: {
+				finish_reason?: string | null;
+				message?: {
+					content?: string | null;
+					reasoning?: string | null;
+					reasoning_content?: string | null;
+				};
+			}[];
+			usage?: {
+				completion_tokens_details?: {
+					reasoning_tokens?: number;
+				};
+			};
 		};
-		const content = data.choices?.[0]?.message?.content;
-		if (!content) throw new Error(`Empty response from model ${model}`);
+		const choice = data.choices?.[0];
+		const content = choice?.message?.content;
+		if (!content || !content.trim()) {
+			const finishReason = choice?.finish_reason ?? 'unknown';
+			const reasoningTokens = data.usage?.completion_tokens_details?.reasoning_tokens;
+			const reasoningChars = (choice?.message?.reasoning ?? choice?.message?.reasoning_content ?? '').length;
+			const reasoningInfo =
+				reasoningTokens !== undefined
+					? `reasoning_tokens=${reasoningTokens}`
+					: reasoningChars > 0
+						? `reasoning_chars=${reasoningChars}`
+						: 'reasoning=none';
+			throw new Error(
+				`Empty response from model ${model} (finish_reason=${finishReason}, ${reasoningInfo}, max_tokens=${maxTokens}). ` +
+				`Try increasing maxTokens in teacher-config.json or pass --no-thinking.`
+			);
+		}
 		return content.trim();
 	} finally {
 		clearTimeout(timer);
@@ -135,7 +205,48 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
 	if (firstBrace === -1 || lastBrace === -1) {
 		throw new Error(`No JSON object found in response: ${cleaned.slice(0, 160)}`);
 	}
-	return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+	try {
+		return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+	} catch (primaryErr) {
+		// Fallback: scan balanced top-level { ... } objects respecting string literals and escapes
+		let depth = 0;
+		let start = -1;
+		let inString = false;
+		let escape = false;
+		for (let i = 0; i < cleaned.length; i++) {
+			const ch = cleaned[i];
+			if (escape) {
+				escape = false;
+				continue;
+			}
+			if (inString) {
+				if (ch === '\\') escape = true;
+				else if (ch === '"') inString = false;
+				continue;
+			}
+			if (ch === '"') {
+				inString = true;
+			} else if (ch === '{') {
+				if (depth === 0) start = i;
+				depth++;
+			} else if (ch === '}') {
+				depth--;
+				if (depth === 0 && start !== -1) {
+					const slice = cleaned.slice(start, i + 1);
+					try {
+						const candidate = JSON.parse(slice) as Record<string, unknown>;
+						if (candidate && typeof candidate === 'object' && ('code' in candidate || 'filePath' in candidate)) {
+							return candidate;
+						}
+					} catch {
+						// Keep scanning next top-level object
+					}
+					start = -1;
+				}
+			}
+		}
+		throw primaryErr;
+	}
 }
 
 /** Lightweight token-trigram Jaccard similarity for prompt deduplication. */
@@ -189,10 +300,16 @@ interface CliArgs {
 	outDir: string | null;
 	/** Filter to only seeds assigned to this Code-Gen teacher (for single-model local servers). */
 	onlyTeacher: string | null;
+	/** Override the API model ID sent to /chat/completions while keeping --teacher for 50/50 slicing. */
+	modelOverride: string | null;
 	/** Override Prompt-Gen model (e.g. reuse the currently loaded single model). */
 	promptModel: string | null;
 	/** Reuse the active Code-Gen teacher for Step 2A Prompt-Gen (avoids loading 2 models at once). */
 	samePromptModel: boolean;
+	/** Disable model thinking/reasoning tokens via chat_template_kwargs.enable_thinking=false. */
+	noThinking: boolean;
+	/** Max concurrent in-flight requests (defaults to teacher-config.json execution.concurrency). */
+	concurrency: number | null;
 }
 
 function parseArgs(): CliArgs {
@@ -203,8 +320,11 @@ function parseArgs(): CliArgs {
 	let baseUrl: string | null = null;
 	let outDir: string | null = null;
 	let onlyTeacher: string | null = null;
+	let modelOverride: string | null = null;
 	let promptModel: string | null = null;
 	let samePromptModel = false;
+	let noThinking = false;
+	let concurrency: number | null = null;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -223,20 +343,38 @@ function parseArgs(): CliArgs {
 			outDir = args[++i];
 		} else if (args[i] === '--teacher' && args[i + 1]) {
 			onlyTeacher = args[++i];
+		} else if (args[i] === '--model' && args[i + 1]) {
+			modelOverride = args[++i];
 		} else if (args[i] === '--prompt-model' && args[i + 1]) {
 			promptModel = args[++i];
 		} else if (args[i] === '--same-prompt-model') {
 			samePromptModel = true;
+		} else if (args[i] === '--no-thinking') {
+			noThinking = true;
+		} else if (args[i] === '--concurrency' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isInteger(parsed) || parsed < 1) {
+				throw new Error(`Invalid --concurrency "${args[i]}" (use a positive integer)`);
+			}
+			concurrency = parsed;
 		}
 	}
-	return { split, limit, dryRun, baseUrl, outDir, onlyTeacher, promptModel, samePromptModel };
+	return { split, limit, dryRun, baseUrl, outDir, onlyTeacher, modelOverride, promptModel, samePromptModel, noThinking, concurrency };
 }
 
 async function main(): Promise<void> {
-	const { split, limit, dryRun, baseUrl, outDir: cliOutDir, onlyTeacher, promptModel, samePromptModel } = parseArgs();
+	const { split, limit, dryRun, baseUrl, outDir: cliOutDir, onlyTeacher, modelOverride, promptModel, samePromptModel, noThinking, concurrency } = parseArgs();
 	const cfg = loadTeacherConfig();
 	if (baseUrl) {
 		cfg.provider.baseUrl = baseUrl;
+	}
+	if (onlyTeacher && !cfg.codeGen.teachers.some((t) => t.model === onlyTeacher)) {
+		const configured = cfg.codeGen.teachers.map((t) => `"${t.model}"`).join(', ');
+		throw new Error(
+			`Unknown --teacher "${onlyTeacher}". Configured teachers in teacher-config.json: ${configured}.\n` +
+			`Either update scripts/dataset-pilot/teacher-config.json to match your server ID, ` +
+			`or pass --teacher <configured-name> --model "${onlyTeacher}".`
+		);
 	}
 	const outDir = resolveOutDir(cliOutDir);
 	fs.mkdirSync(outDir, { recursive: true });
@@ -280,13 +418,25 @@ async function main(): Promise<void> {
 		return true;
 	});
 	const batch = limit !== null ? pending.slice(0, limit) : pending;
+	const effectiveConcurrency = concurrency ?? Math.max(1, cfg.execution.concurrency || 1);
+	const endpoints = parseBaseUrls(baseUrl || cfg.provider.baseUrl);
+	// Group seeds sharing the same system prompt to maximize vLLM prefix-cache hits
+	batch.sort((a, b) => {
+		const keyA = `${a.seed.promptLanguage}|${a.seed.primitiveType}|${a.seed.includeUnitTests}`;
+		const keyB = `${b.seed.promptLanguage}|${b.seed.primitiveType}|${b.seed.includeUnitTests}`;
+		return keyA.localeCompare(keyB);
+	});
 
 	console.log(
 		`Split: ${split} | Total seeds: ${allSeeds.length} | Already done: ${doneIds.size} | Running now: ${batch.length}` +
 			(onlyTeacher ? ` (teacher filter: ${onlyTeacher})` : '')
 	);
-	console.log(`Endpoint: ${baseUrl || process.env.DATASET_BASE_URL || cfg.provider.baseUrl}`);
+	console.log(`Endpoints (${endpoints.length}): ${endpoints.join(', ')}`);
 	console.log(`Output dir: ${outDir}`);
+	console.log(`Concurrency: ${effectiveConcurrency}/endpoint (${endpoints.length * effectiveConcurrency} max workers)`);
+	if (modelOverride) {
+		console.log(`API model override: ${modelOverride}`);
+	}
 	console.log(
 		`Prompt-Gen model: ${samePromptModel ? '(same as active teacher)' : promptModel || cfg.promptGen.model}`
 	);
@@ -301,10 +451,11 @@ async function main(): Promise<void> {
 	let generated = 0;
 	let skippedDup = 0;
 	let failed = 0;
+	let cursor = 0;
 
-	for (let i = 0; i < batch.length; i++) {
-		const { seed, teacherModel } = batch[i];
-		const activePromptModel = samePromptModel ? teacherModel : promptModel || cfg.promptGen.model;
+	async function processItem({ seed, teacherModel }: { seed: SeedSpec; teacherModel: string }, endpointUrl: string): Promise<void> {
+		const apiCodeModel = modelOverride || teacherModel;
+		const activePromptModel = samePromptModel ? apiCodeModel : promptModel || cfg.promptGen.model;
 		const specForSeed = {
 			...DEFAULT_VO_SPEC,
 			datasetSize: '1',
@@ -320,7 +471,8 @@ async function main(): Promise<void> {
 				activePromptModel,
 				[{ role: 'user', content: buildPromptGenInstruction(seed) }],
 				cfg.promptGen.temperature,
-				cfg.promptGen.maxTokens
+				cfg.promptGen.maxTokens,
+				{ enableThinking: noThinking ? false : cfg.promptGen.enableThinking, baseUrl: endpointUrl }
 			);
 			const devPrompt = devPromptRaw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
@@ -332,25 +484,46 @@ async function main(): Promise<void> {
 			if (isDup) {
 				skippedDup++;
 				console.log(`  [skip-dup] ${seed.seedId} (${seed.domain}/${seed.archetype})`);
-				continue;
+				return;
 			}
 			seenPromptTokens.push(tokens);
 
 			// Step 2B: Generate Value Object code + tests using the station's Dataset Prompt
 			const userMsg =
 				seed.promptLanguage === 'es'
-					? `Genera EXACTAMENTE 1 objeto JSON válido (sin markdown) para esta petición de desarrollador en el dominio "${seed.domain}" (bounded context "${seed.boundedContext}"):\n\n${devPrompt}`
-					: `Generate EXACTLY 1 valid JSON object (no markdown) for this developer request in domain "${seed.domain}" (bounded context "${seed.boundedContext}"):\n\n${devPrompt}`;
+					? `Genera EXACTAMENTE 1 objeto JSON válido (sin markdown) con las claves {"filePath","code","tests"} para esta petición de desarrollador en el dominio "${seed.domain}" (bounded context "${seed.boundedContext}"):
+
+${devPrompt}
+
+Checklist obligatorio de compilación, AST y tests:
+- Nunca pongas anotación de tipo de retorno (como \`: void\`) en ninguna declaración \`constructor(...)\`.
+- En Value Objects de una sola propiedad, expón SIEMPRE \`public get value(): <Tipo>\` (aunque también añadas un alias semántico).
+- Llama SIEMPRE a \`Object.freeze(this);\` al final del constructor para que los tests de inmutabilidad en runtime pasen.
+- Asegúrate de que \`tests\` importe desde \`'./<basename>'\` acorde a \`filePath\` y que cada aserción coincida exactamente con el comportamiento de \`code\`.`
+					: `Generate EXACTLY 1 valid JSON object (no markdown) with keys {"filePath","code","tests"} for this developer request in domain "${seed.domain}" (bounded context "${seed.boundedContext}"):
+
+${devPrompt}
+
+Mandatory compile, AST, and test checklist:
+- Never put a return type annotation (such as \`: void\`) on any \`constructor(...)\` declaration.
+- For single-property Value Objects, ALWAYS expose \`public get value(): <Type>\` (even if you also provide a semantic alias).
+- Always call \`Object.freeze(this);\` at the end of the constructor so runtime immutability tests pass cleanly.
+- Ensure \`tests\` imports from \`'./<basename>'\` matching \`filePath\` and every assertion matches the exact behavior of \`code\`.`;
 
 			const rawCodeResponse = await callChatCompletion(
 				cfg,
-				teacherModel,
+				apiCodeModel,
 				[
 					{ role: 'system', content: systemPrompt },
 					{ role: 'user', content: userMsg },
 				],
 				cfg.codeGen.temperature,
-				cfg.codeGen.maxTokens
+				cfg.codeGen.maxTokens,
+				{
+					enableThinking: noThinking ? false : cfg.codeGen.enableThinking,
+					responseFormat: CODE_RECORD_JSON_SCHEMA,
+					baseUrl: endpointUrl,
+				}
 			);
 
 			const parsed = extractJsonObject(rawCodeResponse);
@@ -369,7 +542,7 @@ async function main(): Promise<void> {
 					promptLanguage: seed.promptLanguage,
 					domain: seed.domain,
 					boundedContext: seed.boundedContext,
-					teacherModel,
+					teacherModel: apiCodeModel,
 					promptGenModel: activePromptModel,
 				},
 			};
@@ -377,13 +550,25 @@ async function main(): Promise<void> {
 			fs.appendFileSync(outFile, JSON.stringify(record) + '\n', 'utf8');
 			generated++;
 			console.log(
-				`  [${generated}/${batch.length}] ${seed.seedId} (${teacherModel}) → ${record.filePath || '(missing path)'}`
+				`  [${generated}/${batch.length}] ${seed.seedId} (${apiCodeModel}) → ${record.filePath || '(missing path)'}`
 			);
 		} catch (err) {
 			failed++;
 			console.error(`  [error] ${seed.seedId}:`, err instanceof Error ? err.message : String(err));
 		}
 	}
+
+	const workerCount = Math.min(endpoints.length * effectiveConcurrency, batch.length);
+	await Promise.all(
+		Array.from({ length: workerCount }, async (_, workerIdx) => {
+			const endpointUrl = endpoints[workerIdx % endpoints.length];
+			while (true) {
+				const idx = cursor++;
+				if (idx >= batch.length) break;
+				await processItem(batch[idx], endpointUrl);
+			}
+		})
+	);
 
 	console.log(`\nDone. Generated: ${generated} | Skipped duplicates: ${skippedDup} | Failed: ${failed}`);
 	console.log(`Output: ${path.relative(process.cwd(), outFile)}`);

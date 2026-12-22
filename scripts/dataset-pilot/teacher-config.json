@@ -4,29 +4,33 @@
     "baseUrl": "http://localhost:11434/v1",
     "apiKeyEnv": "LOCAL_LLM_API_KEY",
     "defaultApiKey": "local-no-key",
-    "timeoutMs": 180000
+    "timeoutMs": 180000,
+    "structuredOutputs": true
   },
   "promptGen": {
     "model": "qwen3.8-flash-next",
     "temperature": 0.9,
-    "maxTokens": 512,
+    "maxTokens": 1024,
+    "enableThinking": false,
     "dedupJaccardThreshold": 0.72
   },
   "codeGen": {
     "temperature": 0.4,
-    "maxTokens": 2400,
+    "maxTokens": 6144,
+    "enableThinking": false,
     "teachers": [
-      { "model": "qwen4-35b-a3b", "weight": 50 },
-      { "model": "glm-5.3", "weight": 50 }
+      { "model": "qwen-4-35b", "weight": 75 },
+      { "model": "glm-5.3", "weight": 25 }
     ]
   },
   "selfRepair": {
     "enabled": true,
     "maxRetries": 1,
-    "temperature": 0.2
+    "temperature": 0.2,
+    "enableThinking": false
   },
   "execution": {
-    "concurrency": 2,
+    "concurrency": 6,
     "smokeLimit": 10
   },
   "qloraExport": {

@@ -8,6 +8,7 @@ import {
 import {
 	callChatCompletion,
 	loadTeacherConfig,
+	parseBaseUrls,
 	resolveOutDir,
 	type RawGeneratedRecord,
 	type TeacherConfig,
@@ -69,6 +70,7 @@ interface EvalReport {
 }
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
+const VALIDATOR_CACHE_DIR = path.join(SCRIPT_DIR, 'sandbox', '.tmp');
 const HUMAN_EVAL_PATH = path.join(SCRIPT_DIR, 'eval-human.vo.jsonl');
 
 function parseArgs(): {
@@ -81,6 +83,7 @@ function parseArgs(): {
 	limit?: number;
 	skipSandbox: boolean;
 	skipTests: boolean;
+	noThinking: boolean;
 	compareFiles?: [string, string];
 } {
 	const args = process.argv.slice(2);
@@ -93,6 +96,7 @@ function parseArgs(): {
 	let limit: number | undefined;
 	let skipSandbox = false;
 	let skipTests = false;
+	let noThinking = false;
 	let compareFiles: [string, string] | undefined;
 
 	for (let i = 0; i < args.length; i++) {
@@ -119,10 +123,12 @@ function parseArgs(): {
 			skipSandbox = true;
 		} else if (args[i] === '--skip-tests') {
 			skipTests = true;
+		} else if (args[i] === '--no-thinking') {
+			noThinking = true;
 		}
 	}
 
-	return { mode, model, baseUrl, outDir, label, suite, limit, skipSandbox, skipTests, compareFiles };
+	return { mode, model, baseUrl, outDir, label, suite, limit, skipSandbox, skipTests, noThinking, compareFiles };
 }
 
 function extractCodeAndTests(rawReply: string, fallbackId: string): {
@@ -175,9 +181,9 @@ function looksLikeVoOverTrigger(code: string): boolean {
 	);
 }
 
-async function loadStandaloneValidator(outDir: string): Promise<(code: string, filePath?: string) => Violation[]> {
-	fs.mkdirSync(outDir, { recursive: true });
-	const validatorPath = path.join(outDir, 'vo-ast-validator.ts');
+async function loadStandaloneValidator(): Promise<(code: string, filePath?: string) => Violation[]> {
+	fs.mkdirSync(VALIDATOR_CACHE_DIR, { recursive: true });
+	const validatorPath = path.join(VALIDATOR_CACHE_DIR, 'vo-ast-validator.ts');
 	if (!fs.existsSync(validatorPath)) {
 		fs.writeFileSync(validatorPath, generateDatasetFilterScript(DEFAULT_VO_SPEC), 'utf8');
 	}
@@ -286,7 +292,7 @@ async function main(): Promise<void> {
 		...baseCfg,
 		provider: {
 			...baseCfg.provider,
-			baseUrl: args.baseUrl || process.env.DATASET_BASE_URL || baseCfg.provider.baseUrl,
+			baseUrl: parseBaseUrls(args.baseUrl || process.env.DATASET_BASE_URL || baseCfg.provider.baseUrl)[0],
 		},
 	};
 
@@ -295,7 +301,7 @@ async function main(): Promise<void> {
 		: detectSandboxTools();
 
 	const outDir = resolveOutDir(args.outDir);
-	const validateAst = await loadStandaloneValidator(outDir);
+	const validateAst = await loadStandaloneValidator();
 	let items = loadEvalItems(args.suite, outDir);
 	if (args.limit) items = items.slice(0, args.limit);
 
@@ -314,7 +320,8 @@ async function main(): Promise<void> {
 					{ role: 'user', content: item.prompt },
 				],
 				0.0,
-				cfg.codeGen.maxTokens
+				cfg.codeGen.maxTokens,
+				{ enableThinking: args.noThinking ? false : undefined }
 			);
 			const latencyMs = Date.now() - t0;
 			const { filePath, code, tests } = extractCodeAndTests(reply, item.id);

@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+	CODE_RECORD_JSON_SCHEMA,
 	callChatCompletion,
 	extractJsonObject,
 	loadTeacherConfig,
+	parseBaseUrls,
 	pickCodeGenTeacher,
 	resolveOutDir,
 } from './run-vo-generation';
@@ -69,7 +71,10 @@ function parseArgs(): {
 	baseUrl: string | null;
 	outDir: string | null;
 	onlyTeacher: string | null;
+	modelOverride: string | null;
 	samePromptModel: boolean;
+	noThinking: boolean;
+	concurrency: number | null;
 } {
 	const args = process.argv.slice(2);
 	let limit: number | undefined;
@@ -78,7 +83,10 @@ function parseArgs(): {
 	let baseUrl: string | null = null;
 	let outDir: string | null = null;
 	let onlyTeacher: string | null = null;
+	let modelOverride: string | null = null;
 	let samePromptModel = false;
+	let noThinking = false;
+	let concurrency: number | null = null;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--limit' && args[i + 1]) {
@@ -93,11 +101,21 @@ function parseArgs(): {
 			outDir = args[++i];
 		} else if (args[i] === '--teacher' && args[i + 1]) {
 			onlyTeacher = args[++i];
+		} else if (args[i] === '--model' && args[i + 1]) {
+			modelOverride = args[++i];
 		} else if (args[i] === '--same-prompt-model') {
 			samePromptModel = true;
+		} else if (args[i] === '--no-thinking') {
+			noThinking = true;
+		} else if (args[i] === '--concurrency' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isInteger(parsed) || parsed < 1) {
+				throw new Error(`Invalid --concurrency "${args[i]}" (use a positive integer)`);
+			}
+			concurrency = parsed;
 		}
 	}
-	return { limit, skipSandbox, skipTests, baseUrl, outDir, onlyTeacher, samePromptModel };
+	return { limit, skipSandbox, skipTests, baseUrl, outDir, onlyTeacher, modelOverride, samePromptModel, noThinking, concurrency };
 }
 
 function looksLikeAccidentalVo(code: string): boolean {
@@ -164,15 +182,22 @@ function buildReplayPlan(cfg: ReplayConfig, count: number): {
 }
 
 async function main(): Promise<void> {
-	const { limit, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, onlyTeacher, samePromptModel } = parseArgs();
+	const { limit, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, onlyTeacher, modelOverride, samePromptModel, noThinking, concurrency } = parseArgs();
 	const replayCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) as ReplayConfig;
 	const teacherCfg = loadTeacherConfig();
 	if (baseUrl) {
 		teacherCfg.provider.baseUrl = baseUrl;
 	}
+	if (onlyTeacher && !teacherCfg.codeGen.teachers.some((t) => t.model === onlyTeacher)) {
+		const configured = teacherCfg.codeGen.teachers.map((t) => `"${t.model}"`).join(', ');
+		throw new Error(
+			`Unknown --teacher "${onlyTeacher}". Configured teachers in teacher-config.json: ${configured}.\n` +
+			`Either update scripts/dataset-pilot/teacher-config.json to match your server ID, ` +
+			`or pass --teacher <configured-name> --model "${onlyTeacher}".`
+		);
+	}
 	const outDir = resolveOutDir(cliOutDir);
 	fs.mkdirSync(outDir, { recursive: true });
-	fs.mkdirSync(OUT_DIR, { recursive: true });
 
 	const sandboxTools: SandboxAvailability = skipSandbox
 		? { tscPath: null, vitestPath: null }
@@ -201,11 +226,10 @@ async function main(): Promise<void> {
 	const targetCount = limit ?? replayCfg.targetReplayCount;
 	const plan = buildReplayPlan(replayCfg, targetCount);
 
-	console.log(`→ Replay Mix generation (${plan.length} target, ${doneIds.size} already done)`);
-	let generated = 0;
+	const effectiveConcurrency = concurrency ?? Math.max(1, teacherCfg.execution.concurrency || 1);
+	const endpoints = parseBaseUrls(baseUrl || teacherCfg.provider.baseUrl);
+	const pendingItems: { item: (typeof plan)[number]; index: number; teacherModel: string }[] = [];
 	let skipped = 0;
-	let rejected = 0;
-
 	for (let i = 0; i < plan.length; i++) {
 		const item = plan[i];
 		const teacherModel = pickCodeGenTeacher(teacherCfg, i);
@@ -213,10 +237,20 @@ async function main(): Promise<void> {
 			skipped++;
 			continue;
 		}
+		pendingItems.push({ item, index: i, teacherModel });
+	}
 
+	console.log(`→ Replay Mix generation (${plan.length} target, ${doneIds.size} already done, ${pendingItems.length} running, concurrency=${effectiveConcurrency}/endpoint x ${endpoints.length} = ${endpoints.length * effectiveConcurrency} max workers)`);
+	console.log(`  Endpoints: ${endpoints.join(', ')}`);
+	let generated = 0;
+	let rejected = 0;
+	let cursor = 0;
+
+	async function processReplay({ item, index, teacherModel }: (typeof pendingItems)[number], endpointUrl: string): Promise<void> {
 		try {
 			// Step A: generate a natural non-VO developer prompt
-			const activePromptModel = samePromptModel ? teacherModel : teacherCfg.promptGen.model;
+			const apiCodeModel = modelOverride || teacherModel;
+			const activePromptModel = samePromptModel ? apiCodeModel : teacherCfg.promptGen.model;
 			const langLabel = item.language === 'es' ? 'Spanish' : 'English';
 			const promptInstruction = `Write ONE realistic, specific developer request in ${langLabel} asking for a small standalone TypeScript utility or DTO in category "${item.category.id}" (${item.category.description}).
 Inspiration (do NOT copy verbatim, vary the domain and function name): ${item.seedHint}.
@@ -230,7 +264,8 @@ Return ONLY the raw user prompt text.`;
 					activePromptModel,
 					[{ role: 'user', content: promptInstruction }],
 					teacherCfg.promptGen.temperature,
-					teacherCfg.promptGen.maxTokens
+					teacherCfg.promptGen.maxTokens,
+					{ enableThinking: noThinking ? false : teacherCfg.promptGen.enableThinking, baseUrl: endpointUrl }
 				)
 			).trim();
 
@@ -246,10 +281,15 @@ ${userPrompt}`;
 
 			const rawCode = await callChatCompletion(
 				teacherCfg,
-				teacherModel,
+				apiCodeModel,
 				[{ role: 'user', content: codeInstruction }],
 				teacherCfg.codeGen.temperature,
-				teacherCfg.codeGen.maxTokens
+				teacherCfg.codeGen.maxTokens,
+				{
+					enableThinking: noThinking ? false : teacherCfg.codeGen.enableThinking,
+					responseFormat: CODE_RECORD_JSON_SCHEMA,
+					baseUrl: endpointUrl,
+				}
 			);
 			const parsed = extractJsonObject(rawCode);
 			const record: ReplayRecord = {
@@ -264,14 +304,14 @@ ${userPrompt}`;
 					kind: 'replay_non_vo',
 					category: item.category.id,
 					promptLanguage: item.language,
-					teacherModel,
+					teacherModel: apiCodeModel,
 				},
 			};
 
 			if (!record.code.trim() || looksLikeAccidentalVo(record.code)) {
 				rejected++;
 				console.warn(`  ✗ ${item.id} rejected (empty or accidental VO pattern)`);
-				continue;
+				return;
 			}
 
 			if (!skipSandbox) {
@@ -286,7 +326,7 @@ ${userPrompt}`;
 				if (violations.length > 0) {
 					rejected++;
 					console.warn(`  ✗ ${item.id} failed sandbox (${violations[0].rule}): ${violations[0].message.slice(0, 100)}`);
-					continue;
+					return;
 				}
 			}
 
@@ -305,12 +345,24 @@ ${userPrompt}`;
 			fs.appendFileSync(outFile, JSON.stringify(qloraRow) + '\n', 'utf8');
 			doneIds.add(item.id);
 			generated++;
-			console.log(`  ✓ [${i + 1}/${plan.length}] ${item.id} (${item.category.id} / ${item.language}) → ${teacherModel}`);
+			console.log(`  ✓ [${index + 1}/${plan.length}] ${item.id} (${item.category.id} / ${item.language}) → ${apiCodeModel}`);
 		} catch (err) {
 			rejected++;
 			console.error(`  ✗ ${item.id} error: ${(err as Error).message}`);
 		}
 	}
+
+	const workerCount = Math.min(endpoints.length * effectiveConcurrency, pendingItems.length);
+	await Promise.all(
+		Array.from({ length: workerCount }, async (_, workerIdx) => {
+			const endpointUrl = endpoints[workerIdx % endpoints.length];
+			while (true) {
+				const idx = cursor++;
+				if (idx >= pendingItems.length) break;
+				await processReplay(pendingItems[idx], endpointUrl);
+			}
+		})
+	);
 
 	console.log(`✓ Replay Mix done: ${generated} generated, ${skipped} resumed, ${rejected} rejected → ${path.relative(process.cwd(), outFile)}`);
 }
