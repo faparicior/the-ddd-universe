@@ -236,12 +236,17 @@ async function main(): Promise<void> {
 	const effectiveConcurrency = concurrency ?? Math.max(1, teacherCfg.execution.concurrency || 1);
 	const endpoints = parseBaseUrls(baseUrl || teacherCfg.provider.baseUrl);
 	const pendingItems: { item: (typeof plan)[number]; index: number; teacherModel: string }[] = [];
-	let skipped = 0;
+	let resumed = 0;
+	let otherTeacher = 0;
 	for (let i = 0; i < plan.length; i++) {
 		const item = plan[i];
 		const teacherModel = pickCodeGenTeacher(teacherCfg, i);
-		if (doneIds.has(item.id) || (onlyTeacher && teacherModel !== onlyTeacher)) {
-			skipped++;
+		if (doneIds.has(item.id)) {
+			resumed++;
+			continue;
+		}
+		if (onlyTeacher && teacherModel !== onlyTeacher) {
+			otherTeacher++;
 			continue;
 		}
 		pendingItems.push({ item, index: i, teacherModel });
@@ -371,7 +376,8 @@ ${userPrompt}`;
 		})
 	);
 
-	console.log(`✓ Replay Mix done: ${generated} generated, ${skipped} resumed, ${rejected} rejected → ${path.relative(process.cwd(), outFile)}`);
+	const otherTeacherPart = otherTeacher > 0 ? `, ${otherTeacher} reserved for other teacher(s)` : '';
+	console.log(`✓ Replay Mix done: ${generated} generated, ${resumed} resumed${otherTeacherPart}, ${rejected} rejected → ${path.relative(process.cwd(), outFile)}`);
 }
 
 main().catch((err) => {

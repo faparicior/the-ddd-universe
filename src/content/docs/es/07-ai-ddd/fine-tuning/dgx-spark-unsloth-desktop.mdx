@@ -19,7 +19,7 @@ Esta guía recoge la configuración exacta para usar una **NVIDIA DGX Spark (GB1
 ```text
 [DGX Spark · GB10 · 128 GB UMA]                    [Mac · Apple Silicon]
   1. Teachers secuenciales (1 modelo a la vez)        5. Inferencia diaria en IDE
-     Qwen4-35B-A3B (50%) → GLM (50%)                     • GGUF (Ollama / LM Studio)
+     Qwen4-35B-A3B (75%) → GLM (25%)                     • GGUF (Ollama / LM Studio)
   2. Verificación determinista (AST + tsc + vitest)      • o MLX (mlx_lm.server)
   3. Empaquetado JSONL (vo-train/valid-final.jsonl)   6. Eval Base vs. LoRA
   4. Entrenamiento BF16 LoRA en Unsloth Desktop          (--suite human / ood)
@@ -66,7 +66,7 @@ npm run dataset:vo:replay -- --teacher "$QWEN_MODEL" --same-prompt-model
 >
 > **Reanudar vs. empezar de cero:** por defecto los scripts **reanudan automáticamente** (saltando los `seedId` ya generados). Si quieres borrar los resultados previos de un *split* y empezar limpio (manteniendo `vo-seeds.*.jsonl`), añade **`--fresh`** (alias `--reset`).
 
-### Pasada 2 — Cambias el servidor a GLM (50 % restante) y empaquetas
+### Pasada 2 — Cambias el servidor a GLM (25 % restante) y empaquetas
 
 ```bash
 export GLM_MODEL="glm-5.3"          # ajusta si /v1/models devuelve otro ID
@@ -83,12 +83,43 @@ npm run dataset:vo:verify:repair -- --split eval_ood --repair-model "$GLM_MODEL"
 npm run dataset:vo:pack
 ```
 
-> Si quieres hacer una primera prueba rápida solo con la mitad de Qwen antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL"` y `pack` justo al terminar la Pasada 1.
+> Si quieres hacer una primera prueba rápida solo con la parte de Qwen (75 %) antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL"` y `pack` justo al terminar la Pasada 1.
 
 ### Notas operativas durante lotes grandes
 
 - **Errores aislados `Unterminated string in JSON at position ~18000–23000`:** suelen aparecer en el bloque `composite` (los VOs más largos) cuando algún *outlier* genera una suite de Vitest de más de 20 KB y alcanza el techo de `codeGen.maxTokens` (`6144`). **No hace falta parar el lote ni corrompe `vo-raw.*.jsonl`** (el runner solo escribe JSONs válidos). En la GB10 entrenamos a `max_seq_length = 8192` para no truncar ejemplos largos (y si entrenas a `4096`, empaqueta con `npm run dataset:vo:pack -- --max-tokens 4096` para filtrar los que excedan ese tope). Si al acabar quieres reintentar ese ~2–3 %, relanza sin `--fresh` (o sube `maxTokens` a `8192`).
 - **Variaciones en `filePath` (`src/domain/value-objects/...`, `domain/value-objects/...`, `src/domain/<ctx>/value-objects/...`):** `DEFAULT_VO_SPEC` usa el wildcard `**/domain/value-objects/**` y la regla AST `VO-000` valida el nombre del archivo (`kebab-case.ts`), no el prefijo de carpeta. Para un *coder* DDD general esa variedad es sana (la estructura concreta de carpetas la marca `01 · Module Structure` o el agente del IDE); solo conviene endurecer `folderGlob` si entrenas un adaptador cerrado a un único monorepo corporativo.
+
+#### Cómo leer los contadores de los logs (`Failed` vs. `Rejected` vs. `Repaired`)
+
+Cada paso aplica un nivel distinto de filtrado, por lo que sus contadores no significan lo mismo:
+
+| Paso | Qué valida en vivo | *Self-repair* | Qué significa `Failed` / `Rejected` | Archivo de salida |
+| --- | --- | :---: | --- | --- |
+| **`dataset:vo:generate`** | Solo parseo JSON (no compila ni ejecuta tests) | No | `Failed`: respuesta truncada (>20 KB / `Unterminated string`), JSON inválido o error de red | `vo-raw.<split>.jsonl` |
+| **`dataset:vo:replay`** | `looksLikeAccidentalVo` + `tsc --noEmit` + `vitest run` en vivo | No | `Rejected`: fallo de calidad descartado al vuelo para no contaminar el *replay mix* | `replay-qlora.train.jsonl` |
+| **`dataset:vo:verify:repair`** | Validador AST (`VO-000..008`) + `tsc --noEmit` + `vitest run` | Sí (1 intento) | `Rejected`: sigue fallando tras el intento de reparación (`Repaired` cuenta los recuperados; genera pares DPO) | `vo-verified.<split>.jsonl`, `vo-rejected.<split>.jsonl`, `vo-dpo-pairs.<split>.jsonl` |
+
+En **`dataset:vo:replay`**, el contador `rejected` agrupa cuatro causas (ver [generate-replay-mix.ts](https://github.com/faparicior/the-ddd-universe/blob/main/scripts/dataset-pilot/generate-replay-mix.ts)):
+
+1. **`UNIT-TEST` (la mayoría):** el código compila, pero 1 o 2 *assertions* de los tests escritos por el propio modelo no cuadran con su implementación. Con uno solo que falle, se descarta el ejemplo entero.
+2. **`TS-COMPILE`:** errores de TypeScript en modo `strict` (rutas de import distintas al nombre del archivo, casts rechazados o globales sin importar).
+3. **Red / JSON (`fetch failed` o JSON mal formado):** picos puntuales de conexión o respuestas que se salen del esquema JSON.
+4. **VO accidental:** el modelo metió `private constructor` + `Object.freeze` en una utilidad normal (se rechaza para no sesgar el *replay mix* hacia Value Objects).
+
+Que `replay` descarte ~35–40 % en el primer pase **es el filtro de calidad funcionando bien**: evita que el estudiante aprenda código con bugs, errores de tipos o tests rotos. Si relanzas `replay` **sin `--fresh`**, reintenta únicamente los IDs que faltan; el log separa ahora `resumed` (ya guardados en `replay-qlora.train.jsonl`) de `reserved for other teacher(s)` (la cuota reservada al otro *teacher*, p. ej. los 50 ítems de `glm-5.3`).
+
+#### Registro real del piloto (`02 · Value Objects`, `tars + chappie`, `concurrency=6`)
+
+Pasada 1 con `qwen-4-35b` (cuota 75 %, `2026-12-22`, duración total **`01h 42m 21s`**):
+
+| Sub-lote | Resultado | Tasa de paso | Duración | Estado / notas |
+| --- | :---: | :---: | :---: | --- |
+| **`qwen:train`** | `883 / 896` (`13` failed) | **98,5 %** | `01h 22m 03s` (~`5,5 s/seed`) | En crudo en `vo-raw.train.jsonl` (pendiente de `verify`); los 13 fallos son *outliers* >20 KB |
+| **`qwen:eval_ood`** | `88 / 90` (`2` failed) | **97,8 %** | `00h 08m 47s` | En crudo en `vo-raw.eval_ood.jsonl` (pendiente de `verify`) sobre los 4 dominios *holdout* |
+| **`qwen:replay`** | `90 / 150` (`60` rejected, `50` reservados a GLM) | **60,0 %** *(1.er pase sin self-repair)* | `00h 11m 31s` | Ya compilados y con Vitest al 100 % en `replay-qlora.train.jsonl` |
+
+Con esos **90 ejemplos verificados de Qwen** en `replay` más los **~30–40** esperados de GLM (25 % restante), el *replay mix* queda en **~120–130 utilidades limpias** (~10–15 % del dataset final), justo en el objetivo para evitar olvido catastrófico.
 
 ---
 

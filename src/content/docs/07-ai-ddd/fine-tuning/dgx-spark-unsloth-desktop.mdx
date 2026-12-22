@@ -19,7 +19,7 @@ This guide documents the exact settings to use an **NVIDIA DGX Spark (GB10 · 12
 ```text
 [DGX Spark · GB10 · 128 GB UMA]                    [Mac · Apple Silicon]
   1. Sequential teachers (1 loaded model at a time)   5. Daily IDE inference
-     Qwen4-35B-A3B (50%) → GLM (50%)                     • GGUF (Ollama / LM Studio)
+     Qwen4-35B-A3B (75%) → GLM (25%)                     • GGUF (Ollama / LM Studio)
   2. Deterministic checks (AST + tsc + vitest)           • or MLX (mlx_lm.server)
   3. JSONL packing (vo-train/valid-final.jsonl)       6. Base vs. LoRA eval
   4. BF16 LoRA training in Unsloth Desktop               (--suite human / ood)
@@ -66,7 +66,7 @@ npm run dataset:vo:replay -- --teacher "$QWEN_MODEL" --same-prompt-model
 >
 > **Resume vs. fresh start:** by default, scripts **auto-resume** by skipping already-generated `seedId`s. To wipe previous outputs for that split and restart cleanly (keeping `vo-seeds.*.jsonl`), pass **`--fresh`** (alias `--reset`).
 
-### Pass 2 — Swap server to GLM (remaining 50%) and pack
+### Pass 2 — Swap server to GLM (remaining 25%) and pack
 
 ```bash
 export GLM_MODEL="glm-5.3"          # adjust if /v1/models returns another ID
@@ -83,12 +83,43 @@ npm run dataset:vo:verify:repair -- --split eval_ood --repair-model "$GLM_MODEL"
 npm run dataset:vo:pack
 ```
 
-> If you want a quick first training run using only the Qwen half before loading GLM, you can run `verify:repair -- --repair-model "$QWEN_MODEL"` and `pack` right after Pass 1.
+> If you want a quick first training run using only the Qwen share (75%) before loading GLM, you can run `verify:repair -- --repair-model "$QWEN_MODEL"` and `pack` right after Pass 1.
 
 ### Operational notes for large batches
 
 - **Isolated `Unterminated string in JSON at position ~18000–23000` errors:** these typically show up in the `composite` block (the longest VOs) when an outlier emits a >20 KB Vitest suite and hits `codeGen.maxTokens` (`6144`). **Do not stop the batch — `vo-raw.*.jsonl` stays clean** (only valid JSON lines are appended). On GB10 we train at `max_seq_length = 8192` so long samples are never truncated (and if training at `4096`, run `npm run dataset:vo:pack -- --max-tokens 4096` to drop anything exceeding that limit). If you want to retry that ~2–3% later, re-run without `--fresh` (or raise `maxTokens` to `8192`).
 - **`filePath` variations (`src/domain/value-objects/...`, `domain/value-objects/...`, `src/domain/<ctx>/value-objects/...`):** `DEFAULT_VO_SPEC` uses the wildcard `**/domain/value-objects/**` and AST rule `VO-000` checks the filename (`kebab-case.ts`), not the folder prefix. For a general DDD coder this variety is healthy (specific folder layouts belong to `01 · Module Structure` or the IDE agent); only tighten `folderGlob` if locking an adapter to a single corporate monorepo.
+
+#### Reading pipeline log counters (`Failed` vs. `Rejected` vs. `Repaired`)
+
+Each stage applies a different verification bar, so its counters mean different things:
+
+| Stage | Live checks | Self-repair | Meaning of `Failed` / `Rejected` | Output file |
+| --- | --- | :---: | --- | --- |
+| **`dataset:vo:generate`** | JSON parsing only (no compile or tests yet) | No | `Failed`: truncated output (>20 KB / `Unterminated string`), invalid JSON, or network error | `vo-raw.<split>.jsonl` |
+| **`dataset:vo:replay`** | `looksLikeAccidentalVo` + `tsc --noEmit` + `vitest run` live | No | `Rejected`: quality gate drop on first pass to keep the replay mix clean | `replay-qlora.train.jsonl` |
+| **`dataset:vo:verify:repair`** | Standalone AST validator (`VO-000..008`) + `tsc --noEmit` + `vitest run` | Yes (1 retry) | `Rejected`: still failing after self-repair (`Repaired` counts recovered items; emits DPO pairs) | `vo-verified.<split>.jsonl`, `vo-rejected.<split>.jsonl`, `vo-dpo-pairs.<split>.jsonl` |
+
+In **`dataset:vo:replay`**, the `rejected` counter groups four failure causes (see [generate-replay-mix.ts](https://github.com/faparicior/the-ddd-universe/blob/main/scripts/dataset-pilot/generate-replay-mix.ts)):
+
+1. **`UNIT-TEST` (most common):** the code compiles, but 1–2 assertions in the model-written Vitest suite disagree with its own implementation. A single failing test drops the entire sample.
+2. **`TS-COMPILE`:** strict TypeScript errors (mismatched import path vs. filename, disallowed casts, or missing imports for globals).
+3. **Network / JSON (`fetch failed` or malformed JSON):** transient connection blips or responses that break the JSON schema.
+4. **Accidental VO:** the model emitted `private constructor` + `Object.freeze` inside a plain utility (dropped so the replay mix does not bias toward Value Objects).
+
+Dropping ~35–40% in `replay` on first pass **is the quality gate doing its job**: it prevents the student model from learning buggy code, type errors, or broken tests. Re-running `replay` **without `--fresh`** retries only missing IDs; the summary log now separates `resumed` (already saved in `replay-qlora.train.jsonl`) from `reserved for other teacher(s)` (items assigned to the other teacher, e.g. the 50 items held for `glm-5.3`).
+
+#### Pilot baseline run (`02 · Value Objects`, `tars + chappie`, `concurrency=6`)
+
+Pass 1 with `qwen-4-35b` (75% share, `2026-12-22`, total runtime **`01h 42m 21s`**):
+
+| Sub-batch | Result | Pass rate | Duration | Status / notes |
+| --- | :---: | :---: | :---: | --- |
+| **`qwen:train`** | `883 / 896` (`13` failed) | **98.5%** | `01h 22m 03s` (~`5.5 s/seed`) | Raw in `vo-raw.train.jsonl` (awaiting `verify`); 13 failures are >20 KB outliers |
+| **`qwen:eval_ood`** | `88 / 90` (`2` failed) | **97.8%** | `00h 08m 47s` | Raw in `vo-raw.eval_ood.jsonl` (awaiting `verify`) across the 4 holdout domains |
+| **`qwen:replay`** | `90 / 150` (`60` rejected, `50` reserved for GLM) | **60.0%** *(1st pass, no self-repair)* | `00h 11m 31s` | Already compiled and passing 100% Vitest in `replay-qlora.train.jsonl` |
+
+With those **90 verified Qwen replay samples** plus **~30–40** expected from GLM (remaining 25%), the replay mix lands at **~120–130 clean utilities** (~10–15% of the final dataset) — right on target to prevent catastrophic forgetting.
 
 ---
 
