@@ -61,6 +61,7 @@ All weights live declaratively in `scripts/dataset-pilot/vo-seed-config.json` so
 | **`Qwen/Qwen3.5-9B`** *(or `Qwen3-8B`)* | 8B / 9B dense | **Recommended local Mac coder baseline:** sweet spot for MLX speed, strict typing (TS/PHP/Kotlin), ES/EN quality, and frictionless QLoRA support | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
 | **`Qwen/Qwen3.5-4B` / `Gemma 4 E4B`** | 4B dense / effective | **Ultra-lightweight (4B) option:** great for 8–16 GB laptops and tactical stations (`02 · VO`, `07 · Errors`). `Gemma 4 E4B` brings clean Apache 2.0 licensing; verify `multi-invariant` accuracy on `eval_ood` | Mac 8–16 GB (MLX) or 1× 8–12 GB GPU |
 | **`NVIDIA Nemotron-3-Nano`** *(4B / 9B)* | 4B / 9B hybrid (Mamba-2 + Attention) | **Agentic experiment:** strong instruction following, tool calling, and long context for *SDLC Skills* (requires recent `mlx-lm` for hybrid `nemotron_h` layers) | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
+| **`Qwen 3.8 27B`** *(dense)* | 27B dense | **Future "senior" Student with zero MoE friction:** uniform LoRA gradients with no router or drafter quirks; strong fit when scaling to all 10 stations (`01`–`10`) (~16–17 GB in 4-bit) | Train: DGX Spark GB10 (BF16 LoRA, ~55–65 GB) · Serve: `tars`/`chappie` or 48–64 GB+ Mac |
 | **`Qwen3.6-35B-A3B` / `Qwen4-35B-A3B`** | 35B MoE (**~3B active** + MTP drafter) | **Advanced unified-memory target:** fits full **BF16 LoRA** (~64–74 GB) on **DGX Spark (GB10 · 128 GB UMA)** and pairs low memory-bandwidth cost (~3B active) with speculative decoding | DGX Spark GB10 (128 GB UMA) or 1× A100 80 GB (Unsloth) |
 
 **Recommended two-machine workflow (NVIDIA training → Mac inference):** run training on **NVIDIA with Unsloth / PyTorch CUDA** (`train-unsloth-qlora.py`, using **BF16 LoRA** on DGX Spark GB10 or 4-bit QLoRA on 16–24 GB GPUs) — you do **not** need to train on MLX. Once fused, export to **GGUF** (`--export-gguf`) or convert to **MLX** (`mlx_lm.convert -q`) purely to serve the small coder locally on your Mac. For MoE models (`35B-A3B`), prefer **BF16 LoRA** or **Unsloth GGUF QLoRA** over classic 4-bit `bitsandbytes`, and keep the thinking format aligned with the base model to preserve drafter acceptance rates.
@@ -98,6 +99,7 @@ Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compa
 ## Go deeper
 
 - [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings, single-loaded-model sequential generation, and GGUF / MLX export for Mac.
+- [Teacher Selection, Concurrency & Timing](/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — when to pick `Qwen4-35B`, `Qwen 3.8 Flash-Next (150B)`, or `GLM`, why to mix families, and how to estimate runtimes.
 - [02 · Value Objects (Executable Spec)](/07-ai-ddd/executable-specs/02-value-objects/) — configure the exact AST rules and Dataset Prompt used by this pilot.
 - [Executable Specs Studio](/07-ai-ddd/executable-specs/) — all 10 stations (`01`–`10`) with TS/PHP/Kotlin parity.
 - [SDLC Skills](/07-ai-ddd/sdlc-skills/) — agentic workflows where the fine-tuned model will operate.

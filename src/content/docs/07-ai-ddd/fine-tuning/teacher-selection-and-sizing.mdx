@@ -1,0 +1,122 @@
+---
+title: "Teacher Selection, Concurrency & Timing"
+description: "Practical comparison of Qwen4-35B-A3B, Qwen 3.8 Flash-Next (150B), and GLM 5.3: avoiding stylistic tics, choosing the right teacher per DDD station (01–10), measured concurrency curves, and timing formulas."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 3
+estMinutes: 12
+sidebar:
+  label: "Teacher Selection & Timing"
+  order: 3
+reviewStatus: reviewed
+reviewedAt: 2026-12-22
+questionnaire: na
+reviewNotes: "Reference guide for choosing teacher models per DDD station, estimating multi-node generation time, and designing A/B test sets."
+---
+
+When generating synthetic datasets on **NVIDIA DGX Spark (GB10 · 128 GB UMA)** nodes such as `tars` and `chappie`, picking a teacher is not just "biggest model wins". Three axes matter together: **cross-family diversity**, **actual task complexity per DDD station**, and **wall-clock time**.
+
+---
+
+## 1. Teacher comparison on DGX Spark (`tars` + `chappie`)
+
+| Teacher model | Family | Nodes required | Real parallelism (`tars` + `chappie`) | Indicative speed | Best role in the pipeline |
+| --- | :---: | :---: | :---: | :---: | :--- |
+| **`Qwen4-35B-A3B`** *(NVFP4)* | Qwen | **1 node** | **2 independent instances** (`6 + 6 = 12` workers) | **`211–228 tok/s` / node** (~`420–455 tok/s` combined) | Tactical/mechanical stations (`02`, `07`, `10`), *Prompt-Gen*, and fast pilots |
+| **`Qwen 3.8 Flash-Next`** *(150B)* | Qwen | **1 node** | **2 independent instances** (1 on `tars` + 1 on `chappie`) | **~`40–45 tok/s` / req** per node (~`80–90 tok/s` at 1w/node; ~`180–240 tok/s` with batching across both) | **Complex design stations** (`01`, `03`–`06`, `08`) or higher-ceiling Qwen alternative |
+| **`GLM 5.3`** | GLM (Zhipu) | **2 nodes together** | **1 distributed endpoint** | **~`35–36 tok/s` / req** (batching raises aggregate somewhat) | **Mandatory second family** (25–30% share) to break Qwen's stylistic tics |
+
+> **Practical note:** if **`Qwen 3.8 Flash-Next` (150B)** also fits **1 per node** on your hardware, it competes directly with `Qwen4-35B-A3B`. The right pick comes down to measuring its real throughput at concurrency `2 / 4 / 6` and checking whether architectural stations actually gain from the extra capacity.
+
+### Where does a ~27B dense model (e.g. `Qwen 3.8 27B`) fit?
+
+- **As a *Teacher* → not worth it:** because it is dense, it streams all **27B parameters on every token** (slower on GB10 LPDDR5X memory bandwidth than `35B-A3B` or a sparse `150B`), has a lower ceiling than `Flash-Next 150B`, and still belongs to the Qwen family (does not replace `GLM` diversity).
+- **As a future "senior" *Student* → very solid option:** on a **dense** backbone, LoRA gradients update every layer uniformly with zero MoE router quirks or drafter-acceptance risk. It fits comfortably in **BF16 LoRA** on a DGX Spark (~`55–65 GB`), making it a clean, stable candidate when scaling to all **10 stations (`01`–`10`)** served from `tars` / `chappie` or a **48–64 GB+** Mac (~`16–17 GB` in 4-bit; for a daily 16–32 GB Mac, `Qwen3.5-9B` remains faster).
+
+---
+
+## 2. Why mix families (and what model "tics" are)
+
+A small student (`Qwen3.5-9B`, `4B`, or `Gemma 4 E4B`) learns more than AST rules — it also **absorbs and amplifies** the statistical habits of whichever model wrote the dataset. Those repeating habits are **stylistic tics**:
+
+- **Repeated naming & phrasing:** identical error message wording, identical helper aliases (`getRaw()` vs. `toPrimitives()`), or identical regex idioms.
+- **Cloned test templates:** identical `describe`/`it` wording, boundary values (`500`, `999999`), or assertion ordering.
+- **Family bias (`Qwen` + `Qwen` vs. `Qwen` + `GLM`):**
+  - Mixing **`Qwen4-35B` + `Qwen 3.8 Flash-Next`** improves throughput and quality ceiling, but **both share the same model family**, so many stylistic habits carry over.
+  - Mixing **`Qwen` + `GLM`** (even at **`75% / 25%`**) injects a genuinely different code and phrasing distribution, breaking those habits without paying the wall-clock cost of a `50 / 50` split when GLM runs at ~`35 tok/s`.
+
+That is why `scripts/dataset-pilot/teacher-config.json` defaults to **`75% qwen-4-35b / 25% glm-5.3`** as a pragmatic balance between diversity and runtime.
+
+---
+
+## 3. Which teacher to use per station (`01`–`10`)
+
+Not every station benefits from a 150B model. In **`02 · Value Objects`**, deterministic verification (**AST `VO-000..008` + `tsc --noEmit` + `vitest` + self-repair**) levels the playing field: on our live `tars` smoke run, `Qwen4-35B` already hit **`5/5` valid JSON** and **`4/5` (80%) verified on first pass**, automatically catching and rejecting the single genuine logic bug.
+
+| DDD Station | Task profile | Recommended primary teacher | `GLM` share | Code-Gen *thinking* | Why |
+| --- | --- | --- | :---: | :---: | --- |
+| **`02 · Value Objects`** | Mechanical, single-file contract | **`Qwen4-35B-A3B`** (sufficient) | `25%` | `false` (direct SFT) | AST + `tsc` + `vitest` already filter at ~80%+; speed & seed diversity matter most |
+| **`07 · Error Handling`** | Strict type/code contract | **`Qwen4-35B-A3B`** | `25%` | `false` (direct SFT) | Tightly bounded rules verified cleanly by AST |
+| **`10 · Entry Points`** | HTTP/CLI/consumer adapters | **`Qwen4-35B-A3B`** *(or 150B for complex OpenAPI)* | `25%` | `false` (direct SFT) | Repeatable contracts with mechanical validation |
+| **`01 · Module Structure`** | Boundaries, layout & architecture | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | Optional short (A/B) | Multi-file decisions and cross-layer coupling |
+| **`03 · Entities & Aggregates`** | Cross-field invariants & roots | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | Optional short (A/B) | Transactional consistency & aggregate boundaries |
+| **`04 · Domain Services`** | Cross-aggregate domain logic | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | Optional short (A/B) | Design trade-offs (avoiding anemic models) |
+| **`05 · Use Cases & CQRS`** | Orchestration, ports & transactions | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | Optional short (A/B) | Coordinating commands, queries, responses & errors |
+| **`06 · Events & Reliability`** | Events, outbox & idempotency | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | Optional short (A/B) | Distributed patterns and delivery guarantees |
+| **`08 · Persistence & Repos`** | Domain ↔ storage mapping | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | `false` or short | Clean translation without leaking ORM/SQL into domain |
+| **`09 · Observability & Flags`** | Traces, metrics & feature flags | **`Qwen4-35B-A3B`** or **`150B`** | `25%` | `false` | Semi-mechanical rules; scales with cross-cutting context |
+
+---
+
+## 4. Measured concurrency curve & timing calculator
+
+### 4.1 Real benchmark on `tars` (`Qwen4-35B-A3B-NVFP4-FP8-Attn`, `prefix_caching_enabled: true`)
+
+| Concurrency | Aggregate throughput (4K) | Per-req throughput (4K) | 8K behavior |
+| :---: | :---: | :---: | :--- |
+| `1` | `64.6–74.6 tok/s` | `64.6–74.6 tok/s` | Very steady |
+| `2` | `121.8–128.1 tok/s` (~1.8×) | `65.8–66.9 tok/s` | Steady |
+| `4` | `164.2–169.2 tok/s` (~2.4×) | `51.8–52.1 tok/s` | Steady |
+| **`6`** | **`211.2–228.4 tok/s` (~3.2×)** | **`38.9–43.3 tok/s`** | **Sweet spot** (no jitter spikes) |
+| `10` | `205.1–227.6 tok/s` (4K plateau) | `26.4–27.1 tok/s` | High prefill jitter (`ttfr` up to `11.3 s`) |
+
+`run-vo-generation.ts` also groups seeds by `promptLanguage | primitiveType | includeUnitTests` so concurrent workers share the same `systemPrompt` and maximize **`prefix_caching_enabled`**.
+
+### 4.2 Quick formula for any batch
+
+```text
+seconds ≈ (N_items × avg_output_tokens) / aggregate_tok_per_sec
+```
+
+For `02 · Value Objects`, each item averages **~`2,100` output tokens** across *Prompt-Gen* + TypeScript code + Vitest tests.
+
+### 4.3 Full `02 · Value Objects` pilot estimates (`1,520` items)
+
+Includes `1,200` `train` + `120` `eval_ood` + `200` replay mix (+ ~30–45 min for AST/`tsc`/`vitest` and ~260 self-repairs):
+
+| Scenario | Qwen / GLM split | Qwen (`tars` / `chappie`) | GLM (`~35 tok/s` · 1 endpoint) | Estimated total (incl. verify/repair) |
+| --- | :---: | :---: | :---: | :---: |
+| **1 Qwen node (6w) + GLM** | `50 / 50` (`760` / `760`) | ~`2.1–2.8 h` | ~`5.5–6.5 h` *(batch 4)* / ~`12.5 h` *(1w)* | **~`8–10 h`** *(or ~16 h at 1w)* |
+| **2 Qwen nodes (6+6w) + GLM** | `50 / 50` (`760` / `760`) | ~`1.1–1.4 h` | ~`5.5–6.5 h` *(batch 4)* / ~`12.5 h` *(1w)* | **~`7–8.5 h`** *(or ~15 h at 1w)* |
+| **2 Qwen nodes (6+6w) + GLM** *(default)* | **`75 / 25`** (`1,140` / `380`) | **~`1.7–2.1 h`** | **~`2.8–3.3 h`** *(batch 4)* / ~`6.2 h` *(1w)* | **~`5.0–6.0 h`** *(or ~9 h at 1w)* |
+| **2 Flash-Next 150B nodes + GLM** | **`75 / 25`** (`1,140` / `380`) | **~`2.8–3.7 h`** *(batched)* / ~`7.5–8.5 h` *(1w/node)* | ~`2.8–3.3 h` *(batch 4)* | **~`6.0–7.5 h`** *(batched)* · best fit for **`01`, `03`–`06`, `08`** |
+
+---
+
+## 5. Designing A/B test sets (`35B` vs. `150B` vs. `75/25`)
+
+Whenever you want hard evidence on whether **`Qwen 3.8 Flash-Next (150B)`** or extra **`GLM`** pays off, generate datasets with the **same `rngSeed`** and benchmark them on the **exact same two holdouts** (`eval-human.vo.jsonl` with 30 prompts and `eval_ood` with 4 unseen domains):
+
+| Dimension | Objective metric | What it reveals |
+| --- | --- | --- |
+| **Raw teacher quality** | `1st-pass verify %` vs. `post-self-repair %` | Whether `150B` cuts initial rejections compared to `35B` |
+| **Student generalization** | **`VO All-Green %`** (`tsc + AST + vitest`) on `eval_ood` & `human` | Whether the dataset yields a stronger out-of-domain `9B` |
+| **Over-triggering** | `% non-VO negatives kept plain` (5 negatives) | Ensures helpers/DTOs are not unnecessarily wrapped as VOs |
+| **Tics / diversity** | Distinct error names, helpers & edge cases | Catches mode collapse when dropping the second family (`GLM`) |
+
+**Pragmatic starting order:** finish **`02 · Value Objects`** first with **`Qwen4-35B` (75% across `tars + chappie`, ~1.8 h)** + **`GLM` (25%)** to validate the entire loop into **Unsloth Desktop**. Save **`Qwen 3.8 Flash-Next (150B)`** A/B comparisons for **`03 · Entities & Aggregates`** and **`05 · Use Cases & CQRS`**, where its extra design capacity really shows up.
+
+## Back / Next steps
+
+- [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — 4-phase pipeline, seed weights, and student model strategy.
+- [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — multi-node commands (`tars` + `chappie`), exact Unsloth Desktop settings, and Mac export.
