@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "station": "02-value-objects",
+  "language": "ts",
+  "version": 1,
+  "rngSeed": 20261222,
+  "counts": {
+    "train": 1200,
+    "evalOod": 120,
+    "expectedPassRate": 0.83,
+    "recommendedReplayRatio": 0.2
+  },
+  "domains": {
+    "train": [
+      { "domain": "ecommerce", "contexts": ["ordering", "catalog", "pricing"] },
+      { "domain": "real-estate", "contexts": ["leasing", "valuations", "mandates"] },
+      { "domain": "logistics", "contexts": ["shipping", "warehousing", "routing"] },
+      { "domain": "fintech", "contexts": ["payments", "ledger", "lending"] },
+      { "domain": "insurance", "contexts": ["underwriting", "claims", "policies"] },
+      { "domain": "healthcare", "contexts": ["prescriptions", "appointments", "labs"] },
+      { "domain": "energy", "contexts": ["grid-billing", "metering", "renewables"] },
+      { "domain": "saas-billing", "contexts": ["subscriptions", "invoicing", "metering"] },
+      { "domain": "travel", "contexts": ["bookings", "itineraries", "loyalty"] },
+      { "domain": "hr-payroll", "contexts": ["compensation", "time-off", "onboarding"] },
+      { "domain": "education", "contexts": ["enrollments", "grading", "courses"] },
+      { "domain": "ticketing", "contexts": ["events", "seating", "access-control"] },
+      { "domain": "legal-contracts", "contexts": ["agreements", "compliance", "signatures"] },
+      { "domain": "fleet-mobility", "contexts": ["rentals", "telemetry", "maintenance"] },
+      { "domain": "telecom", "contexts": ["plans", "roaming", "provisioning"] },
+      { "domain": "agriculture", "contexts": ["harvest", "irrigation", "lots"] },
+      { "domain": "hospitality", "contexts": ["reservations", "housekeeping", "rates"] },
+      { "domain": "marketplace", "contexts": ["sellers", "escrow", "disputes"] },
+      { "domain": "supply-chain", "contexts": ["procurement", "batches", "customs"] },
+      { "domain": "media-streaming", "contexts": ["licensing", "playlists", "entitlements"] }
+    ],
+    "evalOod": [
+      { "domain": "aviation", "contexts": ["flight-slots", "crew-rostering", "baggage"] },
+      { "domain": "maritime-shipping", "contexts": ["containers", "port-calls", "chartering"] },
+      { "domain": "clinical-trials", "contexts": ["protocols", "cohorts", "dosing"] },
+      { "domain": "sports-betting", "contexts": ["odds", "wagers", "settlements"] }
+    ]
+  },
+  "primitiveWeights": {
+    "composite": 20,
+    "string": 18,
+    "number": 15,
+    "date": 12,
+    "enum": 10,
+    "uuid": 10,
+    "collection": 10,
+    "boolean": 5
+  },
+  "archetypesByPrimitive": {
+    "string": [
+      "regex-strict",
+      "normalized-text",
+      "bounded-length"
+    ],
+    "composite": [
+      "money-currency",
+      "date-range",
+      "geo-coordinates",
+      "dimensions-or-address"
+    ],
+    "number": [
+      "bounded-range",
+      "positive-integer",
+      "fixed-precision"
+    ],
+    "date": [
+      "past-only",
+      "future-only",
+      "age-or-window-utc"
+    ],
+    "enum": [
+      "closed-catalog",
+      "state-transitions"
+    ],
+    "uuid": [
+      "uuid-v7-typed",
+      "prefixed-code"
+    ],
+    "collection": [
+      "non-empty-unique",
+      "bounded-immutable-list"
+    ],
+    "boolean": [
+      "semantic-flag"
+    ]
+  },
+  "promptStyleWeights": {
+    "implicit-no-ddd": 25,
+    "direct-short": 20,
+    "refactor-from-primitive": 20,
+    "ticket-spec": 15,
+    "direct-detailed": 10,
+    "evolve-existing": 10
+  },
+  "complexityWeights": {
+    "single-invariant": 30,
+    "multi-invariant": 40,
+    "rich-behavior": 30
+  },
+  "promptLanguageWeights": {
+    "es": 50,
+    "en": 50
+  },
+  "verbosityWeights": {
+    "terse": 30,
+    "normal": 45,
+    "contextual": 25
+  },
+  "includeUnitTestsRatio": 0.85
+}

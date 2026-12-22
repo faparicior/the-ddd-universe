@@ -1,0 +1,130 @@
+export type PrimitiveType =
+	| 'string'
+	| 'number'
+	| 'boolean'
+	| 'date'
+	| 'enum'
+	| 'uuid'
+	| 'composite'
+	| 'collection';
+
+export type PromptStyle =
+	| 'implicit-no-ddd'
+	| 'direct-short'
+	| 'refactor-from-primitive'
+	| 'ticket-spec'
+	| 'direct-detailed'
+	| 'evolve-existing';
+
+export type ComplexityTier = 'single-invariant' | 'multi-invariant' | 'rich-behavior';
+export type PromptLanguage = 'es' | 'en';
+export type VerbosityTier = 'terse' | 'normal' | 'contextual';
+
+export interface DomainEntry {
+	domain: string;
+	contexts: string[];
+}
+
+export interface VoSeedConfig {
+	station: string;
+	language: 'ts' | 'php' | 'kotlin';
+	version: number;
+	rngSeed: number;
+	counts: {
+		train: number;
+		evalOod: number;
+		expectedPassRate: number;
+		recommendedReplayRatio: number;
+	};
+	domains: {
+		train: DomainEntry[];
+		evalOod: DomainEntry[];
+	};
+	primitiveWeights: Record<PrimitiveType, number>;
+	archetypesByPrimitive: Record<PrimitiveType, string[]>;
+	promptStyleWeights: Record<PromptStyle, number>;
+	complexityWeights: Record<ComplexityTier, number>;
+	promptLanguageWeights: Record<PromptLanguage, number>;
+	verbosityWeights: Record<VerbosityTier, number>;
+	includeUnitTestsRatio: number;
+}
+
+export interface SeedSpec {
+	seedId: string;
+	split: 'train' | 'eval_ood';
+	domain: string;
+	boundedContext: string;
+	primitiveType: PrimitiveType;
+	archetype: string;
+	promptStyle: PromptStyle;
+	complexity: ComplexityTier;
+	promptLanguage: PromptLanguage;
+	verbosity: VerbosityTier;
+	includeUnitTests: boolean;
+}
+
+const STYLE_INSTRUCTIONS: Record<PromptStyle, { es: string; en: string }> = {
+	'implicit-no-ddd': {
+		es: 'Petición natural de desarrollador SIN usar las palabras "Value Object", "DDD", "invariante" ni "factory estático". Describe únicamente el problema de negocio y las validaciones deseadas.',
+		en: 'Natural developer request WITHOUT using the words "Value Object", "DDD", "invariant", or "static factory". Describe only the business need and desired validation rules.',
+	},
+	'direct-short': {
+		es: 'Petición directa y breve (1-2 frases) solicitando la creación del tipo de dominio.',
+		en: 'Direct, brief request (1-2 sentences) asking to create the domain type.',
+	},
+	'refactor-from-primitive': {
+		es: 'Incluye un pequeño snippet TypeScript con primitivos sueltos (p. ej. una clase o interfaz usando string/number/Date sin validar) y pide encapsular ese campo en un tipo seguro.',
+		en: 'Include a short TypeScript snippet with raw primitives (e.g. a class or interface using unvalidated string/number/Date) and ask to encapsulate that field into a safe type.',
+	},
+	'ticket-spec': {
+		es: 'Redacta la petición como un ticket de Jira/Linear con un título breve y 2-4 criterios de aceptación en bullets.',
+		en: 'Write the request like a Jira/Linear ticket with a short title and 2-4 acceptance criteria bullets.',
+	},
+	'direct-detailed': {
+		es: 'Petición detallada con nombre sugerido de concepto, reglas concretas y casos límite esperados.',
+		en: 'Detailed request with suggested concept name, concrete rules, and expected edge cases.',
+	},
+	'evolve-existing': {
+		es: 'Incluye un pequeño snippet de un Value Object TypeScript ya existente y pide añadir una nueva validación o método de comportamiento sin romper la inmutabilidad.',
+		en: 'Include a short snippet of an existing TypeScript Value Object and ask to add a new validation or behavior method without breaking immutability.',
+	},
+};
+
+/**
+ * Step 2A (Prompt-Gen): builds the meta-prompt that asks a teacher LLM to produce
+ * ONLY a realistic developer user prompt for a single SeedSpec (never leaking AST rules).
+ */
+export function buildPromptGenInstruction(seed: SeedSpec): string {
+	const isEs = seed.promptLanguage === 'es';
+	const styleNote = STYLE_INSTRUCTIONS[seed.promptStyle][seed.promptLanguage];
+
+	if (isEs) {
+		return `Genera UNA ÚNICA petición realista de un desarrollador en español para el siguiente caso de negocio en TypeScript.
+No escribas código de solución ni menciones reglas de arquitectura AST ni nombres de tests.
+
+Semilla:
+- Dominio: ${seed.domain} (Bounded context: ${seed.boundedContext})
+- Tipo interno: ${seed.primitiveType} (arquetipo: ${seed.archetype})
+- Complejidad: ${seed.complexity}
+- Verbosidad: ${seed.verbosity}
+- ¿Pide tests unitarios?: ${seed.includeUnitTests ? 'sí (menciónalo de forma natural o implícita)' : 'no (pide solo la implementación)'}
+- Estilo obligatorio (${seed.promptStyle}): ${styleNote}
+
+Evita ejemplos sobreexplotados (Email, PhoneNumber, OrderId, generic Money) salvo que el dominio y arquetipo los hagan genuinamente específicos.
+Devuelve únicamente el texto del prompt del desarrollador (sin comillas envolventes ni explicaciones).`;
+	}
+
+	return `Generate ONE realistic developer request in English for the following TypeScript business case.
+Do not write solution code, AST architecture rules, or test suite names.
+
+Seed:
+- Domain: ${seed.domain} (Bounded context: ${seed.boundedContext})
+- Internal type: ${seed.primitiveType} (archetype: ${seed.archetype})
+- Complexity: ${seed.complexity}
+- Verbosity: ${seed.verbosity}
+- Ask for unit tests?: ${seed.includeUnitTests ? 'yes (mention naturally or implicitly)' : 'no (ask only for the implementation)'}
+- Mandatory style (${seed.promptStyle}): ${styleNote}
+
+Avoid overused clichés (Email, PhoneNumber, OrderId, generic Money) unless genuinely specialized to the domain and archetype.
+Return ONLY the developer prompt text (no surrounding quotes or extra commentary).`;
+}

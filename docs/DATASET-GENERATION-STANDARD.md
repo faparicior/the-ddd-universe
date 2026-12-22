@@ -1,0 +1,65 @@
+# Estándar de Generación de Datasets Sintéticos para QLoRA
+
+Este documento fija el **estándar reproducible** de *The DDD Universe* para generar datasets sintéticos de alta variabilidad orientados a fine-tuning con **QLoRA** a partir de las estaciones del **Architecture Blueprint Studio** (`01`–`10`).
+
+La configuración editable de pesos y catálogos vive separada del código en JSON (por estación, empezando por `scripts/dataset-pilot/vo-seed-config.json`), de modo que cualquier ajuste de distribución, dominios o proporciones se versiona en Git sin tocar la lógica del generador.
+
+---
+
+## 1. Principio rector: variabilidad controlada por matriz, no por el LLM
+
+Pedir a un modelo grande (*teacher*) «genera 500 ejemplos diversos» en una sola llamada produce *mode collapse* (repite `Email`, `Money`, `OrderId` y el mismo estilo de prompt). Un QLoRA entrenado con esos datos se vuelve frágil ante pequeños cambios de fraseo.
+
+Por eso la generación sigue un **pipeline de 4 fases**:
+
+1. **Fase 1 — Matriz combinatoria determinista (`seeds.*.jsonl`):** un script lee los pesos del JSON de configuración y genera semillas estratificadas con PRNG determinista (`rngSeed`), separando estrictamente **dominios de entrenamiento (`train`)** de **dominios *holdout* (`eval_ood`)** que jamás se ven durante el fine-tuning.
+2. **Fase 2 — Generación en 2 pasos (separar petición de respuesta):**
+   - **Paso 2A (*Prompt-Gen*):** recibe **solo la semilla** (`SeedSpec`, sin ver las reglas AST) y redacta un prompt realista de desarrollador respetando `promptStyle`, `verbosity` y `promptLanguage`. Incluye deduplicación antes de generar código.
+   - **Paso 2B (*Code-Gen*):** combina el prompt natural del Paso 2A con el **Prompt Dataset** generado por la estación (p. ej. `src/utils/valueObjectSpecGenerator.ts`) para producir `{filePath, code, tests}`. Se recomienda rotar al menos 2 *teachers* distintos para evitar tics estilísticos.
+3. **Fase 3 — *Rejection Sampling* + *Self-Repair* (máx. 1 reintento):**
+   - Compilador / typechecker real (`tsc --noEmit`, `php -l` + PHPStan, `kotlinc`).
+   - Filtro AST standalone de la estación (`verified.jsonl` vs. `rejected.jsonl` con `violations`).
+   - Ejecución real de los unit tests (`vitest`, `phpunit`, `junit`).
+   - Si falla, se permite **1 solo intento** de *self-repair* pasando las `violations` al *teacher*. Los pares `(rejected, verified)` del mismo prompt se conservan como dataset opcional de **DPO**.
+4. **Fase 4 — Empaquetado QLoRA + *Replay Mix* + Evaluación:**
+   - Conversión a formato conversacional (`messages: [system, user, assistant]`) usando un `system` corto/realista (o vacío si las convenciones se hornean en los pesos).
+   - **Replay mix anti-olvido (15–25 %):** mezcla de tareas generales del mismo lenguaje donde **no** aplica el patrón (funciones puras, parsers, DTOs HTTP) para evitar sobre-disparo.
+   - **Evaluación automática:** comparar modelo base vs. QLoRA sobre `eval_ood` (dominios nunca vistos) + 30–50 prompts escritos a mano midiendo `% compila`, `% pasa AST` y `% pasan tests`.
+
+---
+
+## 2. Estándar de pesos del piloto `02 · Value Objects` (TypeScript)
+
+Fuente de verdad editable: `scripts/dataset-pilot/vo-seed-config.json`.
+
+| Eje | Distribución estándar | Motivo |
+| --- | --- | --- |
+| **Splits** | `1200` semillas `train` (~1000 verificados) + `120` semillas `eval_ood` (~100 verificados) | Asume ~80–85 % de paso tras `tsc` + AST + `vitest` |
+| **Dominios** | **20 dominios `train`** + **4 dominios `eval_ood`** sin solapamiento | Garantiza evaluación real *out-of-domain* |
+| **Primitivos / arquetipos** | `composite` (20 %), `string` (18 %), `number` (15 %), `date` (12 %), `enum` (10 %), `uuid` (10 %), `collection` (10 %), `boolean` (5 %) | Evita el monopolio de `Email`/`Money` cubriendo 20 sub-arquetipos concretos |
+| **Estilos de prompt** | `implicit-no-ddd` (25 %), `direct-short` (20 %), `refactor-from-primitive` (20 %), `ticket-spec` (15 %), `direct-detailed` (10 %), `evolve-existing` (10 %) | `implicit-no-ddd` (sin decir «Value Object» ni «DDD») y `refactor` eliminan la fragilidad al cambiar palabras |
+| **Complejidad** | `single-invariant` (30 %), `multi-invariant` (40 %), `rich-behavior` (30 %) | Equilibra validaciones simples con invariantes cruzados y comportamiento (`add`, `overlaps`, `mask`) |
+| **Idioma del prompt** | `es` (50 %), `en` (50 %) | Código siempre en inglés de dominio; instrucciones bilingües |
+| **Verbosidad** | `terse` (30 %), `normal` (45 %), `contextual` (25 %) | Cubre desde peticiones de 1 línea hasta prompts con código previo |
+| **Unit tests** | `includeUnitTests`: 85 % `true` / 15 % `false` | El modelo sabe entregar tanto VO + tests como solo VO cuando se le pide |
+| **Replay / negativos** | 20 % adicional fuera de `seeds.*.jsonl` (~200 ejemplos) | Previene olvido catastrófico y evita convertir utilidades normales en VOs |
+
+---
+
+## 3. Cómo retocar el estándar y regenerar semillas
+
+1. Edita `scripts/dataset-pilot/vo-seed-config.json` (pesos, dominios, conteos o `rngSeed`).
+2. Ejecuta:
+   ```bash
+   npm run dataset:vo:seeds
+   ```
+3. El script valida que todos los bloques de pesos sumen `100`, verifica que no haya dominios repetidos entre `train` y `evalOod`, genera `scripts/dataset-pilot/out/vo-seeds.train.jsonl` y `vo-seeds.eval-ood.jsonl` (ignorados en Git) e imprime el informe real de distribución para auditarlo antes de llamar al *teacher*.
+
+---
+
+## 4. Escalado a las 10 estaciones (`01`–`10`)
+
+Una vez validado el piloto de `02 · Value Objects` en TypeScript (medido contra `eval_ood` + prompts humanos):
+- **Estación individual robusta:** 1.500–3.000 ejemplos verificados.
+- **Suite completa (`01`–`10`, 1 lenguaje):** 6.000–12.000 ejemplos verificados (500–1.200 por estación, con mayor peso en `02 VO`, `03 Entities/Aggregates`, `05 Use Cases` y `08 Persistence`).
+- Cada nueva estación añade su propio `<station>-seed-config.json` siguiendo esta misma estructura declarativa.

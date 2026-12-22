@@ -12,7 +12,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "review:status": "node scripts/review-status.mjs",
-    "audit:specs": "npx -y tsx scripts/audit-executable-specs.ts"
+    "audit:specs": "npx -y tsx scripts/audit-executable-specs.ts",
+    "dataset:vo:seeds": "node scripts/dataset-pilot/generate-vo-seeds.ts"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.1",
