@@ -86,7 +86,7 @@ Configurada en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar 
 | **2** | Documento estándar + Config declarativa VO + Generador estratificado | **Hecho** | `npm run dataset:vo:seeds` (`1.200` train + `120` eval_ood) |
 | **3** | Runner multi-teacher (`Prompt-Gen` + dedup + `Code-Gen` + checkpoints) | **Hecho** | `npm run dataset:vo:smoke` (10 semillas) / `dataset:vo:generate` |
 | **4** | Verificador AST standalone + *self-repair* (1 intento) + export QLoRA/DPO | **Hecho** | `npm run dataset:vo:verify` / `dataset:vo:verify:repair` |
-| **5** | **Sandbox de compilación y tests** (`tsc --noEmit` + `vitest run`) | **Pendiente** | Conectar compilación y ejecución real de tests en `verify-vo-dataset.ts` |
+| **5** | Sandbox de compilación y tests (`tsc --noEmit` + `vitest run`) | **Hecho** | `npm run dataset:vo:sandbox:install` (`scripts/dataset-pilot/sandbox/` aislado) |
 | **6** | **Holdout humano (`eval_human.jsonl`) + 20 % *Replay Mix*** | **Pendiente** | 25–30 prompts reales escritos a mano + ~200 tareas TS sin VOs |
 | **7** | **Prueba de humo (10 semillas) y generación completa del piloto** | **Pendiente** | Arrancar servidor local, ajustar IDs en `teacher-config.json` y lanzar smoke → full |
 | **8** | **Script de entrenamiento QLoRA (MLX / Unsloth) + evaluación Base vs. QLoRA** | **Pendiente** | Entrenar 7B/8B *baseline* (sin *thinking*) y medir `% compila / % AST / % tests` |

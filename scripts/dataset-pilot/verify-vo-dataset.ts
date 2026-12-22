@@ -11,6 +11,11 @@ import {
 	loadTeacherConfig,
 	type RawGeneratedRecord,
 } from './run-vo-generation';
+import {
+	detectSandboxTools,
+	runSandboxChecks,
+	type SandboxAvailability,
+} from './sandbox-check';
 
 interface Violation {
 	rule: string;
@@ -21,10 +26,17 @@ interface Violation {
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
 const OUT_DIR = path.join(SCRIPT_DIR, 'out');
 
-function parseArgs(): { split: 'train' | 'eval_ood'; selfRepair: boolean } {
+function parseArgs(): {
+	split: 'train' | 'eval_ood';
+	selfRepair: boolean;
+	skipSandbox: boolean;
+	skipTests: boolean;
+} {
 	const args = process.argv.slice(2);
 	let split: 'train' | 'eval_ood' = 'train';
 	let selfRepair = false;
+	let skipSandbox = false;
+	let skipTests = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -35,9 +47,13 @@ function parseArgs(): { split: 'train' | 'eval_ood'; selfRepair: boolean } {
 			split = val;
 		} else if (args[i] === '--self-repair') {
 			selfRepair = true;
+		} else if (args[i] === '--skip-sandbox') {
+			skipSandbox = true;
+		} else if (args[i] === '--skip-tests') {
+			skipTests = true;
 		}
 	}
-	return { split, selfRepair };
+	return { split, selfRepair, skipSandbox, skipTests };
 }
 
 function formatAssistantReply(rec: RawGeneratedRecord): string {
@@ -66,7 +82,7 @@ async function loadStandaloneValidator(): Promise<(code: string, filePath?: stri
 }
 
 async function main(): Promise<void> {
-	const { split, selfRepair } = parseArgs();
+	const { split, selfRepair, skipSandbox, skipTests } = parseArgs();
 	const cfg = loadTeacherConfig();
 	const rawFile = path.join(OUT_DIR, `vo-raw.${split}.jsonl`);
 
@@ -74,7 +90,41 @@ async function main(): Promise<void> {
 		throw new Error(`Raw file not found: ${rawFile}. Run "npm run dataset:vo:smoke" or "dataset:vo:generate" first.`);
 	}
 
+	const sandboxTools: SandboxAvailability = skipSandbox
+		? { tscPath: null, vitestPath: null }
+		: detectSandboxTools();
+
+	if (skipSandbox) {
+		console.log('ℹ Sandbox checks skipped (--skip-sandbox). Running AST validator only.');
+	} else if (!sandboxTools.tscPath && !sandboxTools.vitestPath) {
+		console.warn(
+			'⚠ Sandbox tools (tsc / vitest) are not installed yet. Running AST validator only.\n' +
+			'  Run once to enable strict compilation + unit tests: npm run dataset:vo:sandbox:install'
+		);
+	} else {
+		const active = [
+			sandboxTools.tscPath ? 'tsc --noEmit' : null,
+			!skipTests && sandboxTools.vitestPath ? 'vitest run' : null,
+		].filter(Boolean);
+		console.log(`ℹ Sandbox checks active: ${active.join(' + ')}`);
+	}
+
 	const validate = await loadStandaloneValidator();
+	const evaluateRecord = (rec: RawGeneratedRecord): Violation[] => {
+		const astViolations = validate(rec.code, rec.filePath);
+		const sandboxViolations = skipSandbox
+			? []
+			: runSandboxChecks({
+					seedId: rec.seedId,
+					filePath: rec.filePath,
+					code: rec.code,
+					tests: rec.tests,
+					tools: sandboxTools,
+					runTests: !skipTests,
+				});
+		return [...astViolations, ...sandboxViolations];
+	};
+
 	const records: RawGeneratedRecord[] = fs
 		.readFileSync(rawFile, 'utf8')
 		.trim()
@@ -95,12 +145,12 @@ async function main(): Promise<void> {
 	let repairedCount = 0;
 
 	for (const rec of records) {
-		let violations = validate(rec.code, rec.filePath);
+		let violations = evaluateRecord(rec);
 
 		if (violations.length > 0 && selfRepair && cfg.selfRepair.enabled) {
 			try {
 				const violationList = violations.map((v) => `- [${v.rule}] ${v.message}`).join('\n');
-				const repairPrompt = `Fix the following TypeScript Value Object so it passes every AST architecture violation below. Keep the same domain intent and return ONLY a valid JSON object {"filePath": "...", "code": "...", "tests": "..."}.
+				const repairPrompt = `Fix the following TypeScript Value Object (and its unit tests if present) so it passes every architecture, TypeScript compilation, and unit-test check below. Keep the same domain intent and return ONLY a valid JSON object {"filePath": "...", "code": "...", "tests": "..."}.
 
 Violations:
 ${violationList}
@@ -129,7 +179,7 @@ ${rec.tests}
 					code: String(parsed.code || ''),
 					tests: String(parsed.tests || rec.tests),
 				};
-				const recheck = validate(candidate.code, candidate.filePath);
+				const recheck = evaluateRecord(candidate);
 				if (recheck.length === 0) {
 					dpoPairs.push({
 						seedId: rec.seedId,
@@ -181,7 +231,12 @@ ${rec.tests}
 	}
 
 	const passRate = records.length > 0 ? ((verified.length / records.length) * 100).toFixed(1) : '0.0';
-	console.log(`✓ Verified (${split}): ${verified.length}/${records.length} (${passRate}%) | Repaired: ${repairedCount} | Rejected: ${rejected.length}`);
+	const compileFailures = rejected.filter((r) => r.violations.some((v) => v.rule === 'TS-COMPILE')).length;
+	const testFailures = rejected.filter((r) => r.violations.some((v) => v.rule === 'UNIT-TEST')).length;
+	const astFailures = rejected.filter((r) => r.violations.some((v) => v.rule.startsWith('VO-'))).length;
+	console.log(
+		`✓ Verified (${split}): ${verified.length}/${records.length} (${passRate}%) | Repaired: ${repairedCount} | Rejected: ${rejected.length} (AST: ${astFailures}, tsc: ${compileFailures}, vitest: ${testFailures})`
+	);
 	console.log(`  → ${path.relative(process.cwd(), verifiedFile)}`);
 	console.log(`  → ${path.relative(process.cwd(), rejectedFile)}`);
 	console.log(`  → ${path.relative(process.cwd(), qloraFile)}`);

@@ -112,16 +112,20 @@ La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-
    ```bash
    npm run dataset:vo:seeds
    ```
-3. Lanza la **prueba de humo de 10 semillas** (resumible por `seedId`):
+3. Instala una sola vez el sandbox aislado de compilación y tests (`typescript` + `vitest` en `scripts/dataset-pilot/sandbox/`):
+   ```bash
+   npm run dataset:vo:sandbox:install
+   ```
+4. Lanza la **prueba de humo de 10 semillas** (resumible por `seedId`):
    ```bash
    npm run dataset:vo:smoke
    ```
-4. Valida contra el **filtro AST standalone** (generado directamente desde `src/utils/valueObjectSpecGenerator.ts`) y exporta `vo-qlora.train.jsonl`:
+5. Valida contra el **filtro AST standalone** + **`tsc --noEmit`** + **`vitest run`** y exporta `vo-qlora.train.jsonl`:
    ```bash
    npm run dataset:vo:verify
    # o con 1 intento automático de self-repair + exportación de pares DPO:
    npm run dataset:vo:verify:repair
    ```
-5. Revisa `scripts/dataset-pilot/out/vo-verified.train.jsonl` y `vo-rejected.train.jsonl`. Si el paso supera el ~80 % y los prompts suenan naturales, lanza el lote completo (`npm run dataset:vo:generate`) y repite para `--split eval_ood`.
+6. Revisa `scripts/dataset-pilot/out/vo-verified.train.jsonl` y `vo-rejected.train.jsonl`. Si el paso supera el ~80 % y los prompts suenan naturales, lanza el lote completo (`npm run dataset:vo:generate`) y repite para `--split eval_ood`.
 
 

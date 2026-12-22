@@ -1,0 +1,10 @@
+{
+  "name": "dddu-dataset-pilot-sandbox",
+  "private": true,
+  "type": "module",
+  "description": "Isolated TypeScript + Vitest sandbox for verifying synthetic Value Object datasets without bloating the Astro site dependencies.",
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -25,3 +25,5 @@ pnpm-debug.log*
 
 # generated synthetic dataset artifacts
 scripts/dataset-pilot/out/
+scripts/dataset-pilot/sandbox/node_modules/
+scripts/dataset-pilot/sandbox/.tmp/

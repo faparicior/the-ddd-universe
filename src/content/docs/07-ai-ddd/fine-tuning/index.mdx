@@ -86,7 +86,7 @@ Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compa
 | **2** | Standard doc + Declarative VO seed config + Stratified generator | **Done** | `npm run dataset:vo:seeds` (`1,200` train + `120` eval_ood) |
 | **3** | Multi-teacher runner (`Prompt-Gen` + dedup + `Code-Gen` + checkpoints) | **Done** | `npm run dataset:vo:smoke` (10 seeds) / `dataset:vo:generate` |
 | **4** | Standalone AST verifier + 1-shot self-repair + QLoRA/DPO export | **Done** | `npm run dataset:vo:verify` / `dataset:vo:verify:repair` |
-| **5** | **Compiler + unit-test sandbox runner** (`tsc --noEmit` + `vitest run`) | **Pending** | Plug temp-dir compilation & test execution into `verify-vo-dataset.ts` |
+| **5** | Compiler + unit-test sandbox runner (`tsc --noEmit` + `vitest run`) | **Done** | `npm run dataset:vo:sandbox:install` (isolated `scripts/dataset-pilot/sandbox/`) |
 | **6** | **Human holdout (`eval_human.jsonl`) + 20% Replay Mix** | **Pending** | 25–30 hand-written developer prompts + ~200 non-VO TS examples |
 | **7** | **10-seed smoke test & full pilot generation** | **Pending** | Start local LLM server, align model IDs in `teacher-config.json`, run smoke → full |
 | **8** | **QLoRA training script (MLX / Unsloth) + Base vs. QLoRA eval harness** | **Pending** | Train 7B/8B baseline (no thinking) and compare `% compiles / % AST / % tests` |
