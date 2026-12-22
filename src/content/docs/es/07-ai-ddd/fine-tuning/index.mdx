@@ -89,7 +89,7 @@ Configurada en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar 
 | **5** | Sandbox de compilación y tests (`tsc --noEmit` + `vitest run`) | **Hecho** | `npm run dataset:vo:sandbox:install` (`scripts/dataset-pilot/sandbox/` aislado) |
 | **6** | Holdout humano (`eval-human.vo.jsonl`) + 20 % *Replay Mix* + empaquetador QLoRA | **Hecho** | 30 prompts a mano (25 VOs + 5 negativos) · `npm run dataset:vo:replay` y `dataset:vo:pack` |
 | **7** | **Prueba de humo (10 semillas) y generación completa del piloto** | **Pendiente** | Arrancar servidor local, ajustar IDs en `teacher-config.json` y lanzar smoke → full |
-| **8** | **Script de entrenamiento QLoRA (MLX / Unsloth) + evaluación Base vs. QLoRA** | **Pendiente** | Entrenar 7B/8B *baseline* (sin *thinking*) y medir `% compila / % AST / % tests` |
+| **8** | Scripts de entrenamiento QLoRA (MLX / Unsloth) + *eval harness* Base vs. QLoRA | **Hecho** | `mlx-lora-config.yaml`, `train-unsloth-qlora.py`, `npm run dataset:vo:eval` (`--compare`) |
 | **9** | **Escalar a estaciones `01`, `03`–`10` (+ PHP y Kotlin)** | **Pendiente** | Replicar `<station>-seed-config.json` cuando el piloto VO demuestre generalización |
 
 ## Para profundizar más

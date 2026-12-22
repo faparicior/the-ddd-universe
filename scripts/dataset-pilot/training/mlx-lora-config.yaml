@@ -1,0 +1,48 @@
+# MLX-LM QLoRA configuration for Apple Silicon (Mac 16-32 GB)
+# Prerequisites:
+#   pip install -U mlx-lm
+#   npm run dataset:vo:mlx:prepare
+# Run training:
+#   mlx_lm.lora --config scripts/dataset-pilot/training/mlx-lora-config.yaml
+# Fuse & serve locally (OpenAI-compatible API):
+#   mlx_lm.fuse --model mlx-community/Qwen2.5-Coder-7B-Instruct-4bit \
+#     --adapter-path scripts/dataset-pilot/out/adapters/vo-qwen25-coder-7b \
+#     --save-path scripts/dataset-pilot/out/fused/vo-qwen25-coder-7b
+#   mlx_lm.server --model scripts/dataset-pilot/out/fused/vo-qwen25-coder-7b --port 8080
+
+model: "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit"
+# Alternatives:
+#   "mlx-community/Qwen2.5-Coder-14B-Instruct-4bit"
+#   "mlx-community/Qwen3-8B-4bit"
+
+train: true
+data: "scripts/dataset-pilot/out/mlx-data"
+fine_tune_type: "lora"
+optimizer: "adamw"
+
+# QLoRA hyperparameters tuned for TypeScript / DDD code
+lora_parameters:
+  rank: 32
+  scale: 2.0        # effective alpha = rank * scale = 64
+  dropout: 0.05
+
+num_layers: 16
+batch_size: 2
+iters: 600          # ~1.5 epochs for ~1,200 examples (batch_size=2, grad_accum=2)
+grad_accumulation_steps: 2
+learning_rate: 1e-4
+lr_schedule:
+  name: cosine_decay
+  warmup: 30
+  arguments: [1e-4, 600, 1e-6]
+
+max_seq_length: 4096
+grad_checkpoint: true
+mask_prompt: true   # Compute loss only on assistant tokens
+
+steps_per_report: 20
+steps_per_eval: 100
+val_batches: 25
+save_every: 200
+seed: 20261222
+adapter_path: "scripts/dataset-pilot/out/adapters/vo-qwen25-coder-7b"

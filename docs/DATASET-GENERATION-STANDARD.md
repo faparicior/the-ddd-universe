@@ -133,4 +133,19 @@ La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-
    ```
    El *holdout* humano de evaluación vive versionado en `scripts/dataset-pilot/eval-human.vo.jsonl` (30 prompts escritos a mano: 25 VOs + 5 tareas negativas sin VO).
 
+### 6.4 Entrenamiento QLoRA y evaluación Base vs. QLoRA
+
+1. **Entrenamiento en Mac (MLX):**
+   ```bash
+   npm run dataset:vo:mlx:prepare
+   mlx_lm.lora --config scripts/dataset-pilot/training/mlx-lora-config.yaml
+   ```
+   *(Alternativa en GPU cloud con Unsloth: `python scripts/dataset-pilot/training/train-unsloth-qlora.py --export-gguf`.)*
+2. **Evaluación automática Base vs. QLoRA** (mide `% compila`, `% AST`, `% tests` y `% sin sobre-disparo` en los 5 negativos):
+   ```bash
+   npm run dataset:vo:eval -- --model <modelo-base> --label base --suite human
+   npm run dataset:vo:eval -- --model <modelo-qlora> --label qlora --suite human
+   npm run dataset:vo:eval -- --compare scripts/dataset-pilot/out/eval-base-human.json scripts/dataset-pilot/out/eval-qlora-human.json
+   ```
+
 

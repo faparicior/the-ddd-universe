@@ -89,7 +89,7 @@ Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compa
 | **5** | Compiler + unit-test sandbox runner (`tsc --noEmit` + `vitest run`) | **Done** | `npm run dataset:vo:sandbox:install` (isolated `scripts/dataset-pilot/sandbox/`) |
 | **6** | Human holdout (`eval-human.vo.jsonl`) + 20% Replay Mix + QLoRA packer | **Done** | 30 hand-written prompts (25 VOs + 5 negatives) · `npm run dataset:vo:replay` & `dataset:vo:pack` |
 | **7** | **10-seed smoke test & full pilot generation** | **Pending** | Start local LLM server, align model IDs in `teacher-config.json`, run smoke → full |
-| **8** | **QLoRA training script (MLX / Unsloth) + Base vs. QLoRA eval harness** | **Pending** | Train 7B/8B baseline (no thinking) and compare `% compiles / % AST / % tests` |
+| **8** | QLoRA training scripts (MLX / Unsloth) + Base vs. QLoRA eval harness | **Done** | `mlx-lora-config.yaml`, `train-unsloth-qlora.py`, `npm run dataset:vo:eval` (`--compare`) |
 | **9** | **Scale to stations `01`, `03`–`10` (+ PHP & Kotlin)** | **Pending** | Replicate `<station>-seed-config.json` once the VO pilot proves generalization |
 
 ## Go deeper
