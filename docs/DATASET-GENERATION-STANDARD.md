@@ -63,3 +63,22 @@ Una vez validado el piloto de `02 · Value Objects` en TypeScript (medido contra
 - **Estación individual robusta:** 1.500–3.000 ejemplos verificados.
 - **Suite completa (`01`–`10`, 1 lenguaje):** 6.000–12.000 ejemplos verificados (500–1.200 por estación, con mayor peso en `02 VO`, `03 Entities/Aggregates`, `05 Use Cases` y `08 Persistence`).
 - Cada nueva estación añade su propio `<station>-seed-config.json` siguiendo esta misma estructura declarativa.
+
+---
+
+## 5. Estrategia de *Thinking* en QLoRA (SFT directo vs. `<think>` corto)
+
+No todas las estaciones se benefician igual de entrenar con trazas de razonamiento (`<think>...</think>`). El criterio estándar del proyecto es:
+
+| Tipo de estación | Estrategia recomendada | Motivo |
+| --- | --- | --- |
+| **Contrato mecánico / táctico acotado** (`02 · Value Objects`, `07 · Error Handling`, `10 · Entry Points`) | **Sin *thinking* (SFT directo)** | Las reglas AST son deterministas; la inferencia directa es 3–5× más rápida en IDE y evita latencia y ruido de trazas largas |
+| **Decisiones de diseño / trade-offs** (`01 · Module`, `03 · Aggregates`, `04 · Domain Services`, `05 · Use Cases`, `06 · Events`) | **Opcional: `<think>` corto y estructurado (50–120 tokens)** | Un checklist breve (3–5 líneas: *frontera → invariantes → eventos/puertos → excepción*) ayuda a generalizar en dominios *out-of-domain* sin disparar tokens |
+
+### Reglas operativas sobre *thinking*
+1. **Alineación con el modelo base:**
+   - En modelos *non-reasoning* (p. ej. `Qwen2.5-Coder-7B/14B-Instruct`), entrenar SFT directo por defecto.
+   - En modelos híbridos / *reasoning* nativos (p. ej. `Qwen3-8B/14B`), decidir explícitamente entre modo directo (`/no_think`) o `<think>` breve y limpio para no desalinear su distribución nativa.
+2. **Evitar «razonamiento teatral»:** los filtros AST standalone validan el **código**, no el texto dentro de `<think>`. Nunca entrenar con trazas largas sin auditar; si se usa `<think>`, generarlo como checklist conciso solo sobre ejemplos ya verificados en `verified.jsonl`.
+3. **Validación A/B obligatoria antes de escalar:** entrenar primero el piloto `02 · Value Objects` sin *thinking* como *baseline*; solo si en `eval_ood` + prompts escritos a mano aparecen fallos en `multi-invariant` / `rich-behavior`, probar una segunda corrida con `<think>` de 3–4 líneas y comparar `% compila / % AST / % tests` sobre el mismo *holdout*.
+
