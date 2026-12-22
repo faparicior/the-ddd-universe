@@ -63,6 +63,8 @@ npm run dataset:vo:replay -- --teacher "$QWEN_MODEL" --same-prompt-model
 ```
 
 > `teacher-config.json` usa por defecto `75 % qwen-4-35b / 25 % glm-5.3` y `concurrency: 6` por nodo (`--concurrency <n>` para ajustarlo). Al pasar dos URLs separadas por comas en `DATASET_BASE_URL`, un único proceso Node reparte la cola entre `tars` y `chappie` sin pisar el JSONL ni duplicar semillas.
+>
+> **Reanudar vs. empezar de cero:** por defecto los scripts **reanudan automáticamente** (saltando los `seedId` ya generados). Si quieres borrar los resultados previos de un *split* y empezar limpio (manteniendo `vo-seeds.*.jsonl`), añade **`--fresh`** (alias `--reset`).
 
 ### Pasada 2 — Cambias el servidor a GLM (50 % restante) y empaquetas
 

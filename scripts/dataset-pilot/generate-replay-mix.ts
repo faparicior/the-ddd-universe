@@ -75,6 +75,7 @@ function parseArgs(): {
 	samePromptModel: boolean;
 	noThinking: boolean;
 	concurrency: number | null;
+	fresh: boolean;
 } {
 	const args = process.argv.slice(2);
 	let limit: number | undefined;
@@ -87,6 +88,7 @@ function parseArgs(): {
 	let samePromptModel = false;
 	let noThinking = false;
 	let concurrency: number | null = null;
+	let fresh = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--limit' && args[i + 1]) {
@@ -113,9 +115,11 @@ function parseArgs(): {
 				throw new Error(`Invalid --concurrency "${args[i]}" (use a positive integer)`);
 			}
 			concurrency = parsed;
+		} else if (args[i] === '--fresh' || args[i] === '--reset') {
+			fresh = true;
 		}
 	}
-	return { limit, skipSandbox, skipTests, baseUrl, outDir, onlyTeacher, modelOverride, samePromptModel, noThinking, concurrency };
+	return { limit, skipSandbox, skipTests, baseUrl, outDir, onlyTeacher, modelOverride, samePromptModel, noThinking, concurrency, fresh };
 }
 
 function looksLikeAccidentalVo(code: string): boolean {
@@ -182,7 +186,7 @@ function buildReplayPlan(cfg: ReplayConfig, count: number): {
 }
 
 async function main(): Promise<void> {
-	const { limit, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, onlyTeacher, modelOverride, samePromptModel, noThinking, concurrency } = parseArgs();
+	const { limit, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, onlyTeacher, modelOverride, samePromptModel, noThinking, concurrency, fresh } = parseArgs();
 	const replayCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) as ReplayConfig;
 	const teacherCfg = loadTeacherConfig();
 	if (baseUrl) {
@@ -211,7 +215,10 @@ async function main(): Promise<void> {
 
 	const outFile = path.join(outDir, 'replay-qlora.train.jsonl');
 	const doneIds = new Set<string>();
-	if (fs.existsSync(outFile)) {
+	if (fresh) {
+		if (fs.existsSync(outFile)) fs.rmSync(outFile, { force: true });
+		console.log('Fresh start (--fresh): cleared replay-qlora.train.jsonl.');
+	} else if (fs.existsSync(outFile)) {
 		for (const line of fs.readFileSync(outFile, 'utf8').split('\n')) {
 			if (!line.trim()) continue;
 			try {

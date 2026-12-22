@@ -310,6 +310,8 @@ interface CliArgs {
 	noThinking: boolean;
 	/** Max concurrent in-flight requests (defaults to teacher-config.json execution.concurrency). */
 	concurrency: number | null;
+	/** Delete existing generated/verified outputs for this split and start from scratch (keeps seeds). */
+	fresh: boolean;
 }
 
 function parseArgs(): CliArgs {
@@ -325,6 +327,7 @@ function parseArgs(): CliArgs {
 	let samePromptModel = false;
 	let noThinking = false;
 	let concurrency: number | null = null;
+	let fresh = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -357,13 +360,15 @@ function parseArgs(): CliArgs {
 				throw new Error(`Invalid --concurrency "${args[i]}" (use a positive integer)`);
 			}
 			concurrency = parsed;
+		} else if (args[i] === '--fresh' || args[i] === '--reset') {
+			fresh = true;
 		}
 	}
-	return { split, limit, dryRun, baseUrl, outDir, onlyTeacher, modelOverride, promptModel, samePromptModel, noThinking, concurrency };
+	return { split, limit, dryRun, baseUrl, outDir, onlyTeacher, modelOverride, promptModel, samePromptModel, noThinking, concurrency, fresh };
 }
 
 async function main(): Promise<void> {
-	const { split, limit, dryRun, baseUrl, outDir: cliOutDir, onlyTeacher, modelOverride, promptModel, samePromptModel, noThinking, concurrency } = parseArgs();
+	const { split, limit, dryRun, baseUrl, outDir: cliOutDir, onlyTeacher, modelOverride, promptModel, samePromptModel, noThinking, concurrency, fresh } = parseArgs();
 	const cfg = loadTeacherConfig();
 	if (baseUrl) {
 		cfg.provider.baseUrl = baseUrl;
@@ -395,7 +400,23 @@ async function main(): Promise<void> {
 	const doneIds = new Set<string>();
 	const seenPromptTokens: Set<string>[] = [];
 
-	if (fs.existsSync(outFile)) {
+	if (fresh) {
+		const staleFiles = [
+			outFile,
+			path.join(outDir, `vo-verified.${split}.jsonl`),
+			path.join(outDir, `vo-rejected.${split}.jsonl`),
+			path.join(outDir, `vo-qlora.${split}.jsonl`),
+			path.join(outDir, `vo-dpo-pairs.${split}.jsonl`),
+		];
+		if (dryRun) {
+			console.log(`[DRY RUN] --fresh would clear existing ${split} output files (keeping seeds)`);
+		} else {
+			for (const file of staleFiles) {
+				if (fs.existsSync(file)) fs.rmSync(file, { force: true });
+			}
+			console.log(`Fresh start (--fresh): cleared existing ${split} output files.`);
+		}
+	} else if (fs.existsSync(outFile)) {
 		for (const line of fs.readFileSync(outFile, 'utf8').trim().split('\n').filter(Boolean)) {
 			try {
 				const rec = JSON.parse(line) as RawGeneratedRecord;
