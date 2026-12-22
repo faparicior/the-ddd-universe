@@ -102,8 +102,8 @@
     "rich-behavior": 30
   },
   "promptLanguageWeights": {
-    "es": 50,
-    "en": 50
+    "es": 0,
+    "en": 100
   },
   "verbosityWeights": {
     "terse": 30,

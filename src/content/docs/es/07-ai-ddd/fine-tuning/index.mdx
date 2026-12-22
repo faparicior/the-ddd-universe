@@ -49,7 +49,7 @@ Todos los pesos viven de forma declarativa en `scripts/dataset-pilot/vo-seed-con
 | **Primitivos** | `composite` 20 %, `string` 18 %, `number` 15 %, `date` 12 %, `enum` 10 %, `uuid` 10 %, `collection` 10 %, `boolean` 5 % | Repartidos de forma uniforme entre 20 sub-arquetipos concretos |
 | **Estilos de prompt** | `implicit-no-ddd` **25 %**, `direct-short` 20 %, `refactor-from-primitive` 20 %, `ticket-spec` 15 %, `direct-detailed` 10 %, `evolve-existing` 10 % | `implicit-no-ddd` (sin decir «Value Object» ni «DDD») elimina la fragilidad al cambiar palabras |
 | **Complejidad** | `single-invariant` 30 %, `multi-invariant` 40 %, `rich-behavior` 30 % | Equilibra validaciones simples con invariantes cruzados y comportamiento |
-| **Idioma y tests** | `es` 50 % / `en` 50 % · `includeUnitTests` 85 % / 15 % | Peticiones bilingües, código siempre en inglés de dominio |
+| **Idioma y tests** | `en` **100 %** / `es` 0 % *(configurable en `vo-seed-config.json`)* · `includeUnitTests` 85 % / 15 % | Todo en inglés de dominio (prompts, código, mensajes y tests) |
 | **Replay / negativos** | +20 % (~200 tareas TS sin VOs) | Evita el olvido catastrófico y que el modelo convierta todo en VO |
 
 ## Estrategia de modelos (*Student* QLoRA vs. *Teachers*)

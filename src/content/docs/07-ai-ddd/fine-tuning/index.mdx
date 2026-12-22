@@ -49,7 +49,7 @@ All weights live declaratively in `scripts/dataset-pilot/vo-seed-config.json` so
 | **Primitives** | `composite` 20%, `string` 18%, `number` 15%, `date` 12%, `enum` 10%, `uuid` 10%, `collection` 10%, `boolean` 5% | Distributed evenly across 20 concrete archetypes |
 | **Prompt styles** | `implicit-no-ddd` **25%**, `direct-short` 20%, `refactor-from-primitive` 20%, `ticket-spec` 15%, `direct-detailed` 10%, `evolve-existing` 10% | `implicit-no-ddd` (never saying "Value Object" or "DDD") eliminates phrasing fragility |
 | **Complexity** | `single-invariant` 30%, `multi-invariant` 40%, `rich-behavior` 30% | Balances simple checks with cross-field invariants and domain methods |
-| **Language & tests** | `es` 50% / `en` 50% · `includeUnitTests` 85% / 15% | Bilingual prompts, idiomatic English code |
+| **Language & tests** | `en` **100%** / `es` 0% *(configurable in `vo-seed-config.json`)* · `includeUnitTests` 85% / 15% | English end to end (prompts, code, error messages, and tests) |
 | **Replay / negatives** | +20% (~200 non-VO TypeScript tasks) | Prevents catastrophic forgetting and over-triggering VOs |
 
 ## Model strategy (*Student* QLoRA vs. *Teachers*)

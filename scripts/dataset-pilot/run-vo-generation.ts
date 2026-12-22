@@ -517,6 +517,7 @@ async function main(): Promise<void> {
 ${devPrompt}
 
 Checklist obligatorio de compilación, AST y tests:
+- Escribe SIEMPRE todo el código, identificadores, mensajes de error, comentarios y descripciones \`describe\`/\`it\` de Vitest en inglés idiomático.
 - Nunca pongas anotación de tipo de retorno (como \`: void\`) en ninguna declaración \`constructor(...)\`.
 - En Value Objects de una sola propiedad, expón SIEMPRE \`public get value(): <Tipo>\` (aunque también añadas un alias semántico).
 - Llama SIEMPRE a \`Object.freeze(this);\` al final del constructor para que los tests de inmutabilidad en runtime pasen.
@@ -526,6 +527,7 @@ Checklist obligatorio de compilación, AST y tests:
 ${devPrompt}
 
 Mandatory compile, AST, and test checklist:
+- ALWAYS write all code, identifiers, error messages, comments, and Vitest \`describe\`/\`it\` descriptions strictly in idiomatic English.
 - Never put a return type annotation (such as \`: void\`) on any \`constructor(...)\` declaration.
 - For single-property Value Objects, ALWAYS expose \`public get value(): <Type>\` (even if you also provide a semantic alias).
 - Always call \`Object.freeze(this);\` at the end of the constructor so runtime immutability tests pass cleanly.

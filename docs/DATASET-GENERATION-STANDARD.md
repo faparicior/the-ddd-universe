@@ -39,7 +39,7 @@ Fuente de verdad editable: `scripts/dataset-pilot/vo-seed-config.json`.
 | **Primitivos / arquetipos** | `composite` (20 %), `string` (18 %), `number` (15 %), `date` (12 %), `enum` (10 %), `uuid` (10 %), `collection` (10 %), `boolean` (5 %) | Evita el monopolio de `Email`/`Money` cubriendo 20 sub-arquetipos concretos |
 | **Estilos de prompt** | `implicit-no-ddd` (25 %), `direct-short` (20 %), `refactor-from-primitive` (20 %), `ticket-spec` (15 %), `direct-detailed` (10 %), `evolve-existing` (10 %) | `implicit-no-ddd` (sin decir «Value Object» ni «DDD») y `refactor` eliminan la fragilidad al cambiar palabras |
 | **Complejidad** | `single-invariant` (30 %), `multi-invariant` (40 %), `rich-behavior` (30 %) | Equilibra validaciones simples con invariantes cruzados y comportamiento (`add`, `overlaps`, `mask`) |
-| **Idioma del prompt** | `es` (50 %), `en` (50 %) | Código siempre en inglés de dominio; instrucciones bilingües |
+| **Idioma del prompt** | `en` (100 %) / `es` (0 %) *(editable en `vo-seed-config.json`)* | Todo en inglés para el *coder* (prompts, código, mensajes y tests `describe`/`it`) |
 | **Verbosidad** | `terse` (30 %), `normal` (45 %), `contextual` (25 %) | Cubre desde peticiones de 1 línea hasta prompts con código previo |
 | **Unit tests** | `includeUnitTests`: 85 % `true` / 15 % `false` | El modelo sabe entregar tanto VO + tests como solo VO cuando se le pide |
 | **Replay / negativos** | 20 % adicional fuera de `seeds.*.jsonl` (~200 ejemplos) | Previene olvido catastrófico y evita convertir utilidades normales en VOs |

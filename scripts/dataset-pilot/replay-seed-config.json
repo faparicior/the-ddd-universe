@@ -7,8 +7,8 @@
   "targetReplayCount": 200,
   "includeUnitTestsRate": 0.75,
   "languages": {
-    "es": 50,
-    "en": 50
+    "es": 0,
+    "en": 100
   },
   "categories": [
     {
