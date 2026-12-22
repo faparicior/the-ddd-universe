@@ -133,6 +133,13 @@ export default defineConfig({
 							items: [{ autogenerate: { directory: '07-ai-ddd/executable-specs' } }],
 						},
 						{
+							label: 'Fine-Tuning & QLoRA',
+							translations: { es: 'Fine-Tuning y QLoRA' },
+							badge: 'Lab',
+							collapsed: true,
+							items: [{ autogenerate: { directory: '07-ai-ddd/fine-tuning' } }],
+						},
+						{
 							label: 'SDLC Skills',
 							translations: { es: 'SDLC Skills' },
 							badge: 'Kit',

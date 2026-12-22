@@ -82,3 +82,46 @@ No todas las estaciones se benefician igual de entrenar con trazas de razonamien
 2. **Evitar «razonamiento teatral»:** los filtros AST standalone validan el **código**, no el texto dentro de `<think>`. Nunca entrenar con trazas largas sin auditar; si se usa `<think>`, generarlo como checklist conciso solo sobre ejemplos ya verificados en `verified.jsonl`.
 3. **Validación A/B obligatoria antes de escalar:** entrenar primero el piloto `02 · Value Objects` sin *thinking* como *baseline*; solo si en `eval_ood` + prompts escritos a mano aparecen fallos en `multi-invariant` / `rich-behavior`, probar una segunda corrida con `<think>` de 3–4 líneas y comparar `% compila / % AST / % tests` sobre el mismo *holdout*.
 
+---
+
+## 6. Estrategia de modelos (*Student* QLoRA vs. *Teachers*) y ejecución del piloto
+
+### 6.1 Modelos *Student* recomendados para QLoRA
+
+| Modelo base (Hugging Face) | Tamaño | Cuándo elegirlo | Hardware QLoRA |
+| --- | :---: | --- | --- |
+| **`Qwen/Qwen2.5-Coder-7B-Instruct`** *(o `14B`)* | 7B / 14B denso | **Piloto inicial recomendado:** sin modo *thinking* que añada ruido, muy estable con Unsloth/MLX e inferencia rápida en Mac de 14" (16–32 GB) | Mac 16–32 GB (MLX) o 1× GPU 16–24 GB |
+| **`Qwen/Qwen3-8B`** *(o `14B`)* | 8B / 14B denso | Excelente en ES/EN y soporte híbrido (`/no_think` vs `<think>`) si se quiere hacer el experimento A/B | Mac 16–32 GB (MLX) o 1× GPU 16–24 GB |
+| **`Qwen/Qwen3-Coder-30B-A3B-Instruct`** | 30.5B MoE (**3.3B activos**) | **Objetivo avanzado:** modo *non-thinking* nativo, 256K contexto e inferencia ultrarrápida por ser MoE | 1× A100 80 GB cloud (Unsloth) |
+| **`Devstral` (Mistral)** | ~24B denso | Muy fuerte en flujos agénticos multi-archivo (ideal al escalar a `01 · Module` y la suite completa) | 1× GPU 24–48 GB (Unsloth) |
+
+**Hiperparámetros base de QLoRA para código:** cuantización 4-bit NF4, `r = 32` o `64`, `lora_alpha = 64`, todas las capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) y contexto de entrenamiento de `4096`–`8192` tokens.
+
+### 6.2 Estrategia *Multi-Teacher* en local (coste 0 €) o remoto
+
+La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar compatible con OpenAI `/v1/chat/completions`, válido para Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI u OpenRouter):
+
+- **Paso 2A (*Prompt-Gen*):** modelo local rápido (p. ej. `qwen3.8-flash-next` o equivalente en tu servidor local) para generar peticiones naturales variadas y deduplicar por similitud Jaccard (`dedupJaccardThreshold: 0.72`).
+- **Paso 2B (*Code-Gen*):** rotación ponderada **50 % Qwen MoE (`qwen4-35b-a3b`) + 50 % GLM (`glm-5.3`)** — combinar dos familias distintas evita que el QLoRA copie los tics sintácticos de un único modelo, manteniendo coste 0 € en local.
+- *(Alternativa con APIs remotas)*: 50 % Claude Sonnet (con *Prompt Caching*) o Gemini Pro + 50 % DeepSeek.
+
+### 6.3 Runbook del piloto (cuando arranques tu servidor local)
+
+1. Ajusta `baseUrl` y los IDs exactos de tus modelos (los que devuelva `GET /v1/models`) en `scripts/dataset-pilot/teacher-config.json` (o sobreescribe `DATASET_BASE_URL`).
+2. Genera las semillas estratificadas (si aún no existen):
+   ```bash
+   npm run dataset:vo:seeds
+   ```
+3. Lanza la **prueba de humo de 10 semillas** (resumible por `seedId`):
+   ```bash
+   npm run dataset:vo:smoke
+   ```
+4. Valida contra el **filtro AST standalone** (generado directamente desde `src/utils/valueObjectSpecGenerator.ts`) y exporta `vo-qlora.train.jsonl`:
+   ```bash
+   npm run dataset:vo:verify
+   # o con 1 intento automático de self-repair + exportación de pares DPO:
+   npm run dataset:vo:verify:repair
+   ```
+5. Revisa `scripts/dataset-pilot/out/vo-verified.train.jsonl` y `vo-rejected.train.jsonl`. Si el paso supera el ~80 % y los prompts suenan naturales, lanza el lote completo (`npm run dataset:vo:generate`) y repite para `--split eval_ood`.
+
+

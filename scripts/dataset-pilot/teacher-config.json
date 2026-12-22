@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "provider": {
+    "baseUrl": "http://localhost:11434/v1",
+    "apiKeyEnv": "LOCAL_LLM_API_KEY",
+    "defaultApiKey": "local-no-key",
+    "timeoutMs": 180000
+  },
+  "promptGen": {
+    "model": "qwen3.8-flash-next",
+    "temperature": 0.9,
+    "maxTokens": 512,
+    "dedupJaccardThreshold": 0.72
+  },
+  "codeGen": {
+    "temperature": 0.4,
+    "maxTokens": 2400,
+    "teachers": [
+      { "model": "qwen4-35b-a3b", "weight": 50 },
+      { "model": "glm-5.3", "weight": 50 }
+    ]
+  },
+  "selfRepair": {
+    "enabled": true,
+    "maxRetries": 1,
+    "temperature": 0.2
+  },
+  "execution": {
+    "concurrency": 2,
+    "smokeLimit": 10
+  },
+  "qloraExport": {
+    "systemPrompt": "You are a senior TypeScript + Domain-Driven Design engineer. Implement clean, immutable Value Objects following the project's DDD conventions and return filePath, TypeScript code, and unit tests when requested."
+  }
+}

@@ -13,7 +13,11 @@
     "astro": "astro",
     "review:status": "node scripts/review-status.mjs",
     "audit:specs": "npx -y tsx scripts/audit-executable-specs.ts",
-    "dataset:vo:seeds": "node scripts/dataset-pilot/generate-vo-seeds.ts"
+    "dataset:vo:seeds": "node scripts/dataset-pilot/generate-vo-seeds.ts",
+    "dataset:vo:smoke": "npx -y tsx scripts/dataset-pilot/run-vo-generation.ts --split train --limit 10",
+    "dataset:vo:generate": "npx -y tsx scripts/dataset-pilot/run-vo-generation.ts --split train",
+    "dataset:vo:verify": "npx -y tsx scripts/dataset-pilot/verify-vo-dataset.ts --split train",
+    "dataset:vo:verify:repair": "npx -y tsx scripts/dataset-pilot/verify-vo-dataset.ts --split train --self-repair"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.1",

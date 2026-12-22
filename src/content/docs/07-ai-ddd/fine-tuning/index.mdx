@@ -1,0 +1,99 @@
+---
+title: "Fine-Tuning & QLoRA Datasets"
+description: "End-to-end roadmap for turning Executable Specs and AST validators into verified synthetic datasets and QLoRA-tuned DDD code models."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 1
+estMinutes: 10
+sidebar:
+  label: "Overview & Roadmap"
+  order: 1
+reviewStatus: reviewed
+reviewedAt: 2026-12-22
+questionnaire: na
+reviewNotes: "Living overview & roadmap page for synthetic dataset generation and QLoRA fine-tuning, synced with docs/DATASET-GENERATION-STANDARD.md."
+---
+
+The [Executable Specs Studio](/07-ai-ddd/executable-specs/) gives you two artifacts for every DDD station (`01`–`10`): a **Dataset Prompt** and a **Standalone AST Validator**. This lab connects both into a reproducible pipeline that generates verified synthetic datasets and trains small, fast **QLoRA** models specialized in your exact DDD conventions.
+
+## Why a 4-phase pipeline instead of one big prompt
+
+Asking a frontier LLM to *"generate 500 diverse Value Objects"* in a single call causes **mode collapse** (endless repetitions of `Email`, `Money`, and `OrderId` with identical phrasing). A QLoRA adapter trained on that data overfits to those exact words and breaks the moment a developer phrases a request differently.
+
+Instead, we control diversity deterministically in code across **4 phases**:
+
+```text
+Phase 1: Stratified Seed Matrix (vo-seed-config.json → seeds.train + seeds.eval-ood)
+   ↓
+Phase 2: 2-Step Multi-Teacher Generation
+         • 2A Prompt-Gen (fast local model, no AST rubric) + Jaccard dedup
+         • 2B Code-Gen (50% Qwen MoE + 50% GLM + Station Dataset Prompt)
+   ↓
+Phase 3: Rejection Sampling + Self-Repair
+         • Standalone AST Validator (VO-000..008) + tsc --noEmit + vitest
+         • Max 1 self-repair retry → verified.jsonl + rejected.jsonl (+ DPO pairs)
+   ↓
+Phase 4: QLoRA Packaging + Replay Mix + Out-of-Domain Evaluation
+         • messages JSONL + 15–25% general TS replay mix
+         • Base model vs. QLoRA benchmark on eval_ood + human-written prompts
+```
+
+## Pilot `02 · Value Objects` (TypeScript) — variability weights
+
+All weights live declaratively in `scripts/dataset-pilot/vo-seed-config.json` so you can retune and regenerate without touching code (`npm run dataset:vo:seeds`):
+
+| Axis | Standard distribution | Purpose |
+| --- | --- | --- |
+| **Splits** | `1,200` `train` seeds (~1,000 verified) + `120` `eval_ood` seeds (~100 verified) | Assumes ~83% pass rate after AST + compiler + tests |
+| **Domains** | **20 `train` domains** + **4 held-out `eval_ood` domains** (`aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`) | Measures true out-of-domain generalization |
+| **Primitives** | `composite` 20%, `string` 18%, `number` 15%, `date` 12%, `enum` 10%, `uuid` 10%, `collection` 10%, `boolean` 5% | Distributed evenly across 20 concrete archetypes |
+| **Prompt styles** | `implicit-no-ddd` **25%**, `direct-short` 20%, `refactor-from-primitive` 20%, `ticket-spec` 15%, `direct-detailed` 10%, `evolve-existing` 10% | `implicit-no-ddd` (never saying "Value Object" or "DDD") eliminates phrasing fragility |
+| **Complexity** | `single-invariant` 30%, `multi-invariant` 40%, `rich-behavior` 30% | Balances simple checks with cross-field invariants and domain methods |
+| **Language & tests** | `es` 50% / `en` 50% · `includeUnitTests` 85% / 15% | Bilingual prompts, idiomatic English code |
+| **Replay / negatives** | +20% (~200 non-VO TypeScript tasks) | Prevents catastrophic forgetting and over-triggering VOs |
+
+## Model strategy (*Student* QLoRA vs. *Teachers*)
+
+### Student models (the model you fine-tune with QLoRA)
+
+| Base model (Hugging Face) | Size | Best fit | Typical QLoRA hardware |
+| --- | :---: | --- | --- |
+| **`Qwen/Qwen2.5-Coder-7B-Instruct`** *(or `14B`)* | 7B / 14B dense | **Recommended pilot baseline:** no noisy thinking tokens, clean TypeScript/DDD absorption, fast local inference | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
+| **`Qwen/Qwen3-8B`** *(or `14B`)* | 8B / 14B dense | Strong ES/EN instruction following + hybrid `/no_think` vs `<think>` for A/B experiments | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
+| **`Qwen/Qwen3-Coder-30B-A3B-Instruct`** | 30.5B MoE (**3.3B active**) | **Advanced target:** native non-thinking mode, 256K context, blazing MoE inference | 1× A100 80 GB cloud (Unsloth) |
+| **`Devstral` (Mistral)** | ~24B dense | Strong agentic multi-file workflows when scaling to `01 · Module` and all 10 stations | 1× 24–48 GB GPU (Unsloth) |
+
+**Recommended QLoRA hyperparameters for code:** 4-bit NF4, `r = 32` or `64`, `lora_alpha = 64`, all linear projections (`q/k/v/o/gate/up/down_proj`), 4K–8K training context.
+
+### Multi-teacher generation strategy (local 0 € or remote API)
+
+Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compatible `/v1/chat/completions` — works with Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI, or OpenRouter):
+
+- **Step 2A (*Prompt-Gen*):** fast local model (e.g. `qwen3.8-flash-next`) for high-speed natural prompt generation + Jaccard deduplication.
+- **Step 2B (*Code-Gen*):** weighted **50% Qwen MoE (`qwen4-35b-a3b`) + 50% GLM (`glm-5.3`)** rotation — mixing two model families prevents inheriting single-model tics at zero API cost.
+- *Remote alternative:* 50% Claude Sonnet (with Prompt Caching) or Gemini Pro + 50% DeepSeek.
+
+### Thinking strategy (Direct SFT vs. short `<think>`)
+
+- **Tactical / contract-driven stations** (`02 · Value Objects`, `07 · Error Handling`, `10 · Entry Points`): train **without `<think>`** (direct SFT) for 3–5× faster IDE inference and zero "theatrical reasoning" noise.
+- **Design trade-off stations** (`01 · Module`, `03 · Aggregates`, `04 · Domain Services`, `05 · Use Cases`, `06 · Events`): optional **short structured `<think>` (50–120 tokens, 3–5 checklist lines)** validated via A/B benchmark on `eval_ood`.
+
+## Build status & remaining steps
+
+| Step | Component | Status | Notes / Commands |
+| :---: | --- | :---: | --- |
+| **1** | Executable Specs (`01`–`10`) + Standalone AST Validators | **Done** | `npm run audit:specs` |
+| **2** | Standard doc + Declarative VO seed config + Stratified generator | **Done** | `npm run dataset:vo:seeds` (`1,200` train + `120` eval_ood) |
+| **3** | Multi-teacher runner (`Prompt-Gen` + dedup + `Code-Gen` + checkpoints) | **Done** | `npm run dataset:vo:smoke` (10 seeds) / `dataset:vo:generate` |
+| **4** | Standalone AST verifier + 1-shot self-repair + QLoRA/DPO export | **Done** | `npm run dataset:vo:verify` / `dataset:vo:verify:repair` |
+| **5** | **Compiler + unit-test sandbox runner** (`tsc --noEmit` + `vitest run`) | **Pending** | Plug temp-dir compilation & test execution into `verify-vo-dataset.ts` |
+| **6** | **Human holdout (`eval_human.jsonl`) + 20% Replay Mix** | **Pending** | 25–30 hand-written developer prompts + ~200 non-VO TS examples |
+| **7** | **10-seed smoke test & full pilot generation** | **Pending** | Start local LLM server, align model IDs in `teacher-config.json`, run smoke → full |
+| **8** | **QLoRA training script (MLX / Unsloth) + Base vs. QLoRA eval harness** | **Pending** | Train 7B/8B baseline (no thinking) and compare `% compiles / % AST / % tests` |
+| **9** | **Scale to stations `01`, `03`–`10` (+ PHP & Kotlin)** | **Pending** | Replicate `<station>-seed-config.json` once the VO pilot proves generalization |
+
+## Go deeper
+
+- [02 · Value Objects (Executable Spec)](/07-ai-ddd/executable-specs/02-value-objects/) — configure the exact AST rules and Dataset Prompt used by this pilot.
+- [Executable Specs Studio](/07-ai-ddd/executable-specs/) — all 10 stations (`01`–`10`) with TS/PHP/Kotlin parity.
+- [SDLC Skills](/07-ai-ddd/sdlc-skills/) — agentic workflows where the fine-tuned model will operate.
