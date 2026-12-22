@@ -64,11 +64,21 @@ export interface RawGeneratedRecord {
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
 const TEACHER_CONFIG_PATH = path.join(SCRIPT_DIR, 'teacher-config.json');
-const OUT_DIR = path.join(SCRIPT_DIR, 'out');
+const DEFAULT_OUT_DIR = path.join(SCRIPT_DIR, 'out');
+
+export function resolveOutDir(cliOutDir?: string | null): string {
+	if (cliOutDir) return path.resolve(cliOutDir);
+	if (process.env.DATASET_OUT_DIR) return path.resolve(process.env.DATASET_OUT_DIR);
+	return DEFAULT_OUT_DIR;
+}
 
 export function loadTeacherConfig(): TeacherConfig {
 	const raw = fs.readFileSync(TEACHER_CONFIG_PATH, 'utf8');
-	return JSON.parse(raw) as TeacherConfig;
+	const cfg = JSON.parse(raw) as TeacherConfig;
+	if (process.env.DATASET_BASE_URL) {
+		cfg.provider.baseUrl = process.env.DATASET_BASE_URL;
+	}
+	return cfg;
 }
 
 export async function callChatCompletion(
@@ -78,7 +88,7 @@ export async function callChatCompletion(
 	temperature: number,
 	maxTokens: number
 ): Promise<string> {
-	const baseUrl = (process.env.DATASET_BASE_URL || cfg.provider.baseUrl).replace(/\/+$/, '');
+	const baseUrl = (cfg.provider.baseUrl || process.env.DATASET_BASE_URL || 'http://localhost:11434/v1').replace(/\/+$/, '');
 	const apiKey = process.env[cfg.provider.apiKeyEnv] || cfg.provider.defaultApiKey;
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), cfg.provider.timeoutMs);
@@ -151,22 +161,50 @@ function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
 	return intersection / (a.size + b.size - intersection);
 }
 
-export function pickCodeGenTeacher(cfg: TeacherConfig, index: number): string {
-	const totalWeight = cfg.codeGen.teachers.reduce((sum, t) => sum + t.weight, 0);
-	const bucket = index % totalWeight;
+function gcd(a: number, b: number): number {
+	return b === 0 ? a : gcd(b, a % b);
+}
+
+/** Deterministic teacher assignment by original seed index (GCD-reduced so small batches stay balanced). */
+export function pickCodeGenTeacher(cfg: TeacherConfig, seedIndex: number): string {
+	const divisor = cfg.codeGen.teachers.reduce((acc, t) => gcd(acc, t.weight), cfg.codeGen.teachers[0]?.weight ?? 1) || 1;
+	const reduced = cfg.codeGen.teachers.map((t) => ({ model: t.model, weight: Math.max(1, Math.round(t.weight / divisor)) }));
+	const totalWeight = reduced.reduce((sum, t) => sum + t.weight, 0);
+	const bucket = seedIndex % totalWeight;
 	let acc = 0;
-	for (const t of cfg.codeGen.teachers) {
+	for (const t of reduced) {
 		acc += t.weight;
 		if (bucket < acc) return t.model;
 	}
-	return cfg.codeGen.teachers[0].model;
+	return reduced[0].model;
 }
 
-function parseArgs(): { split: 'train' | 'eval_ood'; limit: number | null; dryRun: boolean } {
+interface CliArgs {
+	split: 'train' | 'eval_ood';
+	limit: number | null;
+	dryRun: boolean;
+	/** Override OpenAI-compatible endpoint URL (e.g. http://citadel:8000/v1). */
+	baseUrl: string | null;
+	/** Override output directory (defaults to DATASET_OUT_DIR or scripts/dataset-pilot/out). */
+	outDir: string | null;
+	/** Filter to only seeds assigned to this Code-Gen teacher (for single-model local servers). */
+	onlyTeacher: string | null;
+	/** Override Prompt-Gen model (e.g. reuse the currently loaded single model). */
+	promptModel: string | null;
+	/** Reuse the active Code-Gen teacher for Step 2A Prompt-Gen (avoids loading 2 models at once). */
+	samePromptModel: boolean;
+}
+
+function parseArgs(): CliArgs {
 	const args = process.argv.slice(2);
 	let split: 'train' | 'eval_ood' = 'train';
 	let limit: number | null = null;
 	let dryRun = false;
+	let baseUrl: string | null = null;
+	let outDir: string | null = null;
+	let onlyTeacher: string | null = null;
+	let promptModel: string | null = null;
+	let samePromptModel = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -179,16 +217,31 @@ function parseArgs(): { split: 'train' | 'eval_ood'; limit: number | null; dryRu
 			limit = Number(args[++i]);
 		} else if (args[i] === '--dry-run') {
 			dryRun = true;
+		} else if (args[i] === '--base-url' && args[i + 1]) {
+			baseUrl = args[++i];
+		} else if (args[i] === '--out-dir' && args[i + 1]) {
+			outDir = args[++i];
+		} else if (args[i] === '--teacher' && args[i + 1]) {
+			onlyTeacher = args[++i];
+		} else if (args[i] === '--prompt-model' && args[i + 1]) {
+			promptModel = args[++i];
+		} else if (args[i] === '--same-prompt-model') {
+			samePromptModel = true;
 		}
 	}
-	return { split, limit, dryRun };
+	return { split, limit, dryRun, baseUrl, outDir, onlyTeacher, promptModel, samePromptModel };
 }
 
 async function main(): Promise<void> {
-	const { split, limit, dryRun } = parseArgs();
+	const { split, limit, dryRun, baseUrl, outDir: cliOutDir, onlyTeacher, promptModel, samePromptModel } = parseArgs();
 	const cfg = loadTeacherConfig();
+	if (baseUrl) {
+		cfg.provider.baseUrl = baseUrl;
+	}
+	const outDir = resolveOutDir(cliOutDir);
+	fs.mkdirSync(outDir, { recursive: true });
 
-	const seedsFile = path.join(OUT_DIR, split === 'train' ? 'vo-seeds.train.jsonl' : 'vo-seeds.eval-ood.jsonl');
+	const seedsFile = path.join(outDir, split === 'train' ? 'vo-seeds.train.jsonl' : 'vo-seeds.eval-ood.jsonl');
 	if (!fs.existsSync(seedsFile)) {
 		throw new Error(`Seeds file not found: ${seedsFile}. Run "npm run dataset:vo:seeds" first.`);
 	}
@@ -200,7 +253,7 @@ async function main(): Promise<void> {
 		.filter(Boolean)
 		.map((line) => JSON.parse(line) as SeedSpec);
 
-	const outFile = path.join(OUT_DIR, `vo-raw.${split}.jsonl`);
+	const outFile = path.join(outDir, `vo-raw.${split}.jsonl`);
 	const doneIds = new Set<string>();
 	const seenPromptTokens: Set<string>[] = [];
 
@@ -216,17 +269,32 @@ async function main(): Promise<void> {
 		}
 	}
 
-	const pending = allSeeds.filter((s) => !doneIds.has(s.seedId));
+	const assigned = allSeeds.map((seed, seedIndex) => ({
+		seed,
+		teacherModel: pickCodeGenTeacher(cfg, seedIndex),
+	}));
+
+	const pending = assigned.filter(({ seed, teacherModel }) => {
+		if (doneIds.has(seed.seedId)) return false;
+		if (onlyTeacher && teacherModel !== onlyTeacher) return false;
+		return true;
+	});
 	const batch = limit !== null ? pending.slice(0, limit) : pending;
 
-	console.log(`Split: ${split} | Total seeds: ${allSeeds.length} | Already done: ${doneIds.size} | Running now: ${batch.length}`);
-	console.log(`Endpoint: ${process.env.DATASET_BASE_URL || cfg.provider.baseUrl}`);
-	console.log(`Prompt-Gen model: ${cfg.promptGen.model}`);
+	console.log(
+		`Split: ${split} | Total seeds: ${allSeeds.length} | Already done: ${doneIds.size} | Running now: ${batch.length}` +
+			(onlyTeacher ? ` (teacher filter: ${onlyTeacher})` : '')
+	);
+	console.log(`Endpoint: ${baseUrl || process.env.DATASET_BASE_URL || cfg.provider.baseUrl}`);
+	console.log(`Output dir: ${outDir}`);
+	console.log(
+		`Prompt-Gen model: ${samePromptModel ? '(same as active teacher)' : promptModel || cfg.promptGen.model}`
+	);
 	console.log(`Code-Gen teachers: ${cfg.codeGen.teachers.map((t) => `${t.model} (${t.weight}%)`).join(', ')}`);
 
 	if (dryRun) {
 		console.log('\n[DRY RUN] Sample Step 2A Prompt-Gen instruction for first pending seed:\n');
-		if (batch[0]) console.log(buildPromptGenInstruction(batch[0]));
+		if (batch[0]) console.log(buildPromptGenInstruction(batch[0].seed));
 		return;
 	}
 
@@ -235,8 +303,8 @@ async function main(): Promise<void> {
 	let failed = 0;
 
 	for (let i = 0; i < batch.length; i++) {
-		const seed = batch[i];
-		const teacherModel = pickCodeGenTeacher(cfg, doneIds.size + i);
+		const { seed, teacherModel } = batch[i];
+		const activePromptModel = samePromptModel ? teacherModel : promptModel || cfg.promptGen.model;
 		const specForSeed = {
 			...DEFAULT_VO_SPEC,
 			datasetSize: '1',
@@ -249,7 +317,7 @@ async function main(): Promise<void> {
 			// Step 2A: Generate realistic developer prompt (without leaking AST rubric)
 			const devPromptRaw = await callChatCompletion(
 				cfg,
-				cfg.promptGen.model,
+				activePromptModel,
 				[{ role: 'user', content: buildPromptGenInstruction(seed) }],
 				cfg.promptGen.temperature,
 				cfg.promptGen.maxTokens
@@ -302,7 +370,7 @@ async function main(): Promise<void> {
 					domain: seed.domain,
 					boundedContext: seed.boundedContext,
 					teacherModel,
-					promptGenModel: cfg.promptGen.model,
+					promptGenModel: activePromptModel,
 				},
 			};
 

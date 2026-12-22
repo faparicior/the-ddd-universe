@@ -86,23 +86,26 @@ No todas las estaciones se benefician igual de entrenar con trazas de razonamien
 
 ## 6. Estrategia de modelos (*Student* QLoRA vs. *Teachers*) y ejecución del piloto
 
-### 6.1 Modelos *Student* recomendados para QLoRA
+### 6.1 Modelos *Student* recomendados para LoRA / QLoRA
 
-| Modelo base (Hugging Face) | Tamaño | Cuándo elegirlo | Hardware QLoRA |
+| Modelo base (Hugging Face) | Tamaño | Cuándo elegirlo | Hardware típico |
 | --- | :---: | --- | --- |
-| **`Qwen/Qwen2.5-Coder-7B-Instruct`** *(o `14B`)* | 7B / 14B denso | **Piloto inicial recomendado:** sin modo *thinking* que añada ruido, muy estable con Unsloth/MLX e inferencia rápida en Mac de 14" (16–32 GB) | Mac 16–32 GB (MLX) o 1× GPU 16–24 GB |
-| **`Qwen/Qwen3-8B`** *(o `14B`)* | 8B / 14B denso | Excelente en ES/EN y soporte híbrido (`/no_think` vs `<think>`) si se quiere hacer el experimento A/B | Mac 16–32 GB (MLX) o 1× GPU 16–24 GB |
-| **`Qwen/Qwen3-Coder-30B-A3B-Instruct`** | 30.5B MoE (**3.3B activos**) | **Objetivo avanzado:** modo *non-thinking* nativo, 256K contexto e inferencia ultrarrápida por ser MoE | 1× A100 80 GB cloud (Unsloth) |
-| **`Devstral` (Mistral)** | ~24B denso | Muy fuerte en flujos agénticos multi-archivo (ideal al escalar a `01 · Module` y la suite completa) | 1× GPU 24–48 GB (Unsloth) |
+| **`Qwen/Qwen3.5-9B`** *(o `Qwen3-8B`)* | 8B / 9B denso | **Baseline recomendado para *coder* local en Mac:** *sweet spot* entre velocidad en MLX, tipado estricto (TS/PHP/Kotlin), ES/EN y soporte maduro de QLoRA sin fricción | Mac 16–32 GB (MLX) o 1× GPU 16–24 GB |
+| **`Qwen/Qwen3.5-4B` / `Gemma 4 E4B`** | 4B denso / efectivo | **Alternativa ultraligera (4B):** ideal para portátiles de 8–16 GB y estaciones tácticas (`02 · VO`, `07 · Errors`). `Gemma 4 E4B` aporta licencia Apache 2.0; medir en `eval_ood` si aguanta `multi-invariant` | Mac 8–16 GB (MLX) o 1× GPU 8–12 GB |
+| **`NVIDIA Nemotron-3-Nano`** *(4B / 9B)* | 4B / 9B híbrido (Mamba-2 + Attention) | **Experimento agéntico:** muy fuerte en seguimiento de instrucciones, *tool-calling* y contexto largo para *SDLC Skills* (requiere `mlx-lm` reciente por sus capas híbridas `nemotron_h`) | Mac 16–32 GB (MLX) o 1× GPU 16–24 GB |
+| **`Qwen3.6-35B-A3B` / `Qwen4-35B-A3B`** | 35B MoE (**~3B activos** + *drafter* MTP) | **Objetivo avanzado en nodo de memoria unificada:** en **DGX Spark (GB10 · 128 GB UMA)** cabe **BF16 LoRA** completo (~64–74 GB) y en inferencia une bajo tráfico de memoria con *speculative decoding* | DGX Spark GB10 (128 GB UMA) o 1× A100 80 GB (Unsloth) |
 
-**Hiperparámetros base de QLoRA para código:** cuantización 4-bit NF4, `r = 32` o `64`, `lora_alpha = 64`, todas las capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) y contexto de entrenamiento de `4096`–`8192` tokens.
+**Flujo recomendado con dos máquinas (entrenamiento en NVIDIA → inferencia en Mac):** el entrenamiento se ejecuta en **NVIDIA con Unsloth / PyTorch CUDA** (`train-unsloth-qlora.py`, en **BF16 LoRA** en la DGX Spark GB10 o 4-bit QLoRA en 16–24 GB), sin necesidad de entrenar en MLX. Una vez fusionado, se exporta a **GGUF** (`--export-gguf`) o se convierte a **MLX** (`mlx_lm.convert -q`) únicamente para servir el *coder* pequeño en el Mac. En MoE (`35B-A3B`), prefiere **BF16 LoRA** o **Unsloth GGUF QLoRA** frente a `bitsandbytes` 4-bit clásico, y alinea el formato de *thinking* para no penalizar la tasa de aceptación del *drafter*.
 
-### 6.2 Estrategia *Multi-Teacher* en local (coste 0 €) o remoto
+**Hiperparámetros base de LoRA/QLoRA para código:** cuantización 4-bit NF4 (o BF16 en 128 GB UMA), `r = 32` o `64`, `lora_alpha = 64`, todas las capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) y contexto de entrenamiento de `4096`–`8192` tokens.
 
-La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar compatible con OpenAI `/v1/chat/completions`, válido para Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI u OpenRouter):
+### 6.2 Estrategia *Multi-Teacher* en local (1 modelo cargado a la vez, coste 0 €) o remoto
 
-- **Paso 2A (*Prompt-Gen*):** modelo local rápido (p. ej. `qwen3.8-flash-next` o equivalente en tu servidor local) para generar peticiones naturales variadas y deduplicar por similitud Jaccard (`dedupJaccardThreshold: 0.72`).
-- **Paso 2B (*Code-Gen*):** rotación ponderada **50 % Qwen MoE (`qwen4-35b-a3b`) + 50 % GLM (`glm-5.3`)** — combinar dos familias distintas evita que el QLoRA copie los tics sintácticos de un único modelo, manteniendo coste 0 € en local.
+La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar compatible con OpenAI `/v1/chat/completions`, válido para Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI u OpenRouter).
+
+**Modo secuencial (1 solo modelo cargado en VRAM a la vez) y directorio externo:** no hace falta levantar dos modelos en paralelo ni guardar los datasets dentro del repo de la web. Todos los scripts aceptan `--out-dir <ruta>` (o la variable `DATASET_OUT_DIR`) y `--base-url <url>` (o `DATASET_BASE_URL`). El runner asigna cada semilla de forma determinista y permite lanzar una pasada por modelo sobre el mismo archivo `vo-raw.<split>.jsonl` (resumible por `seedId`):
+- **Pasada 1 (Qwen cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher qwen4-35b-a3b --same-prompt-model` (genera su 50 % usando ese mismo modelo para Prompt-Gen y Code-Gen).
+- **Pasada 2 (GLM cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher glm-5.3 --same-prompt-model` (genera el 50 % restante y lo añade al mismo JSONL).
 - *(Alternativa con APIs remotas)*: 50 % Claude Sonnet (con *Prompt Caching*) o Gemini Pro + 50 % DeepSeek.
 
 ### 6.3 Runbook del piloto (cuando arranques tu servidor local)
@@ -133,14 +136,15 @@ La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-
    ```
    El *holdout* humano de evaluación vive versionado en `scripts/dataset-pilot/eval-human.vo.jsonl` (30 prompts escritos a mano: 25 VOs + 5 tareas negativas sin VO).
 
-### 6.4 Entrenamiento QLoRA y evaluación Base vs. QLoRA
+### 6.4 Entrenamiento LoRA/QLoRA (NVIDIA Unsloth) y evaluación Base vs. QLoRA
 
-1. **Entrenamiento en Mac (MLX):**
+1. **Entrenamiento principal en NVIDIA (DGX Spark GB10 o GPU CUDA con Unsloth):**
    ```bash
-   npm run dataset:vo:mlx:prepare
-   mlx_lm.lora --config scripts/dataset-pilot/training/mlx-lora-config.yaml
+   # BF16 LoRA en DGX Spark GB10 (128 GB UMA) + export GGUF para inferencia local:
+   python scripts/dataset-pilot/training/train-unsloth-qlora.py \
+     --model unsloth/Qwen3.5-9B --bf16-lora --export-gguf
    ```
-   *(Alternativa en GPU cloud con Unsloth: `python scripts/dataset-pilot/training/train-unsloth-qlora.py --export-gguf`.)*
+   *(Para servirlo luego en Mac con MLX, convierte el modelo fusionado con `mlx_lm.convert -q`; `mlx-lora-config.yaml` queda como alternativa si alguien entrena directamente en Mac sin GPU NVIDIA.)*
 2. **Evaluación automática Base vs. QLoRA** (mide `% compila`, `% AST`, `% tests` y `% sin sobre-disparo` en los 5 negativos):
    ```bash
    npm run dataset:vo:eval -- --model <modelo-base> --label base --suite human

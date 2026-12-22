@@ -8,6 +8,7 @@ import {
 import {
 	callChatCompletion,
 	loadTeacherConfig,
+	resolveOutDir,
 	type RawGeneratedRecord,
 	type TeacherConfig,
 } from './run-vo-generation';
@@ -68,14 +69,13 @@ interface EvalReport {
 }
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
-const OUT_DIR = path.join(SCRIPT_DIR, 'out');
 const HUMAN_EVAL_PATH = path.join(SCRIPT_DIR, 'eval-human.vo.jsonl');
-const OOD_EVAL_PATH = path.join(OUT_DIR, 'vo-verified.eval_ood.jsonl');
 
 function parseArgs(): {
 	mode: 'eval' | 'compare';
 	model: string;
 	baseUrl?: string;
+	outDir?: string;
 	label: string;
 	suite: 'human' | 'ood' | 'all';
 	limit?: number;
@@ -87,6 +87,7 @@ function parseArgs(): {
 	let mode: 'eval' | 'compare' = 'eval';
 	let model = '';
 	let baseUrl: string | undefined;
+	let outDir: string | undefined;
 	let label = 'model';
 	let suite: 'human' | 'ood' | 'all' = 'human';
 	let limit: number | undefined;
@@ -102,6 +103,8 @@ function parseArgs(): {
 			model = args[++i];
 		} else if (args[i] === '--base-url' && args[i + 1]) {
 			baseUrl = args[++i];
+		} else if (args[i] === '--out-dir' && args[i + 1]) {
+			outDir = args[++i];
 		} else if (args[i] === '--label' && args[i + 1]) {
 			label = args[++i];
 		} else if (args[i] === '--suite' && args[i + 1]) {
@@ -119,7 +122,7 @@ function parseArgs(): {
 		}
 	}
 
-	return { mode, model, baseUrl, label, suite, limit, skipSandbox, skipTests, compareFiles };
+	return { mode, model, baseUrl, outDir, label, suite, limit, skipSandbox, skipTests, compareFiles };
 }
 
 function extractCodeAndTests(rawReply: string, fallbackId: string): {
@@ -172,9 +175,9 @@ function looksLikeVoOverTrigger(code: string): boolean {
 	);
 }
 
-async function loadStandaloneValidator(): Promise<(code: string, filePath?: string) => Violation[]> {
-	fs.mkdirSync(OUT_DIR, { recursive: true });
-	const validatorPath = path.join(OUT_DIR, 'vo-ast-validator.ts');
+async function loadStandaloneValidator(outDir: string): Promise<(code: string, filePath?: string) => Violation[]> {
+	fs.mkdirSync(outDir, { recursive: true });
+	const validatorPath = path.join(outDir, 'vo-ast-validator.ts');
 	if (!fs.existsSync(validatorPath)) {
 		fs.writeFileSync(validatorPath, generateDatasetFilterScript(DEFAULT_VO_SPEC), 'utf8');
 	}
@@ -184,7 +187,7 @@ async function loadStandaloneValidator(): Promise<(code: string, filePath?: stri
 	return mod.validateValueObjectSource;
 }
 
-function loadEvalItems(suite: 'human' | 'ood' | 'all'): EvalItem[] {
+function loadEvalItems(suite: 'human' | 'ood' | 'all', outDir: string): EvalItem[] {
 	const items: EvalItem[] = [];
 
 	if (suite === 'human' || suite === 'all') {
@@ -209,13 +212,14 @@ function loadEvalItems(suite: 'human' | 'ood' | 'all'): EvalItem[] {
 	}
 
 	if (suite === 'ood' || suite === 'all') {
-		if (!fs.existsSync(OOD_EVAL_PATH)) {
+		const oodEvalPath = path.join(outDir, 'vo-verified.eval_ood.jsonl');
+		if (!fs.existsSync(oodEvalPath)) {
 			throw new Error(
-				`OOD eval file not found: ${OOD_EVAL_PATH}. Run generation & verify on --split eval_ood first.`
+				`OOD eval file not found: ${oodEvalPath}. Run generation & verify on --split eval_ood first.`
 			);
 		}
 		const lines = fs
-			.readFileSync(OOD_EVAL_PATH, 'utf8')
+			.readFileSync(oodEvalPath, 'utf8')
 			.split('\n')
 			.map((l) => l.trim())
 			.filter(Boolean);
@@ -290,8 +294,9 @@ async function main(): Promise<void> {
 		? { tscPath: null, vitestPath: null }
 		: detectSandboxTools();
 
-	const validateAst = await loadStandaloneValidator();
-	let items = loadEvalItems(args.suite);
+	const outDir = resolveOutDir(args.outDir);
+	const validateAst = await loadStandaloneValidator(outDir);
+	let items = loadEvalItems(args.suite, outDir);
 	if (args.limit) items = items.slice(0, args.limit);
 
 	console.log(`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}]`);
@@ -402,8 +407,8 @@ async function main(): Promise<void> {
 	};
 
 	const safeLabel = args.label.replace(/[^a-z0-9_-]/gi, '_');
-	const outFile = path.join(OUT_DIR, `eval-${safeLabel}-${args.suite}.json`);
-	fs.mkdirSync(OUT_DIR, { recursive: true });
+	const outFile = path.join(outDir, `eval-${safeLabel}-${args.suite}.json`);
+	fs.mkdirSync(outDir, { recursive: true });
 	fs.writeFileSync(outFile, JSON.stringify(report, null, 2) + '\n', 'utf8');
 
 	console.log(`\n✓ Eval "${args.label}" (${args.suite}) saved → ${path.relative(process.cwd(), outFile)}`);

@@ -54,23 +54,26 @@ All weights live declaratively in `scripts/dataset-pilot/vo-seed-config.json` so
 
 ## Model strategy (*Student* QLoRA vs. *Teachers*)
 
-### Student models (the model you fine-tune with QLoRA)
+### Student models (the model you fine-tune with LoRA / QLoRA)
 
-| Base model (Hugging Face) | Size | Best fit | Typical QLoRA hardware |
+| Base model (Hugging Face) | Size | Best fit | Typical hardware |
 | --- | :---: | --- | --- |
-| **`Qwen/Qwen2.5-Coder-7B-Instruct`** *(or `14B`)* | 7B / 14B dense | **Recommended pilot baseline:** no noisy thinking tokens, clean TypeScript/DDD absorption, fast local inference | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
-| **`Qwen/Qwen3-8B`** *(or `14B`)* | 8B / 14B dense | Strong ES/EN instruction following + hybrid `/no_think` vs `<think>` for A/B experiments | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
-| **`Qwen/Qwen3-Coder-30B-A3B-Instruct`** | 30.5B MoE (**3.3B active**) | **Advanced target:** native non-thinking mode, 256K context, blazing MoE inference | 1× A100 80 GB cloud (Unsloth) |
-| **`Devstral` (Mistral)** | ~24B dense | Strong agentic multi-file workflows when scaling to `01 · Module` and all 10 stations | 1× 24–48 GB GPU (Unsloth) |
+| **`Qwen/Qwen3.5-9B`** *(or `Qwen3-8B`)* | 8B / 9B dense | **Recommended local Mac coder baseline:** sweet spot for MLX speed, strict typing (TS/PHP/Kotlin), ES/EN quality, and frictionless QLoRA support | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
+| **`Qwen/Qwen3.5-4B` / `Gemma 4 E4B`** | 4B dense / effective | **Ultra-lightweight (4B) option:** great for 8–16 GB laptops and tactical stations (`02 · VO`, `07 · Errors`). `Gemma 4 E4B` brings clean Apache 2.0 licensing; verify `multi-invariant` accuracy on `eval_ood` | Mac 8–16 GB (MLX) or 1× 8–12 GB GPU |
+| **`NVIDIA Nemotron-3-Nano`** *(4B / 9B)* | 4B / 9B hybrid (Mamba-2 + Attention) | **Agentic experiment:** strong instruction following, tool calling, and long context for *SDLC Skills* (requires recent `mlx-lm` for hybrid `nemotron_h` layers) | Mac 16–32 GB (MLX) or 1× 16–24 GB GPU |
+| **`Qwen3.6-35B-A3B` / `Qwen4-35B-A3B`** | 35B MoE (**~3B active** + MTP drafter) | **Advanced unified-memory target:** fits full **BF16 LoRA** (~64–74 GB) on **DGX Spark (GB10 · 128 GB UMA)** and pairs low memory-bandwidth cost (~3B active) with speculative decoding | DGX Spark GB10 (128 GB UMA) or 1× A100 80 GB (Unsloth) |
 
-**Recommended QLoRA hyperparameters for code:** 4-bit NF4, `r = 32` or `64`, `lora_alpha = 64`, all linear projections (`q/k/v/o/gate/up/down_proj`), 4K–8K training context.
+**Recommended two-machine workflow (NVIDIA training → Mac inference):** run training on **NVIDIA with Unsloth / PyTorch CUDA** (`train-unsloth-qlora.py`, using **BF16 LoRA** on DGX Spark GB10 or 4-bit QLoRA on 16–24 GB GPUs) — you do **not** need to train on MLX. Once fused, export to **GGUF** (`--export-gguf`) or convert to **MLX** (`mlx_lm.convert -q`) purely to serve the small coder locally on your Mac. For MoE models (`35B-A3B`), prefer **BF16 LoRA** or **Unsloth GGUF QLoRA** over classic 4-bit `bitsandbytes`, and keep the thinking format aligned with the base model to preserve drafter acceptance rates.
 
-### Multi-teacher generation strategy (local 0 € or remote API)
+**Recommended LoRA/QLoRA hyperparameters for code:** 4-bit NF4 (or BF16 on 128 GB UMA), `r = 32` or `64`, `lora_alpha = 64`, all linear projections (`q/k/v/o/gate/up/down_proj`), 4K–8K training context.
 
-Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compatible `/v1/chat/completions` — works with Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI, or OpenRouter):
+### Multi-teacher generation strategy (1 loaded model at a time, 0 €)
 
-- **Step 2A (*Prompt-Gen*):** fast local model (e.g. `qwen3.8-flash-next`) for high-speed natural prompt generation + Jaccard deduplication.
-- **Step 2B (*Code-Gen*):** weighted **50% Qwen MoE (`qwen4-35b-a3b`) + 50% GLM (`glm-5.3`)** rotation — mixing two model families prevents inheriting single-model tics at zero API cost.
+Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compatible `/v1/chat/completions` — works with Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI, or OpenRouter). **You do not need two models loaded simultaneously:** the runner assigns each seed deterministically and supports **one pass per loaded model** into the same resumable `vo-raw.<split>.jsonl`:
+
+- **Pass 1 (only Qwen loaded):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher qwen4-35b-a3b --same-prompt-model` → generates its **50%** share (both Prompt-Gen and Code-Gen on the single loaded model).
+- **Pass 2 (swap server to GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher glm-5.3 --same-prompt-model` → generates the remaining **50%** and appends to the same file.
+- *(Tip: you can also export `DATASET_OUT_DIR=/path/to/datasets/vo` and `DATASET_BASE_URL=http://<host>:<port>/v1` once in your shell so all generated artifacts stay outside the website repo.)*
 - *Remote alternative:* 50% Claude Sonnet (with Prompt Caching) or Gemini Pro + 50% DeepSeek.
 
 ### Thinking strategy (Direct SFT vs. short `<think>`)

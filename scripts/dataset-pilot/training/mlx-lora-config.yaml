@@ -5,15 +5,17 @@
 # Run training:
 #   mlx_lm.lora --config scripts/dataset-pilot/training/mlx-lora-config.yaml
 # Fuse & serve locally (OpenAI-compatible API):
-#   mlx_lm.fuse --model mlx-community/Qwen2.5-Coder-7B-Instruct-4bit \
-#     --adapter-path scripts/dataset-pilot/out/adapters/vo-qwen25-coder-7b \
-#     --save-path scripts/dataset-pilot/out/fused/vo-qwen25-coder-7b
-#   mlx_lm.server --model scripts/dataset-pilot/out/fused/vo-qwen25-coder-7b --port 8080
+#   mlx_lm.fuse --model mlx-community/Qwen3.5-9B-4bit \
+#     --adapter-path scripts/dataset-pilot/out/adapters/vo-qwen35-9b \
+#     --save-path scripts/dataset-pilot/out/fused/vo-qwen35-9b
+#   mlx_lm.server --model scripts/dataset-pilot/out/fused/vo-qwen35-9b --port 8080
 
-model: "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit"
-# Alternatives:
-#   "mlx-community/Qwen2.5-Coder-14B-Instruct-4bit"
+model: "mlx-community/Qwen3.5-9B-4bit"
+# Alternatives (4B / 8B / 9B):
 #   "mlx-community/Qwen3-8B-4bit"
+#   "mlx-community/Qwen3.5-4B-4bit"
+#   "mlx-community/gemma-4-e4b-it-4bit"
+#   "mlx-community/NVIDIA-Nemotron-3-Nano-4B-4bit"  # hybrid Mamba-2 + Attention (requires recent mlx-lm)
 
 train: true
 data: "scripts/dataset-pilot/out/mlx-data"
@@ -45,4 +47,4 @@ steps_per_eval: 100
 val_batches: 25
 save_every: 200
 seed: 20261222
-adapter_path: "scripts/dataset-pilot/out/adapters/vo-qwen25-coder-7b"
+adapter_path: "scripts/dataset-pilot/out/adapters/vo-qwen35-9b"

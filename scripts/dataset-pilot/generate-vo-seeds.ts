@@ -13,7 +13,18 @@ import type {
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
 const CONFIG_PATH = path.join(SCRIPT_DIR, 'vo-seed-config.json');
-const OUT_DIR = path.join(SCRIPT_DIR, 'out');
+
+function resolveOutDir(): string {
+	const args = process.argv.slice(2);
+	for (let i = 0; i < args.length; i++) {
+		if (args[i] === '--out-dir' && args[i + 1]) {
+			return path.resolve(args[i + 1]);
+		}
+	}
+	return process.env.DATASET_OUT_DIR
+		? path.resolve(process.env.DATASET_OUT_DIR)
+		: path.join(SCRIPT_DIR, 'out');
+}
 
 /** Mulberry32 deterministic PRNG so seed sets are 100% reproducible from rngSeed. */
 function createRng(seed: number): () => number {
@@ -179,9 +190,10 @@ function main(): void {
 	const trainSeeds = generateSplit(cfg, 'train', cfg.counts.train, cfg.domains.train, rng);
 	const evalSeeds = generateSplit(cfg, 'eval_ood', cfg.counts.evalOod, cfg.domains.evalOod, rng);
 
-	fs.mkdirSync(OUT_DIR, { recursive: true });
-	const trainOut = path.join(OUT_DIR, 'vo-seeds.train.jsonl');
-	const evalOut = path.join(OUT_DIR, 'vo-seeds.eval-ood.jsonl');
+	const outDir = resolveOutDir();
+	fs.mkdirSync(outDir, { recursive: true });
+	const trainOut = path.join(outDir, 'vo-seeds.train.jsonl');
+	const evalOut = path.join(outDir, 'vo-seeds.eval-ood.jsonl');
 
 	fs.writeFileSync(trainOut, trainSeeds.map((s) => JSON.stringify(s)).join('\n') + '\n', 'utf8');
 	fs.writeFileSync(evalOut, evalSeeds.map((s) => JSON.stringify(s)).join('\n') + '\n', 'utf8');

@@ -12,7 +12,6 @@ interface QloraExample {
 }
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
-const OUT_DIR = path.join(SCRIPT_DIR, 'out');
 const REPLAY_CONFIG_PATH = path.join(SCRIPT_DIR, 'replay-seed-config.json');
 
 function mulberry32(seed: number): () => number {
@@ -45,28 +44,36 @@ function readJsonl(filePath: string): QloraExample[] {
 		.map((l) => JSON.parse(l) as QloraExample);
 }
 
-function parseArgs(): { replayRatio?: number; valRatio: number } {
+function parseArgs(): { replayRatio?: number; valRatio: number; outDir?: string } {
 	const args = process.argv.slice(2);
 	let replayRatio: number | undefined;
 	let valRatio = 0.05;
+	let outDir: string | undefined;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--replay-ratio' && args[i + 1]) {
 			replayRatio = Number(args[++i]);
 		} else if (args[i] === '--val-ratio' && args[i + 1]) {
 			valRatio = Number(args[++i]);
+		} else if (args[i] === '--out-dir' && args[i + 1]) {
+			outDir = args[++i];
 		}
 	}
-	return { replayRatio, valRatio };
+	return { replayRatio, valRatio, outDir };
 }
 
 function main(): void {
-	const { replayRatio: cliRatio, valRatio } = parseArgs();
+	const { replayRatio: cliRatio, valRatio, outDir: cliOutDir } = parseArgs();
+	const outDir = cliOutDir
+		? path.resolve(cliOutDir)
+		: process.env.DATASET_OUT_DIR
+			? path.resolve(process.env.DATASET_OUT_DIR)
+			: path.join(SCRIPT_DIR, 'out');
 	const cfg = JSON.parse(fs.readFileSync(REPLAY_CONFIG_PATH, 'utf8')) as ReplayConfig;
 	const targetRatio = cliRatio ?? cfg.replayRatio;
 
-	const voFile = path.join(OUT_DIR, 'vo-qlora.train.jsonl');
-	const replayFile = path.join(OUT_DIR, 'replay-qlora.train.jsonl');
+	const voFile = path.join(outDir, 'vo-qlora.train.jsonl');
+	const replayFile = path.join(outDir, 'replay-qlora.train.jsonl');
 
 	const voExamples = readJsonl(voFile);
 	if (voExamples.length === 0) {
@@ -109,8 +116,8 @@ function main(): void {
 	const validSlice = combined.slice(0, valCount);
 	const trainSlice = combined.slice(valCount);
 
-	const trainOut = path.join(OUT_DIR, 'vo-train-final.jsonl');
-	const validOut = path.join(OUT_DIR, 'vo-valid-final.jsonl');
+	const trainOut = path.join(outDir, 'vo-train-final.jsonl');
+	const validOut = path.join(outDir, 'vo-valid-final.jsonl');
 
 	// Strip metadata in final MLX/Unsloth files so every trainer accepts clean { "messages": [...] }
 	const toTrainerLine = (ex: QloraExample) => JSON.stringify({ messages: ex.messages });

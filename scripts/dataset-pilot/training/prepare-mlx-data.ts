@@ -2,7 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
-const OUT_DIR = path.resolve(SCRIPT_DIR, '..', 'out');
+
+function resolveOutDir(): string {
+	const args = process.argv.slice(2);
+	for (let i = 0; i < args.length; i++) {
+		if (args[i] === '--out-dir' && args[i + 1]) {
+			return path.resolve(args[i + 1]);
+		}
+	}
+	return process.env.DATASET_OUT_DIR
+		? path.resolve(process.env.DATASET_OUT_DIR)
+		: path.resolve(SCRIPT_DIR, '..', 'out');
+}
+
+const OUT_DIR = resolveOutDir();
 const MLX_DIR = path.join(OUT_DIR, 'mlx-data');
 
 const trainSrc = path.join(OUT_DIR, 'vo-train-final.jsonl');

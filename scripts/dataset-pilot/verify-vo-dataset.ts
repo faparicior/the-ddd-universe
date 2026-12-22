@@ -9,6 +9,7 @@ import {
 	callChatCompletion,
 	extractJsonObject,
 	loadTeacherConfig,
+	resolveOutDir,
 	type RawGeneratedRecord,
 } from './run-vo-generation';
 import {
@@ -23,20 +24,23 @@ interface Violation {
 	line?: number;
 }
 
-const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
-const OUT_DIR = path.join(SCRIPT_DIR, 'out');
-
 function parseArgs(): {
 	split: 'train' | 'eval_ood';
 	selfRepair: boolean;
 	skipSandbox: boolean;
 	skipTests: boolean;
+	baseUrl: string | null;
+	outDir: string | null;
+	repairModel: string | null;
 } {
 	const args = process.argv.slice(2);
 	let split: 'train' | 'eval_ood' = 'train';
 	let selfRepair = false;
 	let skipSandbox = false;
 	let skipTests = false;
+	let baseUrl: string | null = null;
+	let outDir: string | null = null;
+	let repairModel: string | null = null;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -51,9 +55,15 @@ function parseArgs(): {
 			skipSandbox = true;
 		} else if (args[i] === '--skip-tests') {
 			skipTests = true;
+		} else if (args[i] === '--base-url' && args[i + 1]) {
+			baseUrl = args[++i];
+		} else if (args[i] === '--out-dir' && args[i + 1]) {
+			outDir = args[++i];
+		} else if (args[i] === '--repair-model' && args[i + 1]) {
+			repairModel = args[++i];
 		}
 	}
-	return { split, selfRepair, skipSandbox, skipTests };
+	return { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir, repairModel };
 }
 
 function formatAssistantReply(rec: RawGeneratedRecord): string {
@@ -70,9 +80,9 @@ function formatAssistantReply(rec: RawGeneratedRecord): string {
 	return sections.join('\n');
 }
 
-async function loadStandaloneValidator(): Promise<(code: string, filePath?: string) => Violation[]> {
-	fs.mkdirSync(OUT_DIR, { recursive: true });
-	const validatorPath = path.join(OUT_DIR, 'vo-ast-validator.ts');
+async function loadStandaloneValidator(outDir: string): Promise<(code: string, filePath?: string) => Violation[]> {
+	fs.mkdirSync(outDir, { recursive: true });
+	const validatorPath = path.join(outDir, 'vo-ast-validator.ts');
 	const scriptSource = generateDatasetFilterScript(DEFAULT_VO_SPEC);
 	fs.writeFileSync(validatorPath, scriptSource, 'utf8');
 	const mod = (await import(pathToFileURL(validatorPath).href)) as {
@@ -82,9 +92,13 @@ async function loadStandaloneValidator(): Promise<(code: string, filePath?: stri
 }
 
 async function main(): Promise<void> {
-	const { split, selfRepair, skipSandbox, skipTests } = parseArgs();
+	const { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, repairModel } = parseArgs();
 	const cfg = loadTeacherConfig();
-	const rawFile = path.join(OUT_DIR, `vo-raw.${split}.jsonl`);
+	if (baseUrl) {
+		cfg.provider.baseUrl = baseUrl;
+	}
+	const outDir = resolveOutDir(cliOutDir);
+	const rawFile = path.join(outDir, `vo-raw.${split}.jsonl`);
 
 	if (!fs.existsSync(rawFile)) {
 		throw new Error(`Raw file not found: ${rawFile}. Run "npm run dataset:vo:smoke" or "dataset:vo:generate" first.`);
@@ -109,7 +123,7 @@ async function main(): Promise<void> {
 		console.log(`ℹ Sandbox checks active: ${active.join(' + ')}`);
 	}
 
-	const validate = await loadStandaloneValidator();
+	const validate = await loadStandaloneValidator(outDir);
 	const evaluateRecord = (rec: RawGeneratedRecord): Violation[] => {
 		const astViolations = validate(rec.code, rec.filePath);
 		const sandboxViolations = skipSandbox
@@ -167,7 +181,7 @@ ${rec.tests}
 
 				const repairedRaw = await callChatCompletion(
 					cfg,
-					rec.metadata.teacherModel,
+					repairModel || rec.metadata.teacherModel,
 					[{ role: 'user', content: repairPrompt }],
 					cfg.selfRepair.temperature,
 					cfg.codeGen.maxTokens
@@ -205,9 +219,9 @@ ${rec.tests}
 		}
 	}
 
-	const verifiedFile = path.join(OUT_DIR, `vo-verified.${split}.jsonl`);
-	const rejectedFile = path.join(OUT_DIR, `vo-rejected.${split}.jsonl`);
-	const qloraFile = path.join(OUT_DIR, `vo-qlora.${split}.jsonl`);
+	const verifiedFile = path.join(outDir, `vo-verified.${split}.jsonl`);
+	const rejectedFile = path.join(outDir, `vo-rejected.${split}.jsonl`);
+	const qloraFile = path.join(outDir, `vo-qlora.${split}.jsonl`);
 
 	fs.writeFileSync(verifiedFile, verified.map((r) => JSON.stringify(r)).join('\n') + (verified.length ? '\n' : ''), 'utf8');
 	fs.writeFileSync(rejectedFile, rejected.map((r) => JSON.stringify(r)).join('\n') + (rejected.length ? '\n' : ''), 'utf8');
@@ -225,7 +239,7 @@ ${rec.tests}
 	fs.writeFileSync(qloraFile, qloraLines.join('\n') + (qloraLines.length ? '\n' : ''), 'utf8');
 
 	if (dpoPairs.length > 0) {
-		const dpoFile = path.join(OUT_DIR, `vo-dpo-pairs.${split}.jsonl`);
+		const dpoFile = path.join(outDir, `vo-dpo-pairs.${split}.jsonl`);
 		fs.writeFileSync(dpoFile, dpoPairs.map((p) => JSON.stringify(p)).join('\n') + '\n', 'utf8');
 		console.log(`✓ Saved ${dpoPairs.length} DPO pairs → ${path.relative(process.cwd(), dpoFile)}`);
 	}

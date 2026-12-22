@@ -5,6 +5,7 @@ import {
 	extractJsonObject,
 	loadTeacherConfig,
 	pickCodeGenTeacher,
+	resolveOutDir,
 } from './run-vo-generation';
 import {
 	detectSandboxTools,
@@ -49,7 +50,6 @@ interface ReplayRecord {
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
 const CONFIG_PATH = path.join(SCRIPT_DIR, 'replay-seed-config.json');
-const OUT_DIR = path.join(SCRIPT_DIR, 'out');
 
 function mulberry32(seed: number): () => number {
 	let a = seed >>> 0;
@@ -62,11 +62,23 @@ function mulberry32(seed: number): () => number {
 	};
 }
 
-function parseArgs(): { limit?: number; skipSandbox: boolean; skipTests: boolean } {
+function parseArgs(): {
+	limit?: number;
+	skipSandbox: boolean;
+	skipTests: boolean;
+	baseUrl: string | null;
+	outDir: string | null;
+	onlyTeacher: string | null;
+	samePromptModel: boolean;
+} {
 	const args = process.argv.slice(2);
 	let limit: number | undefined;
 	let skipSandbox = false;
 	let skipTests = false;
+	let baseUrl: string | null = null;
+	let outDir: string | null = null;
+	let onlyTeacher: string | null = null;
+	let samePromptModel = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--limit' && args[i + 1]) {
@@ -75,9 +87,17 @@ function parseArgs(): { limit?: number; skipSandbox: boolean; skipTests: boolean
 			skipSandbox = true;
 		} else if (args[i] === '--skip-tests') {
 			skipTests = true;
+		} else if (args[i] === '--base-url' && args[i + 1]) {
+			baseUrl = args[++i];
+		} else if (args[i] === '--out-dir' && args[i + 1]) {
+			outDir = args[++i];
+		} else if (args[i] === '--teacher' && args[i + 1]) {
+			onlyTeacher = args[++i];
+		} else if (args[i] === '--same-prompt-model') {
+			samePromptModel = true;
 		}
 	}
-	return { limit, skipSandbox, skipTests };
+	return { limit, skipSandbox, skipTests, baseUrl, outDir, onlyTeacher, samePromptModel };
 }
 
 function looksLikeAccidentalVo(code: string): boolean {
@@ -144,9 +164,14 @@ function buildReplayPlan(cfg: ReplayConfig, count: number): {
 }
 
 async function main(): Promise<void> {
-	const { limit, skipSandbox, skipTests } = parseArgs();
+	const { limit, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, onlyTeacher, samePromptModel } = parseArgs();
 	const replayCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) as ReplayConfig;
 	const teacherCfg = loadTeacherConfig();
+	if (baseUrl) {
+		teacherCfg.provider.baseUrl = baseUrl;
+	}
+	const outDir = resolveOutDir(cliOutDir);
+	fs.mkdirSync(outDir, { recursive: true });
 	fs.mkdirSync(OUT_DIR, { recursive: true });
 
 	const sandboxTools: SandboxAvailability = skipSandbox
@@ -159,7 +184,7 @@ async function main(): Promise<void> {
 		);
 	}
 
-	const outFile = path.join(OUT_DIR, 'replay-qlora.train.jsonl');
+	const outFile = path.join(outDir, 'replay-qlora.train.jsonl');
 	const doneIds = new Set<string>();
 	if (fs.existsSync(outFile)) {
 		for (const line of fs.readFileSync(outFile, 'utf8').split('\n')) {
@@ -183,13 +208,15 @@ async function main(): Promise<void> {
 
 	for (let i = 0; i < plan.length; i++) {
 		const item = plan[i];
-		if (doneIds.has(item.id)) {
+		const teacherModel = pickCodeGenTeacher(teacherCfg, i);
+		if (doneIds.has(item.id) || (onlyTeacher && teacherModel !== onlyTeacher)) {
 			skipped++;
 			continue;
 		}
 
 		try {
 			// Step A: generate a natural non-VO developer prompt
+			const activePromptModel = samePromptModel ? teacherModel : teacherCfg.promptGen.model;
 			const langLabel = item.language === 'es' ? 'Spanish' : 'English';
 			const promptInstruction = `Write ONE realistic, specific developer request in ${langLabel} asking for a small standalone TypeScript utility or DTO in category "${item.category.id}" (${item.category.description}).
 Inspiration (do NOT copy verbatim, vary the domain and function name): ${item.seedHint}.
@@ -200,7 +227,7 @@ Return ONLY the raw user prompt text.`;
 			const userPrompt = (
 				await callChatCompletion(
 					teacherCfg,
-					teacherCfg.promptGen.model,
+					activePromptModel,
 					[{ role: 'user', content: promptInstruction }],
 					teacherCfg.promptGen.temperature,
 					teacherCfg.promptGen.maxTokens
@@ -208,7 +235,6 @@ Return ONLY the raw user prompt text.`;
 			).trim();
 
 			// Step B: generate clean idiomatic non-VO TypeScript code
-			const teacherModel = pickCodeGenTeacher(teacherCfg, i);
 			const codeInstruction = `You are a senior TypeScript engineer. Implement the user's request cleanly using idiomatic functional or plain-type TypeScript (NO unnecessary DDD Value Object boilerplate, NO private constructors with Object.freeze unless genuinely needed).
 Return ONLY a valid JSON object with keys:
 - "filePath": string (e.g. "src/shared/utils/paginate.ts")
