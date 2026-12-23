@@ -117,7 +117,8 @@ Semilla:
 - Estilo obligatorio (${seed.promptStyle}): ${styleNote}${booleanNote}
 
 Evita ejemplos sobreexplotados (Email, PhoneNumber, OrderId, generic Money) salvo que el dominio y arquetipo los hagan genuinamente específicos.
-No pidas "branded types" ni alias de tipo con \`unique symbol\`; pide un tipo de dominio propio que encapsule el estado y la validación.
+Nunca menciones ni pidas "branded types" ni \`unique symbol\`; pide un tipo de dominio propio que encapsule el estado y la validación.
+Nunca pidas tipos de retorno Result/Either ni wrappers \`tryParse\`/\`tryCreate\` con uniones de resultado; asume que las entradas inválidas fallan lanzando un error descriptivo.
 Devuelve únicamente un objeto JSON válido con el formato {"prompt": "<petición del desarrollador>"}.`;
 	}
 
@@ -133,6 +134,7 @@ Seed:
 - Mandatory style (${seed.promptStyle}): ${styleNote}${booleanNote}
 
 Avoid overused clichés (Email, PhoneNumber, OrderId, generic Money) unless genuinely specialized to the domain and archetype.
-Do not ask for TypeScript "branded types" or \`unique symbol\` type aliases; ask for a self-contained domain type that encapsulates state and validation.
+Never mention or ask for "branded types" or \`unique symbol\` in the request; ask for a self-contained domain type that encapsulates state and validation.
+Never ask for Result/Either return unions or \`tryParse\`/\`tryCreate\` result wrappers; assume invalid inputs fail by throwing a descriptive error.
 Return ONLY a valid JSON object {"prompt": "<developer request>"}.`;
 }
