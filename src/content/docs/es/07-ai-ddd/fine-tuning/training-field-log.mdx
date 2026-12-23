@@ -183,6 +183,21 @@ Mandar las ~`250` reparaciones de Qwen a `glm-5.3-flash` (`repair-concurrency=2`
 1. **Qwen repara lo suyo (antes de descargar Qwen):** lanzamos `./run.sh verify --repair-model qwen-4-35b` en `tars + chappie` (`verify_c=4`, `repair_c=6` en 2 nodos → ~`12–18 min`).
 2. **GLM repara lo suyo (1 cambio de modelo, desatendido):** levantamos GLM y lanzamos `./run.sh glm-and-verify`. `verify` se salta todos los `seedId` de Qwen ya verificados (`resumed`), verifica y repara **solo el 25 % de GLM** con `glm-5.3-flash` (`repair_c=2`), y re-empaqueta los `vo-train-final.jsonl` y `vo-valid-final.jsonl` combinados.
 
+### 4. Auditoría de rechazos en el minuto 5: el 67 % eran bugs de nuestro propio verificador
+
+Revisar `vo-rejected.train.jsonl` a los 5 minutos de arrancar la verificación (`83` verificados / `12` rechazados) cazó dos falsos negativos de nuestra infraestructura antes de desperdiciar horas de *self-repair*:
+
+| Causa de rechazo (`n = 12`) | Recuento | Peso | Causa raíz |
+| --- | :---: | :---: | --- |
+| **Cascada por *barrel imports* (`../exceptions` y `../exceptions/`)** | **`6 / 12`** | **`50 %`** | `VO-007` exigía `fromPath.startsWith('../exceptions/')` (barra final obligatoria), rechazando el *barrel import* idiomático `import { A, B } from '../exceptions'`. Además, el mensaje (*`must be imported from "../exceptions/"`*) empujaba al *self-repair* a escribir literalmente `from '../exceptions/'`, que `sandbox-check.ts` tampoco stubbeaba (`TS2307`) porque su regex exigía un nombre de archivo tras la barra. |
+| **Constructor del stub demasiado estrecho (`TS2554`)** | **`2 / 12`** | **`17 %`** | `sandbox-check.ts` generaba `constructor(message?: string)` (0–1 argumentos), rechazando cualquier excepción de dominio invocada con 2+ parámetros (`new InvalidFieldBlockError(msg, details)`). |
+| **Fallos reales del modelo (`UNIT-TEST`)** | **`4 / 12`** | **`33 %`** | Solo 4 eran bugs reales en las aserciones de Vitest. |
+
+**Correcciones aplicadas:**
+- `VO-007` (`valueObjectSpecGenerator.ts`) y `ENT-010` (`entityAggregateSpecGenerator.ts`) ahora aceptan tanto `../exceptions/<archivo>` como el *barrel* `../exceptions` (y lo indican en el mensaje de violación, en CI y Standalone).
+- `sandbox-check.ts` ahora materializa `../exceptions/index.ts` para *barrel imports*, fusiona los exports faltantes entre el VO y los tests, y usa un constructor variádico `constructor(...args: unknown[])`.
+- **Ventaja operativa:** como `verify` guarda incrementalmente y reanuda por `seedId`, parar en el minuto 5, borrar **solo** `vo-rejected.train.jsonl` y reanudar (`resumed=83`) recupera todos los falsos negativos sin perder trabajo ni regenerar `vo-raw`.
+
 ---
 
 ## Próximas entradas

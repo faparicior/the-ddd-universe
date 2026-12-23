@@ -183,6 +183,21 @@ Dumping all ~`250` Qwen repairs onto `glm-5.3-flash` (`repair-concurrency=2` on 
 1. **Qwen repairs Qwen (before unloading Qwen):** run `./run.sh verify --repair-model qwen-4-35b` on `tars + chappie` (`verify_c=4`, `repair_c=6` across 2 nodes → ~`12–18 min`).
 2. **GLM repairs GLM (1 swap, unattended):** switch the server to GLM and run `./run.sh glm-and-verify`. `verify` skips every already-verified Qwen `seedId` (`resumed`), verifies and repairs **only GLM's 25% share** with `glm-5.3-flash` (`repair_c=2`), and repacks the combined `vo-train-final.jsonl` and `vo-valid-final.jsonl`.
 
+### 4. Minute-5 rejection audit: 67% of early rejections were our own verifier bugs
+
+Inspecting `vo-rejected.train.jsonl` just 5 minutes into verification (`83` verified / `12` rejected) caught two infrastructure false negatives before they wasted hours of repair calls:
+
+| Rejection bucket (`n = 12`) | Count | Share | Root cause |
+| --- | :---: | :---: | --- |
+| **Barrel-import cascade (`../exceptions` & `../exceptions/`)** | **`6 / 12`** | **`50%`** | `VO-007` checked `fromPath.startsWith('../exceptions/')` (trailing slash required), rejecting idiomatic TypeScript barrel imports (`import { A, B } from '../exceptions'`). Worse, the error message (*`must be imported from "../exceptions/"`*) nudged self-repair into writing `from '../exceptions/'`, which `sandbox-check.ts` failed to stub (`TS2307`) because its regex required a filename after the slash. |
+| **Overly narrow stub constructor (`TS2554`)** | **`2 / 12`** | **`17%`** | `sandbox-check.ts` synthesized `constructor(message?: string)` (0–1 args), rejecting any domain exception constructed with 2+ arguments (`new InvalidFieldBlockError(msg, details)`). |
+| **Genuine model failures (`UNIT-TEST`)** | **`4 / 12`** | **`33%`** | Only 4 were actual Vitest assertion bugs. |
+
+**Fixes applied:**
+- `VO-007` (`valueObjectSpecGenerator.ts`) and `ENT-010` (`entityAggregateSpecGenerator.ts`) now accept both `../exceptions/<file>` and barrel `../exceptions` (and show both in the violation message, across CI and Standalone).
+- `sandbox-check.ts` now materializes `../exceptions/index.ts` for barrel imports, merges missing class exports across VO + test files, and uses a variadic stub `constructor(...args: unknown[])`.
+- **Operational payoff:** because `verify` writes incrementally and resumes by `seedId`, stopping at minute 5, deleting **only** `vo-rejected.train.jsonl`, and resuming (`resumed=83`) recovers every false negative with zero wasted work or dataset regeneration.
+
 ---
 
 ## Upcoming entries
