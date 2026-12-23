@@ -9,7 +9,7 @@ sidebar:
   label: "Diario de laboratorio"
   order: 4
 reviewStatus: reviewed
-reviewedAt: 2026-12-23
+reviewedAt: 2026-12-24
 questionnaire: na
 reviewNotes: "Diario técnico incremental con fallos reales de generación de datasets, causas raíz, soluciones aplicadas y aprendizajes reutilizables para charlas."
 ---
@@ -136,9 +136,58 @@ Aunque los 899 registros de Qwen valían para una prueba rápida, acumular todas
 
 ---
 
+## Entrada 02 — 2026-12-24 · Ejecución #2 (Pasada Qwen 75 %): Auditoría AST previa, desglose de fallos y quién repara qué
+
+**Volúmenes generados en Pasada 1 (`./run.sh qwen --fresh` en `tars + chappie`, `concurrency=6`):**
+- `vo-raw.train.jsonl`: **`875`** Value Objects
+- `vo-raw.eval_ood.jsonl`: **`88`** Value Objects (4 dominios *holdout* nunca vistos)
+- `replay-qlora.train.jsonl`: **`89`** utilidades TypeScript no-VO verificadas (`tsc --noEmit` + `vitest run` en vivo, ~`60 %` de aceptación en 1ª pasada sobre la cuota de 150 de Qwen; 50 reservadas para GLM)
+
+### 1. Ejecución #1 vs. Ejecución #2 — auditoría estática de los `963` VOs en crudo de Qwen
+
+Antes de lanzar `tsc` + `vitest`, pasamos el validador AST endurecido (`VO-000..008`) y los chequeos estáticos en modo lectura sobre los `963` registros generados por Qwen (`875` `train` + `88` `eval_ood`):
+
+| Métrica | Ejecución #1 (antes) | Ejecución #2 (Pasada 1 Qwen) |
+| --- | :---: | :---: |
+| **Pasan AST (`train`)** | — *(AST con puntos ciegos)* | **`731 / 875` (`83,5 %`)** · `144` fallan (`16,5 %`) |
+| **Pasan AST (`eval_ood`)** | — | **`75 / 88` (`85,2 %`)** · `13` fallan (`14,8 %`) |
+| **Colisión `TS2300` (campo = `get`)** | `32 / 899` | **`0 / 963`** |
+| **Rutas `filePath` fuera de estándar** | `~380 / 899` | **`0 / 963`** |
+| **Compuestos con `fromData()`** | `8 / 899` (`0,9 %`) | **`182 / 194` (`93,8 %`)** |
+| **VOs `boolean` con múltiples campos** | `29 / 48` (`60,4 %`) | **`3 / 52` (`5,8 %`)** |
+| **Prompts mencionando `branded types`** | `131 / 899` (`14,6 %`) | **`5 / 963` (`0,5 %`)** |
+| **Rechazos `VO-CLASS`** | `27 / 899` | **`1 / 963`** |
+| **Rechazos `VO-002` (factory)** | `64 / 899` | **`6 / 963`** |
+| **`PROMPT-LEAK` / imports `node:`** | — | **`0 / 963`** |
+
+### 2. Por qué fallan los `144` archivos de `train` en AST (cero falsos positivos)
+
+| Regla | Archivos con fallo | Causa |
+| --- | :---: | --- |
+| **`VO-007`** | **`86`** (`9,8 %`) | Casi todos declararon clases `*Error` *inline* dentro del VO en lugar de importarlas desde `../exceptions/` (`134` apariciones *inline* / `319` imports faltantes). Solo **`6`** lanzamientos de `Error`/`RangeError` genérico en 875 archivos (antes eran `139` archivos en la Ejecución #1). |
+| **`VO-005`** | **`49`** (`5,6 %`) | VOs de 1 propiedad cuyo getter no se llamó `get value()` (`48` de 1 propiedad + `1` compuesto sin getters públicos). |
+| **`VO-004`** | **`8`** (`0,9 %`) | Faltó `readonly` en una propiedad (`17` ocurrencias). |
+| **`VO-002`** | **`6`** (`0,7 %`) | Factory ausente o con nombre fuera de contrato. |
+| **`TS-SYNTAX`** | **`3`** | Errores menores de sintaxis (separadores numéricos / puntuación). |
+| **`VO-006`** | **`3`** | Problema en igualdad estructural (`equals`). |
+| **Otros (`VO-CLASS`, `VO-BOUNDARY`, `VO-STRICT`, `VO-001`)** | **`1` cada uno** | Casos aislados en un único archivo. |
+
+Todas las causas dominantes (`VO-007` `*Error` *inline* → `import ... from '../exceptions/'`, `VO-005` → `get value()`, `VO-004` → `readonly`) son mecánicas y deterministas: candidatas ideales para rescatar en 1 intento de `self-repair` y generar pares `{ chosen, rejected }` de alta señal en `vo-dpo-pairs.*.jsonl`.
+
+### 3. Quién repara qué — estrategia *Split-Teacher Self-Repair*
+
+Sumando los `157` fallos AST conocidos (`144` `train` + `13` `eval_ood`) más un ~`10–15 %` estimado adicional en `tsc`/`vitest` (~`80–120` archivos), la parte de Qwen acumula **~`240–280` reparaciones LLM**.
+
+Mandar las ~`250` reparaciones de Qwen a `glm-5.3-flash` (`repair-concurrency=2` en 1 nodo) se iría a ~`45–60 min`. Como `verify-vo-dataset.ts` ya es **reanudable por `seedId`**, repartimos la reparación con un solo cambio de modelo:
+
+1. **Qwen repara lo suyo (antes de descargar Qwen):** lanzamos `./run.sh verify --repair-model qwen-4-35b` en `tars + chappie` (`verify_c=4`, `repair_c=6` en 2 nodos → ~`12–18 min`).
+2. **GLM repara lo suyo (1 cambio de modelo, desatendido):** levantamos GLM y lanzamos `./run.sh glm-and-verify`. `verify` se salta todos los `seedId` de Qwen ya verificados (`resumed`), verifica y repara **solo el 25 % de GLM** con `glm-5.3-flash` (`repair_c=2`), y re-empaqueta los `vo-train-final.jsonl` y `vo-valid-final.jsonl` combinados.
+
+---
+
 ## Próximas entradas
 
-- **Entrada 02 — Ejecución #2 (`02 · Value Objects` limpio):** tasas de paso al primer intento (AST / `tsc` / `vitest`), ganancia de `self-repair` y tiempos reales tras paralelizar.
+- **Entrada 02 (Parte 2) — Cierre real de la Ejecución #2 (reparación Qwen + 25 % GLM + pack final):** tasas reales tras `self-repair` (AST / `tsc` / `vitest`), pares DPO obtenidos y tiempos finales.
 - **Entrada 03 — Primer entrenamiento BF16 LoRA en DGX Spark:** ajustes de Unsloth Desktop, curva de *loss*, distribución de tokens y exportación a GGUF / MLX.
 - **Entrada 04 — Evaluación Base vs. LoRA:** comparativa objetiva en `eval-human.vo.jsonl` (25 VOs + 5 negativos) y `eval_ood` (4 dominios nunca vistos).
 
