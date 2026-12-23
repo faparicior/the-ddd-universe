@@ -1,0 +1,125 @@
+---
+title: "Training Field Log (DGX Spark Lab Diary)"
+description: "Living engineering diary of what breaks, why it breaks, and how we fix it while generating verified DDD datasets and training QLoRA models on NVIDIA DGX Spark."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 4
+estMinutes: 12
+sidebar:
+  label: "Field Log (Diary)"
+  order: 4
+reviewStatus: reviewed
+reviewedAt: 2026-12-23
+questionnaire: na
+reviewNotes: "Append-only engineering diary tracking real dataset-generation failures, root causes, fixes, and talk-ready lessons from the DGX Spark lab."
+---
+
+This is a **living lab diary** recording what actually happens when we build synthetic DDD datasets and train local models on **NVIDIA DGX Spark (GB10 · 128 GB UMA)**. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes—raw material for future blog posts and conference talks.
+
+---
+
+## Entry 01 — 2026-12-23 · Pilot `02 · Value Objects`: First Full Run, 7 Real-World Findings & Why We Hit Reset
+
+**Setup:**
+- **Hardware:** two DGX Spark nodes (`tars` + `chappie`) serving OpenAI-compatible vLLM endpoints.
+- **Teachers:** `75% qwen-4-35b` + `25% glm-5.3-flash` (`--same-prompt-model`, generating both the developer prompt in Step 2A and code+tests in Step 2B).
+- **Target volume:** `1,200` `train` seeds + `120` `eval_ood` seeds (4 held-out domains) + `200` non-VO TypeScript `replay` examples.
+- **Outcome:** we stopped verification at `746/1,199` (4h 17m in), fixed every root cause we uncovered across both the pipeline and the Executable Specs Studio (`01`–`10`), wiped Run #1, and regenerated clean seeds for Run #2.
+
+### 1. Do we need to force the word *"invariant"* in prompts?
+
+Before changing anything, we measured how the clean `qwen-4-35b` split (`n = 899`) actually represented invariants:
+
+| Slice | Count | Observation |
+| --- | :---: | --- |
+| `implicit-no-ddd` prompts (25% target) | `0 / 227` say *"invariant"* | **224 / 227 (98.7%)** still describe concrete business rules/constraints |
+| Other 5 prompt styles | `303 / 672` (**45.1%**) say *"invariant"* | Range: `23%` (`direct-short`) to `63%` (`refactor-from-primitive`) |
+| Generated Value Object code | `825 / 899` (**91.8%**) | Throw domain errors (`735` enforce multiple guards) |
+| Generated Vitest suites | `835 / 877` (**95.2%**) | Include `toThrow` assertions on boundary/invariant failures |
+
+**Conclusion:** the word balance is already ideal. Forcing *"invariant"* into every prompt would hurt generalization when real developers describe business rules in plain language. We only tightened `qloraExport.systemPrompt` in `teacher-config.json` to mention *"self-validating, immutable Value Objects that enforce domain invariants"*.
+
+### 2. The silent `glm-5.3-flash` thinking leak (`98.3%` corrupted prompts)
+
+Inspecting the raw JSONL files revealed a devastating, silent bug in the **25% GLM slice**:
+
+- `vo-raw.train.jsonl`: **295 / 300 (98.3%)** corrupted prompts
+- `vo-raw.eval_ood.jsonl`: **30 / 30 (100%)** corrupted prompts
+- `replay-qlora.train.jsonl`: **28 / 28 (100%)** corrupted prompts
+- `qwen-4-35b`: **0 / 899** corrupted prompts (clean)
+
+**What happened:** `glm-5.3-flash` (`nvidia/GLM-5.3-Flash-FP4-Local` under vLLM) emitted raw chain-of-thought reasoning directly into `message.content` **without `<think>` tags** (*"The user wants me to generate ONE realistic developer request..."*) until hitting `maxTokens: 1024`. Worse: its Step 2B code was excellent (**288 / 300 passed AST on the first try**), so the verification pipeline would have happily trained the student model on **truncated internal monologues** instead of developer requests!
+
+**Live probe on `chappie:8000` — what actually stops thinking:**
+
+| Request shape sent to `glm-5.3-flash` | `reasoning_tokens` | `finish_reason` | Result |
+| --- | :---: | :---: | --- |
+| `json_schema` **without** `enable_thinking: false` | `400 / 400` | `length` | Everything goes to `reasoning`, `content: null` |
+| `enable_thinking: false` **in free text** *(old Step 2A)* | `0` | `length` | Suppresses `<think>` tags, but GLM still thinks in `content` |
+| **`enable_thinking: false` + `response_format: json_schema` (`{"prompt": string}`)** | **`0`** | **`stop`** | **Clean JSON in 2–9s, zero thinking leak** |
+
+**Fix:**
+- Added `PROMPT_RECORD_JSON_SCHEMA` (`{"prompt": string}`) and `rejectTruncated: true` (`finish_reason === 'length'`) to Step 2A in both `run-vo-generation.ts` and `generate-replay-mix.ts`.
+- Added `stripThinking()` (also removes text preceding a stray closing `</think>`) and `detectPromptLeak()` (blocks short/empty prompts, leftover `<think>` tags, CoT prefixes like `"The user wants..."` / `"The task:"`, and leaked seed metadata).
+- Wired `PROMPT-LEAK` directly into `verify-vo-dataset.ts` so corrupted prompts are rejected immediately without wasting a `self-repair` call.
+
+**Bonus bug caught during the smoke test (`vo-ts-train-0008`):** `extractJsonObject()` stripped markdown code fences with `/```(?:json)?\s*([\s\S]*?)```/i`. Whenever a `refactor-from-primitive` or `evolve-existing` prompt embedded a ```` ```ts ... ``` ```` snippet inside the JSON `"prompt"` string (~30% of the dataset!), that regex ripped out the inner TypeScript snippet and tried to `JSON.parse` it. Changing it to anchor outer fences only (`/^```(?:json)?\s*([\s\S]*?)```\s*$/i`) fixed it immediately.
+
+### 3. Why verification took 4h 17m (and lost progress on Ctrl+C)
+
+The verifier (`verify-vo-dataset.ts`) ran **100% sequentially** using blocking `execFileSync` (`tsc --noEmit` + `vitest run` + sequential LLM `self-repair` against thinking-enabled GLM) and buffered everything in RAM until the final record. Stopping at `746 / 1,199` meant losing 4+ hours of work.
+
+**Fix:**
+- Added non-blocking `runSandboxChecksAsync()` (`promisify(execFile)`) with random hex suffixes in `workDir` to avoid collisions.
+- Added a parallel worker pool (`--concurrency 4`) plus an independent LLM semaphore (`--repair-concurrency`, defaulted to `2` for GLM and `6` for Qwen).
+- Added incremental JSONL persistence and automatic resume by `seedId` (plus `--fresh` to restart cleanly).
+
+### 4. Auditing 899 real Value Objects uncovered subtle AST & prompt blind spots
+
+Running quality diagnostics on Qwen's 899 samples showed solid immutability (`97%` of `Date` VOs clone, `98%` compare via `.getTime()`, `89%` of collections copy defensively), average `91` LOC of code + `159` LOC of tests—and **4 clear weaknesses**:
+
+1. **The `VO-007` `.endsWith('Error')` trap:** **139 / 899 (15.5%)** threw built-in `Error`, `RangeError`, or `TypeError` and **passed the AST validator** because `"RangeError".endsWith("Error") === true`. Another **124 / 899 (13.8%)** declared `*Error` classes *inline* inside the VO file instead of importing them from `../exceptions/`.
+   - *Design lesson:* you **cannot** leave error conventions "open" in `02 · Value Objects` and expect `07 · Error Handling` (~300 samples) to override habits learned from ~1,000 VO samples. The *caller side* (`throw` typed `*Error` imported from `../exceptions/`, never built-ins, never inline) must match `07` from day one.
+2. **`TS2300` backing-field vs. getter collision:** **32 / 899 (3.6%)** declared `private readonly amount` alongside `get amount()`, which always fails `tsc`. Added the explicit `_`-prefix rule (`private readonly _amount` + `get amount()`) to the web prompts (`generateDatasetPrompt` and `generateVoAssistantPrompt`, TS only) and the Step 2B user checklist.
+3. **`"branded type"` drift:** **131 / 899** prompts explicitly asked for a TypeScript `"branded type"`, leading to `27` `VO-CLASS` rejections (`export type X = number & { ... }` instead of `export class`). Discouraged branded types / `unique symbol` aliases in `prompt-gen-template.ts` and `generateDatasetPrompt`.
+4. **Forced complex `boolean` VOs:** pairing `primitiveType: "boolean"` with `multi-invariant` or `rich-behavior` turned **29 / 48 (60%)** into awkward multi-field mini-entities (up to 7 properties). Updated `generate-vo-seeds.ts` to pin `boolean` seeds to `single-invariant` and added a single-field constraint in `prompt-gen-template.ts`.
+5. **Symmetric `VO-007` + self-contained Step 2B:** enforced `domain-error` mode to reject `Result<T, E>` wrappers across TS/PHP/Kotlin (mirroring how `result` mode already rejects `throw`), added a no-sibling-imports guardrail (`./other-vo`) and conciseness instruction in Step 2B, unified `filePath` to `src/${boundedContext}/domain/value-objects/<kebab>.ts`, and required `create()` (plus `fromData()` on composites, which had appeared in only `8 / 899` samples).
+
+### 5. Ripple effect: auditing all 10 stations (`01`–`10`)
+
+Checking the other 9 Executable Spec generators uncovered the same family of blind spots before we ever ran them:
+
+- **`03 · Entities & Aggregates` (`entityAggregateSpecGenerator.ts`):**
+  - `ENT-010` missed `RangeError`/`TypeError`/etc. in TS, `IllegalStateException`/`Error`/`Throwable` in Kotlin, and `LogicException`/`Error`/`TypeError`/`ValueError` in PHP—and didn't enforce external `exceptionsFolder` imports or block inline `*Error` classes.
+  - `ENT-003b` (`immutable-return`) missed non-`readonly` constructor parameter properties.
+  - `ENT-006` (`noRawPrimitives`) only matched exact `string | number | boolean`, missing `string | null`, `number[]`, `ReadonlyArray<boolean>`, `bigint`, and `Date`.
+- **`07 · Error Handling` (`errorHandlingSpecGenerator.ts`):**
+  - `ERR-001` (`forbidHttpStatusInDomain`) missed constructor parameter properties and getters.
+  - `ERR-003` (`requireErrorCode`) false-flagged `get code()` and `constructor(public readonly code = ...)`.
+  - `ERR-005` (`central-error-mapper`) only caught literal `DomainError`/`DomainException` in `catch` blocks, missing `instanceof OrderAlreadyConfirmedError`.
+- **Standalone CLI filters (`05`–`10`):** several CLIs passed a **hardcoded sample filename** instead of reading `row.filePath`, silently disabling every path-dependent rule (`*-000`, `ERR-005`, `PER-001/003`, `OBS-002/003`). All 6 were updated to accept both `{ code, filePath }` and `{ messages }`, resolve `row.filePath` (with first-line `// path.ts` comment fallback), and verified in `scripts/audit-executable-specs.ts`.
+- **Verification suite:** `10 / 10` runtime tests passed for `03` and `07`, `5 / 5` for `VO-007`, plus `npm run audit:specs` (`60/60` cells, `73/73` catalog rules) and `npm run build` (`291` pages).
+
+### 6. Why we hit reset & 5 talk-ready takeaways
+
+Even though the 899 Qwen samples were usable for a quick throwaway test, stacking all these fixes meant **Run #2 from scratch** will give us a far cleaner dataset—and every future station (`03`–`10`) inherits the hardened validators.
+
+1. **Always inspect the *inputs* (`prompt`), not just the verifier pass rate.** A 96% AST pass rate hid a 98.3% corrupted-prompt leak.
+2. **Guided JSON schemas beat polite prompting for reasoning models.** On `glm-5.3-flash`, `enable_thinking: false` alone still leaked chain-of-thought into `content`; pairing it with `json_schema` eliminated thinking completely.
+3. **Regex shortcuts break on code-inside-JSON.** Never strip markdown fences greedily from a string that contains nested ```` ```ts ```` snippets.
+4. **Test your AST validators against real model cheating.** `"RangeError".endsWith("Error")` is true, and hardcoded CLI filenames silently turn architecture tests into no-ops.
+5. **Cross-station seams matter for small fine-tuned models.** A model won't fix bad exception habits from `02 · Value Objects` just because `07 · Error Handling` exists elsewhere in the mix.
+
+---
+
+## Upcoming entries
+
+- **Entry 02 — Run #2 (`02 · Value Objects` clean generation):** first-pass AST / `tsc` / `vitest` rates, repair delta, and wall-clock time comparison after parallelization.
+- **Entry 03 — First BF16 LoRA training on DGX Spark:** Unsloth Desktop settings, loss curve, token distribution, and export to GGUF / MLX.
+- **Entry 04 — Base vs. LoRA evaluation:** objective scores on `eval-human.vo.jsonl` (25 VOs + 5 negatives) and `eval_ood` (4 unseen domains).
+
+## Related guides
+
+- [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — 4-phase pipeline, seed weights, and model strategy.
+- [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings and operational commands.
+- [Teacher Selection, Concurrency & Timing](/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — comparing `Qwen4-35B`, `Qwen 3.8 Flash-Next`, and `GLM`.

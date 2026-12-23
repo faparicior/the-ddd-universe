@@ -9,7 +9,7 @@ sidebar:
   label: "DGX Spark + Unsloth Desktop"
   order: 2
 reviewStatus: reviewed
-reviewedAt: 2026-12-22
+reviewedAt: 2026-12-23
 questionnaire: na
 reviewNotes: "Guía operativa para el flujo NVIDIA DGX Spark (GB10 · 128 GB UMA) con Unsloth Desktop hacia inferencia local en Mac."
 ---
@@ -24,6 +24,20 @@ Esta guía recoge la configuración exacta para usar una **NVIDIA DGX Spark (GB1
   3. Empaquetado JSONL (vo-train/valid-final.jsonl)   6. Eval Base vs. LoRA
   4. Entrenamiento BF16 LoRA en Unsloth Desktop          (--suite human / ood)
 ```
+
+---
+
+## Cómo lee el pipeline la configuración de la web
+
+Cada fase del pipeline lee su fuente de verdad desde un sitio distinto — **los scripts CLI no leen el estado del navegador**:
+
+| Fase del pipeline | Fuente de verdad | Qué controla |
+| --- | --- | --- |
+| **Fase 1 — Semillas** (`npm run dataset:vo:seeds`) | `scripts/dataset-pilot/vo-seed-config.json` | Dominios, *holdouts*, pesos de primitivos/estilos/complejidad, conteos y `rngSeed`. **No** lee nada de `src/utils/`. |
+| **Fase 2B — Code-Gen** (`npm run dataset:vo:generate`) | `DEFAULT_VO_SPEC` + `generateDatasetPrompt()` de `src/utils/valueObjectSpecGenerator.ts` (más `scripts/dataset-pilot/teacher-config.json`) | Instrucciones del prompt, convenciones de código, contrato de errores y reparto/concurrencia de *teachers*. |
+| **Fase 3 — Verificación** (`npm run dataset:vo:verify` / `verify:repair`) | `DEFAULT_VO_SPEC` + `generateDatasetFilterScript()` de `src/utils/valueObjectSpecGenerator.ts` | Regenera `scripts/dataset-pilot/sandbox/.tmp/vo-ast-validator.ts` en cada ejecución y lanza AST + `tsc --noEmit` + `vitest run`. |
+
+> **Importante (`DEFAULT_VO_SPEC` vs. `localStorage` del navegador):** cambiar opciones en el formulario interactivo de Specs Ejecutables solo actualiza `localStorage` (`dddu.blueprint.v1`) y los prompts/scripts que copias desde la web. Para cambiar lo que genera y valida la fábrica automática de datasets, edita `DEFAULT_VO_SPEC` en `src/utils/valueObjectSpecGenerator.ts` (y ejecuta `npm run audit:specs && npm run build`).
 
 ---
 
@@ -76,14 +90,16 @@ npm run dataset:vo:generate -- --split eval_ood --teacher "$GLM_MODEL" --same-pr
 npm run dataset:vo:replay -- --teacher "$GLM_MODEL" --same-prompt-model
 
 # Verificación AST + tsc + vitest con 1 intento de self-repair:
-npm run dataset:vo:verify:repair -- --repair-model "$GLM_MODEL"
-npm run dataset:vo:verify:repair -- --split eval_ood --repair-model "$GLM_MODEL"
+npm run dataset:vo:verify:repair -- --repair-model "$GLM_MODEL" --concurrency 4 --repair-concurrency 2
+npm run dataset:vo:verify:repair -- --split eval_ood --repair-model "$GLM_MODEL" --concurrency 4 --repair-concurrency 2
 
 # Empaquetado final para Unsloth Desktop (genera vo-train-final.jsonl y vo-valid-final.jsonl):
 npm run dataset:vo:pack
 ```
 
-> Si quieres hacer una primera prueba rápida solo con la parte de Qwen (75 %) antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL"` y `pack` justo al terminar la Pasada 1.
+> **Flags de concurrencia y reinicio en `verify`:** `--concurrency <n>` controla los workers locales paralelos del sandbox (AST + `tsc` + `vitest`, por defecto `4`). `--repair-concurrency <n>` limita las llamadas LLM de *self-repair* en vuelo (por defecto `2`, acorde al tope seguro de GLM — súbelo a `6` si reparas con Qwen). Igual que `generate`, `verify` reanuda automáticamente por `seedId`; añade **`--fresh`** (alias `--reset`) para borrar `vo-verified`, `vo-rejected`, `vo-qlora` y `vo-dpo-pairs` de ese *split* y empezar de cero.
+>
+> Si quieres hacer una primera prueba rápida solo con la parte de Qwen (75 %) antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL" --concurrency 4 --repair-concurrency 6` y `pack` justo al terminar la Pasada 1.
 
 ### Notas operativas durante lotes grandes
 
@@ -254,4 +270,5 @@ npm run dataset:vo:eval -- --compare \
 
 - [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases, pesos de semillas y estrategia de modelos.
 - [Selección de Teachers, Concurrencia y Tiempos](/es/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — tabla comparativa `Qwen4-35B` vs. `Qwen 3.8 Flash-Next (150B)` vs. `GLM`, matriz por estación (`01`–`10`) y calculadora de tiempos.
+- [Diario de Entrenamiento (Laboratorio DGX Spark)](/es/07-ai-ddd/fine-tuning/training-field-log/) — fallos reales, diagnóstico de fugas de *thinking*, puntos ciegos AST y soluciones documentadas en cada ejecución.
 - [02 · Value Objects (Spec Ejecutable)](/es/07-ai-ddd/executable-specs/02-value-objects/) — ajusta las reglas AST y el Prompt Dataset del piloto.

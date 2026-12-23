@@ -9,7 +9,7 @@ sidebar:
   label: "Overview & Roadmap"
   order: 1
 reviewStatus: reviewed
-reviewedAt: 2026-12-22
+reviewedAt: 2026-12-23
 questionnaire: na
 reviewNotes: "Living overview & roadmap page for synthetic dataset generation and QLoRA fine-tuning, synced with docs/DATASET-GENERATION-STANDARD.md."
 ---
@@ -27,7 +27,7 @@ Phase 1: Stratified Seed Matrix (vo-seed-config.json → seeds.train + seeds.eva
    ↓
 Phase 2: 2-Step Multi-Teacher Generation
          • 2A Prompt-Gen (fast local model, no AST rubric) + Jaccard dedup
-         • 2B Code-Gen (50% Qwen MoE + 50% GLM + Station Dataset Prompt)
+         • 2B Code-Gen (75% Qwen MoE + 25% GLM + Station Dataset Prompt)
    ↓
 Phase 3: Rejection Sampling + Self-Repair
          • Standalone AST Validator (VO-000..008) + tsc --noEmit + vitest
@@ -37,6 +37,8 @@ Phase 4: QLoRA Packaging + Replay Mix + Out-of-Domain Evaluation
          • messages JSONL + 15–25% general TS replay mix
          • Base model vs. QLoRA benchmark on eval_ood + human-written prompts
 ```
+
+> Note: the CLI scripts import `DEFAULT_VO_SPEC` directly from `src/utils/valueObjectSpecGenerator.ts` (not your browser `localStorage`). See [How the pipeline reads website configuration](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/#how-the-pipeline-reads-website-configuration).
 
 ## Pilot `02 · Value Objects` (TypeScript) — variability weights
 
@@ -72,8 +74,8 @@ All weights live declaratively in `scripts/dataset-pilot/vo-seed-config.json` so
 
 Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compatible `/v1/chat/completions` — works with Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI, or OpenRouter). **You do not need two models loaded simultaneously:** the runner assigns each seed deterministically and supports **one pass per loaded model** into the same resumable `vo-raw.<split>.jsonl`:
 
-- **Pass 1 (only Qwen loaded):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher qwen4-35b-a3b --same-prompt-model` → generates its **50%** share (both Prompt-Gen and Code-Gen on the single loaded model).
-- **Pass 2 (swap server to GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher glm-5.3-flash --same-prompt-model` → generates the remaining **50%** and appends to the same file.
+- **Pass 1 (only Qwen loaded):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher qwen-4-35b --same-prompt-model` → generates its **75%** share (both Prompt-Gen and Code-Gen on the single loaded model).
+- **Pass 2 (swap server to GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher glm-5.3-flash --same-prompt-model` → generates the remaining **25%** and appends to the same file.
 - *(Tip: you can also export `DATASET_OUT_DIR=/path/to/datasets/vo` and `DATASET_BASE_URL=http://<host>:<port>/v1` once in your shell so all generated artifacts stay outside the website repo.)*
 - *Remote alternative:* 50% Claude Sonnet (with Prompt Caching) or Gemini Pro + 50% DeepSeek.
 
@@ -100,6 +102,7 @@ Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compa
 
 - [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings, single-loaded-model sequential generation, and GGUF / MLX export for Mac.
 - [Teacher Selection, Concurrency & Timing](/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — when to pick `Qwen4-35B`, `Qwen 3.8 Flash-Next (150B)`, or `GLM`, why to mix families, and how to estimate runtimes.
+- [Training Field Log (DGX Spark Lab Diary)](/07-ai-ddd/fine-tuning/training-field-log/) — living diary of real bugs, root causes, fixes, and talk-ready lessons from running the pipeline.
 - [02 · Value Objects (Executable Spec)](/07-ai-ddd/executable-specs/02-value-objects/) — configure the exact AST rules and Dataset Prompt used by this pilot.
 - [Executable Specs Studio](/07-ai-ddd/executable-specs/) — all 10 stations (`01`–`10`) with TS/PHP/Kotlin parity.
 - [SDLC Skills](/07-ai-ddd/sdlc-skills/) — agentic workflows where the fine-tuned model will operate.

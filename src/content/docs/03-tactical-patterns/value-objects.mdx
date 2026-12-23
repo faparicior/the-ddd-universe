@@ -1,6 +1,6 @@
 ---
 title: "Value objects"
-description: "Value objects"
+description: "Production-grade guide to Value Objects: always-valid invariants, timeless vs. clock-dependent rules, evolving rules with legacy data, named static factories, and symmetric error handling."
 level: middle
 module: "03-tactical-patterns"
 order: 3
@@ -13,22 +13,246 @@ workshop: "05-workshops/the-power-of-value-objects"
 sidebar:
   order: 3
 aiPractice: true
+reviewStatus: reviewed
+reviewedAt: 2026-12-23
+questionnaire: na
+reviewNotes: "Full deep-dive lesson covering Always-Valid VOs, timeless vs. clock-dependent rules, legacy rule evolution, named factories, and typed Domain Errors vs. Result symmetry."
 ---
 import PromptBox from '../../../components/PromptBox.astro';
+import CodeExamples from '../../../components/CodeExamples.astro';
 
-Immutability, equality by value, self-validation — the highest ROI pattern in DDD.
+Immutability, equality by value, and self-validation make **Value Objects** the highest-ROI tactical pattern in DDD. While the [Value object card](/reference/cards/primary/value-object/) gives you the quick visual reference, interactive activity, and style questionnaire, this lesson tackles the real production decisions that trip teams up once Value Objects meet databases, evolving business rules, and static architecture checks.
 
-:::caution[Draft]
-Scaffold stub — content to migrate from the old site: `card primary/value-object + /resources/workshops/the-power-of-value-objects/`.
-See `docs/MIGRATION-PLAN.md` §6.
-:::
+---
 
+## 1. Always-Valid Value Objects & real invariants
 
+A Value Object exists to guarantee **by type** that an invalid domain value cannot exist in memory (*"Parse, don't validate"*). Instead of scattering `if (!email.includes('@'))` checks across controllers, services, and repositories, you validate once at construction and trust the type everywhere downstream.
+
+Three structural rules make that guarantee real:
+
+1. **Immutability at compile time and runtime:**
+   - All properties are `private readonly` (TypeScript), `readonly` (PHP), or `val` (Kotlin), with **zero setters**.
+   - Every "change" returns a **new instance** (e.g. `money.add(other)`).
+   - For mutable underlying types (`Date`, arrays/lists), make **defensive copies** on input and freeze or copy on output—otherwise callers can mutate internal state behind the Value Object's back.
+   - *TypeScript gotcha (`TS2300`):* never give a `private readonly` field the exact same identifier as its `get` accessor. Prefix backing fields with `_` (`private readonly _amount` + `public get amount()`).
+2. **Structural equality by value (`equals`):**
+   - Two Value Objects are equal when all of their attributes match (`Money(10, 'EUR')` equals `Money(10, 'EUR')`), never by memory reference.
+   - For `Date` fields, compare timestamps (`.getTime()`); for collections, compare length and elements structurally.
+3. **Real invariants—not artificial complexity:**
+   - A Value Object should wrap a **cohesive domain concept** (an IBAN, a `DateRange`, a `Money` pair).
+   - **When NOT to force a boolean Value Object:** if a boolean flag suddenly needs 4–7 extra fields (dates, balances, reason codes, approval flags) to validate itself, it is no longer a simple boolean VO—it is a **composite Value Object**, an **enum/status with context**, or a **domain Policy**.
+
+---
+
+## 2. Timeless invariants vs. clock-dependent rules (`Date`)
+
+One of the most common bugs in real systems is checking the system clock inside a Value Object constructor:
+
+```ts
+// Anti-pattern: breaks hydration of historical orders and makes tests flaky
+export class DeliveryDate {
+  public static create(raw: Date): DeliveryDate {
+    if (Number.isNaN(raw.getTime())) throw new InvalidDeliveryDateError('Invalid date');
+    if (raw <= new Date()) throw new DeliveryDateInPastError('Must be in the future'); // ← traps you later!
+    return new DeliveryDate(new Date(raw.getTime()));
+  }
+}
+```
+
+The day you load a delivered order from last year out of the database, `DeliveryDate.create(row.deliveryDate)` blows up—because **"must be in the future" is NOT an intrinsic invariant of a date**. It is a contextual rule that depends on *when* a command executes.
+
+Separate the two concerns cleanly:
+
+- **Inside the Value Object (timeless invariant, always true):** valid calendar date, normalized to UTC, finite timestamp (never `NaN`). Safe for both new commands and historical records.
+- **Inside the Entity or Use Case (clock-dependent rule):** pass `now: Date` (or a clock port) explicitly into the behavior method—e.g. `order.scheduleDelivery(deliveryDate, now)` or `deliveryDate.ensureAfter(now)`. That makes rehydration effortless and unit tests 100% deterministic.
+
+---
+
+## 3. When business rules evolve with legacy data in the database
+
+Suppose in 2024 `ConferenceName` allowed 2 characters, and in 2026 the business requires at least 3—but you already have 500 valid historical rows in production with 2-character names.
+
+**Avoid date-versioned Value Object constructors** (`if (order.createdAt < '2026-01-01') allowTwoChars()`). Coupling a pure Value Object to the creation timestamp of an owning Entity spreads historical archaeology through the smallest layer of your domain and quickly becomes unmaintainable.
+
+Instead, pick one of these three DDD strategies, in order of preference:
+
+| Priority | Strategy | When to use | Trade-off |
+| :---: | --- | --- | --- |
+| **1** | **Migrate historical data** | You own the database and can normalize/backfill old rows before tightening the rule. | Keeps 100% *Always-Valid* Value Objects with zero extra code. |
+| **2** | **Move the stricter rule to a Policy / creation method** | Historical rows must stay as-is for audit/legal reasons. Keep the **universal** invariant in the VO (e.g. non-empty, ≤ 120 chars) and enforce the *new* rule (≥ 3 chars) in `Conference.create()` / `Conference.rename()` or a `Policy`. | VOs stay *Always-Valid* on every load, and new changes obey the latest rule. |
+| **3** | **Explicit `reconstitute()` escape hatch** | You inherit an external/shared legacy database you cannot migrate or clean. | Unblocks reads, but weakens the type guarantee (an invalid VO can exist in memory). Isolate it strictly to persistence mappers. |
+
+> **Why Entities differ from Value Objects on hydration:** `Order.fromPrimitives()` exists not to skip Value Object validation, but to (1) **never record Domain Events** during reconstitution (`create()` records `OrderCreated`; `fromPrimitives()` does not) and (2) rebuild any **historical lifecycle state** (`Shipped`, `Cancelled`) without passing through initial-state creation rules (`Draft`).
+
+---
+
+## 4. Named static factories without redundancy (`create`, `fromData`, `fromString`, `of`)
+
+With a `private` constructor, every Value Object is created through an expressive public static factory. Under the **Always-Valid** rule, **all factories validate invariants**—secondary factories simply adapt a different input shape and delegate to `create()`.
+
+| Factory | Best for | Relationship to `create()` |
+| --- | --- | --- |
+| **`create(...)`** | Primary entry point for **any** Value Object (scalar or composite). | Owns validation and normalization. |
+| **`fromData({ ... })`** | **Composite Value Objects** constructed from a plain object, DTO, or DB row (e.g. `{ amount, currency }`). | Destructures and delegates to `create()`. *Redundant on scalars that already expose `create(raw)`.* |
+| **`fromString(raw)`** | Parsing formatted strings (`UUID`, ISO date, IBAN, slug). | Parses/normalizes and delegates to `create()`. |
+| **`of(...)`** | Concise Java/Kotlin-style shorthand (e.g. `Money.of(100, 'EUR')`). | Delegates directly to `create()`. |
+
+<CodeExamples
+  badge="Composite · Money"
+  syncGroup="vo-tactical-lang"
+  items={[
+    {
+      key: 'ts',
+      label: 'TypeScript',
+      lang: 'ts',
+      code: `import { InvalidMoneyAmountError } from '../exceptions/invalid-money-amount-error.js';
+import { InvalidCurrencyError } from '../exceptions/invalid-currency-error.js';
+
+export class Money {
+  private constructor(
+    private readonly _amountCents: number,
+    private readonly _currency: string,
+  ) {
+    Object.freeze(this);
+  }
+
+  public static create(amountCents: number, currency: string): Money {
+    if (!Number.isInteger(amountCents) || amountCents < 0) {
+      throw new InvalidMoneyAmountError(amountCents);
+    }
+    const code = currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code)) {
+      throw new InvalidCurrencyError(currency);
+    }
+    return new Money(amountCents, code);
+  }
+
+  // Distinct input shape (plain DTO / DB row) — always delegates to create()
+  public static fromData(data: { amountCents: number; currency: string }): Money {
+    return Money.create(data.amountCents, data.currency);
+  }
+
+  public get amountCents(): number { return this._amountCents; }
+  public get currency(): string { return this._currency; }
+
+  public equals(other: Money): boolean {
+    return (
+      other instanceof Money &&
+      this._amountCents === other._amountCents &&
+      this._currency === other._currency
+    );
+  }
+}`,
+    },
+    {
+      key: 'php',
+      label: 'PHP 8.3',
+      lang: 'php',
+      code: `<?php
+declare(strict_types=1);
+
+final readonly class Money
+{
+    private function __construct(
+        private int $amountCents,
+        private string $currency,
+    ) {}
+
+    public static function create(int $amountCents, string $currency): self
+    {
+        if ($amountCents < 0) {
+            throw new InvalidMoneyAmountError($amountCents);
+        }
+        $code = strtoupper(trim($currency));
+        if (!preg_match('/^[A-Z]{3}$/', $code)) {
+            throw new InvalidCurrencyError($currency);
+        }
+        return new self($amountCents, $code);
+    }
+
+    /** @param array{amountCents: int, currency: string} $data */
+    public static function fromData(array $data): self
+    {
+        return self::create($data['amountCents'], $data['currency']);
+    }
+
+    public function amountCents(): int { return $this->amountCents; }
+    public function currency(): string { return $this->currency; }
+
+    public function equals(self $other): bool
+    {
+        return $this->amountCents === $other->amountCents
+            && $this->currency === $other->currency;
+    }
+}`,
+    },
+    {
+      key: 'kotlin',
+      label: 'Kotlin',
+      lang: 'kotlin',
+      code: `@ConsistentCopyVisibility
+data class Money private constructor(
+    val amountCents: Long,
+    val currency: String,
+) {
+    companion object {
+        fun create(amountCents: Long, currency: String): Money {
+            if (amountCents < 0) throw InvalidMoneyAmountError(amountCents)
+            val code = currency.trim().uppercase()
+            if (!Regex("^[A-Z]{3}$").matches(code)) throw InvalidCurrencyError(currency)
+            return Money(amountCents, code)
+        }
+
+        fun fromData(data: Map<String, Any>): Money =
+            create(
+                amountCents = (data["amountCents"] as Number).toLong(),
+                currency = data["currency"].toString(),
+            )
+    }
+}`,
+    },
+  ]}
+/>
+
+That pairs seamlessly with `Order.fromPrimitives(data)`:
+
+```ts
+public static fromPrimitives(data: { id: string; status: string; total: { amountCents: number; currency: string } }): Order {
+  return new Order(
+    OrderId.create(data.id),       // scalar VO: validates via create()
+    OrderStatus.create(data.status), // scalar VO: validates via create()
+    Money.fromData(data.total),    // composite VO: adapts DTO and delegates to Money.create()
+  );
+}
+```
+
+---
+
+## 5. Typed Domain Exceptions vs. `Result<T, E>` (keep it symmetric)
+
+Value Objects are the first place where invalid data hits your domain—so their error style sets the tone for the entire codebase (and for any fine-tuned coding model):
+
+- **Never throw generic runtime exceptions** (`Error`, `RangeError`, `TypeError` in TS; `Exception`, `RuntimeException`, `InvalidArgumentException` in PHP; `Exception`, `IllegalArgumentException`, `IllegalStateException` in Kotlin). They erase ubiquitous language and force callers into fragile string parsing.
+- **Pick one contract and keep it symmetric across stations (`02`, `03`, `07`):**
+  - **`domain-error` mode:** throw specific `*Error` classes imported from `../exceptions/` (never declared inline inside the Value Object file), and **forbid `Result<T, E>` wrappers**.
+  - **`result` mode:** return `Result.ok(...)` / `Result.fail(...)` with a typed error payload, and **forbid `throw`** for domain invariant failures.
+- **Do not leave error conventions "open" in Value Objects** expecting your error-handling layer or later fine-tuning dataset to override them. Inconsistent examples leak straight into production code and small-model outputs.
+
+---
 
 ## Practice with AI
 
-<PromptBox label="Try with AI" title={"Mine value objects"} prompt={"Take these raw fields from [MODEL]: [fields]. Propose Value Objects with invariants enforced in the constructor, equality by value, and immutability (card: primary/value-object). Flag every primitive still doing naked work."} />
+<PromptBox label="Try with AI" title={"Mine value objects"} prompt={"Take these raw fields from [MODEL]: [fields]. Propose Value Objects with invariants enforced in the constructor, equality by value, and immutability (card: primary/value-object). Flag every primitive still doing naked work, separate timeless invariants from clock-dependent rules, and throw typed domain *Error exceptions imported from ../exceptions/."} />
 
 :::tip[Turn your Value Object conventions into executable guardrails]
-Define your team's folder structure, collaborators, and TypeScript class signature to generate both a **fine-tuning dataset prompt** and an **AST architecture test** in [Executable Specs Studio · Value Objects](/07-ai-ddd/executable-specs/02-value-objects/).
+Define your team's folder structure, collaborators, factories, symmetric error style, and class signature to generate both a **fine-tuning dataset prompt** and an **AST architecture test** in [Executable Specs Studio · Value Objects](/07-ai-ddd/executable-specs/02-value-objects/).
 :::
+
+## Go deeper
+
+- [Value object card](/reference/cards/primary/value-object/) — visual reference, interactive *Value Object or not?* activity, and team questionnaire.
+- [Entities](/03-tactical-patterns/entities/) — identity equality, lifecycle transitions, and event-free `fromPrimitives()` reconstitution.
+- [Policy, Specification & Factory](/06-advanced/policy-specification-factory/) — where to place evolving or cross-object business rules outside Value Objects.
+- [Error Handling Patterns](/06-advanced/error-handling-patterns/) — aligning Domain Exceptions vs. `Result<T, E>` across layers.
+- [Training Field Log (DGX Spark Lab Diary)](/07-ai-ddd/fine-tuning/training-field-log/) — real bugs we caught when generating 1,200 Value Objects synthetically.

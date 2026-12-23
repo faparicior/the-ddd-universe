@@ -9,7 +9,7 @@ sidebar:
   label: "Vista general y roadmap"
   order: 1
 reviewStatus: reviewed
-reviewedAt: 2026-12-22
+reviewedAt: 2026-12-23
 questionnaire: na
 reviewNotes: "Página viva de resumen y roadmap para generación de datasets sintéticos y fine-tuning con QLoRA, sincronizada con docs/DATASET-GENERATION-STANDARD.md."
 ---
@@ -27,7 +27,7 @@ Fase 1: Matriz de semillas estratificada (vo-seed-config.json → seeds.train + 
    ↓
 Fase 2: Generación Multi-Teacher en 2 pasos
         • 2A Prompt-Gen (modelo local rápido, sin ver rúbrica AST) + deduplicación Jaccard
-        • 2B Code-Gen (50% Qwen MoE + 50% GLM + Prompt Dataset de la estación)
+        • 2B Code-Gen (75% Qwen MoE + 25% GLM + Prompt Dataset de la estación)
    ↓
 Fase 3: Rejection Sampling + Self-Repair
         • Validador AST standalone (VO-000..008) + tsc --noEmit + vitest
@@ -37,6 +37,8 @@ Fase 4: Empaquetado QLoRA + Replay Mix + Evaluación Out-of-Domain
         • JSONL en formato messages + 15–25% de replay mix TS general
         • Benchmark modelo base vs. QLoRA en eval_ood + prompts escritos a mano
 ```
+
+> Nota: los scripts CLI importan `DEFAULT_VO_SPEC` directamente desde `src/utils/valueObjectSpecGenerator.ts` (no leen el `localStorage` del navegador). Consulta [Cómo lee el pipeline la configuración de la web](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/).
 
 ## Piloto `02 · Value Objects` (TypeScript) — pesos de variabilidad
 
@@ -72,8 +74,8 @@ Todos los pesos viven de forma declarativa en `scripts/dataset-pilot/vo-seed-con
 
 Configurada en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar OpenAI `/v1/chat/completions` — compatible con Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI u OpenRouter). **No necesitas tener dos modelos cargados a la vez:** el runner asigna cada semilla de forma determinista y permite ejecutar **una pasada por modelo** sobre el mismo archivo `vo-raw.<split>.jsonl` (resumible por `seedId`):
 
-- **Pasada 1 (solo Qwen cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher qwen4-35b-a3b --same-prompt-model` → genera su **50 %** de semillas (tanto Prompt-Gen como Code-Gen con el modelo cargado).
-- **Pasada 2 (cambias el servidor a GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher glm-5.3-flash --same-prompt-model` → genera el **50 %** restante y lo añade al mismo archivo.
+- **Pasada 1 (solo Qwen cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher qwen-4-35b --same-prompt-model` → genera su **75 %** de semillas (tanto Prompt-Gen como Code-Gen con el modelo cargado).
+- **Pasada 2 (cambias el servidor a GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher glm-5.3-flash --same-prompt-model` → genera el **25 %** restante y lo añade al mismo archivo.
 - *(Tip: también puedes exportar `DATASET_OUT_DIR=/ruta/datasets/vo` y `DATASET_BASE_URL=http://<host>:<puerto>/v1` una sola vez en tu shell para no escribir nada dentro del repo de la web.)*
 - *Alternativa remota:* 50 % Claude Sonnet (con *Prompt Caching*) o Gemini Pro + 50 % DeepSeek.
 
@@ -100,6 +102,7 @@ Configurada en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar 
 
 - [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — todos los parámetros exactos de Unsloth Desktop, generación secuencial con 1 modelo cargado y exportación a GGUF / MLX para Mac.
 - [Selección de Teachers, Concurrencia y Tiempos](/es/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — cuándo usar `Qwen4-35B`, `Qwen 3.8 Flash-Next (150B)` o `GLM`, por qué mezclar familias y cómo estimar tiempos.
+- [Diario de Entrenamiento (Laboratorio DGX Spark)](/es/07-ai-ddd/fine-tuning/training-field-log/) — diario vivo de fallos reales, causas raíz, soluciones aplicadas y lecciones para charlas.
 - [02 · Value Objects (Spec Ejecutable)](/es/07-ai-ddd/executable-specs/02-value-objects/) — configura las reglas AST y el Prompt Dataset que consume este piloto.
 - [Estudio de Specs Ejecutables](/es/07-ai-ddd/executable-specs/) — las 10 estaciones (`01`–`10`) con paridad TS/PHP/Kotlin.
 - [SDLC Skills](/es/07-ai-ddd/sdlc-skills/) — flujos agénticos donde operará el modelo afinado.

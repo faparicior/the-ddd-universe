@@ -16,6 +16,7 @@ Por eso la generación sigue un **pipeline de 4 fases**:
 2. **Fase 2 — Generación en 2 pasos (separar petición de respuesta):**
    - **Paso 2A (*Prompt-Gen*):** recibe **solo la semilla** (`SeedSpec`, sin ver las reglas AST) y redacta un prompt realista de desarrollador respetando `promptStyle`, `verbosity` y `promptLanguage`. Incluye deduplicación antes de generar código.
    - **Paso 2B (*Code-Gen*):** combina el prompt natural del Paso 2A con el **Prompt Dataset** generado por la estación (p. ej. `src/utils/valueObjectSpecGenerator.ts`) para producir `{filePath, code, tests}`. Se recomienda rotar al menos 2 *teachers* distintos para evitar tics estilísticos.
+   - *Fuente de verdad en CLI:* los scripts no leen el `localStorage` del navegador (`dddu.blueprint.v1`); Fase 1 lee `scripts/dataset-pilot/vo-seed-config.json`, mientras que Fase 2B y Fase 3 importan `DEFAULT_VO_SPEC`, `generateDatasetPrompt()` y `generateDatasetFilterScript()` directamente de `src/utils/valueObjectSpecGenerator.ts`.
 3. **Fase 3 — *Rejection Sampling* + *Self-Repair* (máx. 1 reintento):**
    - Compilador / typechecker real (`tsc --noEmit`, `php -l` + PHPStan, `kotlinc`).
    - Filtro AST standalone de la estación (`verified.jsonl` vs. `rejected.jsonl` con `violations`).
@@ -104,8 +105,8 @@ No todas las estaciones se benefician igual de entrenar con trazas de razonamien
 La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar compatible con OpenAI `/v1/chat/completions`, válido para Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI u OpenRouter).
 
 **Modo secuencial (1 solo modelo cargado en VRAM a la vez) y directorio externo:** no hace falta levantar dos modelos en paralelo ni guardar los datasets dentro del repo de la web. Todos los scripts aceptan `--out-dir <ruta>` (o la variable `DATASET_OUT_DIR`) y `--base-url <url>` (o `DATASET_BASE_URL`). El runner asigna cada semilla de forma determinista y permite lanzar una pasada por modelo sobre el mismo archivo `vo-raw.<split>.jsonl` (resumible por `seedId`):
-- **Pasada 1 (Qwen cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher qwen4-35b-a3b --same-prompt-model` (genera su 50 % usando ese mismo modelo para Prompt-Gen y Code-Gen).
-- **Pasada 2 (GLM cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher glm-5.3 --same-prompt-model` (genera el 50 % restante y lo añade al mismo JSONL).
+- **Pasada 1 (Qwen cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher qwen-4-35b --same-prompt-model` (genera su 75 % usando ese mismo modelo para Prompt-Gen y Code-Gen).
+- **Pasada 2 (GLM cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher glm-5.3-flash --same-prompt-model` (genera el 25 % restante y lo añade al mismo JSONL).
 - *(Alternativa con APIs remotas)*: 50 % Claude Sonnet (con *Prompt Caching*) o Gemini Pro + 50 % DeepSeek.
 
 ### 6.3 Runbook del piloto (cuando arranques tu servidor local)
@@ -127,8 +128,9 @@ La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-
    ```bash
    npm run dataset:vo:verify
    # o con 1 intento automático de self-repair + exportación de pares DPO:
-   npm run dataset:vo:verify:repair
+   npm run dataset:vo:verify:repair -- --repair-model glm-5.3-flash --concurrency 4 --repair-concurrency 2
    ```
+   *(Admite `--concurrency <n>` para workers locales del sandbox, `--repair-concurrency <n>` para llamadas LLM en vuelo — `2` para GLM, `6` para Qwen — y `--fresh` / `--reset` para reiniciar el split en lugar de reanudar por `seedId`.)*
 6. Revisa `scripts/dataset-pilot/out/vo-verified.train.jsonl` y `vo-rejected.train.jsonl`. Si el paso supera el ~80 % y los prompts suenan naturales, lanza el lote completo (`npm run dataset:vo:generate`), repite para `--split eval_ood`, genera el 20 % de *Replay Mix* y empaqueta el dataset final para MLX / Unsloth:
    ```bash
    npm run dataset:vo:replay

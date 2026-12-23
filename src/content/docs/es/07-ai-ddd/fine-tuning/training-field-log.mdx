@@ -1,0 +1,125 @@
+---
+title: "Diario de Entrenamiento (Laboratorio DGX Spark)"
+description: "Diario vivo de ingeniería con lo que falla, por qué falla y cómo lo resolvemos al generar datasets verificados de DDD y entrenar modelos QLoRA en NVIDIA DGX Spark."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 4
+estMinutes: 12
+sidebar:
+  label: "Diario de laboratorio"
+  order: 4
+reviewStatus: reviewed
+reviewedAt: 2026-12-23
+questionnaire: na
+reviewNotes: "Diario técnico incremental con fallos reales de generación de datasets, causas raíz, soluciones aplicadas y aprendizajes reutilizables para charlas."
+---
+
+Este es un **diario vivo de laboratorio** donde vamos documentando lo que ocurre realmente al fabricar datasets sintéticos de DDD y entrenar modelos locales en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**. Cada entrada recoge números reales, fallos inesperados, causa raíz y solución aplicada—pensado como base para futuros artículos y charlas.
+
+---
+
+## Entrada 01 — 2026-12-23 · Piloto `02 · Value Objects`: Primera ejecución, 7 hallazgos reales y por qué empezamos de cero
+
+**Contexto de la prueba:**
+- **Hardware:** dos nodos DGX Spark (`tars` + `chappie`) sirviendo endpoints vLLM compatibles con OpenAI.
+- **Teachers:** `75 % qwen-4-35b` + `25 % glm-5.3-flash` (`--same-prompt-model`, generando tanto el prompt de desarrollador en el paso 2A como código + tests en el paso 2B).
+- **Volumen objetivo:** `1.200` semillas `train` + `120` semillas `eval_ood` (4 dominios *holdout*) + `200` ejemplos `replay` de TypeScript sin VOs.
+- **Resultado:** paramos la verificación en `746 / 1.199` (4 h 17 min acumuladas), corregimos todas las causas raíz tanto en el pipeline como en las estaciones `01`–`10` de la web, limpiamos la Ejecución #1 y regeneramos semillas limpias para la Ejecución #2.
+
+### 1. ¿Hacía falta forzar la palabra *«invariante»* en los prompts?
+
+Antes de tocar nada, medimos cómo aparecían las invariantes en el lote limpio de `qwen-4-35b` (`n = 899`):
+
+| Corte | Recuento | Observación |
+| --- | :---: | --- |
+| Prompts `implicit-no-ddd` (25 % objetivo) | `0 / 227` dicen *«invariant»* | **224 / 227 (98,7 %)** sí describen reglas y restricciones de negocio |
+| Resto de 5 estilos | `303 / 672` (**45,1 %**) dicen *«invariant»* | Rango: `23 %` (`direct-short`) a `63 %` (`refactor-from-primitive`) |
+| Código Value Object generado | `825 / 899` (**91,8 %**) | Lanza excepciones de dominio (`735` con múltiples guardas) |
+| Suites Vitest generadas | `835 / 877` (**95,2 %**) | Incluyen aserciones `toThrow` probando límites de invariantes |
+
+**Conclusión:** el equilibrio ya era óptimo. Forzar la palabra *«invariante»* en todos los prompts empeoraría la generalización cuando un desarrollador pide lo mismo en lenguaje de negocio. Solo afinamos `qloraExport.systemPrompt` en `teacher-config.json` para mencionar *«self-validating, immutable Value Objects that enforce domain invariants»*.
+
+### 2. La fuga silenciosa de *thinking* en `glm-5.3-flash` (`98,3 %` de prompts corruptos)
+
+Al inspeccionar los JSONL en bruto apareció un fallo grave y totalmente silencioso en el **25 % de GLM**:
+
+- `vo-raw.train.jsonl`: **295 / 300 (98,3 %)** prompts corruptos
+- `vo-raw.eval_ood.jsonl`: **30 / 30 (100 %)** prompts corruptos
+- `replay-qlora.train.jsonl`: **28 / 28 (100 %)** prompts corruptos
+- `qwen-4-35b`: **0 / 899** prompts corruptos (limpio)
+
+**Qué estaba pasando:** `glm-5.3-flash` (`nvidia/GLM-5.3-Flash-FP4-Local` bajo vLLM) devolvía su razonamiento interno directamente en `message.content` **sin etiquetas `<think>`** (*«The user wants me to generate ONE realistic developer request...»*) hasta cortar en `maxTokens: 1024`. Lo más peligroso: su código del paso 2B era excelente (**288 / 300 pasaban el AST a la primera**), así que el verificador habría dejado entrar al entrenamiento **monólogos truncados** en lugar de peticiones reales.
+
+**Prueba en vivo contra `chappie:8000` — qué apaga realmente el *thinking*:**
+
+| Petición enviada a `glm-5.3-flash` | `reasoning_tokens` | `finish_reason` | Resultado |
+| --- | :---: | :---: | --- |
+| `json_schema` **sin** `enable_thinking: false` | `400 / 400` | `length` | Todo se va a `reasoning`, `content: null` |
+| `enable_thinking: false` **en texto libre** *(antiguo paso 2A)* | `0` | `length` | Apaga `<think>`, pero GLM sigue pensando dentro de `content` |
+| **`enable_thinking: false` + `response_format: json_schema` (`{"prompt": string}`)** | **`0`** | **`stop`** | **JSON limpio en 2–9 s, cero fuga de *thinking*** |
+
+**Solución aplicada:**
+- Añadidos `PROMPT_RECORD_JSON_SCHEMA` (`{"prompt": string}`) y `rejectTruncated: true` (`finish_reason === 'length'`) en el paso 2A de `run-vo-generation.ts` y `generate-replay-mix.ts`.
+- Añadidos `stripThinking()` (recorta también lo previo a un `</think>` suelto) y `detectPromptLeak()` (descarta prompts vacíos/cortos, restos `<think>`, prefijos de CoT tipo *«The user wants...»* / *«The task:»* y metadatos filtrados de la semilla).
+- Integrada la regla `PROMPT-LEAK` en `verify-vo-dataset.ts` para rechazar sin gastar llamadas de `self-repair`.
+
+**Bug extra cazado en el smoke test (`vo-ts-train-0008`):** `extractJsonObject()` quitaba bloques markdown con `/```(?:json)?\s*([\s\S]*?)```/i`. En prompts de estilo `refactor-from-primitive` o `evolve-existing` (~30 % del dataset), el propio campo `"prompt"` llevaba un snippet ```` ```ts ... ``` ```` embebido: el regex arrancaba ese bloque interior e intentaba hacer `JSON.parse` del TypeScript. Corregido anclando solo fences exteriores (`/^```(?:json)?\s*([\s\S]*?)```\s*$/i`).
+
+### 3. Por qué `verify` tardó 4 h 17 min (y perdió el progreso al parar)
+
+El verificador (`verify-vo-dataset.ts`) era **100 % secuencial**, usaba `execFileSync` bloqueante (`tsc --noEmit` + `vitest run` + `self-repair` contra GLM con *thinking*) y acumulaba todo en memoria hasta terminar el último registro. Pararlo en `746 / 1.199` suponía perder más de 4 horas de trabajo.
+
+**Solución aplicada:**
+- Nuevo `runSandboxChecksAsync()` (`promisify(execFile)`) con sufijo aleatorio en `workDir` para evitar colisiones.
+- Pool de workers en paralelo (`--concurrency 4`) + semáforo independiente para LLM (`--repair-concurrency`, `2` por defecto para GLM y `6` para Qwen).
+- Guardado incremental en disco y reanudación automática por `seedId` (más flag `--fresh` para empezar limpio).
+
+### 4. Auditoría de 899 Value Objects reales: puntos ciegos en AST y prompts
+
+Los 899 ejemplos de Qwen mostraron buena inmutabilidad (`97 %` de VOs `Date` clonan, `98 %` comparan con `.getTime()`, `89 %` de colecciones hacen copia defensiva), media de `91` líneas de código y `159` líneas de tests—pero **4 debilidades claras**:
+
+1. **La trampa de `VO-007` con `.endsWith('Error')`:** **139 / 899 (15,5 %)** lanzaban `Error`, `RangeError` o `TypeError` nativos de JS y **pasaban el validador AST** porque `"RangeError".endsWith("Error") === true`. Otros **124 / 899 (13,8 %)** declaraban clases `*Error` *inline* dentro del archivo del VO en lugar de importarlas desde `../exceptions/`.
+   - *Aprendizaje:* no conviene dejar las excepciones «abiertas» en `02 · Value Objects` esperando que `07 · Error Handling` (~300 ejemplos) corrija los hábitos aprendidos en ~1.000 ejemplos de VOs. El lado cliente (`throw` `*Error` importado de `../exceptions/`, nunca nativos ni *inline*) tiene que encajar con `07` desde el minuto uno.
+2. **Colisión `TS2300` entre campo `private readonly` y `get`:** **32 / 899 (3,6 %)** declaraban `private readonly amount` + `get amount()`, que siempre falla en `tsc`. Añadida la regla del prefijo `_` (`private readonly _amount` + `get amount()`) en los prompts de la web (solo TS) y en el checklist del paso 2B.
+3. **Deriva hacia *«branded types»*:** **131 / 899** prompts pedían explícitamente un `"branded type"`, provocando `27` rechazos `VO-CLASS` (`export type X = number & { ... }` en lugar de `export class`). Desaconsejado en `prompt-gen-template.ts` y `generateDatasetPrompt`.
+4. **VOs `boolean` sobredimensionados:** cruzar `primitiveType: "boolean"` con `multi-invariant` o `rich-behavior` convirtió **29 / 48 (60 %)** en mini-entidades raras (hasta 7 propiedades). En `generate-vo-seeds.ts` ahora se fija `complexity: 'single-invariant'` para `boolean` y en `prompt-gen-template.ts` se exige explícitamente un único flag booleano (1 sola propiedad).
+5. **`VO-007` simétrico + paso 2B autocontenido:** en modo `domain-error` se rechazan también wrappers `Result<T, E>` en TS/PHP/Kotlin (simétrico a cómo el modo `result` ya prohibía `throw`), se añadió la regla de archivo autocontenido (cero imports hermanos inexistentes tipo `./otro-vo`) y concisión en el paso 2B, se unificó `filePath` en `src/${boundedContext}/domain/value-objects/<kebab>.ts`, y se exigió `create()` (más `fromData()` en compuestos, que solo aparecía en `8 / 899`).
+
+### 5. Efecto dominó: auditoría de las 10 estaciones (`01`–`10`)
+
+Revisar el resto de generadores descubrió la misma familia de puntos ciegos antes de llegar a ejecutarlos:
+
+- **`03 · Entities & Aggregates` (`entityAggregateSpecGenerator.ts`):**
+  - `ENT-010` dejaba pasar `RangeError`/`TypeError`/etc. en TS, `IllegalStateException`/`Error`/`Throwable` en Kotlin y `LogicException`/`Error`/`TypeError`/`ValueError` en PHP, y tampoco exigía `exceptionsFolder` ni bloqueaba clases `*Error` *inline*.
+  - `ENT-003b` (`immutable-return`) no revisaba *constructor parameter properties* sin `readonly`.
+  - `ENT-006` (`noRawPrimitives`) solo hacía match exacto con `string | number | boolean`, dejando pasar `string | null`, `number[]`, `ReadonlyArray<boolean>`, `bigint` y `Date`.
+- **`07 · Error Handling` (`errorHandlingSpecGenerator.ts`):**
+  - `ERR-001` (`forbidHttpStatusInDomain`) no detectaba *parameter properties* ni *getters*.
+  - `ERR-003` (`requireErrorCode`) daba falso negativo con `get code()` y `constructor(public readonly code = ...)`.
+  - `ERR-005` (`central-error-mapper`) solo buscaba literalmente `DomainError`/`DomainException` en `catch`, ignorando `instanceof OrderAlreadyConfirmedError`.
+- **Filtros standalone CLI (`05`–`10`):** varios pasaban un **`filePath` fijo** en lugar de leer `row.filePath`, desactivando en silencio todas las reglas basadas en ruta (`*-000`, `ERR-005`, `PER-001/003`, `OBS-002/003`). Actualizados los 6 para soportar `{ code, filePath }` y `{ messages }`, resolver `row.filePath` (con fallback al comentario `// ruta.ts`) y vigilados por `scripts/audit-executable-specs.ts`.
+- **Verificación:** `10 / 10` tests en runtime para `03` y `07`, `5 / 5` para `VO-007`, `npm run audit:specs` (`60/60` celdas, `73/73` reglas de catálogo) y `npm run build` (`291` páginas).
+
+### 6. Por qué reseteamos y 5 lecciones listas para una charla
+
+Aunque los 899 registros de Qwen valían para una prueba rápida, acumular todas estas correcciones hacía mucho más rentable **relanzar la Ejecución #2 desde cero** con datos limpios y las reglas ya blindadas para el resto de estaciones (`03`–`10`).
+
+1. **Inspecciona siempre las *entradas* (`prompt`), no solo el % de paso del verificador.** Un 96 % de paso en AST escondía un 98,3 % de prompts contaminados.
+2. **En modelos de razonamiento, `json_schema` gana al *prompting* amable.** En `glm-5.3-flash`, `enable_thinking: false` por sí solo seguía filtrando razonamiento en `content`; combinado con `json_schema` lo eliminó por completo.
+3. **Los regex golosos rompen cuando hay código dentro de un JSON.** Nunca quites bloques markdown sobre un string que puede contener ```` ```ts ```` anidados.
+4. **Prueba tus validadores AST contra las «trampas» reales del LLM.** `"RangeError".endsWith("Error")` es `true`, y un `filePath` hardcodeado en un CLI convierte un test de arquitectura en un no-op silencioso.
+5. **Las costuras entre estaciones importan en modelos pequeños.** Un modelo afinado no corregirá malos hábitos de excepciones aprendidos en `02 · Value Objects` solo porque `07 · Error Handling` exista en otro subconjunto.
+
+---
+
+## Próximas entradas
+
+- **Entrada 02 — Ejecución #2 (`02 · Value Objects` limpio):** tasas de paso al primer intento (AST / `tsc` / `vitest`), ganancia de `self-repair` y tiempos reales tras paralelizar.
+- **Entrada 03 — Primer entrenamiento BF16 LoRA en DGX Spark:** ajustes de Unsloth Desktop, curva de *loss*, distribución de tokens y exportación a GGUF / MLX.
+- **Entrada 04 — Evaluación Base vs. LoRA:** comparativa objetiva en `eval-human.vo.jsonl` (25 VOs + 5 negativos) y `eval_ood` (4 dominios nunca vistos).
+
+## Guías relacionadas
+
+- [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases, pesos de semillas y estrategia de modelos.
+- [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — parámetros exactos de Unsloth Desktop y comandos operativos.
+- [Selección de Teachers, Concurrencia y Tiempos](/es/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — comparativa entre `Qwen4-35B`, `Qwen 3.8 Flash-Next` y `GLM`.
