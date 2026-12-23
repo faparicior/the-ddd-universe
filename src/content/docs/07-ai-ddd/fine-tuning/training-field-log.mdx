@@ -100,7 +100,29 @@ Checking the other 9 Executable Spec generators uncovered the same family of bli
 - **Standalone CLI filters (`05`–`10`):** several CLIs passed a **hardcoded sample filename** instead of reading `row.filePath`, silently disabling every path-dependent rule (`*-000`, `ERR-005`, `PER-001/003`, `OBS-002/003`). All 6 were updated to accept both `{ code, filePath }` and `{ messages }`, resolve `row.filePath` (with first-line `// path.ts` comment fallback), and verified in `scripts/audit-executable-specs.ts`.
 - **Verification suite:** `10 / 10` runtime tests passed for `03` and `07`, `5 / 5` for `VO-007`, plus `npm run audit:specs` (`60/60` cells, `73/73` catalog rules) and `npm run build` (`291` pages).
 
-### 6. Why we hit reset & 5 talk-ready takeaways
+### 6. Always-Valid Value Objects & Pre-flight Smoke Tests (7/10 → 9/10)
+
+Before launching Run #2, we settled one core DDD rule and ran two 10-seed smoke tests with `qwen-4-35b` (no self-repair, `verify` completed in **`11 s`**):
+
+- **DDD decision — *Always-Valid Value Objects*:** we rejected an unvalidated `fromData()` database bypass. Every VO factory validates invariants (`fromData()` on composites delegates straight to `create()`), clock-dependent checks belong in policies with an injected `Clock`, and legacy rule changes belong in explicit versioned factories or migrations (documented in [Value Objects](/03-tactical-patterns/value-objects/)).
+- **Step 2A vs. Step 2B contradiction (Smoke #1, `2 / 10` seeds):** Prompt-Gen (without seeing AST rules) invented a `Result`-union method (`tryParse()` / `tryCreate()`), clashing directly with Step 2B's `errorHandling: 'domain-error'` contract. That created two equally bad failure modes: in `ScacCode` (`vo-ts-train-0002`), Code-Gen obeyed the user and slipped a `ParseResult` (`{ success: true | false }`) past `VO-007`; in `PlanCode` (`vo-ts-train-0006`), Code-Gen obeyed the contract and silently ignored `tryCreate()`, teaching the student to ignore user requirements.
+- **Negative-prompt echoing ("pink elephant" effect):** writing `"Do not ask for branded types or unique symbols"` in `prompt-gen-template.ts` made the teacher copy *"don't use branded types or unique symbols"* verbatim into a developer prompt (`vo-ts-train-0013`). Rewording it to *"Never mention or ask for..."* and explicitly forbidding `Result`/`Either`/`tryParse`/`tryCreate` requests eliminated both issues immediately.
+
+| Metric (`10` seeds, no self-repair) | Smoke #1 | Smoke #2 |
+| --- | :---: | :---: |
+| **First-pass verified** | `7/10 (70%)` | **`9/10 (90%)`** |
+| **AST violations (`VO-000..008`)** | `0` | **`0`** |
+| **`vitest` failures** | `3` | **`0`** |
+| **`tsc` failures** | `0` | **`1`** (`node:crypto`) |
+| **`Result` / `branded` prompt leaks** | `3/10` | **`0/10`** |
+| **Uniform `src/<ctx>/domain/value-objects/` paths** | `10/10` | **`10/10`** |
+| **Composites with `fromData()` → `create()`** | `2/2` | **`2/2`** |
+
+The single rejection in Smoke #2 (`vo-ts-train-0013`, `PropertyValuation`) imported `randomUUID` from `'node:crypto'`. Keeping the verification sandbox without `@types/node` acts as a natural filter against Node runtime imports leaking into pure domain Value Objects.
+
+> **Operational note:** CLI scripts import `DEFAULT_VO_SPEC` directly from `src/utils/valueObjectSpecGenerator.ts` rather than reading browser `localStorage` (`dddu.blueprint.v1`). This config bridge is now documented explicitly in [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/#how-the-pipeline-reads-website-configuration).
+
+### 7. Why we hit reset & 7 talk-ready takeaways
 
 Even though the 899 Qwen samples were usable for a quick throwaway test, stacking all these fixes meant **Run #2 from scratch** will give us a far cleaner dataset—and every future station (`03`–`10`) inherits the hardened validators.
 
@@ -109,6 +131,8 @@ Even though the 899 Qwen samples were usable for a quick throwaway test, stackin
 3. **Regex shortcuts break on code-inside-JSON.** Never strip markdown fences greedily from a string that contains nested ```` ```ts ```` snippets.
 4. **Test your AST validators against real model cheating.** `"RangeError".endsWith("Error")` is true, and hardcoded CLI filenames silently turn architecture tests into no-ops.
 5. **Cross-station seams matter for small fine-tuned models.** A model won't fix bad exception habits from `02 · Value Objects` just because `07 · Error Handling` exists elsewhere in the mix.
+6. **Step 2A and Step 2B must agree on incompatible architectural decisions.** Prompt-Gen shouldn't leak AST rules, but it must respect mutually exclusive choices (exceptions vs. `Result`, classes vs. branded types)—otherwise you train the student to either violate your spec or ignore the user.
+7. **Beware negative-prompt echoing ("pink elephant") in synthetic prompts.** Telling a prompt generator *"do not ask for X"* can make it write *"don't use X"* inside the simulated user request; say *"never mention or ask for X"* instead.
 
 ---
 

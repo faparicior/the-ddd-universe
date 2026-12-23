@@ -100,7 +100,29 @@ Revisar el resto de generadores descubrió la misma familia de puntos ciegos ant
 - **Filtros standalone CLI (`05`–`10`):** varios pasaban un **`filePath` fijo** en lugar de leer `row.filePath`, desactivando en silencio todas las reglas basadas en ruta (`*-000`, `ERR-005`, `PER-001/003`, `OBS-002/003`). Actualizados los 6 para soportar `{ code, filePath }` y `{ messages }`, resolver `row.filePath` (con fallback al comentario `// ruta.ts`) y vigilados por `scripts/audit-executable-specs.ts`.
 - **Verificación:** `10 / 10` tests en runtime para `03` y `07`, `5 / 5` para `VO-007`, `npm run audit:specs` (`60/60` celdas, `73/73` reglas de catálogo) y `npm run build` (`291` páginas).
 
-### 6. Por qué reseteamos y 5 lecciones listas para una charla
+### 6. Value Objects *Always-Valid* y *smoke tests* previos (7/10 → 9/10)
+
+Antes de lanzar la Ejecución #2, cerramos una decisión DDD clave y ejecutamos dos *smoke tests* de 10 semillas con `qwen-4-35b` (sin *self-repair*, `verify` en **`11 s`**):
+
+- **Decisión DDD — *Always-Valid Value Objects*:** descartamos un `fromData()` sin validación para saltarse reglas desde BD. Todas las factorías del VO validan invariantes (`fromData()` en compuestos delega directamente en `create()`), las reglas dependientes del reloj viven en políticas con `Clock` inyectado y los cambios de reglas sobre datos antiguos se resuelven con factorías versionadas o migraciones explícitas (documentado en [Value Objects](/es/03-tactical-patterns/value-objects/)).
+- **Contradicción Paso 2A vs. Paso 2B (Smoke #1, `2 / 10` semillas):** *Prompt-Gen* (sin ver las reglas AST) inventó métodos con unión `Result` (`tryParse()` / `tryCreate()`), chocando frontalmente con `errorHandling: 'domain-error'` en Paso 2B. Eso generó dos modos de fallo igual de malos: en `ScacCode` (`vo-ts-train-0002`), *Code-Gen* obedeció al usuario y coló un `ParseResult` (`{ success: true | false }`) por encima de `VO-007`; en `PlanCode` (`vo-ts-train-0006`), *Code-Gen* obedeció el contrato e ignoró en silencio `tryCreate()`, enseñando al modelo a desobedecer requisitos del usuario.
+- **Eco de *prompts* negativos (efecto «elefante rosa»):** escribir `"Do not ask for branded types or unique symbols"` en `prompt-gen-template.ts` hizo que el *teacher* copiase literalmente *"don't use branded types or unique symbols"* dentro de la petición de usuario (`vo-ts-train-0013`). Cambiarlo a *"Never mention or ask for..."* y prohibir peticiones de `Result`/`Either`/`tryParse`/`tryCreate` eliminó ambos problemas de golpe.
+
+| Métrica (`10` semillas, sin *self-repair*) | Smoke #1 | Smoke #2 |
+| --- | :---: | :---: |
+| **Verificados en 1ª pasada** | `7/10 (70 %)` | **`9/10 (90 %)`** |
+| **Violaciones AST (`VO-000..008`)** | `0` | **`0`** |
+| **Fallos `vitest`** | `3` | **`0`** |
+| **Fallos `tsc`** | `0` | **`1`** (`node:crypto`) |
+| **Fugas `Result` / `branded` en prompts** | `3/10` | **`0/10`** |
+| **Rutas uniformes `src/<ctx>/domain/value-objects/`** | `10/10` | **`10/10`** |
+| **Compuestos con `fromData()` → `create()`** | `2/2` | **`2/2`** |
+
+El único rechazo del Smoke #2 (`vo-ts-train-0013`, `PropertyValuation`) importaba `randomUUID` desde `'node:crypto'`. Mantener el sandbox de verificación sin `@types/node` actúa como filtro natural contra dependencias de runtime Node en la capa de dominio pura.
+
+> **Nota operativa:** los scripts CLI importan `DEFAULT_VO_SPEC` directamente desde `src/utils/valueObjectSpecGenerator.ts` en lugar de leer el `localStorage` del navegador (`dddu.blueprint.v1`). Este puente ya está documentado en [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/).
+
+### 7. Por qué reseteamos y 7 lecciones listas para una charla
 
 Aunque los 899 registros de Qwen valían para una prueba rápida, acumular todas estas correcciones hacía mucho más rentable **relanzar la Ejecución #2 desde cero** con datos limpios y las reglas ya blindadas para el resto de estaciones (`03`–`10`).
 
@@ -109,6 +131,8 @@ Aunque los 899 registros de Qwen valían para una prueba rápida, acumular todas
 3. **Los regex golosos rompen cuando hay código dentro de un JSON.** Nunca quites bloques markdown sobre un string que puede contener ```` ```ts ```` anidados.
 4. **Prueba tus validadores AST contra las «trampas» reales del LLM.** `"RangeError".endsWith("Error")` es `true`, y un `filePath` hardcodeado en un CLI convierte un test de arquitectura en un no-op silencioso.
 5. **Las costuras entre estaciones importan en modelos pequeños.** Un modelo afinado no corregirá malos hábitos de excepciones aprendidos en `02 · Value Objects` solo porque `07 · Error Handling` exista en otro subconjunto.
+6. **Paso 2A y Paso 2B deben estar alineados en decisiones arquitectónicas incompatibles.** *Prompt-Gen* no debe filtrar reglas AST, pero sí respetar opciones mutuamente excluyentes (excepciones vs. `Result`, clases vs. *branded types*) — si no, entrenas al modelo a romper tu spec o a ignorar al usuario.
+7. **Cuidado con el eco de *prompts* negativos («elefante rosa») al generar datos sintéticos.** Decirle a un generador de prompts *«no pidas X»* puede provocar que escriba *«no uses X»* dentro de la petición simulada; mejor *«nunca menciones ni pidas X»*.
 
 ---
 
