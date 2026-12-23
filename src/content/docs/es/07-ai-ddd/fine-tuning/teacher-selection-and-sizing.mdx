@@ -45,7 +45,7 @@ Un *student* pequeño (`Qwen3.5-9B`, `4B` o `Gemma 4 E4B`) no solo aprende las r
   - Mezclar **`Qwen4-35B` + `Qwen 3.8 Flash-Next`** mejora velocidad y techo técnico, pero **ambos comparten familia de preentrenamiento y tokenizador/alineación**, así que conservan parte de los mismos tics.
   - Mezclar **`Qwen` + `GLM`** (incluso en **`75 % / 25 %`**) introduce una segunda distribución lingüística y de código lo bastante distinta como para romper esos hábitos sin pagar el coste temporal de un `50 / 50` cuando GLM va a ~`35 tok/s`.
 
-Por eso `scripts/dataset-pilot/teacher-config.json` parte de **`75 % qwen-4-35b / 25 % glm-5.3`** como equilibrio pragmático entre diversidad y tiempo.
+Por eso `scripts/dataset-pilot/teacher-config.json` parte de **`75 % qwen-4-35b / 25 % glm-5.3-flash`** como equilibrio pragmático entre diversidad y tiempo.
 
 ---
 

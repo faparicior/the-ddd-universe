@@ -62,14 +62,14 @@ npm run dataset:vo:generate -- --split eval_ood --teacher "$QWEN_MODEL" --same-p
 npm run dataset:vo:replay -- --teacher "$QWEN_MODEL" --same-prompt-model
 ```
 
-> `teacher-config.json` defaults to `75% qwen-4-35b / 25% glm-5.3` and `concurrency: 6` per node (override with `--concurrency <n>`). Passing comma-separated URLs in `DATASET_BASE_URL` lets a single Node process feed `tars` and `chappie` from one shared queue without risking JSONL races or duplicate seeds.
+> `teacher-config.json` defaults to `75% qwen-4-35b / 25% glm-5.3-flash` and `concurrency: 6` per node (override with `--concurrency <n>`). Passing comma-separated URLs in `DATASET_BASE_URL` lets a single Node process feed `tars` and `chappie` from one shared queue without risking JSONL races or duplicate seeds.
 >
 > **Resume vs. fresh start:** by default, scripts **auto-resume** by skipping already-generated `seedId`s. To wipe previous outputs for that split and restart cleanly (keeping `vo-seeds.*.jsonl`), pass **`--fresh`** (alias `--reset`).
 
 ### Pass 2 — Swap server to GLM (remaining 25%) and pack
 
 ```bash
-export GLM_MODEL="glm-5.3"          # adjust if /v1/models returns another ID
+export GLM_MODEL="glm-5.3-flash"          # adjust if /v1/models returns another ID
 
 npm run dataset:vo:generate -- --teacher "$GLM_MODEL" --same-prompt-model
 npm run dataset:vo:generate -- --split eval_ood --teacher "$GLM_MODEL" --same-prompt-model
@@ -107,7 +107,7 @@ In **`dataset:vo:replay`**, the `rejected` counter groups four failure causes (s
 3. **Network / JSON (`fetch failed` or malformed JSON):** transient connection blips or responses that break the JSON schema.
 4. **Accidental VO:** the model emitted `private constructor` + `Object.freeze` inside a plain utility (dropped so the replay mix does not bias toward Value Objects).
 
-Dropping ~35–40% in `replay` on first pass **is the quality gate doing its job**: it prevents the student model from learning buggy code, type errors, or broken tests. Re-running `replay` **without `--fresh`** retries only missing IDs; the summary log now separates `resumed` (already saved in `replay-qlora.train.jsonl`) from `reserved for other teacher(s)` (items assigned to the other teacher, e.g. the 50 items held for `glm-5.3`).
+Dropping ~35–40% in `replay` on first pass **is the quality gate doing its job**: it prevents the student model from learning buggy code, type errors, or broken tests. Re-running `replay` **without `--fresh`** retries only missing IDs; the summary log now separates `resumed` (already saved in `replay-qlora.train.jsonl`) from `reserved for other teacher(s)` (items assigned to the other teacher, e.g. the 50 items held for `glm-5.3-flash`).
 
 #### Pilot baseline run (`02 · Value Objects`, `tars + chappie`, `concurrency=6`)
 

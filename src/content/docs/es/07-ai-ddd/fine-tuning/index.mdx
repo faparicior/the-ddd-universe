@@ -73,7 +73,7 @@ Todos los pesos viven de forma declarativa en `scripts/dataset-pilot/vo-seed-con
 Configurada en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar OpenAI `/v1/chat/completions` — compatible con Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI u OpenRouter). **No necesitas tener dos modelos cargados a la vez:** el runner asigna cada semilla de forma determinista y permite ejecutar **una pasada por modelo** sobre el mismo archivo `vo-raw.<split>.jsonl` (resumible por `seedId`):
 
 - **Pasada 1 (solo Qwen cargado):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher qwen4-35b-a3b --same-prompt-model` → genera su **50 %** de semillas (tanto Prompt-Gen como Code-Gen con el modelo cargado).
-- **Pasada 2 (cambias el servidor a GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher glm-5.3 --same-prompt-model` → genera el **50 %** restante y lo añade al mismo archivo.
+- **Pasada 2 (cambias el servidor a GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<puerto>/v1 --out-dir /ruta/datasets/vo --teacher glm-5.3-flash --same-prompt-model` → genera el **50 %** restante y lo añade al mismo archivo.
 - *(Tip: también puedes exportar `DATASET_OUT_DIR=/ruta/datasets/vo` y `DATASET_BASE_URL=http://<host>:<puerto>/v1` una sola vez en tu shell para no escribir nada dentro del repo de la web.)*
 - *Alternativa remota:* 50 % Claude Sonnet (con *Prompt Caching*) o Gemini Pro + 50 % DeepSeek.
 

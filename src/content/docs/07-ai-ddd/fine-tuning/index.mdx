@@ -73,7 +73,7 @@ All weights live declaratively in `scripts/dataset-pilot/vo-seed-config.json` so
 Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compatible `/v1/chat/completions` — works with Ollama, LM Studio, llama.cpp, vLLM, DeepSeek, OpenAI, or OpenRouter). **You do not need two models loaded simultaneously:** the runner assigns each seed deterministically and supports **one pass per loaded model** into the same resumable `vo-raw.<split>.jsonl`:
 
 - **Pass 1 (only Qwen loaded):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher qwen4-35b-a3b --same-prompt-model` → generates its **50%** share (both Prompt-Gen and Code-Gen on the single loaded model).
-- **Pass 2 (swap server to GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher glm-5.3 --same-prompt-model` → generates the remaining **50%** and appends to the same file.
+- **Pass 2 (swap server to GLM):** `npm run dataset:vo:generate -- --base-url http://<host>:<port>/v1 --out-dir /path/to/datasets/vo --teacher glm-5.3-flash --same-prompt-model` → generates the remaining **50%** and appends to the same file.
 - *(Tip: you can also export `DATASET_OUT_DIR=/path/to/datasets/vo` and `DATASET_BASE_URL=http://<host>:<port>/v1` once in your shell so all generated artifacts stay outside the website repo.)*
 - *Remote alternative:* 50% Claude Sonnet (with Prompt Caching) or Gemini Pro + 50% DeepSeek.
 

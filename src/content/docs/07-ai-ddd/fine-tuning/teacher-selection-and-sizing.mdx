@@ -45,7 +45,7 @@ A small student (`Qwen3.5-9B`, `4B`, or `Gemma 4 E4B`) learns more than AST rule
   - Mixing **`Qwen4-35B` + `Qwen 3.8 Flash-Next`** improves throughput and quality ceiling, but **both share the same model family**, so many stylistic habits carry over.
   - Mixing **`Qwen` + `GLM`** (even at **`75% / 25%`**) injects a genuinely different code and phrasing distribution, breaking those habits without paying the wall-clock cost of a `50 / 50` split when GLM runs at ~`35 tok/s`.
 
-That is why `scripts/dataset-pilot/teacher-config.json` defaults to **`75% qwen-4-35b / 25% glm-5.3`** as a pragmatic balance between diversity and runtime.
+That is why `scripts/dataset-pilot/teacher-config.json` defaults to **`75% qwen-4-35b / 25% glm-5.3-flash`** as a pragmatic balance between diversity and runtime.
 
 ---
 

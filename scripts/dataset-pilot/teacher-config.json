@@ -20,7 +20,7 @@
     "enableThinking": false,
     "teachers": [
       { "model": "qwen-4-35b", "weight": 75 },
-      { "model": "glm-5.3", "weight": 25 }
+      { "model": "glm-5.3-flash", "weight": 25 }
     ]
   },
   "selfRepair": {
