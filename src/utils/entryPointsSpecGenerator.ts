@@ -613,10 +613,17 @@ if (process.argv[2]) {
 
   lines.forEach((line, idx) => {
     const row = JSON.parse(line);
-    const assistant = (row.messages || []).find((m) => m.role === 'assistant')?.content || '';
-    const blocks = [...assistant.matchAll(/\`\`\`(?:ts|typescript)\\s*([\\s\\S]*?)\`\`\`/g)].map((m) => m[1]);
-    const code = blocks.length > 0 ? blocks.join('\\n') : assistant;
-    const res = validateEntryPointSample(code, '${cfg.fileNaming === 'pascal' ? 'PlaceOrderController.ts' : 'place-order-controller.ts'}');
+    let code = '';
+    if (typeof row.code === 'string' && row.code.trim()) {
+      code = row.code;
+    } else {
+      const assistant = (row.messages || []).find((m) => m.role === 'assistant')?.content || '';
+      const blocks = [...assistant.matchAll(/\`\`\`(?:ts|typescript)\\s*([\\s\\S]*?)\`\`\`/g)].map((m) => m[1]);
+      code = blocks.length > 0 ? blocks.join('\\n') : assistant;
+    }
+    const commentMatch = code.match(/^\\s*\\/\\/\\s*([^\\s]+\\.ts)\\b/);
+    const filePath = (typeof row.filePath === 'string' && row.filePath.trim()) || commentMatch?.[1] || '${cfg.fileNaming === 'pascal' ? 'PlaceOrderController.ts' : 'place-order-controller.ts'}';
+    const res = validateEntryPointSample(code, filePath);
     if (res.ok) verified.push(line);
     else rejected.push(JSON.stringify({ line: idx + 1, errors: res.errors, sample: row }));
   });

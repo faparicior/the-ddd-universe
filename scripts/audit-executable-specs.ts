@@ -184,6 +184,17 @@ for (const l of LANGS) {
 			['errorHandling(result)', /Result|throw/i],
 			['inheritance(base)', /ValueObject/],
 		]);
+		const voDomainErrCfg = {
+			...DEFAULT_VO_SPEC,
+			errorHandling: 'domain-error' as const,
+			enforceErrorSuffix: true,
+		};
+		assertCheck(`02-vo/${l}/${m}(domain-error)`, generateVoArchTest(voDomainErrCfg, m, l), [
+			['VO-007(rule)', /VO-007/],
+			['VO-007(noGeneric)', /RangeError|InvalidArgumentException|IllegalArgumentException/],
+			['VO-007(noResult)', /Result/],
+			['VO-007(suffix)', /\*Error|endsWith\(['"]Error['"]\)|str_ends_with\([^,]+,\s*'Error'\)/],
+		]);
 	}
 }
 
@@ -216,6 +227,17 @@ for (const l of LANGS) {
 			['ENT-009', /ENT-009/],
 			['ENT-010', /ENT-010/],
 			['ENT-011', /pullDomainEvents/],
+		]);
+		const entDomainErrCfg = {
+			...DEFAULT_ENTITY_SPEC,
+			errorHandling: 'domain-error' as const,
+		};
+		const entDomainOut =
+			m === 'ts-archunit'
+				? generateEntityArchTestTsArchUnit(entDomainErrCfg, 'en', l)
+				: generateEntityDatasetFilterScript(entDomainErrCfg, 'en', l);
+		assertCheck(`03-entities/${l}/${m}(domain-error)`, entDomainOut, [
+			['ENT-010(noGeneric)', /RangeError|InvalidArgumentException|IllegalArgumentException/],
 		]);
 	}
 }
@@ -314,7 +336,10 @@ for (const l of LANGS) {
 			['EVT-004(outbox-relay)', /OutboxRelay|outbox.*relay/i],
 		];
 		if (l === 'ts') rules.push(['EVT-000(naming)', /EVT-000/]);
-		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		if (m === 'dataset-filter') {
+			rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+			if (l === 'ts') rules.push(['CLI(row.filePath)', /row\.filePath/]);
+		}
 		assertCheck(`06-ev/${l}/${m}`, out, rules);
 	}
 }
@@ -351,7 +376,10 @@ for (const l of LANGS) {
 			['ERR-005(central-mapper)', /ERR-005/],
 		];
 		if (l === 'ts') rules.push(['ERR-000(naming)', /ERR-000/]);
-		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		if (m === 'dataset-filter') {
+			rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+			if (l === 'ts') rules.push(['CLI(row.filePath)', /row\.filePath/]);
+		}
 		assertCheck(`07-err/${l}/${m}`, out, rules);
 	}
 }
@@ -389,7 +417,10 @@ for (const l of LANGS) {
 			['PER-005(executable)', /fromPrimitives/],
 		];
 		if (l === 'ts') rules.push(['PER-000(naming)', /PER-000/]);
-		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		if (m === 'dataset-filter') {
+			rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+			if (l === 'ts') rules.push(['CLI(row.filePath)', /row\.filePath/]);
+		}
 		assertCheck(`08-per/${l}/${m}`, out, rules);
 	}
 }
@@ -423,7 +454,10 @@ for (const l of LANGS) {
 			['OBS-004(metrics)', /OBS-004/],
 		];
 		if (l === 'ts') rules.push(['OBS-000(naming)', /OBS-000/]);
-		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		if (m === 'dataset-filter') {
+			rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+			if (l === 'ts') rules.push(['CLI(row.filePath)', /row\.filePath/]);
+		}
 		assertCheck(`09-obs/${l}/${m}`, out, rules);
 	}
 }
@@ -457,7 +491,10 @@ for (const l of LANGS) {
 			['EP-004(inbox)', /EP-004/],
 		];
 		if (l === 'ts') rules.push(['EP-000(naming)', /EP-000/]);
-		if (m === 'dataset-filter') rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+		if (m === 'dataset-filter') {
+			rules.push(['CLI(verified.jsonl)', /verified\.jsonl/]);
+			if (l === 'ts') rules.push(['CLI(row.filePath)', /row\.filePath/]);
+		}
 		assertCheck(`10-ep/${l}/${m}`, out, rules);
 	}
 }

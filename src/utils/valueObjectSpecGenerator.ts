@@ -111,7 +111,7 @@ export function generateSignaturePreview(cfg: ValueObjectSpecConfig, lang: strin
 		}
 		if (factories.includes('fromData')) {
 			factoryBlocks.push(`  public static fromData(raw: string): ConferenceName {
-    return new ConferenceName(raw);
+    return ConferenceName.create(raw)${cfg.errorHandling === 'result' ? '.getValue()' : ''};
   }`);
 		}
 		if (factories.includes('fromString')) {
@@ -238,11 +238,14 @@ export function generateDatasetPrompt(cfg: ValueObjectSpecConfig, lang: string):
 	const constructionRule =
 		cfg.construction === 'private-factory'
 			? es
-				? `Constructor \`private\` + factoría estática pública (${factories.map((f) => `\`${f}()\``).join(', ')}).`
-				: `\`private\` constructor + public static factory (${factories.map((f) => `\`${f}()\``).join(', ')}).`
+				? `Constructor \`private\` + factoría estática pública (${factories.map((f) => `\`${f}()\``).join(', ')}). Todas las factorías validan siempre las invariantes (*Always-Valid*); las secundarias como \`fromData({ ... })\` en compuestos delegan en \`create()\`.`
+				: `\`private\` constructor + public static factory (${factories.map((f) => `\`${f}()\``).join(', ')}). All factories always validate invariants (*Always-Valid*); secondary factories such as \`fromData({ ... })\` on composites delegate to \`create()\`.`
 			: es
 				? 'Constructor `public` que valida todas las invariantes antes de asignar.'
 				: '`public` constructor that validates all invariants before assigning.';
+
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
 
 	const errorRule =
 		cfg.errorHandling === 'result'
@@ -250,17 +253,17 @@ export function generateDatasetPrompt(cfg: ValueObjectSpecConfig, lang: string):
 				? 'Gestión de errores con patrón `Result<T, E>` (sin lanzar `throw` en validaciones de negocio).'
 				: 'Error handling via `Result<T, E>` pattern (no `throw` for domain invariant failures).'
 			: es
-				? `Lanzar excepciones de dominio específicas desde \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' terminadas en `Error`' : ''}.`
-				: `Throw specific domain exceptions from \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}.`;
+				? `Lanzar excepciones de dominio específicas desde \`${excBase}\`${cfg.enforceErrorSuffix ? ' terminadas en `Error`' : ''}. Prohibido lanzar errores genéricos (\`Error\`, \`RangeError\`, \`TypeError\`, etc.)${requireExternalExceptions ? ` ni declarar clases \`*Error\` inline dentro del Value Object` : ''}. Prohibido definir, importar o devolver wrappers \`Result<T, E>\`; mantén la clase concisa y enfocada.`
+				: `Throw specific domain exceptions imported from \`${excBase}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}. Never throw generic built-in errors (\`Error\`, \`RangeError\`, \`TypeError\`, etc.)${requireExternalExceptions ? ` or declare \`*Error\` classes inline inside the Value Object file` : ''}. Do NOT define, import, or return \`Result<T, E>\` wrappers; keep the class focused and concise.`;
 
 	const stateRule =
 		cfg.stateAccess === 'primitives-too'
 			? es
-				? 'Exponer `get value()` en VOs de una propiedad, getters semánticos en VOs compuestos, y además `toPrimitives()`.'
-				: 'Expose `get value()` on single-property VOs, semantic getters on composite VOs, plus `toPrimitives()`.'
+				? 'Exponer `get value()` en VOs de una propiedad, getters semánticos en VOs compuestos, y además `toPrimitives()`. Nunca uses el mismo nombre en un campo `private readonly` y en su `get` (usa prefijo `_`, p. ej. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, para evitar `TS2300`).'
+				: 'Expose `get value()` on single-property VOs, semantic getters on composite VOs, plus `toPrimitives()`. Never give a `private readonly` field the same name as its `get` accessor (prefix backing fields with `_`, e.g. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, to avoid `TS2300`).'
 			: es
-				? 'Exponer `get value()` en VOs de una sola propiedad y getters públicos semánticos en VOs compuestos.'
-				: 'Expose `get value()` on single-property VOs and semantic public getters on composite VOs.';
+				? 'Exponer `get value()` en VOs de una sola propiedad y getters públicos semánticos en VOs compuestos. Nunca uses el mismo nombre en un campo `private readonly` y en su `get` (usa prefijo `_`, p. ej. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, para evitar `TS2300`).'
+				: 'Expose `get value()` on single-property VOs and semantic public getters on composite VOs. Never give a `private readonly` field the same name as its `get` accessor (prefix backing fields with `_`, e.g. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, to avoid `TS2300`).';
 
 	const inheritanceRule =
 		cfg.inheritance === 'base-class'
@@ -295,7 +298,7 @@ Objetivo: generar ${cfg.datasetSize} ejemplos diversos y 100% conformes en forma
 - Excepciones colaboradoras: ubicadas en \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' con sufijo `Error`' : ''}.
 
 ## 2. Contrato interno obligatorio de la clase (AST)
-- Exportar la clase con \`export class\`.
+- Exportar la clase con \`export class\` (sin type aliases ni branded types).
 - Construcción: ${constructionRule}
 - Inmutabilidad: todas las propiedades (tanto de clase como *parameter properties*) deben ser \`private readonly\`. Prohibidos los \`set\` accessors y la mutación de estado.${cfg.objectFreeze ? ' Llamar a `Object.freeze(this)` en el constructor.' : ''}
 - Acceso al estado: ${stateRule}
@@ -327,7 +330,7 @@ Goal: generate ${cfg.datasetSize} diverse, 100% compliant examples in JSONL form
 - Collaborating domain exceptions: located in \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}.
 
 ## 2. Mandatory internal class contract (AST)
-- Export the class with \`export class\`.
+- Export the class with \`export class\` (no branded type aliases).
 - Construction: ${constructionRule}
 - Immutability: all properties (both class fields and constructor parameter properties) must be \`private readonly\`. No \`set\` accessors or state mutation.${cfg.objectFreeze ? ' Call `Object.freeze(this)` in the constructor.' : ''}
 - State access: ${stateRule}
@@ -352,6 +355,8 @@ export function generateArchTestTsArchUnit(cfg: ValueObjectSpecConfig): string {
 	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
 	const factoriesLiteral = JSON.stringify(factories);
 	const fileRegexSrc = FILE_NAMING_REGEX_SRC[cfg.fileNaming];
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
 
 	const extraForbiddenImports = cfg.blockEntitiesRepos
 		? `\n        .and()\n        .notImportFrom('**/domain/entities/**')\n        .and()\n        .notImportFrom('**/domain/repositories/**')`
@@ -409,15 +414,40 @@ export function generateArchTestTsArchUnit(cfg: ValueObjectSpecConfig): string {
       if (/\\bthrow\\s+new\\b/.test(cls.getText())) {
         add('VO-007', \`Value Object "\${name}" must return Result<T, E> instead of throwing exceptions.\`);
       }`
-			: cfg.enforceErrorSuffix
-				? `\n      // VO-007: Domain exception naming convention (*Error)
+			: `\n      // VO-007: Domain exception contract (no Result wrappers, no generic built-ins${cfg.enforceErrorSuffix ? ', *Error suffix' : ''}${requireExternalExceptions ? `, imported from ${excBase}` : ''})
+      const fileSourceText = cls.getSourceFile?.()?.getText?.() ?? cls.getText();
+      if (RESULT_WRAPPER_RE.test(fileSourceText)) {
+        add('VO-007', \`Value Object "\${name}" must throw typed domain exceptions, not define or return Result<T, E>.\`);
+      }
+      const importedFrom = new Map<string, string>();
+      for (const imp of cls.getSourceFile?.()?.getImportDeclarations?.() ?? []) {
+        const modSpec = imp.getModuleSpecifierValue?.() ?? '';
+        for (const named of imp.getNamedImports?.() ?? []) {
+          const localName = named.getAliasNode?.()?.getText?.() ?? named.getName();
+          importedFrom.set(localName, modSpec);
+        }
+      }
       const thrownErrors = [...cls.getText().matchAll(/throw\\s+new\\s+([A-Za-z0-9_]+)/g)].map((m) => m[1]);
       for (const errName of thrownErrors) {
-        if (!errName.endsWith('Error')) {
+        if (GENERIC_JS_ERRORS.has(errName)) {
+          add('VO-007', \`Generic built-in "\${errName}" is forbidden in "\${name}"; throw a specific domain exception instead.\`);
+        }${
+					cfg.enforceErrorSuffix
+						? ` else if (!errName.endsWith('Error')) {
           add('VO-007', \`Thrown exception "\${errName}" in "\${name}" must end with "Error".\`);
-        }
-      }`
-				: '';
+        }`
+						: ''
+				}${
+					requireExternalExceptions
+						? ` else {
+          const fromPath = importedFrom.get(errName);
+          if (!fromPath || !fromPath.startsWith(EXCEPTIONS_FOLDER)) {
+            add('VO-007', \`Domain exception "\${errName}" in "\${name}" must be imported from "\${EXCEPTIONS_FOLDER}".\`);
+          }
+        }`
+						: ''
+				}
+      }`;
 
 	const inheritanceCheck =
 		cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes'
@@ -450,6 +480,9 @@ const tsconfigPath = targetModule
 const p = project(tsconfigPath);
 const VO_GLOB = '${cfg.folderGlob}';
 const FILE_NAME_RE = new RegExp('${fileRegexSrc}');
+const EXCEPTIONS_FOLDER = '${excBase}';
+const GENERIC_JS_ERRORS = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'EvalError', 'AggregateError']);
+const RESULT_WRAPPER_RE = /\\b(?:type|interface|class)\\s+Result\\b|\\bResult\\.(?:ok|fail|success|failure)\\s*\\(|:\\s*Result\\s*</;
 
 function valueObjectAstConventions() {
   return defineCondition('valueObjectAstConventions', (matchedClasses: any[]) => {
@@ -457,7 +490,12 @@ function valueObjectAstConventions() {
       const relPath = getElementFile(cls);
       const fileName = relPath.split('/').at(-1) ?? '';
       const name = cls.getName() ?? '<anonymous>';
-      if (name.endsWith('Error')) return [];
+      if (name.endsWith('Error')) {${
+				cfg.errorHandling !== 'result' && requireExternalExceptions
+					? `\n        return [{ rule: 'VO-007', element: name, file: relPath, line: cls.getStartLineNumber?.() ?? 0, message: \`Domain exception "\${name}" must live in "\${EXCEPTIONS_FOLDER}", not inside the Value Objects folder.\` }];`
+					: `\n        return [];`
+			}
+      }
 
       const violations: any[] = [];
       const add = (rule: string, message: string, line = cls.getStartLineNumber?.() ?? 0) =>
@@ -552,6 +590,8 @@ export function generateDatasetFilterScript(cfg: ValueObjectSpecConfig): string 
 	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
 	const factoriesLiteral = JSON.stringify(factories);
 	const fileRegexSrc = FILE_NAMING_REGEX_SRC[cfg.fileNaming];
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
 	const forbiddenImportTokens = [
 		'/infrastructure/',
 		'/application/',
@@ -589,6 +629,9 @@ export interface Violation {
 const FILE_NAME_RE = new RegExp('${fileRegexSrc}');
 const FORBIDDEN_IMPORTS = ${JSON.stringify(forbiddenImportTokens)};
 const ALLOWED_FACTORIES = ${factoriesLiteral};
+const EXCEPTIONS_FOLDER = '${excBase}';
+const GENERIC_JS_ERRORS = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'EvalError', 'AggregateError']);
+const RESULT_WRAPPER_RE = /\\b(?:type|interface|class)\\s+Result\\b|\\bResult\\.(?:ok|fail|success|failure)\\s*\\(|:\\s*Result\\s*</;
 
 function hasModifier(node: ts.HasModifiers, kind: ts.SyntaxKind): boolean {
   return Boolean(ts.getModifiers(node)?.some((m) => m.kind === kind));
@@ -615,15 +658,32 @@ export function validateValueObjectSource(sourceCode: string, filePath = '${samp
     add('VO-000', \`File "\${baseName}" does not match naming pattern ${fileRegexSrc}.\`);
   }
 
-  // 3. Import boundary check
+  // 3. Import boundary check + map named imports for VO-007 source check
+  const importedFrom = new Map<string, string>();
   for (const stmt of sf.statements) {
     if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
       const spec = stmt.moduleSpecifier.text;
       if (FORBIDDEN_IMPORTS.some((bad) => spec.includes(bad))) {
         add('VO-BOUNDARY', \`Forbidden import "\${spec}" inside Value Object.\`, stmt);
       }
+      const namedBindings = stmt.importClause?.namedBindings;
+      if (namedBindings && ts.isNamedImports(namedBindings)) {
+        for (const el of namedBindings.elements) {
+          importedFrom.set(el.name.text, spec);
+        }
+      }
     }
   }
+${
+	cfg.errorHandling !== 'result' && requireExternalExceptions
+		? `\n  // 3b. VO-007: Forbid inline *Error classes inside Value Object files
+  for (const stmt of sf.statements) {
+    if (ts.isClassDeclaration(stmt) && (stmt.name?.text ?? '').endsWith('Error')) {
+      add('VO-007', \`Domain exception "\${stmt.name?.text}" must live in "\${EXCEPTIONS_FOLDER}", not inline inside the Value Object file.\`, stmt);
+    }
+  }\n`
+		: ''
+}
 
   // 4. Inspect exported Value Object class(es)
   const classes = sf.statements.filter(
@@ -753,14 +813,31 @@ export function validateValueObjectSource(sourceCode: string, filePath = '${samp
     if (/\\bthrow\\s+new\\b/.test(clsText)) {
       add('VO-007', \`"\${name}" must return Result<T, E> instead of throwing exceptions.\`, cls);
     }`
-				: cfg.enforceErrorSuffix
-					? `const clsText = cls.getText(sf);
+				: `const clsText = cls.getText(sf);
+    if (RESULT_WRAPPER_RE.test(sf.getText())) {
+      add('VO-007', \`Value Object "\${name}" must throw typed domain exceptions, not define or return Result<T, E>.\`, cls);
+    }
     for (const match of clsText.matchAll(/throw\\s+new\\s+([A-Za-z0-9_]+)/g)) {
-      if (!match[1].endsWith('Error')) {
-        add('VO-007', \`Thrown exception "\${match[1]}" in "\${name}" must end with "Error".\`, cls);
-      }
-    }`
+      const errName = match[1];
+      if (GENERIC_JS_ERRORS.has(errName)) {
+        add('VO-007', \`Generic built-in "\${errName}" is forbidden in "\${name}"; throw a specific domain exception instead.\`, cls);
+      }${
+				cfg.enforceErrorSuffix
+					? ` else if (!errName.endsWith('Error')) {
+        add('VO-007', \`Thrown exception "\${errName}" in "\${name}" must end with "Error".\`, cls);
+      }`
 					: ''
+			}${
+				requireExternalExceptions
+					? ` else {
+        const fromPath = importedFrom.get(errName);
+        if (!fromPath || !fromPath.startsWith(EXCEPTIONS_FOLDER)) {
+          add('VO-007', \`Domain exception "\${errName}" in "\${name}" must be imported from "\${EXCEPTIONS_FOLDER}".\`, cls);
+        }
+      }`
+					: ''
+			}
+    }`
 		}
 
     // VO-008: Inheritance contract
@@ -881,7 +958,7 @@ export function generateVoSignaturePreview(
 
     public static function fromData(string $raw): self
     {
-        return new self($raw);
+        return ${cfg.errorHandling === 'result' ? 'self::create($raw)->getValue()' : 'self::create($raw)'};
     }`
 				: '';
 		const equalsBlock = cfg.requireEquals
@@ -929,7 +1006,7 @@ export function generateVoSignaturePreview(
             return ${cfg.errorHandling === 'result' ? 'Result.success(ConferenceName(trimmed))' : 'ConferenceName(trimmed)'}
         }
 
-        fun fromData(raw: String): ConferenceName = ConferenceName(raw)
+        fun fromData(raw: String): ConferenceName = ${cfg.errorHandling === 'result' ? 'create(raw).getOrThrow()' : 'create(raw)'}
     }`
 			: '';
 	const primBlock = cfg.stateAccess === 'primitives-too' ? '    fun toPrimitives(): String = value' : '';
@@ -957,14 +1034,30 @@ export function generateVoDatasetPrompt(
 	const samplePath = voSampleFilePath(cfg, codeLang);
 	const es = lang === 'es';
 
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
+	const phpForbiddenExcPrompt =
+		cfg.errorHandling === 'result'
+			? ''
+			: es
+				? ' Prohibido lanzar excepciones genéricas (`Exception`, `RuntimeException`, `InvalidArgumentException`, `LogicException`, `Error`) o usar wrappers `Result`.'
+				: ' Never throw generic built-in exceptions (`Exception`, `RuntimeException`, `InvalidArgumentException`, `LogicException`, `Error`) or `Result` wrappers.';
+	const ktForbiddenExcPrompt =
+		cfg.errorHandling === 'result'
+			? ''
+			: es
+				? ' Prohibido lanzar excepciones genéricas (`Exception`, `RuntimeException`, `IllegalArgumentException`, `IllegalStateException`, `Error`, `Throwable`) o usar wrappers `Result`.'
+				: ' Never throw generic built-in exceptions (`Exception`, `RuntimeException`, `IllegalArgumentException`, `IllegalStateException`, `Error`, `Throwable`) or `Result` wrappers.';
+	const nonTsForbiddenExcPrompt = codeLang === 'php' ? phpForbiddenExcPrompt : ktForbiddenExcPrompt;
+
 	if (es) {
 		return `Eres un arquitecto DDD experto en **${profile.label}**. Genera un dataset sintético en formato JSONL (${cfg.datasetSize} ejemplos) para hacer fine-tuning de un modelo local especializado en **Value Objects**.
 
 ## Contrato arquitectónico obligatorio (verificado con ${profile.archTestTool})
 - **Lenguaje y ubicación:** ${profile.label} en \`${cfg.folderGlob}\` (ej. \`${samplePath}\`).
 - **Inmutabilidad estricta:** ${codeLang === 'php' ? '`final readonly class` sin setters ni mutación.' : '`@JvmInline value class` / `data class` con propiedades `val`.'}
-- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas (`create`, `fromData`).' : '`public constructor` con validación de invariantes.'}
-- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result` sin lanzar excepciones.' : 'Lanzar excepciones de dominio tipadas.'}
+- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas (`create`, `fromData`), siempre validando invariantes (`fromData` delega en `create`).' : '`public constructor` con validación de invariantes.'}
+- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result` sin lanzar excepciones.' : `Lanzar excepciones de dominio tipadas${cfg.enforceErrorSuffix ? ' terminadas en `Error`' : ''}.${nonTsForbiddenExcPrompt}${requireExternalExceptions ? ' No declarar clases `*Error` inline en el archivo del Value Object.' : ''}`}
 - **Fronteras:** CERO imports hacia infraestructura, aplicación, UI ni ORMs (${profile.forbiddenOrms}).${cfg.requireEquals ? '\n- **Igualdad:** Igualdad estructural por valor (`equals`).' : ''}${cfg.stateAccess === 'primitives-too' ? '\n- **Serialización:** Incluir `toPrimitives()`.' : ''}
 
 ## Formato de salida (JSONL — 1 objeto JSON por línea)
@@ -978,8 +1071,8 @@ export function generateVoDatasetPrompt(
 ## Mandatory Architectural Contract (verified with ${profile.archTestTool})
 - **Language & location:** ${profile.label} in \`${cfg.folderGlob}\` (e.g. \`${samplePath}\`).
 - **Strict immutability:** ${codeLang === 'php' ? '`final readonly class` with zero setters.' : '`@JvmInline value class` / `data class` with `val` properties only.'}
-- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories (`create`, `fromData`).' : '`public constructor` validating invariants.'}
-- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result` without throwing.' : 'Throw typed Domain Errors.'}
+- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories (`create`, `fromData`), always validating invariants (`fromData` delegates to `create`).' : '`public constructor` validating invariants.'}
+- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result` without throwing.' : `Throw typed Domain Errors${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}.${nonTsForbiddenExcPrompt}${requireExternalExceptions ? ' Do not declare `*Error` classes inline in the Value Object file.' : ''}`}
 - **Boundaries:** ZERO imports from infrastructure, application, UI, or ORMs (${profile.forbiddenOrms}).${cfg.requireEquals ? '\n- **Equality:** Value-based structural equality (`equals`).' : ''}${cfg.stateAccess === 'primitives-too' ? '\n- **Serialization:** Include `toPrimitives()`.' : ''}
 
 ## Output format (JSONL — 1 JSON object per line)
@@ -998,6 +1091,8 @@ export function generateVoArchTest(
 	}
 
 	const factories = cfg.factories.length > 0 ? cfg.factories : ['create'];
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
 
 	if (codeLang === 'php') {
 		if (testMode === 'ts-archunit') {
@@ -1051,7 +1146,7 @@ final class ValueObjectsArchTest
 
 // Companion PHPUnit Reflection/AST contract (covers method-level rules PHPat cannot inspect):
 // VO-001/002 (${cfg.construction}): ${cfg.construction === 'private-factory' ? `private __construct + public static factory (${factories.join(', ')})` : 'public __construct'}
-${cfg.stateAccess === 'primitives-too' ? '// VO-005b: public toPrimitives() required on every Value Object\n' : ''}${cfg.requireEquals ? '// VO-006: public equals(self $other): bool required on every Value Object\n' : ''}${cfg.errorHandling === 'result' ? '// VO-007: Result<T, E> pattern — zero throw statements inside Value Objects\n' : cfg.enforceErrorSuffix ? '// VO-007: Thrown domain exceptions must end with *Error\n' : ''}
+${cfg.stateAccess === 'primitives-too' ? '// VO-005b: public toPrimitives() required on every Value Object\n' : ''}${cfg.requireEquals ? '// VO-006: public equals(self $other): bool required on every Value Object\n' : ''}${cfg.errorHandling === 'result' ? '// VO-007: Result<T, E> pattern — zero throw statements inside Value Objects\n' : `// VO-007: Generic PHP exceptions (Exception, RuntimeException, InvalidArgumentException, LogicException, Error) are forbidden; throw typed domain exceptions${cfg.enforceErrorSuffix ? ' ending with *Error' : ''} (no Result wrappers)\n`}
 `;
 		}
 
@@ -1170,15 +1265,34 @@ foreach (file($input, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
 						? `if ($finder->findFirstInstanceOf([$cls], Throw_::class) !== null) {
             $violations[] = 'VO-007: Must return Result instead of throwing exceptions';
         }`
-						: cfg.enforceErrorSuffix
-							? `if (preg_match_all('/throw\\s+new\\s+([A-Za-z0-9_]+)/', $code, $tm)) {
-            foreach ($tm[1] as $errName) {
-                if (!str_ends_with($errName, 'Error')) {
+						: `if (preg_match('/\\bResult::(ok|fail|success|failure)\\s*\\(|:\\s*\\\\?Result\\b/', $code)) {
+            $violations[] = 'VO-007: Must throw typed domain exceptions, not return Result';
+        }
+        $genericExceptions = ['Exception', 'RuntimeException', 'InvalidArgumentException', 'LogicException', 'Error', 'TypeError', 'ValueError'];
+        if (preg_match_all('/throw\\s+new\\s+\\\\?([A-Za-z0-9_\\\\]+)/', $code, $tm)) {
+            foreach ($tm[1] as $rawErr) {
+                $parts = explode('\\\\', $rawErr);
+                $errName = end($parts);
+                if (in_array($errName, $genericExceptions, true)) {
+                    $violations[] = "VO-007: Generic exception {$errName} is forbidden; throw a specific domain exception";
+                }${
+									cfg.enforceErrorSuffix
+										? ` elseif (!str_ends_with($errName, 'Error')) {
                     $violations[] = "VO-007: Thrown exception {$errName} must end with Error";
-                }
+                }`
+										: ''
+								}
+            }
+        }${
+					requireExternalExceptions
+						? `\n        foreach ($finder->findInstanceOf($ast, Class_::class) as $otherCls) {
+            $otherName = $otherCls->name?->toString() ?? '';
+            if ($otherName !== '' && str_ends_with($otherName, 'Error')) {
+                $violations[] = "VO-007: Domain exception {$otherName} must live in ${excBase}, not inline inside the Value Object file";
             }
         }`
-							: ''
+						: ''
+				}`
 				}
 
         ${
@@ -1270,11 +1384,17 @@ fwrite(STDOUT, sprintf("Verified: %d | Rejected: %d\\n", count($verified), count
             cls.text.contains(Regex("""\\bthrow\\s+"""))
         }
     }`);
-		} else if (cfg.enforceErrorSuffix) {
+		} else {
 			extraKtTests.push(`    @Test
-    fun \`VO-007 thrown domain exceptions end with Error\`() {
+    fun \`VO-007 thrown domain exceptions are specific and not generic built-ins or Result wrappers\`() {
+        val genericExceptions = setOf("Exception", "RuntimeException", "IllegalArgumentException", "IllegalStateException", "Error", "Throwable")
+        val resultPattern = Regex("""\\bResult\\.(?:success|failure)\\s*\\(|:\\s*Result\\s*<""")
         valueObjects.assertTrue { cls ->
-            Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).all { it.groupValues[1].endsWith("Error") }
+            !resultPattern.containsMatchIn(cls.text) &&
+                Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).all { m ->
+                    val errName = m.groupValues[1]
+                    errName !in genericExceptions${cfg.enforceErrorSuffix ? ' && errName.endsWith("Error")' : ''}
+                }
         }
     }`);
 		}
@@ -1377,13 +1497,28 @@ fun verifyKotlinValueObject(code: String): List<String> {
 						? `if (cls.text.contains(Regex("""\\bthrow\\s+"""))) {
             violations += "VO-007: Must return Result instead of throwing"
         }`
-						: cfg.enforceErrorSuffix
-							? `Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).forEach { m ->
-            if (!m.groupValues[1].endsWith("Error")) {
-                violations += "VO-007: Thrown exception \${m.groupValues[1]} must end with Error"
-            }
+						: `if (Regex("""\\bResult\\.(?:success|failure)\\s*\\(|:\\s*Result\\s*<""").containsMatchIn(cls.text)) {
+            violations += "VO-007: Must throw typed domain exceptions, not return Result"
+        }
+        val genericExceptions = setOf("Exception", "RuntimeException", "IllegalArgumentException", "IllegalStateException", "Error", "Throwable")
+        Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).forEach { m ->
+            val errName = m.groupValues[1]
+            if (errName in genericExceptions) {
+                violations += "VO-007: Generic exception $errName is forbidden; throw a specific domain exception"
+            }${
+							cfg.enforceErrorSuffix
+								? ` else if (!errName.endsWith("Error")) {
+                violations += "VO-007: Thrown exception $errName must end with Error"
+            }`
+								: ''
+						}
+        }${
+					requireExternalExceptions
+						? `\n        scope.classes().filter { it.name.endsWith("Error") }.forEach { errCls ->
+            violations += "VO-007: Domain exception \${errCls.name} must live in ${excBase}, not inline inside the Value Object file"
         }`
-							: ''
+						: ''
+				}`
 				}
         ${
 					cfg.inheritance === 'base-class' || cfg.inheritance === 'primitive-base-classes'
@@ -1419,8 +1554,8 @@ export function generateVoAssistantPrompt(
 	const constructionLine =
 		cfg.construction === 'private-factory'
 			? es
-				? `Constructor \`private\` + factoría estática pública (${factories.map((f) => `\`${f}()\``).join(', ')}).`
-				: `\`private\` constructor + public static factory (${factories.map((f) => `\`${f}()\``).join(', ')}).`
+				? `Constructor \`private\` + factoría estática pública (${factories.map((f) => `\`${f}()\``).join(', ')}). Todas las factorías validan siempre las invariantes (*Always-Valid*); \`fromData\` en compuestos delega en \`create()\`.`
+				: `\`private\` constructor + public static factory (${factories.map((f) => `\`${f}()\``).join(', ')}). All factories always validate invariants (*Always-Valid*); \`fromData\` on composites delegates to \`create()\`.`
 			: es
 				? 'Constructor `public` validando todas las invariantes antes de asignar.'
 				: '`public` constructor validating all invariants before assignment.';
@@ -1438,23 +1573,47 @@ export function generateVoAssistantPrompt(
 					? `Todas las propiedades (de clase y *parameter properties*) \`private readonly\`, cero setters${cfg.objectFreeze ? ' y `Object.freeze(this)` en el constructor' : ''}.`
 					: `All properties (class fields and parameter properties) \`private readonly\`, zero setters${cfg.objectFreeze ? ', and `Object.freeze(this)` in the constructor' : ''}.`;
 
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
+	const forbiddenBuiltins =
+		codeLang === 'php'
+			? '`Exception`, `RuntimeException`, `InvalidArgumentException`, `LogicException`, `Error`'
+			: codeLang === 'kotlin'
+				? '`Exception`, `RuntimeException`, `IllegalArgumentException`, `IllegalStateException`, `Error`, `Throwable`'
+				: '`Error`, `RangeError`, `TypeError`, etc.';
+	const inlineNote =
+		codeLang === 'ts' && requireExternalExceptions
+			? es
+				? ' No declarar clases `*Error` inline dentro del Value Object.'
+				: ' Do not declare `*Error` classes inline inside the Value Object file.'
+			: '';
+
 	const errorLine =
 		cfg.errorHandling === 'result'
 			? es
 				? 'Devolver `Result<T, E>` (prohibido `throw` para invariantes de dominio).'
 				: 'Return `Result<T, E>` (no `throw` for domain invariant failures).'
 			: es
-				? `Lanzar excepciones de dominio específicas desde \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' terminadas en `Error`' : ''}.`
-				: `Throw typed domain exceptions from \`${cfg.exceptionsFolder}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}.`;
+				? `Lanzar excepciones de dominio específicas desde \`${excBase}\`${cfg.enforceErrorSuffix ? ' terminadas en `Error`' : ''}. Prohibido lanzar genéricas (${forbiddenBuiltins}) y prohibido definir, importar o devolver wrappers \`Result<T, E>\`.${inlineNote}`
+				: `Throw typed domain exceptions imported from \`${excBase}\`${cfg.enforceErrorSuffix ? ' ending with `Error`' : ''}. Never throw generic built-ins (${forbiddenBuiltins}) and do NOT define, import, or return \`Result<T, E>\` wrappers.${inlineNote}`;
+
+	const tsBackingFieldNote =
+		codeLang === 'ts'
+			? es
+				? ' Nunca uses el mismo nombre en un campo `private readonly` y en su `get` (prefija el campo con `_`, p. ej. `private readonly _amount` + `get amount()`, para evitar `TS2300`).'
+				: ' Never give a `private readonly` field the same name as its `get` accessor (prefix backing fields with `_`, e.g. `private readonly _amount` + `get amount()`, to avoid `TS2300`).'
+			: '';
 
 	const stateLine =
 		cfg.stateAccess === 'primitives-too'
-			? es
-				? '`get value()` en VOs simples, getters semánticos en compuestos, y método `toPrimitives()`.'
-				: '`get value()` on single-property VOs, semantic getters on composites, plus `toPrimitives()`.'
-			: es
-				? '`get value()` en VOs simples y getters públicos semánticos en compuestos.'
-				: '`get value()` on single-property VOs and semantic public getters on composites.';
+			? (es
+					? '`get value()` en VOs simples, getters semánticos en compuestos, y método `toPrimitives()`.'
+					: '`get value()` on single-property VOs, semantic getters on composites, plus `toPrimitives()`.') +
+				tsBackingFieldNote
+			: (es
+					? '`get value()` en VOs simples y getters públicos semánticos en compuestos.'
+					: '`get value()` on single-property VOs and semantic public getters on composites.') +
+				tsBackingFieldNote;
 
 	const inheritanceLine =
 		cfg.inheritance === 'base-class'

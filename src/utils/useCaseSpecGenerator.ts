@@ -835,10 +835,17 @@ if (inputPath) {
   for (const line of lines) {
     try {
       const row = JSON.parse(line);
-      const assistant = row.messages?.find((m: { role: string }) => m.role === 'assistant')?.content ?? row.code ?? '';
-      const match = assistant.match(/\`\`\`(?:ts|typescript)\\n([\\s\\S]*?)\`\`\`/);
-      const code = match ? match[1] : assistant;
-      const violations = verifyUseCaseCode(code);
+      let code = '';
+      if (typeof row.code === 'string' && row.code.trim()) {
+        code = row.code;
+      } else {
+        const assistant = row.messages?.find((m: { role: string }) => m.role === 'assistant')?.content ?? '';
+        const match = assistant.match(/\`\`\`(?:ts|typescript)\\n([\\s\\S]*?)\`\`\`/);
+        code = match ? match[1] : assistant;
+      }
+      const commentMatch = code.match(/^\\s*\\/\\/\\s*([^\\s]+\\.ts)\\b/);
+      const filePath = (typeof row.filePath === 'string' && row.filePath.trim()) || commentMatch?.[1] || '';
+      const violations = verifyUseCaseCode(code, filePath);
       if (violations.length === 0) verified.push(line);
       else rejected.push(JSON.stringify({ ...row, violations }));
     } catch (err) {

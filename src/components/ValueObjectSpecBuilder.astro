@@ -78,7 +78,7 @@ const copy = isEs
 			],
 			factoriesLegend: 'Factorías estáticas permitidas',
 			factoriesTip:
-				'create(): factoría principal para crear un VO nuevo validando invariantes. fromData(): reconstruye un VO compuesto desde un objeto plano, DTO o persistencia ({ amount, currency }). fromString(): parsea una cadena (UUID, ISO date, email, código) a su valor validado. of(): fábrica corta estilo Java/Kotlin para VOs simples o concisos (Money.of(100, "EUR")).',
+				'Todas las factorías validan siempre las invariantes (Always-Valid; las secundarias delegan en create()). create(): factoría principal para cualquier VO. fromData(): construye un VO compuesto desde un objeto plano, DTO o fila de persistencia ({ amount, currency }) delegando en create() — innecesaria en escalares si ya tienen create(raw). fromString(): parsea una cadena (UUID, fecha ISO, código) a su valor validado. of(): alternativa concisa estilo Java/Kotlin (Money.of(100, "EUR")).',
 			immLegend: 'Inmutabilidad y acceso al estado',
 			immTip:
 				'Un Value Object es inmutable y se compara por valor, nunca por referencia. Si algo cambia, se devuelve una nueva instancia.',
@@ -201,7 +201,7 @@ const copy = isEs
 			],
 			factoriesLegend: 'Allowed static factories',
 			factoriesTip:
-				'create(): primary factory for creating a new VO while validating invariants. fromData(): builds/rehydrates a composite VO from a plain object, DTO, or persistence record ({ amount, currency }). fromString(): parses a string representation (UUID, ISO date, email, code) into a validated VO. of(): concise Java/Kotlin-style factory for scalar or short VOs (Money.of(100, "EUR")).',
+				'All factories always validate invariants (Always-Valid; secondary factories delegate to create()). create(): primary factory for any VO. fromData(): builds a composite VO from a plain object, DTO, or persistence record ({ amount, currency }) by delegating to create() — unnecessary on scalars that already have create(raw). fromString(): parses a string representation (UUID, ISO date, code) into a validated VO. of(): concise Java/Kotlin-style factory (Money.of(100, "EUR")).',
 			immLegend: 'Immutability & equality',
 			immTip:
 				'Value Objects are immutable and compared structurally by value, never by reference. Any change returns a new instance.',

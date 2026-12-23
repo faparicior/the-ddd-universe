@@ -116,8 +116,8 @@ function generatePhpEntityPreview(cfg: EntityAggregateSpecConfig, es: boolean): 
     public static function fromPrimitives(array $data): self
     {
         return new self(
-            ${cfg.noRawPrimitives ? 'OrderId::fromString($data[\'id\'])' : '$data[\'id\']'},
-            ${cfg.noRawPrimitives ? 'OrderStatus::fromString($data[\'status\'])' : '$data[\'status\']'},
+            ${cfg.noRawPrimitives ? 'OrderId::create($data[\'id\'])' : '$data[\'id\']'},
+            ${cfg.noRawPrimitives ? 'OrderStatus::create($data[\'status\'])' : '$data[\'status\']'},
             ${cfg.noRawPrimitives ? 'Money::fromCents($data[\'total\'])' : '$data[\'total\']'},
         );
     }`
@@ -240,7 +240,7 @@ function generateKotlinEntityPreview(cfg: EntityAggregateSpecConfig, es: boolean
 
         // ${es ? 'Reconstitución desde persistencia: NUNCA emite eventos' : 'Reconstitution from persistence: NEVER records events'}
         fun fromPrimitives(id: String, status: String, total: Long): Order =
-            Order(${cfg.noRawPrimitives ? 'OrderId.fromData(id)' : 'id'}, ${cfg.noRawPrimitives ? 'OrderStatus.fromData(status)' : 'status'}, ${cfg.noRawPrimitives ? 'Money.fromCents(total)' : 'total'})
+            Order(${cfg.noRawPrimitives ? 'OrderId.create(id)' : 'id'}, ${cfg.noRawPrimitives ? 'OrderStatus.create(status)' : 'status'}, ${cfg.noRawPrimitives ? 'Money.fromCents(total)' : 'total'})
     }`
 			: '';
 
@@ -384,8 +384,8 @@ export function generateEntitySignaturePreview(
   // ${es ? 'Reconstitución desde persistencia: NUNCA emite eventos' : 'Reconstitution from persistence: NEVER records events'}
   public static fromPrimitives(data: { id: string; status: string; total: number }): Order {
     return new Order(
-      ${cfg.noRawPrimitives ? 'OrderId.fromData(data.id)' : 'data.id'},
-      ${cfg.noRawPrimitives ? 'OrderStatus.fromData(data.status)' : `data.status as 'draft' | 'confirmed' | 'cancelled'`},
+      ${cfg.noRawPrimitives ? 'OrderId.create(data.id)' : 'data.id'},
+      ${cfg.noRawPrimitives ? 'OrderStatus.create(data.status)' : `data.status as 'draft' | 'confirmed' | 'cancelled'`},
       ${cfg.noRawPrimitives ? 'Money.fromData(data.total)' : 'data.total'},
     );
   }`
@@ -554,6 +554,22 @@ export function generateEntityDatasetPrompt(
 		.join('\n');
 
 	const idDesc = ID_STRATEGY_LABEL[cfg.idStrategy][es ? 'es' : 'en'];
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
+	const forbiddenExcDesc =
+		codeLang === 'php'
+			? '`Exception`, `RuntimeException`, `InvalidArgumentException`, `LogicException`, `Error`'
+			: codeLang === 'kotlin'
+				? '`Exception`, `RuntimeException`, `IllegalArgumentException`, `IllegalStateException`, `Error`, `Throwable`'
+				: '`Error`, `RangeError`, `TypeError`, etc.';
+	const entityErrorEs =
+		cfg.errorHandling === 'result'
+			? 'Devolver `Result` sin lanzar excepciones.'
+			: `Lanzar excepciones tipadas de dominio terminadas en \`*Error\`${requireExternalExceptions ? ` importadas desde \`${excBase}\` (sin clases \`*Error\` inline)` : ''}. Prohibido lanzar genéricas (${forbiddenExcDesc}).`;
+	const entityErrorEn =
+		cfg.errorHandling === 'result'
+			? 'Return `Result` instead of throwing.'
+			: `Throw typed Domain Errors ending with \`*Error\`${requireExternalExceptions ? ` imported from \`${excBase}\` (no inline \`*Error\` classes)` : ''}. Never throw generic built-ins (${forbiddenExcDesc}).`;
 
 	if (es) {
 		return `Eres un arquitecto DDD experto en **${profile.label}**. Genera un dataset sintético en formato JSONL (${cfg.datasetSize} ejemplos) para hacer fine-tuning de un modelo local especializado en **Entities y Aggregate Roots**.
@@ -563,11 +579,11 @@ export function generateEntityDatasetPrompt(
 - **Fronteras de imports:** CERO dependencias hacia \`infrastructure/\`, \`application/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\` ni \`repositories/\`.
 - **Identidad:** ${idDesc} — envuelta en un Value Object de identidad.
 - **Primitivos crudos:** ${cfg.noRawPrimitives ? 'PROHIBIDOS en propiedades y parámetros del constructor — usar Value Objects dedicados.' : 'Permitidos solo en atributos internos si se validan en la frontera.'}
-- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas `create()` y `fromPrimitives()` (esta última NUNCA registra eventos).' : '`public constructor` con validación de invariantes.'}
+- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas `create()` y `fromPrimitives()` (esta última reconstruye VOs validados y NUNCA registra eventos).' : '`public constructor` con validación de invariantes.'}
 - **Mutación y encapsulación:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — CERO setters públicos; solo métodos de comportamiento con lenguaje ubicuo.' : 'Estilo inmutable — los métodos de comportamiento devuelven una nueva instancia.'}
 - **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Registrar eventos con `record(event)` y exponer `pullDomainEvents()` vaciando la cola.' : cfg.domainEvents === 'return-events' ? 'Devolver los eventos junto al resultado de cada operación.' : 'Sin emisión de eventos desde la entidad.'}
 - **Herencia:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extender `AggregateRoot`.' : 'Clase independiente sin herencia obligatoria.'}
-- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result` sin lanzar excepciones.' : 'Lanzar excepciones tipadas de dominio.'}${cfg.requireToPrimitives ? '\n- **Serialización:** Exigir `toPrimitives()` para hidratar persistencia sin exponer estado mutable.' : ''}${cfg.requireIdEquals ? '\n- **Igualdad:** Exigir `equals()` comparando únicamente identidad.' : ''}
+- **Errores:** ${entityErrorEs}${cfg.requireToPrimitives ? '\n- **Serialización:** Exigir `toPrimitives()` para hidratar persistencia sin exponer estado mutable.' : ''}${cfg.requireIdEquals ? '\n- **Igualdad:** Exigir `equals()` comparando únicamente identidad.' : ''}
 
 ## Escenarios a cubrir
 ${activeScenarios}
@@ -594,11 +610,11 @@ ${activeStyles}
 - **Import boundaries:** ZERO dependencies on \`infrastructure/\`, \`application/\`, \`interfaces/\`, \`primary-adapters/\`, \`secondary-adapters/\`, or \`repositories/\`.
 - **Identity:** ${idDesc} — wrapped in an identity Value Object.
 - **Raw primitives:** ${cfg.noRawPrimitives ? 'FORBIDDEN in properties and constructor parameters — wrap in dedicated Value Objects.' : 'Allowed internally only when guarded at boundaries.'}
-- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories `create()` and `fromPrimitives()` (reconstitution NEVER records events).' : '`public constructor` with invariant guards.'}
+- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories `create()` and `fromPrimitives()` (reconstitution rebuilds validated VOs and NEVER records events).' : '`public constructor` with invariant guards.'}
 - **Mutation & encapsulation:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — ZERO public setters; intent-revealing behavior methods only.' : 'Immutable style — behavior methods return a new instance.'}
 - **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Record events via `record(event)` and expose `pullDomainEvents()` clearing the buffer.' : cfg.domainEvents === 'return-events' ? 'Return emitted events alongside the method result.' : 'No event recording on the entity.'}
 - **Inheritance:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extend `AggregateRoot`.' : 'Standalone class without mandatory base class.'}
-- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result` instead of throwing.' : 'Throw typed Domain Errors.'}${cfg.requireToPrimitives ? '\n- **Serialization:** Require `toPrimitives()` for persistence mapping without leaking mutable state.' : ''}${cfg.requireIdEquals ? '\n- **Equality:** Require identity-based `equals()`.' : ''}
+- **Errors:** ${entityErrorEn}${cfg.requireToPrimitives ? '\n- **Serialization:** Require `toPrimitives()` for persistence mapping without leaking mutable state.' : ''}${cfg.requireIdEquals ? '\n- **Equality:** Require identity-based `equals()`.' : ''}
 
 ## Scenarios to cover
 ${activeScenarios}
@@ -633,6 +649,22 @@ export function generateEntityAssistantPrompt(
 	const profile = getLanguageProfile(codeLang);
 	const samplePath = sampleEntityFilePath(cfg, codeLang);
 	const idDesc = ID_STRATEGY_LABEL[cfg.idStrategy][es ? 'es' : 'en'];
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
+	const forbiddenExcDesc =
+		codeLang === 'php'
+			? '`Exception`, `RuntimeException`, `InvalidArgumentException`, `LogicException`, `Error`'
+			: codeLang === 'kotlin'
+				? '`Exception`, `RuntimeException`, `IllegalArgumentException`, `IllegalStateException`, `Error`, `Throwable`'
+				: '`Error`, `RangeError`, `TypeError`, etc.';
+	const assistantErrEs =
+		cfg.errorHandling === 'result'
+			? 'Devolver `Result` (prohibido `throw`).'
+			: `Lanzar excepciones tipadas de dominio terminadas en \`*Error\`${requireExternalExceptions ? ` importadas desde \`${excBase}\` (sin clases \`*Error\` inline)` : ''}. Prohibido lanzar genéricas (${forbiddenExcDesc}).`;
+	const assistantErrEn =
+		cfg.errorHandling === 'result'
+			? 'Return `Result` (no `throw`).'
+			: `Throw typed Domain Errors ending with \`*Error\`${requireExternalExceptions ? ` imported from \`${excBase}\` (no inline \`*Error\` classes)` : ''}. Never throw generic built-ins (${forbiddenExcDesc}).`;
 
 	if (es) {
 		return `Actúa como un arquitecto DDD senior en **${profile.label}**. Cuando crees o refactorices cualquier **Entity** o **Aggregate Root** en este repositorio, cumple estrictamente este contrato (verificado automáticamente en CI con ${profile.archTestTool}):
@@ -645,11 +677,11 @@ export function generateEntityAssistantPrompt(
 ## Contrato interno obligatorio
 - **Identidad:** ${idDesc} envuelta en un Value Object tipado.
 - **Primitivos crudos:** ${cfg.noRawPrimitives ? 'PROHIBIDOS en propiedades y parámetros del constructor — usar Value Objects dedicados.' : 'Permitidos solo si se validan en la frontera.'}
-- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas `create()` y `fromPrimitives()` (la reconstitución NUNCA registra eventos).' : '`public constructor` con validación de invariantes.'}
+- **Construcción:** ${cfg.construction === 'private-factory' ? '`private constructor` + factorías estáticas `create()` y `fromPrimitives()` (la reconstitución reconstruye VOs validados y NUNCA registra eventos).' : '`public constructor` con validación de invariantes.'}
 - **Mutación y encapsulación:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — CERO setters públicos; solo métodos de comportamiento en lenguaje ubicuo.' : 'Inmutable — todas las propiedades `readonly`/`val`; los métodos de comportamiento devuelven una nueva instancia.'}
 - **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Registrar eventos en pasado con `record(event)` y exponer `pullDomainEvents()`.' : cfg.domainEvents === 'return-events' ? 'Devolver los eventos emitidos junto al resultado.' : 'Sin emisión de eventos desde la entidad.'}
 - **Herencia:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extender `AggregateRoot`.' : 'Clase independiente (*standalone*).'}
-- **Errores:** ${cfg.errorHandling === 'result' ? 'Devolver `Result` (prohibido `throw`).' : 'Lanzar excepciones tipadas de dominio.'}${cfg.requireToPrimitives ? '\n- **Serialización:** Implementar `toPrimitives()`.' : ''}${cfg.requireIdEquals ? '\n- **Igualdad:** Implementar `equals()` comparando únicamente identidad.' : ''}${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** cubrir transiciones de estado, invariantes, reconstitución sin eventos e igualdad por identidad.` : ''}
+- **Errores:** ${assistantErrEs}${cfg.requireToPrimitives ? '\n- **Serialización:** Implementar `toPrimitives()`.' : ''}${cfg.requireIdEquals ? '\n- **Igualdad:** Implementar `equals()` comparando únicamente identidad.' : ''}${cfg.includeUnitTests ? `\n- **Tests unitarios (${profile.unitTestRunner}):** cubrir transiciones de estado, invariantes, reconstitución sin eventos e igualdad por identidad.` : ''}
 
 ## Tarea
 [Describe aquí la Entity o Aggregate Root que necesitas modelar o refactorizar]`;
@@ -665,11 +697,11 @@ export function generateEntityAssistantPrompt(
 ## Mandatory internal contract
 - **Identity:** ${idDesc} wrapped in a typed Identity Value Object.
 - **Raw primitives:** ${cfg.noRawPrimitives ? 'FORBIDDEN in properties and constructor parameters — wrap in dedicated Value Objects.' : 'Allowed internally only when guarded at boundaries.'}
-- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories `create()` and `fromPrimitives()` (reconstitution NEVER records events).' : '`public constructor` with invariant guards.'}
+- **Construction:** ${cfg.construction === 'private-factory' ? '`private constructor` + static factories `create()` and `fromPrimitives()` (reconstitution rebuilds validated VOs and NEVER records events).' : '`public constructor` with invariant guards.'}
 - **Mutation & encapsulation:** ${cfg.mutationStyle === 'behavior-methods' ? 'Tell, don\'t ask — ZERO public setters; intent-revealing behavior methods only.' : 'Immutable — all properties `readonly`/`val`; behavior methods return a new instance.'}
 - **Domain Events:** ${cfg.domainEvents === 'record-pull' ? 'Record past-tense events via `record(event)` and expose `pullDomainEvents()`.' : cfg.domainEvents === 'return-events' ? 'Return emitted events alongside the result.' : 'No event recording on the entity.'}
 - **Inheritance:** ${cfg.inheritance === 'aggregate-root-base' ? 'Extend `AggregateRoot`.' : 'Standalone class.'}
-- **Errors:** ${cfg.errorHandling === 'result' ? 'Return `Result` (no `throw`).' : 'Throw typed Domain Errors.'}${cfg.requireToPrimitives ? '\n- **Serialization:** Implement `toPrimitives()`.' : ''}${cfg.requireIdEquals ? '\n- **Equality:** Implement identity-based `equals()`.' : ''}${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** cover state transitions, invariants, event-free reconstitution, and identity equality.` : ''}
+- **Errors:** ${assistantErrEn}${cfg.requireToPrimitives ? '\n- **Serialization:** Implement `toPrimitives()`.' : ''}${cfg.requireIdEquals ? '\n- **Equality:** Implement identity-based `equals()`.' : ''}${cfg.includeUnitTests ? `\n- **Unit tests (${profile.unitTestRunner}):** cover state transitions, invariants, event-free reconstitution, and identity equality.` : ''}
 
 ## Task
 [Describe here the Entity or Aggregate Root to design or refactor]`;
@@ -727,7 +759,7 @@ ${
 // Companion PHPUnit Reflection/AST contract (method-level rules beyond PHPat):
 // ENT-005 (${cfg.construction}): ${cfg.construction === 'private-factory' ? 'private __construct + static create() & fromPrimitives() (never calling record())' : 'public __construct'}
 ${cfg.noRawPrimitives ? '// ENT-006: Zero raw primitives (string/int/float/bool) in constructor parameters\n' : ''}${cfg.requireToPrimitives ? '// ENT-007: public toPrimitives() required\n' : ''}${cfg.requireIdEquals ? '// ENT-008: public equals(self $other): bool required (identity equality)\n' : ''}// ENT-009: Zero Repository, EventBus, or Publisher injected in constructor
-// ENT-010 (${cfg.errorHandling}): ${cfg.errorHandling === 'result' ? 'Return Result instead of throwing' : 'Throw typed domain *Error exceptions (no generic Exception)'}
+// ENT-010 (${cfg.errorHandling}): ${cfg.errorHandling === 'result' ? 'Return Result instead of throwing' : 'Throw typed domain *Error exceptions (forbid generic Exception, RuntimeException, InvalidArgumentException, LogicException, Error, TypeError, ValueError)'}
 ${cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone' ? '// ENT-011: public pullDomainEvents() required\n' : cfg.domainEvents === 'none' ? '// ENT-011: Zero record() calls or DomainEvent imports\n' : ''}
 `;
 }
@@ -834,9 +866,13 @@ ${
 		? `
 
     @Test
-    fun \`ENT-010 domain errors use typed *Error exceptions (no bare RuntimeException/Exception)\`() {
-        entities.assertFalse { cls ->
-            Regex("""throw\\s+(RuntimeException|IllegalArgumentException|Exception)\\s*\\(""").containsMatchIn(cls.text)
+    fun \`ENT-010 domain errors use typed *Error exceptions (no generic built-ins)\`() {
+        val genericExceptions = setOf("Exception", "RuntimeException", "IllegalArgumentException", "IllegalStateException", "Error", "Throwable")
+        entities.assertTrue { cls ->
+            Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).all { m ->
+                val errName = m.groupValues[1]
+                errName !in genericExceptions && errName.endsWith("Error")
+            }
         }
     }`
 		: ''
@@ -887,6 +923,8 @@ export function generateEntityArchTestTsArchUnit(
 	if (codeLang === 'kotlin') return generateKotlinArchTest(cfg, es);
 
 	const fileRegex = FILE_NAMING_REGEX_SRC[cfg.fileNaming];
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
 
 	return `// tests/unit/architecture/entities-and-aggregates.arch.test.ts
 // ${es ? 'ADR ejecutable para Entities y Aggregate Roots (Vitest + @nielspeter/ts-archunit + TS Compiler API)' : 'Executable ADR for Entities & Aggregate Roots (Vitest + @nielspeter/ts-archunit + TS Compiler API)'}
@@ -898,7 +936,35 @@ import { globSync } from 'glob';
 
 const ENTITY_GLOB = '${cfg.folderGlob}';
 const FILE_REGEX = new RegExp('${fileRegex}');
-const RAW_PRIMITIVES = new Set(['string', 'number', 'boolean']);
+const EXCEPTIONS_FOLDER = '${excBase}';
+const GENERIC_JS_ERRORS = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'EvalError', 'AggregateError']);
+
+function containsRawPrimitive(typeNode?: ts.TypeNode): string | null {
+  if (!typeNode) return null;
+  if (typeNode.kind === ts.SyntaxKind.StringKeyword) return 'string';
+  if (typeNode.kind === ts.SyntaxKind.NumberKeyword) return 'number';
+  if (typeNode.kind === ts.SyntaxKind.BooleanKeyword) return 'boolean';
+  if (typeNode.kind === ts.SyntaxKind.BigIntKeyword) return 'bigint';
+  if (ts.isTypeReferenceNode(typeNode)) {
+    const name = ts.isIdentifier(typeNode.typeName) ? typeNode.typeName.text : '';
+    if (name === 'Date') return 'Date';
+    if ((name === 'Array' || name === 'ReadonlyArray') && typeNode.typeArguments?.length) {
+      for (const arg of typeNode.typeArguments) {
+        const hit = containsRawPrimitive(arg);
+        if (hit) return hit;
+      }
+    }
+  }
+  if (ts.isUnionTypeNode(typeNode) || ts.isIntersectionTypeNode(typeNode)) {
+    for (const sub of typeNode.types) {
+      const hit = containsRawPrimitive(sub);
+      if (hit) return hit;
+    }
+  }
+  if (ts.isArrayTypeNode(typeNode)) return containsRawPrimitive(typeNode.elementType);
+  if (ts.isTypeOperatorNode(typeNode) || ts.isParenthesizedTypeNode(typeNode)) return containsRawPrimitive(typeNode.type);
+  return null;
+}
 
 describe('Architecture ADR — Entities & Aggregate Roots', () => {
   it('ENT-001: Entities must not depend on infrastructure, application, UI, or repositories', async () => {
@@ -923,7 +989,29 @@ describe('Architecture ADR — Entities & Aggregate Roots', () => {
     const files = globSync(ENTITY_GLOB, { nodir: true }).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
     for (const file of files) {
       const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-      const classes = sf.statements.filter(ts.isClassDeclaration);
+      const importedFrom = new Map<string, string>();
+      for (const stmt of sf.statements) {
+        if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+          const named = stmt.importClause?.namedBindings;
+          if (named && ts.isNamedImports(named)) {
+            for (const el of named.elements) {
+              importedFrom.set(el.name.text, stmt.moduleSpecifier.text);
+            }
+          }
+        }
+      }
+      const allClasses = sf.statements.filter(ts.isClassDeclaration);
+      const classes = allClasses.filter((c) => {
+        const clsName = c.name?.text ?? '';
+        if (clsName.endsWith('Error')) {${
+					cfg.errorHandling === 'domain-error' && requireExternalExceptions
+						? `\n          expect.fail(\`ENT-010: Domain exception "\${clsName}" must live in "\${EXCEPTIONS_FOLDER}", not inline inside "\${file}"\`);`
+						: ''
+				}
+          return false;
+        }
+        return true;
+      });
       expect(classes.length, \`\${file} must export a class\`).toBeGreaterThan(0);
 
       for (const cls of classes) {
@@ -952,11 +1040,11 @@ ${
 }${
 	cfg.noRawPrimitives
 		? `
-        // ENT-006: No raw primitives in constructor parameters
+        // ENT-006: No raw primitives (including nullable/union/array/Date/bigint) in constructor parameters
         const ctorNode = cls.members.find(ts.isConstructorDeclaration);
         for (const param of ctorNode?.parameters ?? []) {
-          const typeText = param.type?.getText(sf) ?? '';
-          expect(RAW_PRIMITIVES.has(typeText), \`ENT-006: \${className} ctor param "\${param.name.getText(sf)}" uses raw primitive "\${typeText}"\`).toBe(false);
+          const rawHit = containsRawPrimitive(param.type);
+          expect(Boolean(rawHit), \`ENT-006: \${className} ctor param "\${param.name.getText(sf)}" uses raw primitive "\${rawHit}"\`).toBe(false);
         }`
 		: ''
 }${
@@ -983,10 +1071,21 @@ ${
 					cfg.mutationStyle === 'immutable-return'
 						? `
 
-        // ENT-003b: Immutable style — all properties must be readonly
+        // ENT-003b: Immutable style — all class fields & constructor parameter properties must be readonly
         for (const m of cls.members) {
           if (ts.isPropertyDeclaration(m) && !m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
             expect.fail(\`ENT-003b: \${className} property "\${m.name.getText(sf)}" must be readonly in immutable-return mode\`);
+          }
+        }
+        for (const p of ctor?.parameters ?? []) {
+          const isParamProp = p.modifiers?.some((mod) =>
+            mod.kind === ts.SyntaxKind.PrivateKeyword ||
+            mod.kind === ts.SyntaxKind.PublicKeyword ||
+            mod.kind === ts.SyntaxKind.ProtectedKeyword ||
+            mod.kind === ts.SyntaxKind.ReadonlyKeyword,
+          );
+          if (isParamProp && !p.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
+            expect.fail(\`ENT-003b: \${className} parameter property "\${p.name.getText(sf)}" must be readonly in immutable-return mode\`);
           }
         }`
 						: ''
@@ -1006,8 +1105,16 @@ ${
         expect(/\\bthrow\\s+new\\b/.test(cls.getText(sf)), \`ENT-010: \${className} must return Result instead of throwing\`).toBe(false);`
 						: `
 
-        // ENT-010: Typed domain exceptions (no bare throw new Error(...))
-        expect(/\\bthrow\\s+new\\s+Error\\s*\\(/.test(cls.getText(sf)), \`ENT-010: \${className} must throw typed domain *Error exceptions, not generic Error\`).toBe(false);`
+        // ENT-010: Typed domain exceptions (no generic built-ins, *Error suffix${requireExternalExceptions ? `, imported from ${excBase}` : ''})
+        for (const match of cls.getText(sf).matchAll(/\\bthrow\\s+new\\s+([A-Za-z0-9_]+)/g)) {
+          const errName = match[1];
+          expect(GENERIC_JS_ERRORS.has(errName), \`ENT-010: \${className} must not throw generic built-in "\${errName}"\`).toBe(false);
+          expect(errName.endsWith('Error'), \`ENT-010: Thrown exception "\${errName}" in \${className} must end with "Error"\`).toBe(true);${
+						requireExternalExceptions
+							? `\n          const fromPath = importedFrom.get(errName);\n          expect(Boolean(fromPath && fromPath.startsWith(EXCEPTIONS_FOLDER)), \`ENT-010: Domain exception "\${errName}" in \${className} must be imported from "\${EXCEPTIONS_FOLDER}"\`).toBe(true);`
+							: ''
+					}
+        }`
 				}${
 					cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
 						? `
@@ -1035,6 +1142,9 @@ export function generateEntityDatasetFilterScript(
 	codeLang: BlueprintLanguage = 'ts'
 ): string {
 	const es = lang === 'es';
+	const excBase = cfg.exceptionsFolder.endsWith('/') ? cfg.exceptionsFolder : `${cfg.exceptionsFolder}/`;
+	const requireExternalExceptions = excBase !== './' && excBase !== '.';
+	const fileRegex = FILE_NAMING_REGEX_SRC[cfg.fileNaming];
 	if (codeLang === 'php') {
 		return `<?php
 // scripts/filter-entity-dataset.php
@@ -1103,7 +1213,27 @@ foreach ($lines as $line) {
             ${
 							cfg.errorHandling === 'result'
 								? `if (preg_match('/\\bthrow\\s+new\\b/', $m[1])) { $violations[] = 'ENT-010: Must return Result instead of throwing'; }`
-								: `if (preg_match('/\\bthrow\\s+new\\s+\\\\?(Exception|RuntimeException|InvalidArgumentException)\\b/', $m[1])) { $violations[] = 'ENT-010: Throw typed domain *Error exceptions instead of generic Exception'; }`
+								: `$genericExceptions = ['Exception', 'RuntimeException', 'InvalidArgumentException', 'LogicException', 'Error', 'TypeError', 'ValueError'];
+            if (preg_match_all('/\\bthrow\\s+new\\s+\\\\?([A-Za-z0-9_\\\\]+)/', $m[1], $tm)) {
+                foreach ($tm[1] as $rawErr) {
+                    $parts = explode('\\\\', $rawErr);
+                    $errName = end($parts);
+                    if (in_array($errName, $genericExceptions, true)) {
+                        $violations[] = "ENT-010: Generic exception {$errName} is forbidden; throw a typed domain *Error exception";
+                    } elseif (!str_ends_with($errName, 'Error')) {
+                        $violations[] = "ENT-010: Thrown exception {$errName} must end with Error";
+                    }
+                }
+            }${
+							requireExternalExceptions
+								? `\n            foreach ($finder->findInstanceOf($ast, Class_::class) as $otherCls) {
+                $otherName = $otherCls->name?->toString() ?? '';
+                if ($otherName !== '' && str_ends_with($otherName, 'Error')) {
+                    $violations[] = "ENT-010: Domain exception {$otherName} must live in ${excBase}, not inline inside the Entity file";
+                }
+            }`
+								: ''
+						}`
 						}
             ${
 							cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
@@ -1168,7 +1298,21 @@ ${cfg.requireIdEquals ? `        if (cls.functions().none { it.name == "equals" 
 ${
 	cfg.errorHandling === 'result'
 		? `        if (cls.text.contains(Regex("""\\bthrow\\s+"""))) violations += "ENT-010: Must return Result instead of throwing"`
-		: `        if (cls.text.contains(Regex("""throw\\s+(RuntimeException|IllegalArgumentException|Exception)\\s*\\("""))) violations += "ENT-010: Throw typed domain *Error exceptions"`
+		: `        val genericExceptions = setOf("Exception", "RuntimeException", "IllegalArgumentException", "IllegalStateException", "Error", "Throwable")
+        Regex("""throw\\s+([A-Za-z0-9_]+)""").findAll(cls.text).forEach { m ->
+            val errName = m.groupValues[1]
+            if (errName in genericExceptions) {
+                violations += "ENT-010: Generic exception $errName is forbidden; throw a typed domain *Error exception"
+            } else if (!errName.endsWith("Error")) {
+                violations += "ENT-010: Thrown exception $errName must end with Error"
+            }
+        }${
+					requireExternalExceptions
+						? `\n        file.classes().filter { it.name.endsWith("Error") }.forEach { errCls ->
+            violations += "ENT-010: Domain exception \${errCls.name} must live in ${excBase}, not inline inside the Entity file"
+        }`
+						: ''
+				}`
 }
 ${
 	cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
@@ -1190,28 +1334,80 @@ ${
 // Usage: npx tsx scripts/filter-entity-dataset.ts raw.jsonl verified.jsonl rejected.jsonl
 import ts from 'typescript';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const FORBIDDEN_IMPORTS = /(infrastructure|application|interfaces|ui|primary-adapters|secondary-adapters|driving|driven|inbound|outbound|repositories|typeorm|prisma|mongoose)/i;
-const RAW_PRIMITIVES = new Set(['string', 'number', 'boolean']);
+const FILE_REGEX = new RegExp('${fileRegex}');
+const EXCEPTIONS_FOLDER = '${excBase}';
+const GENERIC_JS_ERRORS = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'EvalError', 'AggregateError']);
 
-function verifyEntityCode(code: string): string[] {
+function containsRawPrimitive(typeNode?: ts.TypeNode): string | null {
+  if (!typeNode) return null;
+  if (typeNode.kind === ts.SyntaxKind.StringKeyword) return 'string';
+  if (typeNode.kind === ts.SyntaxKind.NumberKeyword) return 'number';
+  if (typeNode.kind === ts.SyntaxKind.BooleanKeyword) return 'boolean';
+  if (typeNode.kind === ts.SyntaxKind.BigIntKeyword) return 'bigint';
+  if (ts.isTypeReferenceNode(typeNode)) {
+    const name = ts.isIdentifier(typeNode.typeName) ? typeNode.typeName.text : '';
+    if (name === 'Date') return 'Date';
+    if ((name === 'Array' || name === 'ReadonlyArray') && typeNode.typeArguments?.length) {
+      for (const arg of typeNode.typeArguments) {
+        const hit = containsRawPrimitive(arg);
+        if (hit) return hit;
+      }
+    }
+  }
+  if (ts.isUnionTypeNode(typeNode) || ts.isIntersectionTypeNode(typeNode)) {
+    for (const sub of typeNode.types) {
+      const hit = containsRawPrimitive(sub);
+      if (hit) return hit;
+    }
+  }
+  if (ts.isArrayTypeNode(typeNode)) return containsRawPrimitive(typeNode.elementType);
+  if (ts.isTypeOperatorNode(typeNode) || ts.isParenthesizedTypeNode(typeNode)) return containsRawPrimitive(typeNode.type);
+  return null;
+}
+
+export function verifyEntityCode(code: string, filePath = ''): string[] {
   const violations: string[] = [];
-  const sf = ts.createSourceFile('entity.ts', code, ts.ScriptTarget.Latest, true);
+  const sf = ts.createSourceFile(filePath || 'entity.ts', code, ts.ScriptTarget.Latest, true);
 
   // ENT-000: Syntax check
   const parseDiags = (sf as unknown as { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? [];
   if (parseDiags.length > 0) violations.push('ENT-000: Syntax error');
 
-  // ENT-001: Forbidden imports
+  if (filePath) {
+    const baseName = path.basename(filePath);
+    if (!FILE_REGEX.test(baseName)) {
+      violations.push(\`ENT-002: File "\${baseName}" does not match naming pattern ${fileRegex}\`);
+    }
+  }
+
+  // ENT-001: Forbidden imports + map named imports for ENT-010 source check
+  const importedFrom = new Map<string, string>();
   sf.forEachChild((node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       if (FORBIDDEN_IMPORTS.test(node.moduleSpecifier.text)) {
         violations.push(\`ENT-001: Forbidden import "\${node.moduleSpecifier.text}"\`);
       }
+      const named = node.importClause?.namedBindings;
+      if (named && ts.isNamedImports(named)) {
+        for (const el of named.elements) {
+          importedFrom.set(el.name.text, node.moduleSpecifier.text);
+        }
+      }
     }
   });
-
-  const cls = sf.statements.find(ts.isClassDeclaration);
+${
+	cfg.errorHandling === 'domain-error' && requireExternalExceptions
+		? `\n  for (const stmt of sf.statements) {
+    if (ts.isClassDeclaration(stmt) && (stmt.name?.text ?? '').endsWith('Error')) {
+      violations.push(\`ENT-010: Domain exception "\${stmt.name?.text}" must live in "\${EXCEPTIONS_FOLDER}", not inline inside the Entity file\`);
+    }
+  }\n`
+		: ''
+}
+  const cls = sf.statements.find((s): s is ts.ClassDeclaration => ts.isClassDeclaration(s) && !(s.name?.text ?? '').endsWith('Error'));
   if (!cls) {
     violations.push('ENT-002: Missing exported class');
     return violations;
@@ -1245,11 +1441,11 @@ ${
 }${
 	cfg.noRawPrimitives
 		? `
-  // ENT-006: No raw primitives in constructor
+  // ENT-006: No raw primitives (including nullable/union/array/Date/bigint) in constructor
   const ctorCheck = cls.members.find(ts.isConstructorDeclaration);
   for (const p of ctorCheck?.parameters ?? []) {
-    const t = p.type?.getText(sf) ?? '';
-    if (RAW_PRIMITIVES.has(t)) violations.push(\`ENT-006: Raw primitive "\${t}" in constructor\`);
+    const rawHit = containsRawPrimitive(p.type);
+    if (rawHit) violations.push(\`ENT-006: Raw primitive "\${rawHit}" in constructor param "\${p.name.getText(sf)}"\`);
   }`
 		: ''
 }${
@@ -1279,10 +1475,21 @@ ${
   }${
 		cfg.mutationStyle === 'immutable-return'
 			? `
-  // ENT-003b: Immutable style — all properties must be readonly
+  // ENT-003b: Immutable style — all class fields & constructor parameter properties must be readonly
   for (const m of cls.members) {
     if (ts.isPropertyDeclaration(m) && !m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
       violations.push(\`ENT-003b: Property "\${m.name.getText(sf)}" must be readonly\`);
+    }
+  }
+  for (const p of ctorForIo?.parameters ?? []) {
+    const isParamProp = p.modifiers?.some((mod) =>
+      mod.kind === ts.SyntaxKind.PrivateKeyword ||
+      mod.kind === ts.SyntaxKind.PublicKeyword ||
+      mod.kind === ts.SyntaxKind.ProtectedKeyword ||
+      mod.kind === ts.SyntaxKind.ReadonlyKeyword,
+    );
+    if (isParamProp && !p.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword)) {
+      violations.push(\`ENT-003b: Parameter property "\${p.name.getText(sf)}" must be readonly\`);
     }
   }`
 			: ''
@@ -1301,9 +1508,23 @@ ${
     violations.push('ENT-010: Must return Result instead of throwing');
   }`
 			: `
-  // ENT-010: Typed domain exceptions (no bare throw new Error(...))
-  if (/\\bthrow\\s+new\\s+Error\\s*\\(/.test(cls.getText(sf))) {
-    violations.push('ENT-010: Throw typed domain *Error exceptions instead of generic Error');
+  // ENT-010: Typed domain exceptions (no generic built-ins, *Error suffix${requireExternalExceptions ? `, imported from ${excBase}` : ''})
+  for (const match of cls.getText(sf).matchAll(/\\bthrow\\s+new\\s+([A-Za-z0-9_]+)/g)) {
+    const errName = match[1];
+    if (GENERIC_JS_ERRORS.has(errName)) {
+      violations.push(\`ENT-010: Generic built-in "\${errName}" is forbidden; throw a typed domain *Error exception\`);
+    } else if (!errName.endsWith('Error')) {
+      violations.push(\`ENT-010: Thrown exception "\${errName}" must end with "Error"\`);
+    }${
+			requireExternalExceptions
+				? ` else {
+      const fromPath = importedFrom.get(errName);
+      if (!fromPath || !fromPath.startsWith(EXCEPTIONS_FOLDER)) {
+        violations.push(\`ENT-010: Domain exception "\${errName}" must be imported from "\${EXCEPTIONS_FOLDER}"\`);
+      }
+    }`
+				: ''
+		}
   }`
 	}${
 		cfg.domainEvents === 'record-pull' && cfg.inheritance === 'standalone'
@@ -1324,34 +1545,39 @@ ${
 }
 
 const [, , inputPath, verifiedPath = 'verified.jsonl', rejectedPath = 'rejected.jsonl'] = process.argv;
-if (!inputPath) {
-  console.error('Usage: npx tsx scripts/filter-entity-dataset.ts <input.jsonl> [verified.jsonl] [rejected.jsonl]');
-  process.exit(1);
-}
+if (inputPath) {
+  const lines = fs.readFileSync(inputPath, 'utf8').split(/\\r?\\n/).filter(Boolean);
+  const verified: string[] = [];
+  const rejected: string[] = [];
 
-const lines = fs.readFileSync(inputPath, 'utf8').split(/\\r?\\n/).filter(Boolean);
-const verified: string[] = [];
-const rejected: string[] = [];
-
-for (const line of lines) {
-  try {
-    const row = JSON.parse(line);
-    const assistant = row.messages?.find((m: { role: string }) => m.role === 'assistant')?.content ?? '';
-    const match = assistant.match(/\`\`\`(?:ts|typescript)\\n([\\s\\S]*?)\`\`\`/);
-    if (!match) {
-      rejected.push(JSON.stringify({ ...row, violations: ['ENT-000: No TypeScript code block found'] }));
-      continue;
+  for (const line of lines) {
+    try {
+      const row = JSON.parse(line);
+      let code = '';
+      if (typeof row.code === 'string' && row.code.trim()) {
+        code = row.code;
+      } else {
+        const assistant = row.messages?.find((m: { role: string }) => m.role === 'assistant')?.content ?? '';
+        const match = assistant.match(/\`\`\`(?:ts|typescript)\\n([\\s\\S]*?)\`\`\`/);
+        if (!match) {
+          rejected.push(JSON.stringify({ ...row, violations: ['ENT-000: No TypeScript code block found'] }));
+          continue;
+        }
+        code = match[1];
+      }
+      const commentMatch = code.match(/^\\s*\\/\\/\\s*([^\\s]+\\.ts)\\b/);
+      const filePath = (typeof row.filePath === 'string' && row.filePath.trim()) || commentMatch?.[1] || '';
+      const violations = verifyEntityCode(code, filePath);
+      if (violations.length === 0) verified.push(line);
+      else rejected.push(JSON.stringify({ ...row, violations }));
+    } catch (err) {
+      rejected.push(JSON.stringify({ raw: line, violations: [\`JSON_PARSE_ERROR: \${String(err)}\`] }));
     }
-    const violations = verifyEntityCode(match[1]);
-    if (violations.length === 0) verified.push(line);
-    else rejected.push(JSON.stringify({ ...row, violations }));
-  } catch (err) {
-    rejected.push(JSON.stringify({ raw: line, violations: [\`JSON_PARSE_ERROR: \${String(err)}\`] }));
   }
-}
 
-fs.writeFileSync(verifiedPath, verified.join('\\n') + (verified.length ? '\\n' : ''));
-fs.writeFileSync(rejectedPath, rejected.join('\\n') + (rejected.length ? '\\n' : ''));
-console.log(\`Verified: \${verified.length} | Rejected: \${rejected.length}\`);
+  fs.writeFileSync(verifiedPath, verified.join('\\n') + (verified.length ? '\\n' : ''));
+  fs.writeFileSync(rejectedPath, rejected.join('\\n') + (rejected.length ? '\\n' : ''));
+  console.log(\`Verified: \${verified.length} | Rejected: \${rejected.length}\`);
+}
 `;
 }

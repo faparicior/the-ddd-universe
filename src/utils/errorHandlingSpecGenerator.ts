@@ -773,8 +773,19 @@ export function validateErrorSample(code, filePath = '${cfg.fileNaming === 'pasc
       }
     }
 
-    // ERR-001 & ERR-003: Forbidden transport properties + required business code
-    if (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) {
+    // ERR-001 & ERR-003: Forbidden transport properties + required business code (fields, signatures, getters, ctor param properties)
+    const isParamProp =
+      ts.isParameter(node) &&
+      Boolean(
+        node.modifiers?.some(
+          (m) =>
+            m.kind === ts.SyntaxKind.PrivateKeyword ||
+            m.kind === ts.SyntaxKind.PublicKeyword ||
+            m.kind === ts.SyntaxKind.ProtectedKeyword ||
+            m.kind === ts.SyntaxKind.ReadonlyKeyword,
+        ),
+      );
+    if (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node) || ts.isGetAccessorDeclaration(node) || isParamProp) {
       const name = node.name && ts.isIdentifier(node.name) ? node.name.text : '';
       if (FORBID_HTTP_IN_DOMAIN && FORBIDDEN_PROPS.has(name)) {
         errors.push(\`ERR-001 (no-http-status-in-domain): Forbidden transport field "\${name}" in \${filePath}\`);
@@ -800,8 +811,15 @@ export function validateErrorSample(code, filePath = '${cfg.fileNaming === 'pasc
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && /\\/domain\\/exceptions\\//i.test(node.moduleSpecifier.text)) {
         errors.push(\`ERR-005: Controller must not import domain/exceptions/ ("\${node.moduleSpecifier.text}") under central-error-mapper\`);
       }
-      if (ts.isCatchClause(node) && /Domain(Error|Exception)/.test(node.getText(sf))) {
-        errors.push(\`ERR-005: Controller must not catch DomainError/DomainException manually under central-error-mapper\`);
+      if (ts.isCatchClause(node)) {
+        const catchText = node.getText(sf);
+        const hasGenericDomainCatch = /Domain(Error|Exception)/.test(catchText);
+        const customInstanceof = [...catchText.matchAll(/instanceof\\s+([A-Z][A-Za-z0-9_]*(?:Error|Exception))/g)]
+          .map((m) => m[1])
+          .find((cls) => !['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'EvalError', 'AggregateError'].includes(cls));
+        if (hasGenericDomainCatch || customInstanceof) {
+          errors.push(\`ERR-005: Controller must not catch domain error (\${customInstanceof || 'DomainError/DomainException'}) manually under central-error-mapper\`);
+        }
       }
     }
 
@@ -828,10 +846,17 @@ if (process.argv[2]) {
 
   lines.forEach((line, idx) => {
     const row = JSON.parse(line);
-    const assistant = (row.messages || []).find((m) => m.role === 'assistant')?.content || '';
-    const blocks = [...assistant.matchAll(/\`\`\`(?:ts|typescript)\\s*([\\s\\S]*?)\`\`\`/g)].map((m) => m[1]);
-    const code = blocks.length > 0 ? blocks.join('\\n') : assistant;
-    const res = validateErrorSample(code, '${cfg.fileNaming === 'pascal' ? 'OrderAlreadyConfirmedError.ts' : 'order-already-confirmed-error.ts'}');
+    let code = '';
+    if (typeof row.code === 'string' && row.code.trim()) {
+      code = row.code;
+    } else {
+      const assistant = (row.messages || []).find((m) => m.role === 'assistant')?.content || '';
+      const blocks = [...assistant.matchAll(/\`\`\`(?:ts|typescript)\\s*([\\s\\S]*?)\`\`\`/g)].map((m) => m[1]);
+      code = blocks.length > 0 ? blocks.join('\\n') : assistant;
+    }
+    const commentMatch = code.match(/^\\s*\\/\\/\\s*([^\\s]+\\.ts)\\b/);
+    const filePath = (typeof row.filePath === 'string' && row.filePath.trim()) || commentMatch?.[1] || '${cfg.fileNaming === 'pascal' ? 'OrderAlreadyConfirmedError.ts' : 'order-already-confirmed-error.ts'}';
+    const res = validateErrorSample(code, filePath);
     if (res.ok) verified.push(line);
     else rejected.push(JSON.stringify({ line: idx + 1, errors: res.errors, sample: row }));
   });
@@ -886,7 +911,18 @@ describe('07 · Error Handling Architecture Rules', () => {
             violations.push(\`\${file} imports forbidden module "\${mod}"\`);
           }
         }
-        if (${cfg.forbidHttpStatusInDomain} && /\\/domain\\//.test(file) && (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node))) {
+        const isParamProp =
+          ts.isParameter(node) &&
+          Boolean(
+            node.modifiers?.some(
+              (m) =>
+                m.kind === ts.SyntaxKind.PrivateKeyword ||
+                m.kind === ts.SyntaxKind.PublicKeyword ||
+                m.kind === ts.SyntaxKind.ProtectedKeyword ||
+                m.kind === ts.SyntaxKind.ReadonlyKeyword,
+            ),
+          );
+        if (${cfg.forbidHttpStatusInDomain} && /\\/domain\\//.test(file) && (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node) || ts.isGetAccessorDeclaration(node) || isParamProp)) {
           const name = node.name && ts.isIdentifier(node.name) ? node.name.text : '';
           if (FORBIDDEN_PROPS.has(name)) {
             violations.push(\`\${file} declares transport field "\${name}"\`);
@@ -910,7 +946,18 @@ ${
       const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
       let hasCode = false;
       const visit = (node: ts.Node) => {
-        if ((ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) && node.name && ts.isIdentifier(node.name) && node.name.text === 'code') {
+        const isParamProp =
+          ts.isParameter(node) &&
+          Boolean(
+            node.modifiers?.some(
+              (m) =>
+                m.kind === ts.SyntaxKind.PrivateKeyword ||
+                m.kind === ts.SyntaxKind.PublicKeyword ||
+                m.kind === ts.SyntaxKind.ProtectedKeyword ||
+                m.kind === ts.SyntaxKind.ReadonlyKeyword,
+            ),
+          );
+        if ((ts.isPropertyDeclaration(node) || ts.isPropertySignature(node) || ts.isGetAccessorDeclaration(node) || isParamProp) && node.name && ts.isIdentifier(node.name) && node.name.text === 'code') {
           hasCode = true;
         }
         ts.forEachChild(node, visit);
@@ -962,8 +1009,15 @@ ${
         if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && /\\/domain\\/exceptions\\//i.test(node.moduleSpecifier.text)) {
           violations.push(\`\${file} imports domain/exceptions/ ("\${node.moduleSpecifier.text}"); delegate to central ExceptionMapper\`);
         }
-        if (ts.isCatchClause(node) && /Domain(Error|Exception)/.test(node.getText(sf))) {
-          violations.push(\`\${file} catches DomainError/DomainException manually; delegate to central ExceptionMapper\`);
+        if (ts.isCatchClause(node)) {
+          const catchText = node.getText(sf);
+          const hasGenericDomainCatch = /Domain(Error|Exception)/.test(catchText);
+          const customInstanceof = [...catchText.matchAll(/instanceof\\s+([A-Z][A-Za-z0-9_]*(?:Error|Exception))/g)]
+            .map((m) => m[1])
+            .find((cls) => !['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'EvalError', 'AggregateError'].includes(cls));
+          if (hasGenericDomainCatch || customInstanceof) {
+            violations.push(\`\${file} catches domain error (\${customInstanceof || 'DomainError/DomainException'}) manually; delegate to central ExceptionMapper\`);
+          }
         }
         ts.forEachChild(node, visit);
       };
