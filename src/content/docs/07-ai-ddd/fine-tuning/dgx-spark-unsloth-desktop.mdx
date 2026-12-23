@@ -121,6 +121,24 @@ Pass 1 with `qwen-4-35b` (75% share, `2026-12-22`, total runtime **`01h 42m 21s`
 
 With those **90 verified Qwen replay samples** plus **~30–40** expected from GLM (remaining 25%), the replay mix lands at **~120–130 clean utilities** (~10–15% of the final dataset) — right on target to prevent catastrophic forgetting.
 
+### File map inside `$DATASET_OUT_DIR`
+
+Once the full pipeline (`generate` → `replay` → `verify:repair` → `pack`) completes, the station directory contains:
+
+| File | Stage | Used in training? | Contents |
+| --- | --- | :---: | --- |
+| `vo-seeds.<split>.jsonl` | Seeds | **No** | Stratified seed matrix (`1,200` `train`, `120` `eval_ood`) |
+| `vo-raw.<split>.jsonl` | Generation | **No** | **Unfiltered raw** teacher output before compilation or tests (seeing `tsc`/AST errors here is expected) |
+| `vo-verified.<split>.jsonl` | Verification | *Source* | Only VOs that passed **AST + `tsc --noEmit` + `vitest run`** (first pass or after self-repair) |
+| `vo-qlora.<split>.jsonl` | Verification | *Source* | Same records as `vo-verified`, formatted as `messages` chat rows (before mixing replay) |
+| `replay-qlora.train.jsonl` | Replay | *Source* | Non-VO TypeScript utilities that already compiled and passed Vitest |
+| **`vo-train-final.jsonl`** | **Packing (`pack`)** | **YES (Train)** | **Final training dataset** (`vo-qlora.train` + `replay-qlora.train`, 95%, filtered by `--max-tokens`) |
+| **`vo-valid-final.jsonl`** | **Packing (`pack`)** | **YES (Validation)** | **Final validation dataset** (deterministic 5% split to monitor `eval_loss`) |
+| `vo-rejected.<split>.jsonl` | Verification | **No** | Dropped samples plus their exact `violations` (for auditing and spotting recurring teacher tics) |
+| `vo-dpo-pairs.<split>.jsonl` | Verification | **No** *(DPO only)* | `{ chosen, rejected }` preference pairs recovered by self-repair |
+
+> **Which file to inspect for real quality:** do **not** judge the dataset by `vo-raw.<split>.jsonl` — compilation and AST failures there are expected before `verify` runs. Inspect **`vo-verified.train.jsonl`** or **`vo-train-final.jsonl`** for the actual code the student model sees, and check **`vo-rejected.train.jsonl`** to spot recurring teacher mistakes.
+
 ---
 
 ## 2. Unsloth Desktop configuration (DGX Spark GB10)

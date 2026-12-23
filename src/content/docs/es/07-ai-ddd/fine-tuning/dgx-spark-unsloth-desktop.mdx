@@ -121,6 +121,24 @@ Pasada 1 con `qwen-4-35b` (cuota 75 %, `2026-12-22`, duración total **`01h 42m 
 
 Con esos **90 ejemplos verificados de Qwen** en `replay` más los **~30–40** esperados de GLM (25 % restante), el *replay mix* queda en **~120–130 utilidades limpias** (~10–15 % del dataset final), justo en el objetivo para evitar olvido catastrófico.
 
+### Mapa de ficheros en `$DATASET_OUT_DIR`
+
+Al terminar todo el pipeline (`generate` → `replay` → `verify:repair` → `pack`), la carpeta de la estación contiene estos ficheros:
+
+| Fichero | Fase | ¿Entra en el entreno? | Qué contiene |
+| --- | --- | :---: | --- |
+| `vo-seeds.<split>.jsonl` | Semillas | **No** | Matriz estratificada de semillas (`1.200` `train`, `120` `eval_ood`) |
+| `vo-raw.<split>.jsonl` | Generación | **No** | Salida **en crudo** del *teacher* antes de compilar ni pasar tests (es normal ver errores de `tsc`/AST aquí) |
+| `vo-verified.<split>.jsonl` | Verificación | *Fuente* | Solo los VOs que pasaron **AST + `tsc --noEmit` + `vitest run`** (a la primera o tras *self-repair*) |
+| `vo-qlora.<split>.jsonl` | Verificación | *Fuente* | Los mismos ejemplos de `vo-verified`, ya formateados como chat `messages` (aún sin *replay*) |
+| `replay-qlora.train.jsonl` | Replay | *Fuente* | Utilidades TypeScript no-VO que ya compilaron y pasaron Vitest |
+| **`vo-train-final.jsonl`** | **Empaquetado (`pack`)** | **SÍ (Train)** | **Dataset final de entrenamiento** (`vo-qlora.train` + `replay-qlora.train`, 95 %, filtrado por `--max-tokens`) |
+| **`vo-valid-final.jsonl`** | **Empaquetado (`pack`)** | **SÍ (Validation)** | **Dataset final de validación** (corte determinista del 5 % para vigilar `eval_loss`) |
+| `vo-rejected.<split>.jsonl` | Verificación | **No** | Muestras descartadas junto con sus `violations` exactas (útil para auditoría y detección de tics del *teacher*) |
+| `vo-dpo-pairs.<split>.jsonl` | Verificación | **No** *(solo si haces DPO)* | Pares `{ chosen, rejected }` de los ejemplos rescatados por *self-repair* |
+
+> **Qué fichero inspeccionar para evaluar calidad:** **no** audites `vo-raw.<split>.jsonl` como si fuera el dataset final — es normal que ahí haya errores que luego elimina o repara `verify`. Para revisar el código real que verá el modelo, abre **`vo-verified.train.jsonl`** o **`vo-train-final.jsonl`**; y usa **`vo-rejected.train.jsonl`** para diagnosticar patrones repetitivos de fallo del *teacher*.
+
 ---
 
 ## 2. Configuración en Unsloth Desktop (DGX Spark GB10)

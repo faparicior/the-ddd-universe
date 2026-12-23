@@ -152,4 +152,20 @@ La configuración editable de *teachers* vive en `scripts/dataset-pilot/teacher-
    npm run dataset:vo:eval -- --compare scripts/dataset-pilot/out/eval-base-human.json scripts/dataset-pilot/out/eval-qlora-human.json
    ```
 
+### 6.5 Mapa de ficheros en `$DATASET_OUT_DIR`
+
+| Fichero | Fase | ¿Entra en el entreno? | Qué contiene |
+| --- | --- | :---: | --- |
+| `vo-seeds.<split>.jsonl` | Semillas | **No** | Matriz estratificada de semillas (`1.200` `train`, `120` `eval_ood`) |
+| `vo-raw.<split>.jsonl` | Generación | **No** | Salida **en crudo** del *teacher* antes de compilar ni pasar tests (es normal ver errores de `tsc`/AST aquí) |
+| `vo-verified.<split>.jsonl` | Verificación | *Fuente* | Solo los VOs que pasaron **AST + `tsc --noEmit` + `vitest run`** (a la primera o tras *self-repair*) |
+| `vo-qlora.<split>.jsonl` | Verificación | *Fuente* | Los mismos de `vo-verified`, formateados como chat `messages` (sin *replay*) |
+| `replay-qlora.train.jsonl` | Replay | *Fuente* | Utilidades TypeScript no-VO que ya compilaron y pasaron Vitest |
+| **`vo-train-final.jsonl`** | **Empaquetado (`pack`)** | **SÍ (Train)** | **Dataset final de entrenamiento** (`vo-qlora.train` + `replay-qlora.train`, 95 %, filtrado por `--max-tokens`) |
+| **`vo-valid-final.jsonl`** | **Empaquetado (`pack`)** | **SÍ (Validation)** | **Dataset final de validación** (5 % determinista para vigilar `eval_loss`) |
+| `vo-rejected.<split>.jsonl` | Verificación | **No** | Muestras descartadas + sus `violations` exactas (auditoría de tics del *teacher*) |
+| `vo-dpo-pairs.<split>.jsonl` | Verificación | **No** *(solo DPO)* | Pares `{ chosen, rejected }` rescatados por *self-repair* |
+
+> No evalúes la calidad final sobre `vo-raw.<split>.jsonl`: inspecciona **`vo-verified.train.jsonl`** o **`vo-train-final.jsonl`**, y usa **`vo-rejected.train.jsonl`** para diagnosticar fallos recurrentes del *teacher*.
+
 
