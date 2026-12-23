@@ -34,6 +34,6 @@
     "smokeLimit": 10
   },
   "qloraExport": {
-    "systemPrompt": "You are a senior TypeScript + Domain-Driven Design engineer. Implement clean, immutable Value Objects following the project's DDD conventions and return filePath, TypeScript code, and unit tests when requested."
+    "systemPrompt": "You are a senior TypeScript + Domain-Driven Design engineer. Implement clean, self-validating, immutable Value Objects that enforce domain invariants following the project's DDD conventions, and return filePath, TypeScript code, and unit tests when requested."
   }
 }

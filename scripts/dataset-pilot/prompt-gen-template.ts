@@ -97,6 +97,12 @@ const STYLE_INSTRUCTIONS: Record<PromptStyle, { es: string; en: string }> = {
 export function buildPromptGenInstruction(seed: SeedSpec): string {
 	const isEs = seed.promptLanguage === 'es';
 	const styleNote = STYLE_INSTRUCTIONS[seed.promptStyle][seed.promptLanguage];
+	const booleanNote =
+		seed.primitiveType === 'boolean'
+			? isEs
+				? '\n- Restricción boolean: el tipo de dominio debe envolver **un único flag booleano semántico** (1 sola propiedad; NO inventes fechas, saldos, motivos ni campos extra no relacionados).'
+				: '\n- Boolean constraint: the domain type must wrap **a single semantic boolean flag** (1 field only; do NOT invent extra unrelated fields such as dates, balances, or reason codes).'
+			: '';
 
 	if (isEs) {
 		return `Genera UNA ÚNICA petición realista de un desarrollador en español para el siguiente caso de negocio en TypeScript.
@@ -108,10 +114,11 @@ Semilla:
 - Complejidad: ${seed.complexity}
 - Verbosidad: ${seed.verbosity}
 - ¿Pide tests unitarios?: ${seed.includeUnitTests ? 'sí (menciónalo de forma natural o implícita)' : 'no (pide solo la implementación)'}
-- Estilo obligatorio (${seed.promptStyle}): ${styleNote}
+- Estilo obligatorio (${seed.promptStyle}): ${styleNote}${booleanNote}
 
 Evita ejemplos sobreexplotados (Email, PhoneNumber, OrderId, generic Money) salvo que el dominio y arquetipo los hagan genuinamente específicos.
-Devuelve únicamente el texto del prompt del desarrollador (sin comillas envolventes ni explicaciones).`;
+No pidas "branded types" ni alias de tipo con \`unique symbol\`; pide un tipo de dominio propio que encapsule el estado y la validación.
+Devuelve únicamente un objeto JSON válido con el formato {"prompt": "<petición del desarrollador>"}.`;
 	}
 
 	return `Generate ONE realistic developer request in English for the following TypeScript business case.
@@ -123,8 +130,9 @@ Seed:
 - Complexity: ${seed.complexity}
 - Verbosity: ${seed.verbosity}
 - Ask for unit tests?: ${seed.includeUnitTests ? 'yes (mention naturally or implicitly)' : 'no (ask only for the implementation)'}
-- Mandatory style (${seed.promptStyle}): ${styleNote}
+- Mandatory style (${seed.promptStyle}): ${styleNote}${booleanNote}
 
 Avoid overused clichés (Email, PhoneNumber, OrderId, generic Money) unless genuinely specialized to the domain and archetype.
-Return ONLY the developer prompt text (no surrounding quotes or extra commentary).`;
+Do not ask for TypeScript "branded types" or \`unique symbol\` type aliases; ask for a self-contained domain type that encapsulates state and validation.
+Return ONLY a valid JSON object {"prompt": "<developer request>"}.`;
 }

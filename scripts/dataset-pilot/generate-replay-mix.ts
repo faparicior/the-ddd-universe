@@ -2,16 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
 	CODE_RECORD_JSON_SCHEMA,
+	PROMPT_RECORD_JSON_SCHEMA,
 	callChatCompletion,
+	detectPromptLeak,
 	extractJsonObject,
 	loadTeacherConfig,
 	parseBaseUrls,
 	pickCodeGenTeacher,
 	resolveOutDir,
+	stripThinking,
 } from './run-vo-generation';
 import {
 	detectSandboxTools,
-	runSandboxChecks,
+	runSandboxChecksAsync,
 	type SandboxAvailability,
 } from './sandbox-check';
 
@@ -268,18 +271,31 @@ async function main(): Promise<void> {
 Inspiration (do NOT copy verbatim, vary the domain and function name): ${item.seedHint}.
 ${item.includeUnitTests ? 'Ask for Vitest unit tests.' : 'Do not ask for unit tests.'}
 IMPORTANT: This is a normal TypeScript task, NOT a DDD Value Object. Do NOT mention DDD or Value Objects.
-Return ONLY the raw user prompt text.`;
+Return ONLY a valid JSON object {"prompt": "<developer request>"}.`;
 
-			const userPrompt = (
-				await callChatCompletion(
-					teacherCfg,
-					activePromptModel,
-					[{ role: 'user', content: promptInstruction }],
-					teacherCfg.promptGen.temperature,
-					teacherCfg.promptGen.maxTokens,
-					{ enableThinking: noThinking ? false : teacherCfg.promptGen.enableThinking, baseUrl: endpointUrl }
-				)
-			).trim();
+			const userPromptRaw = await callChatCompletion(
+				teacherCfg,
+				activePromptModel,
+				[{ role: 'user', content: promptInstruction }],
+				teacherCfg.promptGen.temperature,
+				teacherCfg.promptGen.maxTokens,
+				{
+					enableThinking: noThinking ? false : teacherCfg.promptGen.enableThinking,
+					responseFormat: PROMPT_RECORD_JSON_SCHEMA,
+					baseUrl: endpointUrl,
+					rejectTruncated: true,
+				}
+			);
+			const userPrompt =
+				teacherCfg.provider.structuredOutputs !== false
+					? stripThinking(String(extractJsonObject(userPromptRaw).prompt ?? ''))
+					: stripThinking(userPromptRaw);
+			const leakReason = detectPromptLeak(userPrompt);
+			if (leakReason) {
+				rejected++;
+				console.warn(`  ✗ ${item.id} rejected (prompt leak: ${leakReason})`);
+				return;
+			}
 
 			// Step B: generate clean idiomatic non-VO TypeScript code
 			const codeInstruction = `You are a senior TypeScript engineer. Implement the user's request cleanly using idiomatic functional or plain-type TypeScript (NO unnecessary DDD Value Object boilerplate, NO private constructors with Object.freeze unless genuinely needed).
@@ -327,7 +343,7 @@ ${userPrompt}`;
 			}
 
 			if (!skipSandbox) {
-				const violations = runSandboxChecks({
+				const violations = await runSandboxChecksAsync({
 					seedId: record.id,
 					filePath: record.filePath,
 					code: record.code,

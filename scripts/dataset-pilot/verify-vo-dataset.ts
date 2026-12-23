@@ -8,6 +8,7 @@ import {
 import {
 	CODE_RECORD_JSON_SCHEMA,
 	callChatCompletion,
+	detectPromptLeak,
 	extractJsonObject,
 	loadTeacherConfig,
 	parseBaseUrls,
@@ -16,7 +17,7 @@ import {
 } from './run-vo-generation';
 import {
 	detectSandboxTools,
-	runSandboxChecks,
+	runSandboxChecksAsync,
 	type SandboxAvailability,
 } from './sandbox-check';
 
@@ -29,6 +30,35 @@ interface Violation {
 	line?: number;
 }
 
+class Semaphore {
+	private active = 0;
+	private queue: (() => void)[] = [];
+
+	constructor(private readonly max: number) {}
+
+	async run<T>(fn: () => Promise<T>): Promise<T> {
+		if (this.active >= this.max) {
+			await new Promise<void>((resolve) => this.queue.push(resolve));
+		}
+		this.active++;
+		try {
+			return await fn();
+		} finally {
+			this.active--;
+			const next = this.queue.shift();
+			if (next) next();
+		}
+	}
+}
+
+function parsePositiveInt(raw: string, flagName: string): number {
+	const parsed = Number(raw);
+	if (!Number.isInteger(parsed) || parsed < 1) {
+		throw new Error(`Invalid ${flagName} "${raw}" (use a positive integer)`);
+	}
+	return parsed;
+}
+
 function parseArgs(): {
 	split: 'train' | 'eval_ood';
 	selfRepair: boolean;
@@ -38,6 +68,9 @@ function parseArgs(): {
 	outDir: string | null;
 	repairModel: string | null;
 	noThinking: boolean;
+	concurrency: number;
+	repairConcurrency: number;
+	fresh: boolean;
 } {
 	const args = process.argv.slice(2);
 	let split: 'train' | 'eval_ood' = 'train';
@@ -48,6 +81,9 @@ function parseArgs(): {
 	let outDir: string | null = null;
 	let repairModel: string | null = null;
 	let noThinking = false;
+	let concurrency = 4;
+	let repairConcurrency = 2;
+	let fresh = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -70,9 +106,27 @@ function parseArgs(): {
 			repairModel = args[++i];
 		} else if (args[i] === '--no-thinking') {
 			noThinking = true;
+		} else if (args[i] === '--concurrency' && args[i + 1]) {
+			concurrency = parsePositiveInt(args[++i], '--concurrency');
+		} else if (args[i] === '--repair-concurrency' && args[i + 1]) {
+			repairConcurrency = parsePositiveInt(args[++i], '--repair-concurrency');
+		} else if (args[i] === '--fresh' || args[i] === '--reset') {
+			fresh = true;
 		}
 	}
-	return { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir, repairModel, noThinking };
+	return {
+		split,
+		selfRepair,
+		skipSandbox,
+		skipTests,
+		baseUrl,
+		outDir,
+		repairModel,
+		noThinking,
+		concurrency,
+		repairConcurrency,
+		fresh,
+	};
 }
 
 function formatAssistantReply(rec: RawGeneratedRecord): string {
@@ -101,7 +155,19 @@ async function loadStandaloneValidator(): Promise<(code: string, filePath?: stri
 }
 
 async function main(): Promise<void> {
-	const { split, selfRepair, skipSandbox, skipTests, baseUrl, outDir: cliOutDir, repairModel, noThinking } = parseArgs();
+	const {
+		split,
+		selfRepair,
+		skipSandbox,
+		skipTests,
+		baseUrl,
+		outDir: cliOutDir,
+		repairModel,
+		noThinking,
+		concurrency,
+		repairConcurrency,
+		fresh,
+	} = parseArgs();
 	const cfg = loadTeacherConfig();
 	if (baseUrl) {
 		cfg.provider.baseUrl = baseUrl;
@@ -111,6 +177,60 @@ async function main(): Promise<void> {
 
 	if (!fs.existsSync(rawFile)) {
 		throw new Error(`Raw file not found: ${rawFile}. Run "npm run dataset:vo:smoke" or "dataset:vo:generate" first.`);
+	}
+
+	const verifiedFile = path.join(outDir, `vo-verified.${split}.jsonl`);
+	const rejectedFile = path.join(outDir, `vo-rejected.${split}.jsonl`);
+	const qloraFile = path.join(outDir, `vo-qlora.${split}.jsonl`);
+	const dpoFile = path.join(outDir, `vo-dpo-pairs.${split}.jsonl`);
+
+	const doneIds = new Set<string>();
+	let resumedVerified = 0;
+	let resumedRejected = 0;
+	let resumedCompileFailures = 0;
+	let resumedTestFailures = 0;
+	let resumedAstFailures = 0;
+	let resumedPromptLeaks = 0;
+
+	if (fresh) {
+		for (const file of [verifiedFile, rejectedFile, qloraFile, dpoFile]) {
+			if (fs.existsSync(file)) fs.rmSync(file, { force: true });
+		}
+		console.log(`Fresh start (--fresh): cleared existing ${split} verification outputs.`);
+	} else {
+		if (fs.existsSync(verifiedFile)) {
+			for (const line of fs.readFileSync(verifiedFile, 'utf8').split('\n')) {
+				if (!line.trim()) continue;
+				try {
+					const rec = JSON.parse(line) as RawGeneratedRecord;
+					if (rec.seedId) {
+						doneIds.add(rec.seedId);
+						resumedVerified++;
+					}
+				} catch {
+					// Ignore partial line
+				}
+			}
+		}
+		if (fs.existsSync(rejectedFile)) {
+			for (const line of fs.readFileSync(rejectedFile, 'utf8').split('\n')) {
+				if (!line.trim()) continue;
+				try {
+					const rec = JSON.parse(line) as RawGeneratedRecord & { violations?: Violation[] };
+					if (rec.seedId) {
+						doneIds.add(rec.seedId);
+						resumedRejected++;
+						const viols = rec.violations ?? [];
+						if (viols.some((v) => v.rule === 'TS-COMPILE')) resumedCompileFailures++;
+						if (viols.some((v) => v.rule === 'UNIT-TEST')) resumedTestFailures++;
+						if (viols.some((v) => v.rule.startsWith('VO-'))) resumedAstFailures++;
+						if (viols.some((v) => v.rule === 'PROMPT-LEAK')) resumedPromptLeaks++;
+					}
+				} catch {
+					// Ignore partial line
+				}
+			}
+		}
 	}
 
 	const sandboxTools: SandboxAvailability = skipSandbox
@@ -133,11 +253,15 @@ async function main(): Promise<void> {
 	}
 
 	const validate = await loadStandaloneValidator();
-	const evaluateRecord = (rec: RawGeneratedRecord): Violation[] => {
+	const evaluateRecord = async (rec: RawGeneratedRecord): Promise<Violation[]> => {
+		const promptLeak = detectPromptLeak(rec.prompt || '');
+		const promptViolations: Violation[] = promptLeak
+			? [{ rule: 'PROMPT-LEAK', message: promptLeak }]
+			: [];
 		const astViolations = validate(rec.code, rec.filePath);
 		const sandboxViolations = skipSandbox
 			? []
-			: runSandboxChecks({
+			: await runSandboxChecksAsync({
 					seedId: rec.seedId,
 					filePath: rec.filePath,
 					code: rec.code,
@@ -145,7 +269,7 @@ async function main(): Promise<void> {
 					tools: sandboxTools,
 					runTests: !skipTests,
 				});
-		return [...astViolations, ...sandboxViolations];
+		return [...promptViolations, ...astViolations, ...sandboxViolations];
 	};
 
 	const records: RawGeneratedRecord[] = fs
@@ -155,27 +279,59 @@ async function main(): Promise<void> {
 		.filter(Boolean)
 		.map((line) => JSON.parse(line) as RawGeneratedRecord);
 
-	const verified: RawGeneratedRecord[] = [];
-	const rejected: (RawGeneratedRecord & { violations: Violation[] })[] = [];
-	const dpoPairs: {
-		seedId: string;
-		prompt: string;
-		chosen: string;
-		rejected: string;
-		violations: Violation[];
-	}[] = [];
+	const pending = records.filter((rec) => !doneIds.has(rec.seedId));
+	console.log(
+		`→ Verify (${split}): total=${records.length} | resumed=${doneIds.size} (ok=${resumedVerified}, rej=${resumedRejected}) | pending=${pending.length} | concurrency=${concurrency} | repair-concurrency=${selfRepair ? repairConcurrency : 0}`
+	);
 
+	let newVerified = 0;
+	let newRejected = 0;
 	let repairedCount = 0;
+	let newDpoPairs = 0;
+	let newCompileFailures = 0;
+	let newTestFailures = 0;
+	let newAstFailures = 0;
+	let newPromptLeaks = 0;
+	let processed = 0;
+	let cursor = 0;
 	let repairAttemptIdx = 0;
 	const endpoints = parseBaseUrls(baseUrl || cfg.provider.baseUrl);
+	const repairSemaphore = new Semaphore(repairConcurrency);
 
-	for (const rec of records) {
-		let violations = evaluateRecord(rec);
+	const persistVerified = (rec: RawGeneratedRecord) => {
+		fs.appendFileSync(verifiedFile, JSON.stringify(rec) + '\n', 'utf8');
+		const qloraRow = {
+			messages: [
+				{ role: 'system', content: cfg.qloraExport.systemPrompt },
+				{ role: 'user', content: rec.prompt },
+				{ role: 'assistant', content: formatAssistantReply(rec) },
+			],
+			metadata: rec.metadata,
+		};
+		fs.appendFileSync(qloraFile, JSON.stringify(qloraRow) + '\n', 'utf8');
+		doneIds.add(rec.seedId);
+		newVerified++;
+	};
 
-		if (violations.length > 0 && selfRepair && cfg.selfRepair.enabled) {
-			try {
-				const violationList = violations.map((v) => `- [${v.rule}] ${v.message}`).join('\n');
-				const repairPrompt = `Fix the following TypeScript Value Object (and its unit tests if present) so it passes every architecture, TypeScript compilation, and unit-test check below. Keep the same domain intent and return ONLY a valid JSON object {"filePath": "...", "code": "...", "tests": "..."}.
+	const persistRejected = (rec: RawGeneratedRecord, violations: Violation[]) => {
+		fs.appendFileSync(rejectedFile, JSON.stringify({ ...rec, violations }) + '\n', 'utf8');
+		if (violations.some((v) => v.rule === 'TS-COMPILE')) newCompileFailures++;
+		if (violations.some((v) => v.rule === 'UNIT-TEST')) newTestFailures++;
+		if (violations.some((v) => v.rule.startsWith('VO-'))) newAstFailures++;
+		if (violations.some((v) => v.rule === 'PROMPT-LEAK')) newPromptLeaks++;
+		doneIds.add(rec.seedId);
+		newRejected++;
+	};
+
+	const processRecord = async (rec: RawGeneratedRecord): Promise<void> => {
+		let violations = await evaluateRecord(rec);
+		const hasPromptLeak = violations.some((v) => v.rule === 'PROMPT-LEAK');
+
+		if (violations.length > 0 && !hasPromptLeak && selfRepair && cfg.selfRepair.enabled) {
+			await repairSemaphore.run(async () => {
+				try {
+					const violationList = violations.map((v) => `- [${v.rule}] ${v.message}`).join('\n');
+					const repairPrompt = `Fix the following TypeScript Value Object (and its unit tests if present) so it passes every architecture, TypeScript compilation, and unit-test check below. Keep the same domain intent and return ONLY a valid JSON object {"filePath": "...", "code": "...", "tests": "..."}.
 
 Violations:
 ${violationList}
@@ -190,82 +346,89 @@ Original tests:
 ${rec.tests}
 \`\`\``;
 
-				const repairedRaw = await callChatCompletion(
-					cfg,
-					repairModel || rec.metadata.teacherModel,
-					[{ role: 'user', content: repairPrompt }],
-					cfg.selfRepair.temperature,
-					cfg.codeGen.maxTokens,
-					{
-						enableThinking: noThinking ? false : cfg.selfRepair.enableThinking,
-						responseFormat: CODE_RECORD_JSON_SCHEMA,
-						baseUrl: endpoints[repairAttemptIdx++ % endpoints.length],
+					const repairedRaw = await callChatCompletion(
+						cfg,
+						repairModel || rec.metadata.teacherModel,
+						[{ role: 'user', content: repairPrompt }],
+						cfg.selfRepair.temperature,
+						cfg.codeGen.maxTokens,
+						{
+							enableThinking: noThinking ? false : cfg.selfRepair.enableThinking,
+							responseFormat: CODE_RECORD_JSON_SCHEMA,
+							baseUrl: endpoints[repairAttemptIdx++ % endpoints.length],
+						}
+					);
+					const parsed = extractJsonObject(repairedRaw);
+					const candidate: RawGeneratedRecord = {
+						...rec,
+						filePath: String(parsed.filePath || rec.filePath),
+						code: String(parsed.code || ''),
+						tests: String(parsed.tests || rec.tests),
+					};
+					const recheck = await evaluateRecord(candidate);
+					if (recheck.length === 0) {
+						const dpoRow = {
+							seedId: rec.seedId,
+							prompt: rec.prompt,
+							chosen: formatAssistantReply(candidate),
+							rejected: formatAssistantReply(rec),
+							violations,
+						};
+						fs.appendFileSync(dpoFile, JSON.stringify(dpoRow) + '\n', 'utf8');
+						newDpoPairs++;
+						repairedCount++;
+						persistVerified(candidate);
+						violations = [];
+						return;
 					}
-				);
-				const parsed = extractJsonObject(repairedRaw);
-				const candidate: RawGeneratedRecord = {
-					...rec,
-					filePath: String(parsed.filePath || rec.filePath),
-					code: String(parsed.code || ''),
-					tests: String(parsed.tests || rec.tests),
-				};
-				const recheck = evaluateRecord(candidate);
-				if (recheck.length === 0) {
-					dpoPairs.push({
-						seedId: rec.seedId,
-						prompt: rec.prompt,
-						chosen: formatAssistantReply(candidate),
-						rejected: formatAssistantReply(rec),
-						violations,
-					});
-					verified.push(candidate);
-					repairedCount++;
-					continue;
+					violations = recheck;
+				} catch {
+					// Keep original rejection if repair call fails
 				}
-				violations = recheck;
-			} catch {
-				// Keep original rejection if repair call fails
-			}
+			});
 		}
 
-		if (violations.length === 0) {
-			verified.push(rec);
-		} else {
-			rejected.push({ ...rec, violations });
+		if (violations.length > 0) {
+			persistRejected(rec, violations);
+		} else if (!doneIds.has(rec.seedId)) {
+			persistVerified(rec);
 		}
+
+		processed++;
+		if (processed % 25 === 0 || processed === pending.length) {
+			console.log(
+				`  [${processed}/${pending.length}] ok=+${newVerified} (repaired=${repairedCount}) | rej=+${newRejected} (leak=+${newPromptLeaks})`
+			);
+		}
+	};
+
+	const workerCount = Math.min(concurrency, pending.length);
+	if (workerCount > 0) {
+		await Promise.all(
+			Array.from({ length: workerCount }, async () => {
+				while (true) {
+					const idx = cursor++;
+					if (idx >= pending.length) break;
+					await processRecord(pending[idx]);
+				}
+			})
+		);
 	}
 
-	const verifiedFile = path.join(outDir, `vo-verified.${split}.jsonl`);
-	const rejectedFile = path.join(outDir, `vo-rejected.${split}.jsonl`);
-	const qloraFile = path.join(outDir, `vo-qlora.${split}.jsonl`);
+	const totalVerified = resumedVerified + newVerified;
+	const totalRejected = resumedRejected + newRejected;
+	const totalProcessed = totalVerified + totalRejected;
+	const passRate = totalProcessed > 0 ? ((totalVerified / totalProcessed) * 100).toFixed(1) : '0.0';
+	const compileFailures = resumedCompileFailures + newCompileFailures;
+	const testFailures = resumedTestFailures + newTestFailures;
+	const astFailures = resumedAstFailures + newAstFailures;
+	const promptLeaks = resumedPromptLeaks + newPromptLeaks;
 
-	fs.writeFileSync(verifiedFile, verified.map((r) => JSON.stringify(r)).join('\n') + (verified.length ? '\n' : ''), 'utf8');
-	fs.writeFileSync(rejectedFile, rejected.map((r) => JSON.stringify(r)).join('\n') + (rejected.length ? '\n' : ''), 'utf8');
-
-	const qloraLines = verified.map((r) =>
-		JSON.stringify({
-			messages: [
-				{ role: 'system', content: cfg.qloraExport.systemPrompt },
-				{ role: 'user', content: r.prompt },
-				{ role: 'assistant', content: formatAssistantReply(r) },
-			],
-			metadata: r.metadata,
-		})
-	);
-	fs.writeFileSync(qloraFile, qloraLines.join('\n') + (qloraLines.length ? '\n' : ''), 'utf8');
-
-	if (dpoPairs.length > 0) {
-		const dpoFile = path.join(outDir, `vo-dpo-pairs.${split}.jsonl`);
-		fs.writeFileSync(dpoFile, dpoPairs.map((p) => JSON.stringify(p)).join('\n') + '\n', 'utf8');
-		console.log(`✓ Saved ${dpoPairs.length} DPO pairs → ${path.relative(process.cwd(), dpoFile)}`);
+	if (newDpoPairs > 0) {
+		console.log(`✓ Saved ${newDpoPairs} new DPO pairs → ${path.relative(process.cwd(), dpoFile)}`);
 	}
-
-	const passRate = records.length > 0 ? ((verified.length / records.length) * 100).toFixed(1) : '0.0';
-	const compileFailures = rejected.filter((r) => r.violations.some((v) => v.rule === 'TS-COMPILE')).length;
-	const testFailures = rejected.filter((r) => r.violations.some((v) => v.rule === 'UNIT-TEST')).length;
-	const astFailures = rejected.filter((r) => r.violations.some((v) => v.rule.startsWith('VO-'))).length;
 	console.log(
-		`✓ Verified (${split}): ${verified.length}/${records.length} (${passRate}%) | Repaired: ${repairedCount} | Rejected: ${rejected.length} (AST: ${astFailures}, tsc: ${compileFailures}, vitest: ${testFailures})`
+		`✓ Verified (${split}): ${totalVerified}/${totalProcessed} (${passRate}%) | Resumed: ${resumedVerified + resumedRejected} | New ok: ${newVerified} (repaired: ${repairedCount}) | Rejected: ${totalRejected} (AST: ${astFailures}, tsc: ${compileFailures}, vitest: ${testFailures}, promptLeak: ${promptLeaks})`
 	);
 	console.log(`  → ${path.relative(process.cwd(), verifiedFile)}`);
 	console.log(`  → ${path.relative(process.cwd(), rejectedFile)}`);

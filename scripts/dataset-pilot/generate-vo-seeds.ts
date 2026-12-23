@@ -151,6 +151,9 @@ function generateSplit(
 		const archetype = archetypes[aIdx % archetypes.length];
 		archetypeCursor[primitiveType] = aIdx + 1;
 
+		const complexity: ComplexityTier =
+			primitiveType === 'boolean' ? 'single-invariant' : complexityPool[i];
+
 		seeds.push({
 			seedId: `${prefix}-${String(i + 1).padStart(4, '0')}`,
 			split,
@@ -159,7 +162,7 @@ function generateSplit(
 			primitiveType,
 			archetype,
 			promptStyle: stylePool[i],
-			complexity: complexityPool[i],
+			complexity,
 			promptLanguage: langPool[i],
 			verbosity: verbosityPool[i],
 			includeUnitTests: unitTestPool[i],

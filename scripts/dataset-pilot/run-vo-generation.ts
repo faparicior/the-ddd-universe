@@ -94,6 +94,23 @@ export function loadTeacherConfig(): TeacherConfig {
 	return cfg;
 }
 
+/** JSON Schema used for guided decoding of Step 2A developer prompts (prevents thinking leaks). */
+export const PROMPT_RECORD_JSON_SCHEMA: Record<string, unknown> = {
+	type: 'json_schema',
+	json_schema: {
+		name: 'developer_prompt',
+		strict: true,
+		schema: {
+			type: 'object',
+			properties: {
+				prompt: { type: 'string' },
+			},
+			required: ['prompt'],
+			additionalProperties: false,
+		},
+	},
+};
+
 /** JSON Schema used for guided decoding on OpenAI-compatible servers (vLLM, LM Studio, OpenAI, etc.). */
 export const CODE_RECORD_JSON_SCHEMA: Record<string, unknown> = {
 	type: 'json_schema',
@@ -113,13 +130,61 @@ export const CODE_RECORD_JSON_SCHEMA: Record<string, unknown> = {
 	},
 };
 
+/**
+ * Strip `<think>...</think>` blocks and any text before a stray closing `</think>`
+ * (some chat templates inject the opening `<think>` into the prompt itself).
+ */
+export function stripThinking(raw: string): string {
+	let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '');
+	const closingIdx = cleaned.toLowerCase().lastIndexOf('</think>');
+	if (closingIdx !== -1) {
+		cleaned = cleaned.slice(closingIdx + '</think>'.length);
+	}
+	return cleaned.trim();
+}
+
+const PROMPT_LEAK_PREFIX_RE =
+	/^(the user wants|the task:|let me think|let's think|we need to generate|i need to generate|generate one realistic|here is a realistic|seed details:|okay,\s*let(?:'s| me)|alright,\s*let(?:'s| me))/i;
+
+const PROMPT_LEAK_METADATA_PATTERNS: RegExp[] = [
+	/bounded context:[\s\S]{0,120}internal type:/i,
+	/internal type:[\s\S]{0,120}archetype:[\s\S]{0,120}complexity:/i,
+	/mandatory style\s*\(/i,
+	/ask for unit tests\?:/i,
+];
+
+/** Return a reason string if a generated user prompt looks empty, unstripped, or leaked CoT/metadata; otherwise null. */
+export function detectPromptLeak(prompt: string): string | null {
+	const trimmed = prompt.trim();
+	if (trimmed.length < 20) {
+		return `Prompt is empty or too short (${trimmed.length} chars).`;
+	}
+	if (/<\/?think>/i.test(trimmed)) {
+		return 'Prompt contains leftover <think>/</think> tags.';
+	}
+	if (PROMPT_LEAK_PREFIX_RE.test(trimmed)) {
+		return `Prompt starts with leaked reasoning prefix: "${trimmed.slice(0, 60)}"`;
+	}
+	for (const pattern of PROMPT_LEAK_METADATA_PATTERNS) {
+		if (pattern.test(trimmed)) {
+			return `Prompt contains leaked seed metadata matching ${pattern}`;
+		}
+	}
+	return null;
+}
+
 export async function callChatCompletion(
 	cfg: TeacherConfig,
 	model: string,
 	messages: { role: 'system' | 'user' | 'assistant'; content: string }[],
 	temperature: number,
 	maxTokens: number,
-	options?: { enableThinking?: boolean; responseFormat?: Record<string, unknown>; baseUrl?: string }
+	options?: {
+		enableThinking?: boolean;
+		responseFormat?: Record<string, unknown>;
+		baseUrl?: string;
+		rejectTruncated?: boolean;
+	}
 ): Promise<string> {
 	const baseUrl = (
 		options?.baseUrl || parseBaseUrls(cfg.provider.baseUrl || process.env.DATASET_BASE_URL || '')[0]
@@ -173,9 +238,14 @@ export async function callChatCompletion(
 			};
 		};
 		const choice = data.choices?.[0];
+		const finishReason = choice?.finish_reason ?? 'unknown';
+		if (options?.rejectTruncated && finishReason === 'length') {
+			throw new Error(
+				`Response truncated from model ${model} (finish_reason=length, max_tokens=${maxTokens}).`
+			);
+		}
 		const content = choice?.message?.content;
 		if (!content || !content.trim()) {
-			const finishReason = choice?.finish_reason ?? 'unknown';
 			const reasoningTokens = data.usage?.completion_tokens_details?.reasoning_tokens;
 			const reasoningChars = (choice?.message?.reasoning ?? choice?.message?.reasoning_content ?? '').length;
 			const reasoningInfo =
@@ -195,10 +265,11 @@ export async function callChatCompletion(
 	}
 }
 
-/** Strip <think>...</think> blocks and markdown code fences before parsing JSON. */
+/** Strip <think>...</think> blocks and outer markdown code fences before parsing JSON. */
 export function extractJsonObject(raw: string): Record<string, unknown> {
-	let cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-	const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+	let cleaned = stripThinking(raw);
+	// Only strip an outer fence — embedded ```ts blocks inside JSON string values must be preserved.
+	const fenceMatch = cleaned.match(/^```(?:json)?\s*([\s\S]*?)```\s*$/i);
 	if (fenceMatch) cleaned = fenceMatch[1].trim();
 	const firstBrace = cleaned.indexOf('{');
 	const lastBrace = cleaned.lastIndexOf('}');
@@ -486,16 +557,28 @@ async function main(): Promise<void> {
 		const systemPrompt = generateDatasetPrompt(specForSeed, seed.promptLanguage);
 
 		try {
-			// Step 2A: Generate realistic developer prompt (without leaking AST rubric)
+			// Step 2A: Generate realistic developer prompt (without leaking AST rubric or thinking trace)
 			const devPromptRaw = await callChatCompletion(
 				cfg,
 				activePromptModel,
 				[{ role: 'user', content: buildPromptGenInstruction(seed) }],
 				cfg.promptGen.temperature,
 				cfg.promptGen.maxTokens,
-				{ enableThinking: noThinking ? false : cfg.promptGen.enableThinking, baseUrl: endpointUrl }
+				{
+					enableThinking: noThinking ? false : cfg.promptGen.enableThinking,
+					responseFormat: PROMPT_RECORD_JSON_SCHEMA,
+					baseUrl: endpointUrl,
+					rejectTruncated: true,
+				}
 			);
-			const devPrompt = devPromptRaw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+			const devPrompt =
+				cfg.provider.structuredOutputs !== false
+					? stripThinking(String(extractJsonObject(devPromptRaw).prompt ?? ''))
+					: stripThinking(devPromptRaw);
+			const leakReason = detectPromptLeak(devPrompt);
+			if (leakReason) {
+				throw new Error(`Prompt leak detected (${leakReason})`);
+			}
 
 			// Prompt deduplication check
 			const tokens = tokenize(devPrompt);
@@ -517,8 +600,14 @@ async function main(): Promise<void> {
 ${devPrompt}
 
 Checklist obligatorio de compilación, AST y tests:
+- Usa \`src/${seed.boundedContext}/domain/value-objects/<kebab-case>.ts\` como \`filePath\`.
 - Escribe SIEMPRE todo el código, identificadores, mensajes de error, comentarios y descripciones \`describe\`/\`it\` de Vitest en inglés idiomático.
 - Nunca pongas anotación de tipo de retorno (como \`: void\`) en ninguna declaración \`constructor(...)\`.
+- Nunca pongas el mismo nombre a un campo \`private readonly\` y a un \`get\` (prefija los campos con \`_\`, p. ej. \`private readonly _amount\` + \`get amount()\`, para evitar \`TS2300\`).
+- Expón SIEMPRE \`public static create(...)\` (y en Value Objects compuestos, también \`public static fromData(...)\` delegando en \`create(...)\` para validar siempre todas las invariantes).
+- Importa excepciones de dominio \`*Error\` desde \`../exceptions/<kebab-case-error>\`: nunca lances \`Error\`/\`RangeError\`/\`TypeError\` genéricos ni declares clases \`*Error\` inline dentro del archivo del Value Object.
+- NO definas, importes ni devuelvas wrappers \`Result<T, E>\` (usa siempre excepciones de dominio tipadas según el contrato); mantén el Value Object enfocado y conciso (sin tablas gigantes ni helpers ajenos).
+- Mantén el archivo autocontenido: importa únicamente excepciones desde \`../exceptions/<kebab-case-error>\` y NUNCA importes archivos hermanos locales inexistentes (como \`./otro-vo\`); define cualquier tipo o interfaz auxiliar en el mismo archivo.
 - En Value Objects de una sola propiedad, expón SIEMPRE \`public get value(): <Tipo>\` (aunque también añadas un alias semántico).
 - Llama SIEMPRE a \`Object.freeze(this);\` al final del constructor para que los tests de inmutabilidad en runtime pasen.
 - Asegúrate de que \`tests\` importe desde \`'./<basename>'\` acorde a \`filePath\` y que cada aserción coincida exactamente con el comportamiento de \`code\`.`
@@ -527,8 +616,14 @@ Checklist obligatorio de compilación, AST y tests:
 ${devPrompt}
 
 Mandatory compile, AST, and test checklist:
+- Use \`src/${seed.boundedContext}/domain/value-objects/<kebab-case>.ts\` as \`filePath\`.
 - ALWAYS write all code, identifiers, error messages, comments, and Vitest \`describe\`/\`it\` descriptions strictly in idiomatic English.
 - Never put a return type annotation (such as \`: void\`) on any \`constructor(...)\` declaration.
+- Never give a \`private readonly\` field the same name as a \`get\` accessor (prefix backing fields with \`_\`, e.g. \`private readonly _amount\` + \`get amount()\`, to avoid \`TS2300\`).
+- Always expose \`public static create(...)\` (and for composite Value Objects, also expose \`public static fromData(...)\` delegating to \`create(...)\` so invariants are always validated).
+- Import typed \`*Error\` domain exceptions from \`../exceptions/<kebab-case-error>\` — never throw generic \`Error\`/\`RangeError\`/\`TypeError\` and never declare \`*Error\` classes inline in the Value Object file.
+- Do NOT define, import, or return \`Result<T, E>\` wrappers (always use typed domain exceptions per the contract); keep the Value Object focused and concise (avoid giant lookup tables or unrelated helpers).
+- Keep the file self-contained: only import domain exceptions from \`../exceptions/<kebab-case-error>\` and NEVER import non-existent sibling local files (like \`./other-vo\`); define any small internal helper type/interface in the same file.
 - For single-property Value Objects, ALWAYS expose \`public get value(): <Type>\` (even if you also provide a semantic alias).
 - Always call \`Object.freeze(this);\` at the end of the constructor so runtime immutability tests pass cleanly.
 - Ensure \`tests\` imports from \`'./<basename>'\` matching \`filePath\` and every assertion matches the exact behavior of \`code\`.`;
