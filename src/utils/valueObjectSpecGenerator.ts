@@ -441,8 +441,9 @@ export function generateArchTestTsArchUnit(cfg: ValueObjectSpecConfig): string {
 					requireExternalExceptions
 						? ` else {
           const fromPath = importedFrom.get(errName);
-          if (!fromPath || !fromPath.startsWith(EXCEPTIONS_FOLDER)) {
-            add('VO-007', \`Domain exception "\${errName}" in "\${name}" must be imported from "\${EXCEPTIONS_FOLDER}".\`);
+          const exceptionsBarrel = EXCEPTIONS_FOLDER.replace(/\\/+$/, '');
+          if (!fromPath || (fromPath !== exceptionsBarrel && !fromPath.startsWith(EXCEPTIONS_FOLDER))) {
+            add('VO-007', \`Domain exception "\${errName}" in "\${name}" must be imported from "\${EXCEPTIONS_FOLDER}<file>" (or "\${exceptionsBarrel}").\`);
           }
         }`
 						: ''
@@ -831,8 +832,9 @@ ${
 				requireExternalExceptions
 					? ` else {
         const fromPath = importedFrom.get(errName);
-        if (!fromPath || !fromPath.startsWith(EXCEPTIONS_FOLDER)) {
-          add('VO-007', \`Domain exception "\${errName}" in "\${name}" must be imported from "\${EXCEPTIONS_FOLDER}".\`, cls);
+        const exceptionsBarrel = EXCEPTIONS_FOLDER.replace(/\\/+$/, '');
+        if (!fromPath || (fromPath !== exceptionsBarrel && !fromPath.startsWith(EXCEPTIONS_FOLDER))) {
+          add('VO-007', \`Domain exception "\${errName}" in "\${name}" must be imported from "\${EXCEPTIONS_FOLDER}<file>" (or "\${exceptionsBarrel}").\`, cls);
         }
       }`
 					: ''

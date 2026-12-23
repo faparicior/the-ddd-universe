@@ -38,29 +38,38 @@ export function detectSandboxTools(): SandboxAvailability {
  * so `tsc --noEmit` and `vitest` can validate the VO + tests cleanly.
  */
 function materializeCollaboratorErrorStubs(voFullPath: string, code: string): void {
-	const importRe = /import\s+\{\s*([^}]+)\s*\}\s+from\s+['"](\.\.\/exceptions\/[^'"]+)['"]/g;
+	const importRe = /import\s+(?:type\s+)?\{\s*([^}]+)\s*\}\s+from\s+['"](\.\.\/exceptions(?:\/[^'"]*)?)['"]/g;
 	let match: RegExpExecArray | null;
 	while ((match = importRe.exec(code)) !== null) {
 		const importedNames = match[1]
 			.split(',')
 			.map((s) => s.trim().split(/\s+as\s+/)[0].trim())
 			.filter(Boolean);
-		const relImport = match[2].endsWith('.ts')
-			? match[2]
-			: match[2].endsWith('.js')
-				? match[2].replace(/\.js$/, '.ts')
-				: `${match[2]}.ts`;
+		const rawImport = match[2];
+		const relImport =
+			rawImport === '../exceptions' || rawImport === '../exceptions/'
+				? '../exceptions/index.ts'
+				: rawImport.endsWith('.ts')
+					? rawImport
+					: rawImport.endsWith('.js')
+						? rawImport.replace(/\.js$/, '.ts')
+						: `${rawImport}.ts`;
 		const targetPath = path.resolve(path.dirname(voFullPath), relImport);
-		if (fs.existsSync(targetPath)) continue;
+		const existing = fs.existsSync(targetPath) ? fs.readFileSync(targetPath, 'utf8') : '';
+		const missingNames = importedNames.filter(
+			(name) => !new RegExp(`export\\s+class\\s+${name}\\b`).test(existing)
+		);
+		if (missingNames.length === 0) continue;
 
 		fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-		const stubBody = importedNames
+		const stubBody = missingNames
 			.map(
 				(name) =>
-					`export class ${name} extends Error {\n  constructor(message?: string) {\n    super(message);\n    this.name = '${name}';\n  }\n}`
+					`export class ${name} extends Error {\n  constructor(...args: unknown[]) {\n    super(args.length > 0 ? String(args[0]) : undefined);\n    this.name = '${name}';\n  }\n}`
 			)
 			.join('\n\n');
-		fs.writeFileSync(targetPath, stubBody + '\n', 'utf8');
+		const nextContent = existing.trim() ? `${existing.trimEnd()}\n\n${stubBody}\n` : `${stubBody}\n`;
+		fs.writeFileSync(targetPath, nextContent, 'utf8');
 	}
 }
 

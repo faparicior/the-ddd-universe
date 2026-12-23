@@ -1111,7 +1111,7 @@ ${
           expect(GENERIC_JS_ERRORS.has(errName), \`ENT-010: \${className} must not throw generic built-in "\${errName}"\`).toBe(false);
           expect(errName.endsWith('Error'), \`ENT-010: Thrown exception "\${errName}" in \${className} must end with "Error"\`).toBe(true);${
 						requireExternalExceptions
-							? `\n          const fromPath = importedFrom.get(errName);\n          expect(Boolean(fromPath && fromPath.startsWith(EXCEPTIONS_FOLDER)), \`ENT-010: Domain exception "\${errName}" in \${className} must be imported from "\${EXCEPTIONS_FOLDER}"\`).toBe(true);`
+							? `\n          const fromPath = importedFrom.get(errName);\n          const exceptionsBarrel = EXCEPTIONS_FOLDER.replace(/\\/+$/, '');\n          expect(Boolean(fromPath && (fromPath === exceptionsBarrel || fromPath.startsWith(EXCEPTIONS_FOLDER))), \`ENT-010: Domain exception "\${errName}" in \${className} must be imported from "\${EXCEPTIONS_FOLDER}<file>" (or "\${exceptionsBarrel}")\`).toBe(true);`
 							: ''
 					}
         }`
@@ -1519,8 +1519,9 @@ ${
 			requireExternalExceptions
 				? ` else {
       const fromPath = importedFrom.get(errName);
-      if (!fromPath || !fromPath.startsWith(EXCEPTIONS_FOLDER)) {
-        violations.push(\`ENT-010: Domain exception "\${errName}" must be imported from "\${EXCEPTIONS_FOLDER}"\`);
+      const exceptionsBarrel = EXCEPTIONS_FOLDER.replace(/\\/+$/, '');
+      if (!fromPath || (fromPath !== exceptionsBarrel && !fromPath.startsWith(EXCEPTIONS_FOLDER))) {
+        violations.push(\`ENT-010: Domain exception "\${errName}" must be imported from "\${EXCEPTIONS_FOLDER}<file>" (or "\${exceptionsBarrel}")\`);
       }
     }`
 				: ''
