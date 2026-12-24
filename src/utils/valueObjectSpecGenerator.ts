@@ -259,11 +259,11 @@ export function generateDatasetPrompt(cfg: ValueObjectSpecConfig, lang: string):
 	const stateRule =
 		cfg.stateAccess === 'primitives-too'
 			? es
-				? 'Exponer `get value()` en VOs de una propiedad, getters semánticos en VOs compuestos, y además `toPrimitives()`. Nunca uses el mismo nombre en un campo `private readonly` y en su `get` (usa prefijo `_`, p. ej. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, para evitar `TS2300`).'
-				: 'Expose `get value()` on single-property VOs, semantic getters on composite VOs, plus `toPrimitives()`. Never give a `private readonly` field the same name as its `get` accessor (prefix backing fields with `_`, e.g. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, to avoid `TS2300`).'
+				? 'Exponer `get value()` en VOs escalares de una propiedad, getters semánticos en VOs compuestos y de colección (`readonly T[]`, `ReadonlyArray<T>`, `ReadonlySet`, `ReadonlyMap`), y además `toPrimitives()`. Nunca uses el mismo nombre en un campo `private readonly` y en su `get` (usa prefijo `_`, p. ej. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, para evitar `TS2300`).'
+				: 'Expose `get value()` on single-scalar VOs, semantic getters on composite and collection VOs (`readonly T[]`, `ReadonlyArray<T>`, `ReadonlySet`, `ReadonlyMap`), plus `toPrimitives()`. Never give a `private readonly` field the same name as its `get` accessor (prefix backing fields with `_`, e.g. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, to avoid `TS2300`).'
 			: es
-				? 'Exponer `get value()` en VOs de una sola propiedad y getters públicos semánticos en VOs compuestos. Nunca uses el mismo nombre en un campo `private readonly` y en su `get` (usa prefijo `_`, p. ej. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, para evitar `TS2300`).'
-				: 'Expose `get value()` on single-property VOs and semantic public getters on composite VOs. Never give a `private readonly` field the same name as its `get` accessor (prefix backing fields with `_`, e.g. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, to avoid `TS2300`).';
+				? 'Exponer `get value()` en VOs escalares de una sola propiedad y getters públicos semánticos en VOs compuestos y de colección (`readonly T[]`, `ReadonlyArray<T>`, `ReadonlySet`, `ReadonlyMap`). Nunca uses el mismo nombre en un campo `private readonly` y en su `get` (usa prefijo `_`, p. ej. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, para evitar `TS2300`).'
+				: 'Expose `get value()` on single-scalar VOs and semantic public getters on composite and collection VOs (`readonly T[]`, `ReadonlyArray<T>`, `ReadonlySet`, `ReadonlyMap`). Never give a `private readonly` field the same name as its `get` accessor (prefix backing fields with `_`, e.g. `private readonly _value` + `get value()`, `private readonly _amount` + `get amount()`, to avoid `TS2300`).';
 
 	const inheritanceRule =
 		cfg.inheritance === 'base-class'
@@ -529,15 +529,18 @@ ${ctorCheck}
         }
       }${freezeCheck}
 
-      // VO-005: State access — get value() on single-property VOs, public getters on composite VOs
-      const totalProps = classProps.length + paramProps.length;
+      // VO-005: State access — get value() on single-scalar VOs, public semantic getters on composite/collection VOs
+      const allProps = [...classProps, ...paramProps];
+      const totalProps = allProps.length;
+      const singlePropTypeText = totalProps === 1 ? (allProps[0].getTypeNode?.()?.getText?.() ?? allProps[0].getText?.() ?? '') : '';
+      const isSingleCollection = totalProps === 1 && /(\\[\\]|Array<|ReadonlyArray<|Set<|ReadonlySet<|Map<|ReadonlyMap<)/.test(singlePropTypeText);
       const publicGetters = cls.getGetAccessors().filter((g: any) => g.getScope?.() !== 'private');
-      if (totalProps <= 1) {
+      if (totalProps <= 1 && !isSingleCollection) {
         if (!publicGetters.some((g: any) => g.getName() === 'value')) {
           add('VO-005', \`Single-property Value Object "\${name}" must expose a public "get value()" getter.\`);
         }
       } else if (publicGetters.length === 0) {
-        add('VO-005', \`Composite Value Object "\${name}" must expose public getters for its state.\`);
+        add('VO-005', \`Composite or collection Value Object "\${name}" must expose public getters for its state.\`);
       }${primitivesCheck}${equalsCheck}${errorCheck}${inheritanceCheck}
 
       return violations;
@@ -763,22 +766,25 @@ ${
 				: ''
 		}
 
-    // State access: get value() on single-property VOs, public getters on composite VOs
-    const classPropsCount = cls.members.filter(
-      (m) => ts.isPropertyDeclaration(m) && !hasModifier(m, ts.SyntaxKind.StaticKeyword),
-    ).length;
-    const totalProps = classPropsCount + paramProps.length;
+    // State access: get value() on single-scalar VOs, public semantic getters on composite/collection VOs
+    const classPropsList = cls.members.filter(
+      (m): m is ts.PropertyDeclaration => ts.isPropertyDeclaration(m) && !hasModifier(m, ts.SyntaxKind.StaticKeyword),
+    );
+    const allProps = [...classPropsList, ...paramProps];
+    const totalProps = allProps.length;
+    const singlePropTypeText = totalProps === 1 ? (allProps[0].type ? allProps[0].type.getText(sf) : allProps[0].getText(sf)) : '';
+    const isSingleCollection = totalProps === 1 && /(\\[\\]|Array<|ReadonlyArray<|Set<|ReadonlySet<|Map<|ReadonlyMap<)/.test(singlePropTypeText);
     const publicGetters = cls.members.filter(
       (m): m is ts.GetAccessorDeclaration =>
         ts.isGetAccessorDeclaration(m) && !hasModifier(m, ts.SyntaxKind.PrivateKeyword),
     );
 
-    if (totalProps <= 1) {
+    if (totalProps <= 1 && !isSingleCollection) {
       if (!publicGetters.some((g) => g.name.getText(sf) === 'value')) {
         add('VO-005', \`Single-property Value Object "\${name}" must expose "get value()".\`, cls);
       }
     } else if (publicGetters.length === 0) {
-      add('VO-005', \`Composite Value Object "\${name}" must expose public getters.\`, cls);
+      add('VO-005', \`Composite or collection Value Object "\${name}" must expose public getters.\`, cls);
     }
 
     ${
@@ -1609,12 +1615,12 @@ export function generateVoAssistantPrompt(
 	const stateLine =
 		cfg.stateAccess === 'primitives-too'
 			? (es
-					? '`get value()` en VOs simples, getters semánticos en compuestos, y método `toPrimitives()`.'
-					: '`get value()` on single-property VOs, semantic getters on composites, plus `toPrimitives()`.') +
+					? '`get value()` en VOs escalares simples, getters semánticos en compuestos y colecciones (`get items()`), y método `toPrimitives()`.'
+					: '`get value()` on single-scalar VOs, semantic getters on composites and collections (`get items()`), plus `toPrimitives()`.') +
 				tsBackingFieldNote
 			: (es
-					? '`get value()` en VOs simples y getters públicos semánticos en compuestos.'
-					: '`get value()` on single-property VOs and semantic public getters on composites.') +
+					? '`get value()` en VOs escalares simples y getters públicos semánticos en compuestos y colecciones (`get items()`).'
+					: '`get value()` on single-scalar VOs and semantic public getters on composites and collections (`get items()`).') +
 				tsBackingFieldNote;
 
 	const inheritanceLine =

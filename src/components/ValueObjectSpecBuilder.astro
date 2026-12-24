@@ -88,12 +88,12 @@ const copy = isEs
 			equalsDesc: 'Compara igualdad estructural por valor.',
 			stateLegend: 'Exposición del valor',
 			stateTip:
-				'get value() en VOs simples y getters semánticos (amount, currency) en compuestos. Añade toPrimitives() si tus repositorios serializan sin reflexión.',
+				'get value() en VOs escalares simples y getters semánticos (get amount(), get items(), get stops()) en VOs compuestos y de colección. Añade toPrimitives() si tus repositorios serializan sin reflexión.',
 			stateOpts: [
 				{
 					value: 'value-or-semantic',
 					title: 'get value() / getters semánticos',
-					desc: 'get value() en VOs simples; getters propios (get amount()) en compuestos.',
+					desc: 'get value() en VOs escalares simples; getters propios (get amount(), get items()) en compuestos y colecciones.',
 				},
 				{
 					value: 'primitives-too',
@@ -211,12 +211,12 @@ const copy = isEs
 			equalsDesc: 'Enforces structural value equality.',
 			stateLegend: 'State exposure',
 			stateTip:
-				'Use get value() on single-field VOs and semantic getters (amount, currency) on composites. Add toPrimitives() if repositories serialize without reflection.',
+				'Use get value() on single-scalar VOs and semantic getters (get amount(), get items(), get stops()) on composite and collection VOs. Add toPrimitives() if repositories serialize without reflection.',
 			stateOpts: [
 				{
 					value: 'value-or-semantic',
 					title: 'get value() / semantic getters',
-					desc: 'get value() on single-property VOs; semantic getters (get amount()) on composites.',
+					desc: 'get value() on single-scalar VOs; semantic getters (get amount(), get items()) on composites and collections.',
 				},
 				{
 					value: 'primitives-too',

@@ -152,6 +152,7 @@ const PROMPT_LEAK_METADATA_PATTERNS: RegExp[] = [
 	/internal type:[\s\S]{0,120}archetype:[\s\S]{0,120}complexity:/i,
 	/mandatory style\s*\(/i,
 	/ask for unit tests\?:/i,
+	/\b(this\s+archetype|primitiveType|arquetipo\s+es)\b/i,
 ];
 
 /** Return a reason string if a generated user prompt looks empty, unstripped, or leaked CoT/metadata; otherwise null. */
@@ -610,7 +611,7 @@ Checklist obligatorio de compilación, AST y tests:
 - Determinismo de reloj: para lógica dependiente de la fecha/hora actual, recibe \`now: Date\` como parámetro explícito en vez de llamar a \`new Date()\`/\`Date.now()\` dentro del VO; si un método necesita obligatoriamente el reloj del sistema, congela el tiempo en los tests con \`vi.useFakeTimers()\` + \`vi.setSystemTime(...)\` y restáuralo con \`vi.useRealTimers()\`.
 - NO definas, importes ni devuelvas wrappers \`Result<T, E>\` (usa siempre excepciones de dominio tipadas según el contrato); mantén el Value Object enfocado y conciso (sin tablas gigantes ni helpers ajenos).
 - Mantén el archivo autocontenido: importa únicamente excepciones desde \`../exceptions/<kebab-case-error>\` y NUNCA importes archivos hermanos locales inexistentes (como \`./otro-vo\`); define cualquier tipo o interfaz auxiliar en el mismo archivo.
-- En Value Objects de una sola propiedad, expón SIEMPRE \`public get value(): <Tipo>\` (aunque también añadas un alias semántico).
+- En Value Objects escalares de una sola propiedad, expón SIEMPRE \`public get value(): <Tipo>\` (aunque también añadas un alias semántico); en Value Objects compuestos y de colección (\`readonly T[]\`, \`ReadonlyArray<T>\`, \`ReadonlySet\`, \`ReadonlyMap\`), expón getters públicos semánticos (p. ej. \`get items()\`, \`get stops()\`).
 - Llama SIEMPRE a \`Object.freeze(this);\` al final del constructor para que los tests de inmutabilidad en runtime pasen.
 - Asegúrate de que \`tests\` importe desde \`'./<basename>'\` acorde a \`filePath\` y que cada aserción coincida exactamente con el comportamiento de \`code\`.`
 					: `Generate EXACTLY 1 valid JSON object (no markdown) with keys {"filePath","code","tests"} for this developer request in domain "${seed.domain}" (bounded context "${seed.boundedContext}"):
@@ -627,7 +628,7 @@ Mandatory compile, AST, and test checklist:
 - Clock determinism: for date/time-dependent logic, accept \`now: Date\` as an explicit parameter instead of calling \`new Date()\`/\`Date.now()\` inside the VO; if a method strictly requires the system clock, freeze time in tests with \`vi.useFakeTimers()\` + \`vi.setSystemTime(...)\` and restore with \`vi.useRealTimers()\`.
 - Do NOT define, import, or return \`Result<T, E>\` wrappers (always use typed domain exceptions per the contract); keep the Value Object focused and concise (avoid giant lookup tables or unrelated helpers).
 - Keep the file self-contained: only import domain exceptions from \`../exceptions/<kebab-case-error>\` and NEVER import non-existent sibling local files (like \`./other-vo\`); define any small internal helper type/interface in the same file.
-- For single-property Value Objects, ALWAYS expose \`public get value(): <Type>\` (even if you also provide a semantic alias).
+- For single-scalar Value Objects, ALWAYS expose \`public get value(): <Type>\` (even if you also provide a semantic alias); for composite and collection Value Objects (\`readonly T[]\`, \`ReadonlyArray<T>\`, \`ReadonlySet\`, \`ReadonlyMap\`), expose semantic public getters (e.g. \`get items()\`, \`get stops()\`).
 - Always call \`Object.freeze(this);\` at the end of the constructor so runtime immutability tests pass cleanly.
 - Ensure \`tests\` imports from \`'./<basename>'\` matching \`filePath\` and every assertion matches the exact behavior of \`code\`.`;
 

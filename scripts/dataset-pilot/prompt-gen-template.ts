@@ -85,8 +85,8 @@ const STYLE_INSTRUCTIONS: Record<PromptStyle, { es: string; en: string }> = {
 		en: 'Detailed request with suggested concept name, concrete rules, and expected edge cases.',
 	},
 	'evolve-existing': {
-		es: 'Incluye un pequeño snippet de un Value Object TypeScript ya existente y pide añadir una nueva validación o método de comportamiento sin romper la inmutabilidad.',
-		en: 'Include a short snippet of an existing TypeScript Value Object and ask to add a new validation or behavior method without breaking immutability.',
+		es: 'Incluye un pequeño snippet de un Value Object TypeScript ya existente y pide añadir una nueva validación o método de comportamiento sin romper la inmutabilidad. Si el snippet referencia tipos o interfaces auxiliares, inclúyelos dentro del mismo archivo (nunca asumas clases hermanas externas).',
+		en: 'Include a short snippet of an existing TypeScript Value Object and ask to add a new validation or behavior method without breaking immutability. If the snippet references helper types or interfaces, define them in the same file (never assume external sibling classes exist).',
 	},
 };
 
@@ -117,6 +117,9 @@ Semilla:
 - Estilo obligatorio (${seed.promptStyle}): ${styleNote}${booleanNote}
 
 Evita ejemplos sobreexplotados (Email, PhoneNumber, OrderId, generic Money) salvo que el dominio y arquetipo los hagan genuinamente específicos.
+Nunca menciones terminología interna de la semilla (\`archetype\`, \`arquetipo\`, \`primitiveType\`, \`complexity\`) en la petición del desarrollador.
+Nunca asumas que existen clases hermanas externas en otros archivos; mantén la petición autocontenida en un solo archivo.
+Si defines una regla estricta de formato/regex/longitud e incluyes valores de ejemplo, comprueba que cada ejemplo válido cumpla literalmente la regla (misma longitud exacta, prefijos y sin ceros a la izquierda prohibidos).
 Nunca menciones ni pidas "branded types" ni \`unique symbol\`; pide un tipo de dominio propio que encapsule el estado y la validación.
 Nunca pidas tipos de retorno Result/Either ni wrappers \`tryParse\`/\`tryCreate\` con uniones de resultado; asume que las entradas inválidas fallan lanzando un error descriptivo.
 Devuelve únicamente un objeto JSON válido con el formato {"prompt": "<petición del desarrollador>"}.`;
@@ -134,6 +137,9 @@ Seed:
 - Mandatory style (${seed.promptStyle}): ${styleNote}${booleanNote}
 
 Avoid overused clichés (Email, PhoneNumber, OrderId, generic Money) unless genuinely specialized to the domain and archetype.
+Never mention internal seed metadata terms (\`archetype\`, \`primitiveType\`, \`complexity\`) in the generated developer request.
+Never assume external sibling domain classes exist in other files; keep everything self-contained in a single file.
+Whenever you specify a concrete format/regex/length rule AND include example values, ensure every valid example literally satisfies the rule (exact character counts, prefixes, no forbidden leading zeros).
 Never mention or ask for "branded types" or \`unique symbol\` in the request; ask for a self-contained domain type that encapsulates state and validation.
 Never ask for Result/Either return unions or \`tryParse\`/\`tryCreate\` result wrappers; assume invalid inputs fail by throwing a descriptive error.
 Return ONLY a valid JSON object {"prompt": "<developer request>"}.`;
