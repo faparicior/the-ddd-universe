@@ -229,11 +229,33 @@ Ejecutar `--retry-rejected` con `TZ=UTC` y Vitest `--reporter=json` subió la Pa
 
 - **Solución (`--reverify-verified`):** pasa checks estáticos rápidos en memoria (`PROMPT-LEAK + AST + REAL-CLOCK`, `<2 s`) sobre `vo-verified.*`, conserva intactos los limpios (deduplicando `vo-verified` y `vo-qlora` por `seedId`), encola **solo** los ~`127` afectados para `self-repair` + sandbox completo (~5–8 min en vez de relanzar Vitest en los 766), y limpia cualquier `chosen` sucio de `vo-dpo-pairs.*`.
 
+### 7. Cierre final de la Ejecución #2: pasada de GLM 25 % y comparativa Qwen vs. GLM sin *thinking*
+
+Con `glm-5.3-flash` corriendo con `enable_thinking: false` + `json_schema` (`concurrency=2` en `chappie`), la fuga de *thinking* bajó del **`98,3 %` en la Ejecución #1 al `0,0 %` (`0 / 328`)**, y **`REAL-CLOCK` bajó a `0`**.
+
+| Dimensión (ambos sin *thinking*) | `qwen-4-35b` (`875` train) | `glm-5.3-flash` (`298` train) |
+| --- | :---: | :---: |
+| **Obediencia AST (`VO-000..008`) en 1ª pasada** | `83,5 %` | **`97,7 %`** *(solo `7 / 298` fallos AST)* |
+| **Aprobación final (coherencia código ↔ Vitest)** | **`85,7 %`** (`750 / 875`) | `68,5 %` (`204 / 298`; `78 / 94` rechazos = Vitest) |
+| **Tasa de rescate en `self-repair` (sin *thinking*)** | **~`60 %`** | `26 %` (`33 / 127` train, `1 / 15` `eval_ood`) |
+| **Tiempo real de generación** | **`~1h 42m`** *(75 %, 2 nodos)* | `4h 03m` *(25 %, 1 endpoint)* + `1h 01m` verify/pack |
+
+**Lección clave para estaciones `03`–`10`:** `GLM-5.3-Flash` es un modelo *reasoning-first* — apagar el *thinking* mantiene intacta su obediencia arquitectónica (`97,7 %`), pero resiente la verificación mental de 20–30 aserciones de Vitest y el `self-repair`. Mantener `codeGen: thinking=false` y activar `selfRepair: thinking=true` (o reparar los fallos de GLM con Qwen) aprovecha lo mejor de ambos.
+
+**Dataset final de la Ejecución #2 (snapshot subido a `ddd-training-dataset`):**
+- **VOs verificados (`train`):** **`954 / 1.173` (`81,3 %`)** — `750` Qwen (`78,6 %`) + `204` GLM (`21,4 %`)
+- ***Replay mix* (no-VO):** **`115`** (`89` Qwen + `26` GLM → `10,8 %` real)
+- **Split final empaquetado:** **`1.069`** (**`1.016`** `vo-train-final.jsonl` + **`53`** `vo-valid-final.jsonl`) · `media ~2.542 tok`, `p95 ~4.721`, `max ~7.126`, **`0` descartados `>8.192`**
+- **Holdout `eval_ood`:** **`89 / 118` (`75,4 %`)** — `73` Qwen + `16` GLM
+- **Pares de preferencia DPO:** **`326`** (`train`) + **`35`** (`eval_ood`)
+- **Higiene:** `0` `PROMPT-LEAK` · `0` `REAL-CLOCK` · `0` duplicados
+
+En lugar de invertir más tiempo ahora en rescatar los `94` rechazos de GLM (+~50–60 VOs, apenas un `6 %`), cerramos la Ejecución #2 lista para el **SFT v1** en Unsloth Desktop. Los rechazados quedan versionados en `vo-rejected.*` para poder recuperarlos más adelante con `--retry-rejected`.
+
 ---
 
 ## Próximas entradas
 
-- **Entrada 02 (Parte 2) — Cierre real de la Ejecución #2 (Qwen `--retry-rejected` + 25 % GLM + pack final):** tasas reales combinadas (AST / `REAL-CLOCK` / `tsc` / `vitest`), pares DPO obtenidos y tiempos finales.
 - **Entrada 03 — Primer entrenamiento BF16 LoRA en DGX Spark:** ajustes de Unsloth Desktop, curva de *loss*, distribución de tokens y exportación a GGUF / MLX.
 - **Entrada 04 — Evaluación Base vs. LoRA:** comparativa objetiva en `eval-human.vo.jsonl` (25 VOs + 5 negativos) y `eval_ood` (4 dominios nunca vistos).
 

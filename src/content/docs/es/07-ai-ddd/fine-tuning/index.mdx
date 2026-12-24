@@ -9,7 +9,7 @@ sidebar:
   label: "Vista general y roadmap"
   order: 1
 reviewStatus: reviewed
-reviewedAt: 2026-12-23
+reviewedAt: 2026-12-24
 questionnaire: na
 reviewNotes: "Página viva de resumen y roadmap para generación de datasets sintéticos y fine-tuning con QLoRA, sincronizada con docs/DATASET-GENERATION-STANDARD.md."
 ---
@@ -96,7 +96,7 @@ Configurada en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar 
 | **4** | Verificador AST standalone + *self-repair* (1 intento) + export QLoRA/DPO | **Hecho** | `npm run dataset:vo:verify` / `dataset:vo:verify:repair` |
 | **5** | Sandbox de compilación y tests (`tsc --noEmit` + `vitest run`) | **Hecho** | `npm run dataset:vo:sandbox:install` (`scripts/dataset-pilot/sandbox/` aislado) |
 | **6** | Holdout humano (`eval-human.vo.jsonl`) + 20 % *Replay Mix* + empaquetador QLoRA | **Hecho** | 30 prompts a mano (25 VOs + 5 negativos) · `npm run dataset:vo:replay` y `dataset:vo:pack` |
-| **7** | **Prueba de humo (10 semillas) y generación completa del piloto** | **Pendiente** | Arrancar servidor local, ajustar IDs en `teacher-config.json` y lanzar smoke → full |
+| **7** | **Generación completa del piloto (`02 · Value Objects`)** | **Hecho** | `1.069` empaquetados (`954` VOs + `115` replay), `89` `eval_ood`, `326` pares DPO |
 | **8** | Scripts de entrenamiento QLoRA (MLX / Unsloth) + *eval harness* Base vs. QLoRA | **Hecho** | `mlx-lora-config.yaml`, `train-unsloth-qlora.py`, `npm run dataset:vo:eval` (`--compare`) |
 | **9** | **Escalar a estaciones `01`, `03`–`10` (+ PHP y Kotlin)** | **Pendiente** | Replicar `<station>-seed-config.json` cuando el piloto VO demuestre generalización |
 

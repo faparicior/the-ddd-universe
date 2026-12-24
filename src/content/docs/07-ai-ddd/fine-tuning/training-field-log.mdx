@@ -229,11 +229,33 @@ Running `--retry-rejected` with `TZ=UTC` and Vitest `--reporter=json` lifted Qwe
 
 - **Fix (`--reverify-verified`):** runs fast in-memory static checks (`PROMPT-LEAK + AST + REAL-CLOCK`, `<2 s`) over `vo-verified.*`, keeps clean rows untouched (deduplicating `vo-verified` and `vo-qlora` by `seedId`), queues **only** the ~`127` failing rows for `self-repair` + full sandbox (~5–8 min instead of re-running Vitest on all 766), and strips every dirty `chosen` row from `vo-dpo-pairs.*`.
 
+### 7. Run #2 final closeout: GLM 25% pass & Qwen vs. GLM without thinking
+
+With `glm-5.3-flash` running `enable_thinking: false` + `json_schema` (`concurrency=2` on `chappie`), the thinking leak dropped from **`98.3%` in Run #1 to `0.0%` (`0 / 328`)**, and **`REAL-CLOCK` dropped to `0`**.
+
+| Dimension (both `thinking: false`) | `qwen-4-35b` (`875` train) | `glm-5.3-flash` (`298` train) |
+| --- | :---: | :---: |
+| **AST first-pass adherence (`VO-000..008`)** | `83.5%` | **`97.7%`** *(only `7 / 298` AST failures)* |
+| **Final pass rate (code ↔ Vitest coherence)** | **`85.7%`** (`750 / 875`) | `68.5%` (`204 / 298`; `78 / 94` rejections = Vitest) |
+| **Self-repair rescue rate (no thinking)** | **~`60%`** | `26%` (`33 / 127` train, `1 / 15` `eval_ood`) |
+| **Generation wall-clock time** | **`~1h 42m`** *(75%, 2 nodes)* | `4h 03m` *(25%, 1 endpoint)* + `1h 01m` verify/pack |
+
+**Key takeaway for stations `03`–`10`:** `GLM-5.3-Flash` is a *reasoning-first* model—disabling thinking keeps architectural rule adherence stellar (`97.7%`), but weakens mental verification of 20–30 Vitest assertions and self-repair. Keeping `codeGen: thinking=false` while enabling `selfRepair: thinking=true` (or repairing GLM failures with Qwen) captures the best of both worlds.
+
+**Final Run #2 dataset (snapshot pushed to `ddd-training-dataset`):**
+- **Verified VOs (`train`):** **`954 / 1,173` (`81.3%`)** — `750` Qwen (`78.6%`) + `204` GLM (`21.4%`)
+- **Non-VO replay mix:** **`115`** (`89` Qwen + `26` GLM → `10.8%` actual ratio)
+- **Final packed split:** **`1,069`** (**`1,016`** `vo-train-final.jsonl` + **`53`** `vo-valid-final.jsonl`) · `avg ~2,542 tok`, `p95 ~4,721`, `max ~7,126`, **`0` dropped `>8,192`**
+- **Holdout `eval_ood`:** **`89 / 118` (`75.4%`)** — `73` Qwen + `16` GLM
+- **DPO preference pairs:** **`326`** (`train`) + **`35`** (`eval_ood`)
+- **Hygiene:** `0` `PROMPT-LEAK` · `0` `REAL-CLOCK` · `0` duplicates
+
+Rather than spending extra time repairing GLM's `94` rejected rows (+~50–60 VOs, ~6%), we closed Run #2 ready for **SFT v1** in Unsloth Desktop. All rejected rows remain versioned in `vo-rejected.*` so they can optionally be recovered later via `--retry-rejected`.
+
 ---
 
 ## Upcoming entries
 
-- **Entry 02 (Part 2) — Final Run #2 numbers (Qwen `--retry-rejected` + GLM 25% + final pack):** actual combined pass rates (AST / `REAL-CLOCK` / `tsc` / `vitest`), DPO pair yield, and wall-clock timings.
 - **Entry 03 — First BF16 LoRA training on DGX Spark:** Unsloth Desktop settings, loss curve, token distribution, and export to GGUF / MLX.
 - **Entry 04 — Base vs. LoRA evaluation:** objective scores on `eval-human.vo.jsonl` (25 VOs + 5 negatives) and `eval_ood` (4 unseen domains).
 
