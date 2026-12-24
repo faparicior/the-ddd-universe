@@ -270,6 +270,12 @@ npm run dataset:vo:eval -- --compare \
 
 Cierra primero el **ciclo v1** antes de sobre-optimizar el generador: cuando tengas ~900–1.100 ejemplos verificados (Qwen + GLM), entrena el SFT v1 y compara **Base vs. SFT v1** en `eval-human` + `eval_ood`. Los fallos reales del *student* dan 10× más señal que perseguir a ciegas el último 5 % del *teacher* (y si una auditoría detecta un fallo acotado, prefiere `--retry-rejected` o `--reverify-verified` antes que regenerar todo).
 
+> **SFT vs. DPO vs. ORPO en 30 segundos:**
+> - **SFT (*Supervised Fine-Tuning* — lo que lanzas primero):** enseña solo ejemplos **buenos** (`prompt → código válido`). El modelo aprende a imitarlos, pero nadie le marca explícitamente qué errores típicos debe evitar.
+> - **DPO (*Direct Preference Optimization*):** una segunda pasada corta (`1 epoch`) encima del SFT con parejas para el **mismo** prompt (`chosen` vs. `rejected`). En cada paso **sube** la probabilidad de `chosen` (código que pasa) y **baja** la de `rejected` (tics reales del *teacher*, como `*Error` *inline* o `Date.now()`).
+> - **ORPO (*Odds Ratio Preference Optimization*):** la misma idea de preferencias, combinando SFT + preferencia en una sola pasada sin necesitar un modelo de referencia aparte.
+> - **De dónde sale `vo-dpo-pairs`:** **solo** de las muestras que fallaron en 1ª pasada pero **`self-repair` sí logró rescatar** (las que siguen fallando tras reparar van a `vo-rejected`, nunca a `vo-dpo-pairs`).
+
 Como `verify:repair` ya guarda cada fallo rescatado en **`vo-dpo-pairs.<split>.jsonl`** con `{ seedId, prompt, chosen, rejected, violations }` (ya limpio de `REAL-CLOCK` en `chosen`), tienes **mejoras a coste 0 €** sin gastar ni un token extra de LLM:
 
 | Enfoque | Dónde va `<rejected>` | ¿Recomendado? | Motivo / ajustes en Unsloth |

@@ -270,6 +270,12 @@ npm run dataset:vo:eval -- --compare \
 
 Close the **v1 loop** before over-optimizing the generator: once you have ~900–1,100 verified samples (Qwen + GLM), train SFT v1 and benchmark **Base vs. SFT v1** on `eval-human` + `eval_ood`. Real student failures give 10× better signal than chasing the last 5% of teacher pass rate blind (and when an audit spots a localized defect, prefer `--retry-rejected` or `--reverify-verified` over full regeneration).
 
+> **SFT vs. DPO vs. ORPO in 30 seconds:**
+> - **SFT (*Supervised Fine-Tuning* — what you run first):** shows only *good* examples (`prompt → valid code`). The model learns to imitate them, but nobody explicitly points out which common mistakes to avoid.
+> - **DPO (*Direct Preference Optimization*):** a short second pass (`1 epoch`) on top of SFT using pairs for the *same* prompt (`chosen` vs. `rejected`). Each step simultaneously **raises** the probability of `chosen` (passing code) and **lowers** the probability of `rejected` (real teacher slips like inline `*Error` classes or `Date.now()`).
+> - **ORPO (*Odds Ratio Preference Optimization*):** the same preference idea, combining SFT + preference into a single pass without needing a separate reference model.
+> - **Where `vo-dpo-pairs` comes from:** *only* from samples that failed first-pass checks and were **rescued by `self-repair`** (samples that still fail after repair go to `vo-rejected`, never to `vo-dpo-pairs`).
+
 Because `verify:repair` already saves every rescued failure in **`vo-dpo-pairs.<split>.jsonl`** with `{ seedId, prompt, chosen, rejected, violations }` (already scrubbed of `REAL-CLOCK` in `chosen`), you can unlock **zero-cost quality upgrades** without generating a single extra LLM token:
 
 | Approach | Put `<rejected>` in… | Recommended? | Why / Unsloth settings |
