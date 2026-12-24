@@ -266,11 +266,25 @@ npm run dataset:vo:eval -- --compare \
   "$DATASET_OUT_DIR/eval-lora-human.json"
 ```
 
-### Bucle de iteración (v1 SFT → Eval → v2 / DPO opcional)
+## 6. Aprovechar los rechazos tras el SFT v1 (DPO/ORPO y modo *Bug Fix*)
 
-1. **Cierra el ciclo v1 antes de sobre-optimizar el generador:** cuando tengas ~900–1.100 ejemplos verificados (Qwen + GLM), empaqueta, entrena el primer BF16 LoRA y compara **Base vs. LoRA** en `eval-human` + `eval_ood`. Los fallos reales del *student* en dominios nunca vistos dan 10× más señal que perseguir a ciegas el último 5 % del *teacher*.
-2. **Limpieza dirigida antes que regeneración completa:** si una auditoría detecta un fallo acotado (p. ej. muestras antiguas con `REAL-CLOCK`), usa `--retry-rejected` o un *self-repair* dirigido en lugar de tirar a la basura un lote de 2 horas.
-3. **Segunda pasada opcional con DPO / ORPO:** `vo-dpo-pairs.<split>.jsonl` acumula automáticamente pares `{ chosen, rejected }` cada vez que `self-repair` rescata una muestra. Si tu *student* v1 sigue arrastrando tics concretos en `eval_ood`, lanza una pasada corta de DPO/ORPO sobre esos pares sin generar semillas nuevas.
+Cierra primero el **ciclo v1** antes de sobre-optimizar el generador: cuando tengas ~900–1.100 ejemplos verificados (Qwen + GLM), entrena el SFT v1 y compara **Base vs. SFT v1** en `eval-human` + `eval_ood`. Los fallos reales del *student* dan 10× más señal que perseguir a ciegas el último 5 % del *teacher* (y si una auditoría detecta un fallo acotado, prefiere `--retry-rejected` o `--reverify-verified` antes que regenerar todo).
+
+Como `verify:repair` ya guarda cada fallo rescatado en **`vo-dpo-pairs.<split>.jsonl`** con `{ seedId, prompt, chosen, rejected, violations }` (ya limpio de `REAL-CLOCK` en `chosen`), tienes **mejoras a coste 0 €** sin gastar ni un token extra de LLM:
+
+| Enfoque | Dónde va `<rejected>` | ¿Recomendado? | Motivo / ajustes en Unsloth |
+| --- | --- | :---: | --- |
+| **SFT multi-turno** *(fallo → reintento)* | Primer turno `assistant` | **No (evitar)** | `train_on_responses_only=True` aplica *loss* sobre **todos** los turnos `assistant`: meter código roto en el turno 1 enseña activamente al modelo a cometer el bug primero. |
+| **Fase 2 DPO / ORPO** *(preferencias)* | Campo `rejected` | **Sí (1ª mejora)** | Pasada corta sobre tu adaptador SFT v1 (`1 epoch`, `beta = 0.1`, LR `5e-6`–`1e-5` con `DPOTrainer` / `ORPOTrainer` de Unsloth). Aplica un **filtro de *diff* mínimo** (descartar pares donde `chosen` reescribió >60 % del fichero para un ajuste trivial) para mantener la señal limpia. |
+| **SFT *Code Review / Bug Fix*** *(10–15 % de v2)* | Turno `user` (+ `violations`) | **Opcional (autofix IDE)** | El modelo nunca aprende a generar el fallo, solo a diagnosticar errores exactos de AST/`tsc`/`vitest` y devolver el `<chosen>` verificado. Se deriva directo de `vo-dpo-pairs` sin llamar al LLM. |
+
+### Escalera A/B disciplinada (siempre sobre `eval-human` + `eval_ood`)
+
+```text
+Modelo base  →  SFT v1 (happy-path + replay)  →  SFT v1 + DPO/ORPO  →  SFT v2 (+10–15 % Review/Bug-Fix)
+```
+
+Cambia **una sola variable por corrida** para medir con números reales qué aporta cada técnica en `% compila`, `% AST`, `% tests` y `% sin sobre-disparo`.
 
 ## Volver / Siguiente paso
 
