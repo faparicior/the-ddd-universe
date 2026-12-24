@@ -197,6 +197,7 @@ Inspecting `vo-rejected.train.jsonl` just 5 minutes into verification (`83` veri
 - `VO-007` (`valueObjectSpecGenerator.ts`) and `ENT-010` (`entityAggregateSpecGenerator.ts`) now accept both `../exceptions/<file>` and barrel `../exceptions` (and show both in the violation message, across CI and Standalone).
 - `sandbox-check.ts` now materializes `../exceptions/index.ts` for barrel imports, merges missing class exports across VO + test files, and uses a variadic stub `constructor(...args: unknown[])`.
 - **Operational payoff:** because `verify` writes incrementally and resumes by `seedId`, stopping at minute 5, deleting **only** `vo-rejected.train.jsonl`, and resuming (`resumed=83`) recovers every false negative with zero wasted work or dataset regeneration.
+- **When *not* to relax the verifier (default imports):** immediately after the fix, approval jumped to `90.2%` (`119 / 132`) and all 5 barrel/`TS2554` samples passed. Three remaining rejections (`0497`, `1122`, `1103`) used default imports without braces (`import Invalid...Error from '../exceptions/...'`). Rather than loosening the sandbox to accept `export default` (which would teach a small 4B–9B student inconsistent import habits), we kept the rule strict and sharpened the `VO-007` / `ENT-010` error message (*`must use a named import ({ ErrorName })`*) so 1-shot self-repair converts them to the canonical format.
 
 ---
 

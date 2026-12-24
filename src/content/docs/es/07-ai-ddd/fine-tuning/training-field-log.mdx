@@ -197,6 +197,7 @@ Revisar `vo-rejected.train.jsonl` a los 5 minutos de arrancar la verificación (
 - `VO-007` (`valueObjectSpecGenerator.ts`) y `ENT-010` (`entityAggregateSpecGenerator.ts`) ahora aceptan tanto `../exceptions/<archivo>` como el *barrel* `../exceptions` (y lo indican en el mensaje de violación, en CI y Standalone).
 - `sandbox-check.ts` ahora materializa `../exceptions/index.ts` para *barrel imports*, fusiona los exports faltantes entre el VO y los tests, y usa un constructor variádico `constructor(...args: unknown[])`.
 - **Ventaja operativa:** como `verify` guarda incrementalmente y reanuda por `seedId`, parar en el minuto 5, borrar **solo** `vo-rejected.train.jsonl` y reanudar (`resumed=83`) recupera todos los falsos negativos sin perder trabajo ni regenerar `vo-raw`.
+- **Cuándo *no* relajar el verificador (*default imports*):** justo tras el arreglo, la aprobación subió al `90,2 %` (`119 / 132`) y los 5 casos de *barrel*/`TS2554` pasaron a la primera. Tres rechazos restantes (`0497`, `1122`, `1103`) usaban *default imports* sin llaves (`import Invalid...Error from '../exceptions/...'`). En lugar de relajar el sandbox para aceptar `export default` (que contaminaría un *student* 4B–9B con hábitos de import inconsistentes), mantuvimos la regla estricta y afinamos el mensaje de `VO-007` / `ENT-010` (*`must use a named import ({ ErrorName })`*) para que el *self-repair* los convierta al formato canónico.
 
 ---
 
