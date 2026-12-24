@@ -494,12 +494,14 @@ async function main(): Promise<void> {
 	const persistRejected = (
 		rec: RawGeneratedRecord,
 		violations: Violation[],
-		repairViolations?: Violation[]
+		repairViolations?: Violation[],
+		repairError?: string
 	) => {
 		const row = {
 			...rec,
 			violations,
 			...(repairViolations && repairViolations.length > 0 ? { repairViolations } : {}),
+			...(repairError ? { repairError } : {}),
 		};
 		fs.appendFileSync(rejectedFile, JSON.stringify(row) + '\n', 'utf8');
 		const summaryViolations = repairViolations && repairViolations.length > 0 ? repairViolations : violations;
@@ -516,6 +518,7 @@ async function main(): Promise<void> {
 		const initialViolations = await evaluateRecord(rec);
 		let repaired = false;
 		let repairViolations: Violation[] | undefined;
+		let repairError: string | undefined;
 		const hasPromptLeak = initialViolations.some((v) => v.rule === 'PROMPT-LEAK');
 
 		if (initialViolations.length > 0 && !hasPromptLeak && selfRepair && cfg.selfRepair.enabled) {
@@ -574,15 +577,16 @@ ${rec.tests}
 						return;
 					}
 					repairViolations = recheck;
-				} catch {
-					// Keep original rejection if repair call fails
+				} catch (err) {
+					repairError = err instanceof Error ? err.message : String(err);
+					console.warn(`  [repair-err] ${rec.seedId}: ${repairError.slice(0, 180)}`);
 				}
 			});
 		}
 
 		if (!repaired) {
 			if (initialViolations.length > 0) {
-				persistRejected(rec, initialViolations, repairViolations);
+				persistRejected(rec, initialViolations, repairViolations, repairError);
 			} else if (!doneIds.has(rec.seedId)) {
 				persistVerified(rec);
 			}
