@@ -87,6 +87,7 @@ function parseArgs(): {
 	repairConcurrency: number;
 	fresh: boolean;
 	retryRejected: boolean;
+	reverifyVerified: boolean;
 } {
 	const args = process.argv.slice(2);
 	let split: 'train' | 'eval_ood' = 'train';
@@ -101,6 +102,7 @@ function parseArgs(): {
 	let repairConcurrency = 2;
 	let fresh = false;
 	let retryRejected = false;
+	let reverifyVerified = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -131,6 +133,8 @@ function parseArgs(): {
 			fresh = true;
 		} else if (args[i] === '--retry-rejected') {
 			retryRejected = true;
+		} else if (args[i] === '--reverify-verified') {
+			reverifyVerified = true;
 		}
 	}
 	return {
@@ -146,6 +150,15 @@ function parseArgs(): {
 		repairConcurrency,
 		fresh,
 		retryRejected,
+		reverifyVerified,
+	};
+}
+
+function extractCodeAndTestsFromReply(reply: string): { code: string; tests: string } {
+	const blocks = [...reply.matchAll(/```(?:ts|typescript)?\r?\n([\s\S]*?)```/gi)].map((m) => m[1]);
+	return {
+		code: blocks[0] ?? '',
+		tests: blocks[1] ?? '',
 	};
 }
 
@@ -188,6 +201,7 @@ async function main(): Promise<void> {
 		repairConcurrency,
 		fresh,
 		retryRejected,
+		reverifyVerified,
 	} = parseArgs();
 	const cfg = loadTeacherConfig();
 	if (baseUrl) {
@@ -214,6 +228,10 @@ async function main(): Promise<void> {
 	let resumedPromptLeaks = 0;
 	let resumedClockFailures = 0;
 
+	const validate = await loadStandaloneValidator();
+	const failingVerified: RawGeneratedRecord[] = [];
+	const failingVerifiedIds = new Set<string>();
+
 	if (fresh) {
 		for (const file of [verifiedFile, rejectedFile, qloraFile, dpoFile]) {
 			if (fs.existsSync(file)) fs.rmSync(file, { force: true });
@@ -221,16 +239,104 @@ async function main(): Promise<void> {
 		console.log(`Fresh start (--fresh): cleared existing ${split} verification outputs.`);
 	} else {
 		if (fs.existsSync(verifiedFile)) {
-			for (const line of fs.readFileSync(verifiedFile, 'utf8').split('\n')) {
-				if (!line.trim()) continue;
-				try {
-					const rec = JSON.parse(line) as RawGeneratedRecord;
-					if (rec.seedId) {
+			if (reverifyVerified) {
+				const rawVerifiedRows: RawGeneratedRecord[] = [];
+				for (const line of fs.readFileSync(verifiedFile, 'utf8').split('\n')) {
+					if (!line.trim()) continue;
+					try {
+						const rec = JSON.parse(line) as RawGeneratedRecord;
+						if (rec.seedId) rawVerifiedRows.push(rec);
+					} catch {
+						// Ignore partial line
+					}
+				}
+				const bySeed = new Map<string, RawGeneratedRecord>();
+				for (const rec of rawVerifiedRows) {
+					bySeed.set(rec.seedId, rec);
+				}
+				const dupCount = rawVerifiedRows.length - bySeed.size;
+				const cleanVerified: RawGeneratedRecord[] = [];
+				for (const rec of bySeed.values()) {
+					const promptLeak = detectPromptLeak(rec.prompt || '');
+					const astViolations = validate(rec.code, rec.filePath);
+					const clockViolation = detectUnfrozenClock(rec.code, rec.tests);
+					if (!promptLeak && astViolations.length === 0 && !clockViolation) {
+						cleanVerified.push(rec);
 						doneIds.add(rec.seedId);
 						resumedVerified++;
+					} else {
+						failingVerified.push(rec);
+						failingVerifiedIds.add(rec.seedId);
 					}
-				} catch {
-					// Ignore partial line
+				}
+
+				const formatQloraLine = (rec: RawGeneratedRecord) =>
+					JSON.stringify({
+						messages: [
+							{ role: 'system', content: cfg.qloraExport.systemPrompt },
+							{ role: 'user', content: rec.prompt },
+							{ role: 'assistant', content: formatAssistantReply(rec) },
+						],
+						metadata: { seedId: rec.seedId, ...rec.metadata },
+					});
+
+				fs.writeFileSync(
+					verifiedFile,
+					cleanVerified.length ? cleanVerified.map((r) => JSON.stringify(r)).join('\n') + '\n' : '',
+					'utf8'
+				);
+				fs.writeFileSync(
+					qloraFile,
+					cleanVerified.length ? cleanVerified.map(formatQloraLine).join('\n') + '\n' : '',
+					'utf8'
+				);
+
+				let droppedDpo = 0;
+				let dedupedDpo = 0;
+				if (fs.existsSync(dpoFile)) {
+					const dpoBySeed = new Map<string, { seedId: string; chosen?: string }>();
+					let rawDpoCount = 0;
+					for (const line of fs.readFileSync(dpoFile, 'utf8').split('\n')) {
+						if (!line.trim()) continue;
+						try {
+							const row = JSON.parse(line) as { seedId: string; chosen?: string };
+							if (!row.seedId) continue;
+							rawDpoCount++;
+							const { code, tests } = extractCodeAndTestsFromReply(row.chosen || '');
+							if (detectUnfrozenClock(code, tests)) {
+								droppedDpo++;
+								continue;
+							}
+							dpoBySeed.set(row.seedId, row);
+						} catch {
+							// Ignore partial line
+						}
+					}
+					dedupedDpo = rawDpoCount - droppedDpo - dpoBySeed.size;
+					fs.writeFileSync(
+						dpoFile,
+						dpoBySeed.size
+							? [...dpoBySeed.values()].map((r) => JSON.stringify(r)).join('\n') + '\n'
+							: '',
+						'utf8'
+					);
+				}
+
+				console.log(
+					`Reverify verified (--reverify-verified): kept ${cleanVerified.length} clean (deduped ${dupCount}), queued ${failingVerified.length} for re-verification/repair; cleaned ${droppedDpo} DPO pair(s) with REAL-CLOCK in chosen${dedupedDpo > 0 ? ` (deduped ${dedupedDpo})` : ''}.`
+				);
+			} else {
+				for (const line of fs.readFileSync(verifiedFile, 'utf8').split('\n')) {
+					if (!line.trim()) continue;
+					try {
+						const rec = JSON.parse(line) as RawGeneratedRecord;
+						if (rec.seedId) {
+							doneIds.add(rec.seedId);
+							resumedVerified++;
+						}
+					} catch {
+						// Ignore partial line
+					}
 				}
 			}
 		}
@@ -286,7 +392,6 @@ async function main(): Promise<void> {
 		console.log(`ℹ Sandbox checks active: ${active.join(' + ')}`);
 	}
 
-	const validate = await loadStandaloneValidator();
 	const evaluateRecord = async (rec: RawGeneratedRecord): Promise<Violation[]> => {
 		const promptLeak = detectPromptLeak(rec.prompt || '');
 		const promptViolations: Violation[] = promptLeak
@@ -315,7 +420,10 @@ async function main(): Promise<void> {
 		.filter(Boolean)
 		.map((line) => JSON.parse(line) as RawGeneratedRecord);
 
-	const pending = records.filter((rec) => !doneIds.has(rec.seedId));
+	const pending = [
+		...failingVerified,
+		...records.filter((rec) => !doneIds.has(rec.seedId) && !failingVerifiedIds.has(rec.seedId)),
+	];
 	console.log(
 		`→ Verify (${split}): total=${records.length} | resumed=${doneIds.size} (ok=${resumedVerified}, rej=${resumedRejected}) | pending=${pending.length} | concurrency=${concurrency} | repair-concurrency=${selfRepair ? repairConcurrency : 0}`
 	);
