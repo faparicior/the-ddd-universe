@@ -218,6 +218,17 @@ Re-running all `133` `train` rejections with full Vitest output—and scanning t
 
 > **One-line prompt bonus (`TS2395`/`TS2440`):** also added a rule in `run-vo-generation.ts` forbidding both importing and declaring the same `*Error` class in the same file.
 
+### 6. Retroactive cleanup: `--retry-rejected` (87.5%) & the DPO `chosen` trap (`--reverify-verified`)
+
+Running `--retry-rejected` with `TZ=UTC` and Vitest `--reporter=json` lifted Qwen Pass 1 to:
+- `train`: **`766 / 875` unique (`87.5%`)** (+`24` recovered)
+- `eval_ood`: **`73 / 88` (`83.0%`)** (+`5` recovered)
+- **Diminishing returns:** only `23 / 133` (`17%`) of the rejected pool were repairable by Qwen — the remaining `109` are genuine code/test contradictions (and inline `*Error` violations caught properly by `VO-007`), marking the clear stop point before moving on to GLM.
+
+**Subtle trap when adding new verifier rules to a resumed dataset:** `--retry-rejected` skips already-verified rows, which meant **`127`** verified `train` VOs (plus **`29 / 217`** `train` and **`2 / 29`** `eval_ood` DPO `chosen` replies!) still carried unfrozen `new Date()` / `Date.now()`. Leaving dirty `chosen` replies in `vo-dpo-pairs.*.jsonl` would actively teach a future DPO/ORPO pass to *prefer* coupling Value Objects to the system clock.
+
+- **Fix (`--reverify-verified`):** runs fast in-memory static checks (`PROMPT-LEAK + AST + REAL-CLOCK`, `<2 s`) over `vo-verified.*`, keeps clean rows untouched (deduplicating `vo-verified` and `vo-qlora` by `seedId`), queues **only** the ~`127` failing rows for `self-repair` + full sandbox (~5–8 min instead of re-running Vitest on all 766), and strips every dirty `chosen` row from `vo-dpo-pairs.*`.
+
 ---
 
 ## Upcoming entries

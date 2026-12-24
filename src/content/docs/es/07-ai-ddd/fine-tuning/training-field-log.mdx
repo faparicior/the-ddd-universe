@@ -218,6 +218,17 @@ Volver a ejecutar los `133` rechazos de `train` guardando la salida completa de 
 
 > **Regla extra de una línea (`TS2395`/`TS2440`):** añadida en `run-vo-generation.ts` la prohibición de importar y declarar la misma clase `*Error` en el mismo archivo.
 
+### 6. Limpieza retroactiva: `--retry-rejected` (87,5 %) y la trampa del `chosen` en DPO (`--reverify-verified`)
+
+Ejecutar `--retry-rejected` con `TZ=UTC` y Vitest `--reporter=json` subió la Pasada 1 de Qwen a:
+- `train`: **`766 / 875` únicos (`87,5 %`)** (+`24` recuperados)
+- `eval_ood`: **`73 / 88` (`83,0 %`)** (+`5` recuperados)
+- **Rendimientos decrecientes:** Qwen solo pudo reparar `23 / 133` (`17 %`) del bloque rechazado — los `109` restantes son contradicciones reales entre código y tests (y clases `*Error` *inline* bien frenadas por `VO-007`), marcando el punto óptimo para pasar a GLM.
+
+**Trampa sutil al añadir reglas nuevas a un dataset reanudado:** `--retry-rejected` salta los ya verificados, así que **`127`** VOs verificados de `train` (y **`29 / 217`** `chosen` de DPO en `train` + **`2 / 29`** en `eval_ood`) seguían arrastrando `new Date()` / `Date.now()` sin congelar. Dejar esos `chosen` sucios en `vo-dpo-pairs.*.jsonl` entrenaría a DPO/ORPO justo para *preferir* el acoplamiento al reloj real.
+
+- **Solución (`--reverify-verified`):** pasa checks estáticos rápidos en memoria (`PROMPT-LEAK + AST + REAL-CLOCK`, `<2 s`) sobre `vo-verified.*`, conserva intactos los limpios (deduplicando `vo-verified` y `vo-qlora` por `seedId`), encola **solo** los ~`127` afectados para `self-repair` + sandbox completo (~5–8 min en vez de relanzar Vitest en los 766), y limpia cualquier `chosen` sucio de `vo-dpo-pairs.*`.
+
 ---
 
 ## Próximas entradas
