@@ -74,6 +74,18 @@ export function detectUnfrozenClock(code: string, tests: string): Violation | nu
 	};
 }
 
+export function detectThinkLeak(
+	rec: Pick<RawGeneratedRecord, 'filePath' | 'code' | 'tests'>
+): Violation | null {
+	if (/<\/?think>/i.test(rec.filePath) || /<\/?think>/i.test(rec.code) || /<\/?think>/i.test(rec.tests)) {
+		return {
+			rule: 'THINK-LEAK',
+			message: 'Generated output contains leftover <think>/</think> tags.',
+		};
+	}
+	return null;
+}
+
 function parseArgs(): {
 	split: 'train' | 'eval_ood';
 	selfRepair: boolean;
@@ -83,6 +95,7 @@ function parseArgs(): {
 	outDir: string | null;
 	repairModel: string | null;
 	noThinking: boolean;
+	repairThinking: boolean;
 	concurrency: number;
 	repairConcurrency: number;
 	fresh: boolean;
@@ -98,6 +111,7 @@ function parseArgs(): {
 	let outDir: string | null = null;
 	let repairModel: string | null = null;
 	let noThinking = false;
+	let repairThinking = false;
 	let concurrency = 4;
 	let repairConcurrency = 2;
 	let fresh = false;
@@ -125,6 +139,8 @@ function parseArgs(): {
 			repairModel = args[++i];
 		} else if (args[i] === '--no-thinking') {
 			noThinking = true;
+		} else if (args[i] === '--repair-thinking') {
+			repairThinking = true;
 		} else if (args[i] === '--concurrency' && args[i + 1]) {
 			concurrency = parsePositiveInt(args[++i], '--concurrency');
 		} else if (args[i] === '--repair-concurrency' && args[i + 1]) {
@@ -146,6 +162,7 @@ function parseArgs(): {
 		outDir,
 		repairModel,
 		noThinking,
+		repairThinking,
 		concurrency,
 		repairConcurrency,
 		fresh,
@@ -197,6 +214,7 @@ async function main(): Promise<void> {
 		outDir: cliOutDir,
 		repairModel,
 		noThinking,
+		repairThinking,
 		concurrency,
 		repairConcurrency,
 		fresh,
@@ -204,6 +222,12 @@ async function main(): Promise<void> {
 		reverifyVerified,
 	} = parseArgs();
 	const cfg = loadTeacherConfig();
+	const effectiveRepairThinking = noThinking
+		? false
+		: repairThinking || Boolean(cfg.selfRepair.enableThinking);
+	const repairMaxTokens = effectiveRepairThinking
+		? Math.max(cfg.selfRepair.maxTokens ?? 12288, 12288)
+		: cfg.codeGen.maxTokens;
 	if (baseUrl) {
 		cfg.provider.baseUrl = baseUrl;
 	}
@@ -397,6 +421,8 @@ async function main(): Promise<void> {
 		const promptViolations: Violation[] = promptLeak
 			? [{ rule: 'PROMPT-LEAK', message: promptLeak }]
 			: [];
+		const thinkLeak = detectThinkLeak(rec);
+		const thinkLeakViolations: Violation[] = thinkLeak ? [thinkLeak] : [];
 		const astViolations = validate(rec.code, rec.filePath);
 		const clockViolation = detectUnfrozenClock(rec.code, rec.tests);
 		const clockViolations: Violation[] = clockViolation ? [clockViolation] : [];
@@ -410,7 +436,13 @@ async function main(): Promise<void> {
 					tools: sandboxTools,
 					runTests: !skipTests,
 				});
-		return [...promptViolations, ...astViolations, ...clockViolations, ...sandboxViolations];
+		return [
+			...promptViolations,
+			...thinkLeakViolations,
+			...astViolations,
+			...clockViolations,
+			...sandboxViolations,
+		];
 	};
 
 	const records: RawGeneratedRecord[] = fs
@@ -425,7 +457,7 @@ async function main(): Promise<void> {
 		...records.filter((rec) => !doneIds.has(rec.seedId) && !failingVerifiedIds.has(rec.seedId)),
 	];
 	console.log(
-		`→ Verify (${split}): total=${records.length} | resumed=${doneIds.size} (ok=${resumedVerified}, rej=${resumedRejected}) | pending=${pending.length} | concurrency=${concurrency} | repair-concurrency=${selfRepair ? repairConcurrency : 0}`
+		`→ Verify (${split}): total=${records.length} | resumed=${doneIds.size} (ok=${resumedVerified}, rej=${resumedRejected}) | pending=${pending.length} | concurrency=${concurrency} | repair-concurrency=${selfRepair ? repairConcurrency : 0}${selfRepair ? ` | repair-thinking=${effectiveRepairThinking ? 'on' : 'off'}` : ''}`
 	);
 
 	let newVerified = 0;
@@ -510,10 +542,11 @@ ${rec.tests}
 						repairModel || rec.metadata.teacherModel,
 						[{ role: 'user', content: repairPrompt }],
 						cfg.selfRepair.temperature,
-						cfg.codeGen.maxTokens,
+						repairMaxTokens,
 						{
-							enableThinking: noThinking ? false : cfg.selfRepair.enableThinking,
-							responseFormat: CODE_RECORD_JSON_SCHEMA,
+							enableThinking: effectiveRepairThinking,
+							responseFormat: effectiveRepairThinking ? undefined : CODE_RECORD_JSON_SCHEMA,
+							rejectTruncated: true,
 							baseUrl: endpoints[repairAttemptIdx++ % endpoints.length],
 						}
 					);

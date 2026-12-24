@@ -101,6 +101,30 @@ npm run dataset:vo:pack
 >
 > If you want a quick first training run using only the Qwen share (75%) before loading GLM, you can run `verify:repair -- --repair-model "$QWEN_MODEL" --concurrency 4 --repair-concurrency 6` and `pack` right after Pass 1.
 
+#### Recovering rejected samples later with GLM thinking (`--repair-thinking`)
+
+Because reasoning-first teachers like `glm-5.3-flash` perform much better at fixing failing unit tests when allowed to reason, `verify` supports an opt-in **`--repair-thinking`** flag (leaving fast direct mode as the default):
+
+```bash
+# Via the dataset-repo orchestrator (keeps all verified rows, retries only vo-rejected.*):
+./run.sh verify --repair-model glm-5.3-flash --retry-rejected --repair-thinking
+
+# Or directly from the website repo:
+npm run dataset:vo:verify:repair -- \
+  --repair-model "$GLM_MODEL" \
+  --retry-rejected \
+  --repair-thinking \
+  --concurrency 4 \
+  --repair-concurrency 2
+```
+
+When `--repair-thinking` is enabled, the verifier automatically:
+- Sets `chat_template_kwargs: { enable_thinking: true }` and raises `max_tokens` to at least **`selfRepair.maxTokens` (`12288`)** so reasoning never starves the JSON answer.
+- **Omits `response_format: json_schema`**, because on vLLM (`glm-5.3-flash`) combining `enable_thinking: true` with guided JSON decoding stalls/times out while omitting it finishes cleanly with reasoning isolated in `message.reasoning` and clean JSON in `message.content`.
+- Passes `rejectTruncated: true` so cut-off responses are rejected immediately instead of retried blindly.
+
+**Why thinking cannot leak into `code`, `tests`, or the JSONL:** four independent safeguards run on every repaired candidate: (1) `callChatCompletion()` reads **only** `choice.message.content` (never `reasoning` / `reasoning_content`), (2) `extractJsonObject()` runs `stripThinking()` + outer fence stripping + strict `JSON.parse()`, (3) `evaluateRecord()` rejects any `filePath`, `code`, or `tests` containing `<think>`/`</think>` tags (`THINK-LEAK`), and (4) the candidate still must pass **AST + `REAL-CLOCK` + `tsc --noEmit` + `vitest run` (`TZ=UTC`)**.
+
 ### Operational notes for large batches
 
 - **Isolated `Unterminated string in JSON at position ~18000–23000` errors:** these typically show up in the `composite` block (the longest VOs) when an outlier emits a >20 KB Vitest suite and hits `codeGen.maxTokens` (`6144`). **Do not stop the batch — `vo-raw.*.jsonl` stays clean** (only valid JSON lines are appended). On GB10 we train at `max_seq_length = 8192` so long samples are never truncated (and if training at `4096`, run `npm run dataset:vo:pack -- --max-tokens 4096` to drop anything exceeding that limit). If you want to retry that ~2–3% later, re-run without `--fresh` (or raise `maxTokens` to `8192`).

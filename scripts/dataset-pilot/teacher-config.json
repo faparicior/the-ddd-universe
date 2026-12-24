@@ -27,6 +27,7 @@
     "enabled": true,
     "maxRetries": 1,
     "temperature": 0.2,
+    "maxTokens": 12288,
     "enableThinking": false
   },
   "execution": {

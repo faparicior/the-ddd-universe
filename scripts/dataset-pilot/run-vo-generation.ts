@@ -35,6 +35,7 @@ export interface TeacherConfig {
 		enabled: boolean;
 		maxRetries: number;
 		temperature: number;
+		maxTokens?: number;
 		enableThinking?: boolean;
 	};
 	execution: {

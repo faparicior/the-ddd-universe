@@ -101,6 +101,30 @@ npm run dataset:vo:pack
 >
 > Si quieres hacer una primera prueba rápida solo con la parte de Qwen (75 %) antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL" --concurrency 4 --repair-concurrency 6` y `pack` justo al terminar la Pasada 1.
 
+#### Recuperar los rechazados más adelante con GLM + thinking (`--repair-thinking`)
+
+Como los *teachers* orientados a razonamiento como `glm-5.3-flash` rinden mucho mejor arreglando tests fallidos cuando pueden pensar antes de responder, `verify` incluye el flag opcional **`--repair-thinking`** (manteniendo el modo directo rápido como valor por defecto):
+
+```bash
+# Desde el orquestador del repo del dataset (conserva todos los verificados y reintenta solo vo-rejected.*):
+./run.sh verify --repair-model glm-5.3-flash --retry-rejected --repair-thinking
+
+# O directamente desde el repo de la web:
+npm run dataset:vo:verify:repair -- \
+  --repair-model "$GLM_MODEL" \
+  --retry-rejected \
+  --repair-thinking \
+  --concurrency 4 \
+  --repair-concurrency 2
+```
+
+Cuando `--repair-thinking` está activo, el verificador automáticamente:
+- Envía `chat_template_kwargs: { enable_thinking: true }` y sube `max_tokens` al menos a **`selfRepair.maxTokens` (`12288`)** para que el razonamiento no deje sin espacio al JSON final.
+- **Omite `response_format: json_schema`**, porque en vLLM (`glm-5.3-flash`) combinar `enable_thinking: true` con decodificación guiada por JSON bloquea/agota el *timeout*, mientras que sin `response_format` termina limpio separando el razonamiento en `message.reasoning` y el JSON limpio en `message.content`.
+- Activa `rejectTruncated: true` para descartar al instante cualquier respuesta cortada por límite de tokens.
+
+**Por qué el *thinking* no puede colarse en `code`, `tests` ni en el JSONL:** cada candidato reparado atraviesa cuatro barreras independientes: (1) `callChatCompletion()` lee **únicamente** `choice.message.content` (nunca `reasoning` ni `reasoning_content`), (2) `extractJsonObject()` aplica `stripThinking()` + limpieza de vallas externas + `JSON.parse()` estricto, (3) `evaluateRecord()` rechaza cualquier `filePath`, `code` o `tests` con etiquetas `<think>`/`</think>` (`THINK-LEAK`), y (4) el candidato debe pasar **AST + `REAL-CLOCK` + `tsc --noEmit` + `vitest run` (`TZ=UTC`)**.
+
 ### Notas operativas durante lotes grandes
 
 - **Errores aislados `Unterminated string in JSON at position ~18000–23000`:** suelen aparecer en el bloque `composite` (los VOs más largos) cuando algún *outlier* genera una suite de Vitest de más de 20 KB y alcanza el techo de `codeGen.maxTokens` (`6144`). **No hace falta parar el lote ni corrompe `vo-raw.*.jsonl`** (el runner solo escribe JSONs válidos). En la GB10 entrenamos a `max_seq_length = 8192` para no truncar ejemplos largos (y si entrenas a `4096`, empaqueta con `npm run dataset:vo:pack -- --max-tokens 4096` para filtrar los que excedan ese tope). Si al acabar quieres reintentar ese ~2–3 %, relanza sin `--fresh` (o sube `maxTokens` a `8192`).
