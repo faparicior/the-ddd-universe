@@ -16,6 +16,8 @@ reviewNotes: "Living overview & roadmap page for synthetic dataset generation an
 
 The [Executable Specs Studio](/07-ai-ddd/executable-specs/) gives you two artifacts for every DDD station (`01`–`10`): a **Dataset Prompt** and a **Standalone AST Validator**. This lab connects both into a reproducible pipeline that generates verified synthetic datasets and trains small, fast **QLoRA** models specialized in your exact DDD conventions.
 
+> **New to fine-tuning?** Start with [How Fine-Tuning Works (From Scratch)](/07-ai-ddd/fine-tuning/how-it-works/) for a plain-language walkthrough of every step, term, and design decision before diving into commands.
+
 ## Why a 4-phase pipeline instead of one big prompt
 
 Asking a frontier LLM to *"generate 500 diverse Value Objects"* in a single call causes **mode collapse** (endless repetitions of `Email`, `Money`, and `OrderId` with identical phrasing). A QLoRA adapter trained on that data overfits to those exact words and breaks the moment a developer phrases a request differently.

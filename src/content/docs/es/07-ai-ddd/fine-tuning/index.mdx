@@ -16,6 +16,8 @@ reviewNotes: "Página viva de resumen y roadmap para generación de datasets sin
 
 El [Estudio de Specs Ejecutables](/es/07-ai-ddd/executable-specs/) genera dos artefactos por cada estación DDD (`01`–`10`): un **Prompt Dataset** y un **Validador AST Standalone**. Este laboratorio conecta ambos en un pipeline reproducible para generar datasets sintéticos verificados y entrenar modelos pequeños con **QLoRA** especializados en tus convenciones exactas de DDD.
 
+> **¿Empezando con fine-tuning?** Lee primero [Cómo funciona el Fine-Tuning (desde cero)](/es/07-ai-ddd/fine-tuning/how-it-works/) para ver en lenguaje llano cada paso, término y decisión antes de entrar en los comandos.
+
 ## Por qué un pipeline en 4 fases en lugar de un solo prompt
 
 Pedirle a un LLM grande *«genérame 500 Value Objects diversos»* en una sola llamada produce ***mode collapse*** (repite `Email`, `Money` y `OrderId` siempre con el mismo fraseo). Un adaptador QLoRA entrenado con esos datos se sobreajusta a esas palabras exactas y falla en cuanto un desarrollador formula la petición de otra manera.

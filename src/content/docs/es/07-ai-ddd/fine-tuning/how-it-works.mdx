@@ -1,0 +1,87 @@
+---
+title: "Cómo funciona el Fine-Tuning (desde cero)"
+description: "Guía en lenguaje llano de todo el flujo de generación de datasets sintéticos y fine-tuning con LoRA: qué hace cada paso, qué significa cada término y por qué tomamos (o evitamos) cada decisión."
+level: middle
+module: "07-ai-ddd/fine-tuning"
+order: 0
+estMinutes: 7
+sidebar:
+  label: "Empieza aquí: Cómo funciona"
+  order: 0
+reviewStatus: reviewed
+reviewedAt: 2026-12-24
+questionnaire: na
+reviewNotes: "Punto de entrada para principiantes que explica todo el flujo de datasets sintéticos y LoRA/DPO en lenguaje llano antes de pasar a comandos y parámetros."
+---
+
+Si términos como *semillas*, *QLoRA*, *replay mix*, *DPO* o *mode collapse* suenan abrumadores al principio, empieza por aquí. Esta página explica todo el flujo en lenguaje llano: qué estamos construyendo, qué ocurre en cada paso y por qué tomamos (o evitamos) cada decisión.
+
+---
+
+## 1. Qué estamos construyendo (y qué *no*)
+
+- **Qué estamos construyendo:** un modelo local pequeño y rápido (por ejemplo, `Qwen3.5-9B`) que ya lleva **las convenciones exactas de DDD de tu equipo dentro de sus pesos**. En vez de pegar 10 páginas de reglas en cada prompt, el modelo genera de forma natural Value Objects, importa excepciones desde `../exceptions/`, congela las instancias y acompaña el código con sus tests de Vitest.
+- **Qué *no* estamos construyendo:**
+  - **No** entrenamos un LLM desde cero (eso cuesta millones). Solo acoplamos un adaptador ligero (**LoRA**) encima de un modelo *open-weights* ya existente.
+  - **No** pretendemos sustituir a un modelo frontera para debatir arquitectura abierta o planificaciones largas.
+
+Piénsalo como incorporar a un desarrollador *junior* brillante: el **modelo base** ya sabe TypeScript, testing e ingeniería de software general; el **fine-tuning** le enseña *cómo trabajas tú en tu repositorio*.
+
+---
+
+## 2. El viaje completo en 6 pasos
+
+```text
+[1. Semillas] → [2. Generación en 2 pasos] → [3. Juez automático] → [4. Pack + Replay] → [5. Entreno] → [6. Evaluación]
+   receta         2A pide / 2B programa       AST + tsc + vitest     95% train / 5% val     SFT v1        Base vs. LoRA
+                                               + 1x self-repair      + utilidades no-VO   (→ DPO luego)  (dominios nuevos)
+```
+
+| Paso | Qué entra | Qué sale | Qué se rompe si te lo saltas |
+| --- | --- | --- | --- |
+| **1. Semillas estratificadas** | `vo-seed-config.json` (dominios, primitivos, estilos de prompt, cantidades) | `vo-seeds.train.jsonl` (`1.200`) + `vo-seeds.eval-ood.jsonl` (`120`) | Pedirle a un LLM *«500 ejemplos diversos»* repite sin parar `Email`, `Money` y `OrderId` (*mode collapse*). |
+| **2. Generación en 2 pasos** | Semillas + Prompt Dataset de la estación (`DEFAULT_VO_SPEC`) + 2 *teachers* (`Qwen` 75 % / `GLM` 25 %) | `vo-raw.<split>.jsonl` (borradores sin filtrar) | Separar **2A** (*redacta una petición realista*) de **2B** (*resuélvela*) evita que el prompt suene a rúbrica robótica de AST. |
+| **3. Juez automático** | `vo-raw.<split>.jsonl` | `vo-verified.<split>.jsonl`, `vo-rejected.<split>.jsonl`, `vo-dpo-pairs.<split>.jsonl` | Sin **AST + `REAL-CLOCK` + `tsc --noEmit` + `vitest run` (`TZ=UTC`)**, entrenas al modelo con tipos rotos, tests que fallan y bugs dependientes de la fecha. |
+| **4. Empaquetado + Replay Mix** | VOs verificados + ~15–20 % de utilidades TS sin VO (`replay-qlora.train.jsonl`) | `vo-train-final.jsonl` (95 %) + `vo-valid-final.jsonl` (5 %) | Sin ejemplos *negativos* de *replay*, el modelo olvida TypeScript normal y convierte cada *helper* o DTO en un Value Object. |
+| **5. Entrenamiento** | `vo-train-final.jsonl` + `vo-valid-final.jsonl` en Unsloth Desktop | Un adaptador LoRA (primero **SFT v1**; después, opcionalmente, **DPO/ORPO** sobre `vo-dpo-pairs`) | Mezclar todo en la primera corrida impide saber qué cambio mejoró realmente los resultados. |
+| **6. Evaluación objetiva** | Modelo base + LoRA entrenado sobre `eval-human` (`30` prompts) y `eval_ood` (`4` dominios nuevos) | Comparativa `% compila`, `% AST`, `% tests`, `% sin sobre-disparo` | Mirar solo `train_loss` / `eval_loss` puede esconder memorización o mala generalización. |
+
+---
+
+## 3. Glosario mínimo (en 1 frase cada uno)
+
+- **Modelo base:** el modelo *open-weights* preentrenado del que partes (p. ej. `Qwen3.5-9B`).
+- **LoRA / QLoRA:** una pequeña capa adicional entrenada sobre el modelo base congelado para especializarlo en tu hardware (**BF16 LoRA** = precisión completa de 16 bits en nuestra DGX Spark de 128 GB; **4-bit QLoRA** = versión comprimida para GPUs más pequeñas de 16–24 GB).
+- **Teacher vs. Student:** el ***teacher*** (`Qwen4-35B`, `GLM-5.3-Flash`) genera y repara ejemplos una sola vez; el ***student*** (`Qwen3.5-9B` o `4B`) es el modelo más pequeño y rápido que entrenas para usar a diario en tu Mac.
+- **Mode collapse:** cuando un LLM repite siempre los mismos tópicos (`Email`, `Money`, mismos títulos de test), dejando un *student* rígido y frágil.
+- **Rejection sampling y Self-repair:** descartar automáticamente cualquier borrador que falle AST, compilador o tests — dándole al *teacher* **1 solo reintento** con los errores exactos antes de rechazarlo definitivamente.
+- **Replay mix y olvido catastrófico:** mezclar ~15–20 % de tareas normales sin VOs para que el modelo conserve su fluidez en TypeScript y no envuelva cada función en un Value Object.
+- **Holdout (`eval_ood` vs. `eval-human`):** prompts de examen que el modelo **jamás** ve al entrenar: `eval_ood` cubre 4 dominios nuevos (aviación, ensayos clínicos…) y `eval-human` guarda 30 peticiones escritas a mano (incluidos 5 negativos).
+- **SFT vs. DPO vs. ORPO:**
+  - **SFT (*Supervised Fine-Tuning*):** enseña solo ejemplos **buenos** (`prompt → código válido`) para que el modelo imite tu estilo.
+  - **DPO (*Direct Preference Optimization*):** una segunda pasada corta encima del SFT con parejas para el **mismo** prompt (`chosen` vs. `rejected`) que **sube** la probabilidad del código bueno y **baja** la de los errores típicos del *teacher*.
+  - **ORPO (*Odds Ratio Preference Optimization*):** la misma idea de preferencias, integrada en una sola pasada sin necesitar un modelo de referencia aparte.
+  - *De dónde sale `vo-dpo-pairs`:* **solo** de las muestras que fallaron en 1ª pasada pero **`self-repair` sí consiguió rescatar** (las que siguen fallando tras reparar van a `vo-rejected`, nunca a `vo-dpo-pairs`).
+- **Modo *thinking* (*Teacher* vs. *Student*):** en el ***student*** lo mantenemos **apagado** (SFT directo) en estaciones mecánicas como `02 · Value Objects` para que responda rápido en el IDE; en el ***teacher***, ir sin *thinking* en 1ª pasada es 3–4× más rápido (el juez automático garantiza la calidad igualmente), y activarlo solo en `self-repair` ofrece el mejor retorno.
+
+---
+
+## 4. Decisiones clave: por qué SÍ (y qué falla si haces lo contrario)
+
+| Decisión | Por qué SÍ | Qué se rompe si haces lo contrario |
+| --- | --- | --- |
+| **Usar 2 familias de *teachers* (`Qwen` + `GLM`)** | Mezclar familias rompe tics repetitivos en nombres, frases y plantillas de tests. | Entrenar con un único modelo hace que el *student* copie —y amplifique— todas las manías de ese modelo. |
+| **Juez determinista (`AST + tsc + vitest`)** | Compilador y tests no se dejan engañar por código que «suena convincente». | Pedirle a un LLM que «revise su propia respuesta» deja pasar bugs de tipos, errores *inline* y tests rotos. |
+| **Incluir 15–20 % de *Replay Mix* sin VO** | Mantiene la fluidez general en TypeScript y enseña *cuándo NO* crear un Value Object. | El *student* sufre sobre-disparo y convierte utilidades o DTOs HTTP en clases con constructor privado y `Object.freeze`. |
+| **SFT v1 → DPO (evitar multi-turno con errores en SFT)** | En Unsloth, `train_on_responses_only=True` aplica *loss* a **todos** los turnos `assistant`, así que meter código roto en el turno 1 enseña a cometer el bug primero. | Poner el código rechazado en el primer mensaje `assistant` refuerza justo el error que quieres eliminar. |
+| **Evaluar siempre en `eval_ood` + `eval-human`** | Mide si el *student* generalizó de verdad fuera de los dominios y fraseos de entrenamiento. | La *loss* puede verse preciosa mientras el modelo falla en cuanto alguien formula la petición de otra manera. |
+| **Empezar por `02 · Value Objects` antes que `01`–`10`** | Reglas acotadas y autocontenidas permiten validar *todo* el ciclo (datos → entreno → eval) en días. | Lanzar las 10 estaciones el primer día multiplica cada bug sutil por miles de muestras desperdiciadas. |
+
+---
+
+## A dónde ir ahora
+
+- [Vista general y roadmap](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases, pesos de variabilidad de semillas y lista de modelos *student*.
+- [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — comandos exactos, parámetros de Unsloth Desktop, puente de configuración (`DEFAULT_VO_SPEC` vs. `localStorage`) y cómo lanzar DPO o modo *Bug Fix* tras el SFT v1.
+- [Selección de Teachers, Concurrencia y Tiempos](/es/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — qué *teacher* usar en cada estación (`01`–`10`), *thinking* asimétrico y cálculo de tiempos.
+- [Diario de Entrenamiento (Laboratorio DGX Spark)](/es/07-ai-ddd/fine-tuning/training-field-log/) — fallos reales, giros equivocados, métricas y lecciones aprendidas corriendo este mismo pipeline.
