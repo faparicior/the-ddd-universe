@@ -81,6 +81,20 @@ function parseArgs(): { replayRatio?: number; valRatio: number; maxTokens: numbe
 	return { replayRatio, valRatio, maxTokens, outDir };
 }
 
+function dedupeExamples(examples: QloraExample[]): { unique: QloraExample[]; dropped: number } {
+	const seen = new Set<string>();
+	const unique: QloraExample[] = [];
+	for (const ex of examples) {
+		const seedId = ex.metadata?.seedId;
+		const userContent = ex.messages.find((m) => m.role === 'user')?.content ?? '';
+		const key = typeof seedId === 'string' && seedId ? `seed:${seedId}` : `user:${userContent}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		unique.push(ex);
+	}
+	return { unique, dropped: examples.length - unique.length };
+}
+
 function main(): void {
 	const { replayRatio: cliRatio, valRatio, maxTokens, outDir: cliOutDir } = parseArgs();
 	const outDir = cliOutDir
@@ -102,10 +116,12 @@ function main(): void {
 	}
 
 	const rawReplayPool = readJsonl(replayFile);
-	const voExamples = maxTokens > 0 ? rawVoExamples.filter((ex) => estTokens(ex) <= maxTokens) : rawVoExamples;
-	const replayPool = maxTokens > 0 ? rawReplayPool.filter((ex) => estTokens(ex) <= maxTokens) : rawReplayPool;
-	const droppedVo = rawVoExamples.length - voExamples.length;
-	const droppedReplay = rawReplayPool.length - replayPool.length;
+	const { unique: dedupedVo, dropped: dupVo } = dedupeExamples(rawVoExamples);
+	const { unique: dedupedReplay, dropped: dupReplay } = dedupeExamples(rawReplayPool);
+	const voExamples = maxTokens > 0 ? dedupedVo.filter((ex) => estTokens(ex) <= maxTokens) : dedupedVo;
+	const replayPool = maxTokens > 0 ? dedupedReplay.filter((ex) => estTokens(ex) <= maxTokens) : dedupedReplay;
+	const droppedVo = dedupedVo.length - voExamples.length;
+	const droppedReplay = dedupedReplay.length - replayPool.length;
 	if (voExamples.length === 0) {
 		throw new Error(
 			`All ${rawVoExamples.length} VO examples exceed --max-tokens ${maxTokens}. Increase --max-tokens or pass --max-tokens 0.`
@@ -165,6 +181,9 @@ function main(): void {
 	const totalDropped = droppedVo + droppedReplay;
 
 	console.log(`✓ Packed QLoRA dataset:`);
+	if (dupVo > 0 || dupReplay > 0) {
+		console.log(`  • Deduplicated:    VO=${dupVo}, replay=${dupReplay}`);
+	}
 	console.log(`  • VO examples:     ${voExamples.length}${droppedVo > 0 ? ` (dropped ${droppedVo} >${maxTokens} tok)` : ''}`);
 	console.log(`  • Replay examples: ${selectedReplay.length} (${actualReplayPct}% actual ratio)${droppedReplay > 0 ? ` (dropped ${droppedReplay} >${maxTokens} tok)` : ''}`);
 	console.log(`  • Total:           ${combined.length} (train: ${trainSlice.length}, valid: ${validSlice.length})`);

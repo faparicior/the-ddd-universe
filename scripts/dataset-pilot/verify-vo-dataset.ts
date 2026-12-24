@@ -59,6 +59,21 @@ function parsePositiveInt(raw: string, flagName: string): number {
 	return parsed;
 }
 
+export function detectUnfrozenClock(code: string, tests: string): Violation | null {
+	const strippedCode = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+	if (!/\bnew\s+Date\s*\(\s*\)|\bDate\.now\s*\(\s*\)/.test(strippedCode)) {
+		return null;
+	}
+	if (!tests.trim() || /\b(useFakeTimers|setSystemTime)\b/.test(tests)) {
+		return null;
+	}
+	return {
+		rule: 'REAL-CLOCK',
+		message:
+			'Code reads the system clock (new Date() / Date.now()) without freezing time in tests. Either inject `now: Date` as an explicit parameter (preferred in DDD Value Objects) or freeze time in Vitest with `vi.useFakeTimers()` + `vi.setSystemTime(...)`.',
+	};
+}
+
 function parseArgs(): {
 	split: 'train' | 'eval_ood';
 	selfRepair: boolean;
@@ -71,6 +86,7 @@ function parseArgs(): {
 	concurrency: number;
 	repairConcurrency: number;
 	fresh: boolean;
+	retryRejected: boolean;
 } {
 	const args = process.argv.slice(2);
 	let split: 'train' | 'eval_ood' = 'train';
@@ -84,6 +100,7 @@ function parseArgs(): {
 	let concurrency = 4;
 	let repairConcurrency = 2;
 	let fresh = false;
+	let retryRejected = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--split' && args[i + 1]) {
@@ -112,6 +129,8 @@ function parseArgs(): {
 			repairConcurrency = parsePositiveInt(args[++i], '--repair-concurrency');
 		} else if (args[i] === '--fresh' || args[i] === '--reset') {
 			fresh = true;
+		} else if (args[i] === '--retry-rejected') {
+			retryRejected = true;
 		}
 	}
 	return {
@@ -126,6 +145,7 @@ function parseArgs(): {
 		concurrency,
 		repairConcurrency,
 		fresh,
+		retryRejected,
 	};
 }
 
@@ -167,6 +187,7 @@ async function main(): Promise<void> {
 		concurrency,
 		repairConcurrency,
 		fresh,
+		retryRejected,
 	} = parseArgs();
 	const cfg = loadTeacherConfig();
 	if (baseUrl) {
@@ -191,6 +212,7 @@ async function main(): Promise<void> {
 	let resumedTestFailures = 0;
 	let resumedAstFailures = 0;
 	let resumedPromptLeaks = 0;
+	let resumedClockFailures = 0;
 
 	if (fresh) {
 		for (const file of [verifiedFile, rejectedFile, qloraFile, dpoFile]) {
@@ -212,7 +234,18 @@ async function main(): Promise<void> {
 				}
 			}
 		}
-		if (fs.existsSync(rejectedFile)) {
+		if (retryRejected) {
+			if (fs.existsSync(rejectedFile)) {
+				const priorRejected = fs
+					.readFileSync(rejectedFile, 'utf8')
+					.split('\n')
+					.filter((l) => l.trim()).length;
+				fs.rmSync(rejectedFile, { force: true });
+				console.log(
+					`Retry rejected (--retry-rejected): cleared ${priorRejected} previous rejection(s) in ${path.basename(rejectedFile)} while keeping ${resumedVerified} verified.`
+				);
+			}
+		} else if (fs.existsSync(rejectedFile)) {
 			for (const line of fs.readFileSync(rejectedFile, 'utf8').split('\n')) {
 				if (!line.trim()) continue;
 				try {
@@ -225,6 +258,7 @@ async function main(): Promise<void> {
 						if (viols.some((v) => v.rule === 'UNIT-TEST')) resumedTestFailures++;
 						if (viols.some((v) => v.rule.startsWith('VO-'))) resumedAstFailures++;
 						if (viols.some((v) => v.rule === 'PROMPT-LEAK')) resumedPromptLeaks++;
+						if (viols.some((v) => v.rule === 'REAL-CLOCK')) resumedClockFailures++;
 					}
 				} catch {
 					// Ignore partial line
@@ -259,6 +293,8 @@ async function main(): Promise<void> {
 			? [{ rule: 'PROMPT-LEAK', message: promptLeak }]
 			: [];
 		const astViolations = validate(rec.code, rec.filePath);
+		const clockViolation = detectUnfrozenClock(rec.code, rec.tests);
+		const clockViolations: Violation[] = clockViolation ? [clockViolation] : [];
 		const sandboxViolations = skipSandbox
 			? []
 			: await runSandboxChecksAsync({
@@ -269,7 +305,7 @@ async function main(): Promise<void> {
 					tools: sandboxTools,
 					runTests: !skipTests,
 				});
-		return [...promptViolations, ...astViolations, ...sandboxViolations];
+		return [...promptViolations, ...astViolations, ...clockViolations, ...sandboxViolations];
 	};
 
 	const records: RawGeneratedRecord[] = fs
@@ -292,6 +328,7 @@ async function main(): Promise<void> {
 	let newTestFailures = 0;
 	let newAstFailures = 0;
 	let newPromptLeaks = 0;
+	let newClockFailures = 0;
 	let processed = 0;
 	let cursor = 0;
 	let repairAttemptIdx = 0;
@@ -299,6 +336,7 @@ async function main(): Promise<void> {
 	const repairSemaphore = new Semaphore(repairConcurrency);
 
 	const persistVerified = (rec: RawGeneratedRecord) => {
+		if (doneIds.has(rec.seedId)) return;
 		fs.appendFileSync(verifiedFile, JSON.stringify(rec) + '\n', 'utf8');
 		const qloraRow = {
 			messages: [
@@ -306,31 +344,44 @@ async function main(): Promise<void> {
 				{ role: 'user', content: rec.prompt },
 				{ role: 'assistant', content: formatAssistantReply(rec) },
 			],
-			metadata: rec.metadata,
+			metadata: { seedId: rec.seedId, ...rec.metadata },
 		};
 		fs.appendFileSync(qloraFile, JSON.stringify(qloraRow) + '\n', 'utf8');
 		doneIds.add(rec.seedId);
 		newVerified++;
 	};
 
-	const persistRejected = (rec: RawGeneratedRecord, violations: Violation[]) => {
-		fs.appendFileSync(rejectedFile, JSON.stringify({ ...rec, violations }) + '\n', 'utf8');
-		if (violations.some((v) => v.rule === 'TS-COMPILE')) newCompileFailures++;
-		if (violations.some((v) => v.rule === 'UNIT-TEST')) newTestFailures++;
-		if (violations.some((v) => v.rule.startsWith('VO-'))) newAstFailures++;
-		if (violations.some((v) => v.rule === 'PROMPT-LEAK')) newPromptLeaks++;
+	const persistRejected = (
+		rec: RawGeneratedRecord,
+		violations: Violation[],
+		repairViolations?: Violation[]
+	) => {
+		const row = {
+			...rec,
+			violations,
+			...(repairViolations && repairViolations.length > 0 ? { repairViolations } : {}),
+		};
+		fs.appendFileSync(rejectedFile, JSON.stringify(row) + '\n', 'utf8');
+		const summaryViolations = repairViolations && repairViolations.length > 0 ? repairViolations : violations;
+		if (summaryViolations.some((v) => v.rule === 'TS-COMPILE')) newCompileFailures++;
+		if (summaryViolations.some((v) => v.rule === 'UNIT-TEST')) newTestFailures++;
+		if (summaryViolations.some((v) => v.rule.startsWith('VO-'))) newAstFailures++;
+		if (summaryViolations.some((v) => v.rule === 'PROMPT-LEAK')) newPromptLeaks++;
+		if (summaryViolations.some((v) => v.rule === 'REAL-CLOCK')) newClockFailures++;
 		doneIds.add(rec.seedId);
 		newRejected++;
 	};
 
 	const processRecord = async (rec: RawGeneratedRecord): Promise<void> => {
-		let violations = await evaluateRecord(rec);
-		const hasPromptLeak = violations.some((v) => v.rule === 'PROMPT-LEAK');
+		const initialViolations = await evaluateRecord(rec);
+		let repaired = false;
+		let repairViolations: Violation[] | undefined;
+		const hasPromptLeak = initialViolations.some((v) => v.rule === 'PROMPT-LEAK');
 
-		if (violations.length > 0 && !hasPromptLeak && selfRepair && cfg.selfRepair.enabled) {
+		if (initialViolations.length > 0 && !hasPromptLeak && selfRepair && cfg.selfRepair.enabled) {
 			await repairSemaphore.run(async () => {
 				try {
-					const violationList = violations.map((v) => `- [${v.rule}] ${v.message}`).join('\n');
+					const violationList = initialViolations.map((v) => `- [${v.rule}] ${v.message}`).join('\n');
 					const repairPrompt = `Fix the following TypeScript Value Object (and its unit tests if present) so it passes every architecture, TypeScript compilation, and unit-test check below. Keep the same domain intent and return ONLY a valid JSON object {"filePath": "...", "code": "...", "tests": "..."}.
 
 Violations:
@@ -372,26 +423,28 @@ ${rec.tests}
 							prompt: rec.prompt,
 							chosen: formatAssistantReply(candidate),
 							rejected: formatAssistantReply(rec),
-							violations,
+							violations: initialViolations,
 						};
 						fs.appendFileSync(dpoFile, JSON.stringify(dpoRow) + '\n', 'utf8');
 						newDpoPairs++;
 						repairedCount++;
 						persistVerified(candidate);
-						violations = [];
+						repaired = true;
 						return;
 					}
-					violations = recheck;
+					repairViolations = recheck;
 				} catch {
 					// Keep original rejection if repair call fails
 				}
 			});
 		}
 
-		if (violations.length > 0) {
-			persistRejected(rec, violations);
-		} else if (!doneIds.has(rec.seedId)) {
-			persistVerified(rec);
+		if (!repaired) {
+			if (initialViolations.length > 0) {
+				persistRejected(rec, initialViolations, repairViolations);
+			} else if (!doneIds.has(rec.seedId)) {
+				persistVerified(rec);
+			}
 		}
 
 		processed++;
@@ -423,12 +476,13 @@ ${rec.tests}
 	const testFailures = resumedTestFailures + newTestFailures;
 	const astFailures = resumedAstFailures + newAstFailures;
 	const promptLeaks = resumedPromptLeaks + newPromptLeaks;
+	const clockFailures = resumedClockFailures + newClockFailures;
 
 	if (newDpoPairs > 0) {
 		console.log(`✓ Saved ${newDpoPairs} new DPO pairs → ${path.relative(process.cwd(), dpoFile)}`);
 	}
 	console.log(
-		`✓ Verified (${split}): ${totalVerified}/${totalProcessed} (${passRate}%) | Resumed: ${resumedVerified + resumedRejected} | New ok: ${newVerified} (repaired: ${repairedCount}) | Rejected: ${totalRejected} (AST: ${astFailures}, tsc: ${compileFailures}, vitest: ${testFailures}, promptLeak: ${promptLeaks})`
+		`✓ Verified (${split}): ${totalVerified}/${totalProcessed} (${passRate}%) | Resumed: ${resumedVerified + resumedRejected} | New ok: ${newVerified} (repaired: ${repairedCount}) | Rejected: ${totalRejected} (AST: ${astFailures}, clock: ${clockFailures}, tsc: ${compileFailures}, vitest: ${testFailures}, promptLeak: ${promptLeaks})`
 	);
 	console.log(`  → ${path.relative(process.cwd(), verifiedFile)}`);
 	console.log(`  → ${path.relative(process.cwd(), rejectedFile)}`);

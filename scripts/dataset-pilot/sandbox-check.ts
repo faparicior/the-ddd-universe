@@ -21,6 +21,66 @@ const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
 const SANDBOX_DIR = path.join(SCRIPT_DIR, 'sandbox');
 const TMP_ROOT = path.join(SANDBOX_DIR, '.tmp');
 const BASE_TSCONFIG = path.join(SANDBOX_DIR, 'tsconfig.json');
+const SANDBOX_ENV = { ...process.env, TZ: 'UTC' };
+
+function stripAnsi(s: string): string {
+	return s.replace(/\x1b\[[0-9;]*m/g, '');
+}
+
+function formatVitestFailure(stdout: string, stderr: string, fallbackMsg?: string): string {
+	const rawStdout = stripAnsi(stdout || '').trim();
+	const rawStderr = stripAnsi(stderr || '').trim();
+	const firstBrace = rawStdout.indexOf('{');
+	const lastBrace = rawStdout.lastIndexOf('}');
+	if (firstBrace !== -1 && lastBrace > firstBrace) {
+		try {
+			const report = JSON.parse(rawStdout.slice(firstBrace, lastBrace + 1)) as {
+				testResults?: {
+					message?: string;
+					assertionResults?: {
+						status?: string;
+						fullName?: string;
+						title?: string;
+						failureMessages?: string[];
+					}[];
+				}[];
+			};
+			const lines: string[] = [];
+			for (const suite of report.testResults ?? []) {
+				const failedAssertions = (suite.assertionResults ?? []).filter((a) => a.status === 'failed');
+				for (const a of failedAssertions) {
+					const name = a.fullName || a.title || 'unnamed test';
+					const msg = (a.failureMessages ?? [])
+						.map((m) => stripAnsi(m).replace(/\s+/g, ' ').trim())
+						.filter(Boolean)
+						.join(' / ')
+						.slice(0, 280);
+					lines.push(msg ? `${name}: ${msg}` : name);
+					if (lines.length >= 5) break;
+				}
+				if (lines.length >= 5) break;
+				if (failedAssertions.length === 0 && suite.message) {
+					const suiteMsg = stripAnsi(suite.message).replace(/\s+/g, ' ').trim().slice(0, 280);
+					if (suiteMsg) lines.push(suiteMsg);
+				}
+			}
+			if (lines.length > 0) {
+				return lines.join(' | ');
+			}
+		} catch {
+			// Fall back to plain-text log extraction below
+		}
+	}
+
+	const output = `${rawStdout}\n${rawStderr}`.trim();
+	const failedSummary = output
+		.split('\n')
+		.map((l) => l.trim())
+		.filter((l) => /(FAIL|AssertionError|Expected|Received|Error:)/i.test(l))
+		.slice(0, 6)
+		.join(' | ');
+	return failedSummary || output.slice(-300) || fallbackMsg || 'Vitest unit tests failed';
+}
 
 export function detectSandboxTools(): SandboxAvailability {
 	const binDir = path.join(SANDBOX_DIR, 'node_modules', '.bin');
@@ -141,6 +201,7 @@ export function runSandboxChecks(params: {
 			try {
 				execFileSync(tools.tscPath, ['-p', localTsconfig, '--noEmit'], {
 					cwd: SANDBOX_DIR,
+					env: SANDBOX_ENV,
 					stdio: 'pipe',
 					timeout: timeoutMs,
 				});
@@ -170,23 +231,21 @@ export function runSandboxChecks(params: {
 		// 2) Real Vitest execution (only when tests exist and compilation succeeded)
 		if (runTests && hasTests && tools.vitestPath) {
 			try {
-				execFileSync(tools.vitestPath, ['run', testFullPath, '--no-color'], {
+				execFileSync(tools.vitestPath, ['run', testFullPath, '--reporter=json', '--no-color'], {
 					cwd: SANDBOX_DIR,
+					env: SANDBOX_ENV,
 					stdio: 'pipe',
 					timeout: timeoutMs,
 				});
 			} catch (err: unknown) {
 				const execErr = err as { stdout?: Buffer; stderr?: Buffer; message?: string };
-				const output = `${execErr.stdout?.toString() ?? ''}\n${execErr.stderr?.toString() ?? ''}`.trim();
-				const failedSummary = output
-					.split('\n')
-					.map((l) => l.trim())
-					.filter((l) => /(FAIL|AssertionError|Expected|Received|Error:)/i.test(l))
-					.slice(0, 6)
-					.join(' | ');
 				violations.push({
 					rule: 'UNIT-TEST',
-					message: failedSummary || output.slice(-300) || execErr.message || 'Vitest unit tests failed',
+					message: formatVitestFailure(
+						execErr.stdout?.toString() ?? '',
+						execErr.stderr?.toString() ?? '',
+						execErr.message
+					),
 				});
 			}
 		}
@@ -257,6 +316,7 @@ export async function runSandboxChecksAsync(params: {
 			try {
 				await execFileAsync(tools.tscPath, ['-p', localTsconfig, '--noEmit'], {
 					cwd: SANDBOX_DIR,
+					env: SANDBOX_ENV,
 					timeout: timeoutMs,
 					maxBuffer: 4 * 1024 * 1024,
 				});
@@ -284,23 +344,21 @@ export async function runSandboxChecksAsync(params: {
 
 		if (runTests && hasTests && tools.vitestPath) {
 			try {
-				await execFileAsync(tools.vitestPath, ['run', testFullPath, '--no-color'], {
+				await execFileAsync(tools.vitestPath, ['run', testFullPath, '--reporter=json', '--no-color'], {
 					cwd: SANDBOX_DIR,
+					env: SANDBOX_ENV,
 					timeout: timeoutMs,
 					maxBuffer: 4 * 1024 * 1024,
 				});
 			} catch (err: unknown) {
 				const execErr = err as { stdout?: string | Buffer; stderr?: string | Buffer; message?: string };
-				const output = `${execErr.stdout?.toString() ?? ''}\n${execErr.stderr?.toString() ?? ''}`.trim();
-				const failedSummary = output
-					.split('\n')
-					.map((l) => l.trim())
-					.filter((l) => /(FAIL|AssertionError|Expected|Received|Error:)/i.test(l))
-					.slice(0, 6)
-					.join(' | ');
 				violations.push({
 					rule: 'UNIT-TEST',
-					message: failedSummary || output.slice(-300) || execErr.message || 'Vitest unit tests failed',
+					message: formatVitestFailure(
+						execErr.stdout?.toString() ?? '',
+						execErr.stderr?.toString() ?? '',
+						execErr.message
+					),
 				});
 			}
 		}
