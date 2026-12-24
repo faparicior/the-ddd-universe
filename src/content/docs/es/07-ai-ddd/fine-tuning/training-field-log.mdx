@@ -199,11 +199,30 @@ Revisar `vo-rejected.train.jsonl` a los 5 minutos de arrancar la verificación (
 - **Ventaja operativa:** como `verify` guarda incrementalmente y reanuda por `seedId`, parar en el minuto 5, borrar **solo** `vo-rejected.train.jsonl` y reanudar (`resumed=83`) recupera todos los falsos negativos sin perder trabajo ni regenerar `vo-raw`.
 - **Cuándo *no* relajar el verificador (*default imports*):** justo tras el arreglo, la aprobación subió al `90,2 %` (`119 / 132`) y los 5 casos de *barrel*/`TS2554` pasaron a la primera. Tres rechazos restantes (`0497`, `1122`, `1103`) usaban *default imports* sin llaves (`import Invalid...Error from '../exceptions/...'`). En lugar de relajar el sandbox para aceptar `export default` (que contaminaría un *student* 4B–9B con hábitos de import inconsistentes), mantuvimos la regla estricta y afinamos el mensaje de `VO-007` / `ENT-010` (*`must use a named import ({ ErrorName })`*) para que el *self-repair* los convierta al formato canónico.
 
+### 5. Cierre de Pasada 1 de Qwen y auditoría profunda de rechazos (el bug oculto del reloj real)
+
+**Volúmenes verificados al cierre de la Pasada 1 de Qwen (antes del 25 % de GLM):**
+- `train`: **`742 / 875` únicos (`84,8 %`)** (`745` líneas antes de deduplicar) · `133` rechazados (`15,2 %`) · **`194` pares DPO**
+- `eval_ood`: **`68 / 88` (`77,3 %`)** · `20` rechazados · **`24` pares DPO**
+- `replay-qlora.train.jsonl`: **`89`** utilidades no-VO verificadas
+
+Volver a ejecutar los `133` rechazos de `train` guardando la salida completa de Vitest —y escanear las `745` filas *verificadas*— destapó **5 bugs sutiles de pipeline e higiene de datos**:
+
+| Hallazgo | Impacto | Corrección aplicada |
+| --- | --- | --- |
+| **1. Reloj real sin congelar dentro de VOs *verificados*** | **`136 / 745`** VOs verificados llamaban a `new Date()` / `Date.now()`, y **`127` no congelaban el tiempo en los tests** (`vi.useFakeTimers` / `setSystemTime`). Casos como `1002` y `0018` ya fallaban solo por cambiar de día (24 de diciembre), además de enseñar al *student* a acoplar VOs al reloj del sistema. | Nueva regla `REAL-CLOCK` en `verify-vo-dataset.ts` y regla explícita de inyección `now: Date` / `vi.useFakeTimers()` en `run-vo-generation.ts`. |
+| **2. Zona horaria (`TZ`) del host sin fijar** | Al relanzar con `TZ=UTC`, `3` rechazados (`0014`, `0103`, `0411`) pasaron a verde: el resultado dependía de la máquina. | Fijado `env: { ...process.env, TZ: 'UTC' }` en todas las llamadas a `tsc` y `vitest` en `sandbox-check.ts`. |
+| **3. Feedback de Vitest recortado en `self-repair`** | El filtro grep de 6 líneas a menudo enviaba al modelo solo el título o un separador (`"2 ⎯⎯⎯⎯"`), sin la aserción fallida. | Cambiado Vitest en el sandbox a `--reporter=json` extrayendo `fullName` + `failureMessages`. |
+| **4. Mezcla de código original + errores de reparación en `vo-rejected`** | `persistRejected` guardaba el `rec` original junto con las `violations` del intento fallido de reparación (p. ej. línea 169 en un archivo de 164 líneas). | Separados `violations` (iniciales) y `repairViolations` en `verify-vo-dataset.ts`. |
+| **5. Puntos ciegos al reanudar y duplicados en `pack`** | `9` rechazos antiguos ya aprobaban con el verificador actual, y `3` `seedId` (`0757`, `0273`, `0883`) aparecían duplicados en `vo-verified` / `vo-qlora`. | Añadido `--retry-rejected` (reevalúa rechazos conservando verificados), guarda en `persistVerified` y deduplicación por `seedId` en `pack-qlora-dataset.ts`. |
+
+> **Regla extra de una línea (`TS2395`/`TS2440`):** añadida en `run-vo-generation.ts` la prohibición de importar y declarar la misma clase `*Error` en el mismo archivo.
+
 ---
 
 ## Próximas entradas
 
-- **Entrada 02 (Parte 2) — Cierre real de la Ejecución #2 (reparación Qwen + 25 % GLM + pack final):** tasas reales tras `self-repair` (AST / `tsc` / `vitest`), pares DPO obtenidos y tiempos finales.
+- **Entrada 02 (Parte 2) — Cierre real de la Ejecución #2 (Qwen `--retry-rejected` + 25 % GLM + pack final):** tasas reales combinadas (AST / `REAL-CLOCK` / `tsc` / `vitest`), pares DPO obtenidos y tiempos finales.
 - **Entrada 03 — Primer entrenamiento BF16 LoRA en DGX Spark:** ajustes de Unsloth Desktop, curva de *loss*, distribución de tokens y exportación a GGUF / MLX.
 - **Entrada 04 — Evaluación Base vs. LoRA:** comparativa objetiva en `eval-human.vo.jsonl` (25 VOs + 5 negativos) y `eval_ood` (4 dominios nunca vistos).
 

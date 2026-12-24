@@ -199,11 +199,30 @@ Inspecting `vo-rejected.train.jsonl` just 5 minutes into verification (`83` veri
 - **Operational payoff:** because `verify` writes incrementally and resumes by `seedId`, stopping at minute 5, deleting **only** `vo-rejected.train.jsonl`, and resuming (`resumed=83`) recovers every false negative with zero wasted work or dataset regeneration.
 - **When *not* to relax the verifier (default imports):** immediately after the fix, approval jumped to `90.2%` (`119 / 132`) and all 5 barrel/`TS2554` samples passed. Three remaining rejections (`0497`, `1122`, `1103`) used default imports without braces (`import Invalid...Error from '../exceptions/...'`). Rather than loosening the sandbox to accept `export default` (which would teach a small 4B–9B student inconsistent import habits), we kept the rule strict and sharpened the `VO-007` / `ENT-010` error message (*`must use a named import ({ ErrorName })`*) so 1-shot self-repair converts them to the canonical format.
 
+### 5. Full Qwen Pass 1 results & deep rejection audit (the hidden real-clock bug)
+
+**Final Qwen Pass 1 verified volumes (before GLM 25%):**
+- `train`: **`742 / 875` unique (`84.8%`)** (`745` raw lines before dedup) · `133` rejected (`15.2%`) · **`194` DPO pairs**
+- `eval_ood`: **`68 / 88` (`77.3%`)** · `20` rejected · **`24` DPO pairs**
+- `replay-qlora.train.jsonl`: **`89`** verified non-VO utilities
+
+Re-running all `133` `train` rejections with full Vitest output—and scanning the `745` *verified* rows—surfaced **5 subtle pipeline and data-hygiene bugs**:
+
+| Finding | Impact | Fix applied |
+| --- | --- | --- |
+| **1. Unfrozen real clock inside *verified* VOs** | **`136 / 745`** verified VOs called `new Date()` / `Date.now()`, and **`127` did not freeze time in tests** (`vi.useFakeTimers` / `setSystemTime`). Samples like `1002` and `0018` already flipped red simply because the calendar hit Dec 24—and silently taught the student model to couple VOs to the system clock. | Added `REAL-CLOCK` check in `verify-vo-dataset.ts` and explicit `now: Date` injection / `vi.useFakeTimers()` guidance in `run-vo-generation.ts`. |
+| **2. Unpinned host timezone (`TZ`)** | Re-running under `TZ=UTC` flipped `3` rejected samples (`0014`, `0103`, `0411`) to green—verification depended on the machine's local timezone. | Pinned `env: { ...process.env, TZ: 'UTC' }` for all `tsc` and `vitest` calls in `sandbox-check.ts`. |
+| **3. Truncated Vitest feedback starving `self-repair`** | The 6-line grep filter frequently sent only a test title or divider (`"2 ⎯⎯⎯⎯"`) without the actual assertion diff. | Switched sandbox Vitest to `--reporter=json`, extracting `fullName` + `failureMessages`. |
+| **4. Mixed original code + repaired violations in `vo-rejected`** | `persistRejected` wrote the original `rec` alongside the failed repair candidate's `recheck` violations (creating impossible diagnostics like line 169 in a 164-line file). | Stored `violations` (initial) and `repairViolations` separately in `verify-vo-dataset.ts`. |
+| **5. Resume blind spots & pack duplicates** | `9` older rejections already passed under the updated verifier, and `3` `seedId`s (`0757`, `0273`, `0883`) were duplicated in `vo-verified` / `vo-qlora`. | Added `--retry-rejected` (re-evaluates rejections while keeping verified rows), guarded `persistVerified`, and added `seedId` deduplication in `pack-qlora-dataset.ts`. |
+
+> **One-line prompt bonus (`TS2395`/`TS2440`):** also added a rule in `run-vo-generation.ts` forbidding both importing and declaring the same `*Error` class in the same file.
+
 ---
 
 ## Upcoming entries
 
-- **Entry 02 (Part 2) — Final Run #2 numbers (Qwen repair + GLM 25% + final pack):** actual post-repair pass rates (AST / `tsc` / `vitest`), DPO pair yield, and wall-clock timings.
+- **Entry 02 (Part 2) — Final Run #2 numbers (Qwen `--retry-rejected` + GLM 25% + final pack):** actual combined pass rates (AST / `REAL-CLOCK` / `tsc` / `vitest`), DPO pair yield, and wall-clock timings.
 - **Entry 03 — First BF16 LoRA training on DGX Spark:** Unsloth Desktop settings, loss curve, token distribution, and export to GGUF / MLX.
 - **Entry 04 — Base vs. LoRA evaluation:** objective scores on `eval-human.vo.jsonl` (25 VOs + 5 negatives) and `eval_ood` (4 unseen domains).
 
