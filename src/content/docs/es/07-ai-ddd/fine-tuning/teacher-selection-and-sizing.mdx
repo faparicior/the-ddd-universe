@@ -9,7 +9,7 @@ sidebar:
   label: "Selección de Teachers y Tiempos"
   order: 3
 reviewStatus: reviewed
-reviewedAt: 2026-12-22
+reviewedAt: 2026-12-24
 questionnaire: na
 reviewNotes: "Guía de referencia para elegir modelos teacher por estación DDD, calcular tiempos de generación con concurrencia multi-nodo y diseñar pruebas A/B."
 ---
@@ -65,6 +65,13 @@ No todas las estaciones exigen 150B de capacidad. En **`02 · Value Objects`**, 
 | **`06 · Events & Reliability`** | Eventos, outbox e idempotencia | **`Qwen 3.8 Flash-Next (150B)`** | `25–30 %` | Opcional corto (A/B) | Patrones distribuidos y garantías de entrega |
 | **`08 · Persistence & Repos`** | Mapeo dominio ↔ almacén | **`Qwen 3.8 Flash-Next (150B)`** | `25–30 %` | `false` o corto | Traducción limpia sin filtrar ORM/SQL al dominio |
 | **`09 · Observability & Flags`** | Trazas, métricas y *feature flags* | **`Qwen4-35B-A3B`** o **`150B`** | `25 %` | `false` | Reglas semi-mecánicas; depende de cuánto contexto transversal incluyas |
+
+### *Thinking* asimétrico en el *teacher*: `codeGen: false`, `selfRepair: true`
+
+No confundas el *thinking* del ***student*** (SFT directo para inferencia rápida en IDE) con el *thinking* del ***teacher*** al fabricar el dataset:
+
+- **Primera pasada `codeGen` (`thinking: false`):** en estaciones deterministas (`02`, `07`, `10`), ir sin *thinking* alcanza ~80–85 % de paso en 1ª pasada en **3–4× menos tiempo**. Como el oráculo determinista (`AST + tsc + vitest + REAL-CLOCK`) descarta todo lo que falla, las muestras que entran a `vo-train-final.jsonl` tienen **exactamente la misma calidad** que una corrida al ~94 % con *thinking*, a una fracción del coste temporal.
+- **`selfRepair` dirigido (`thinking: true`, opcional en v2):** el punto con mejor ROI para activar razonamiento en el *teacher* (descartando `<think>` antes de guardar) es **solo en `selfRepair`** (~15–20 % de los registros). Así pagas el coste extra únicamente en las muestras que ya tropezaron con un *off-by-one* o una incoherencia entre código y tests.
 
 ---
 

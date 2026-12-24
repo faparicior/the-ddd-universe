@@ -9,7 +9,7 @@ sidebar:
   label: "DGX Spark + Unsloth Desktop"
   order: 2
 reviewStatus: reviewed
-reviewedAt: 2026-12-23
+reviewedAt: 2026-12-24
 questionnaire: na
 reviewNotes: "Guía operativa para el flujo NVIDIA DGX Spark (GB10 · 128 GB UMA) con Unsloth Desktop hacia inferencia local en Mac."
 ---
@@ -97,7 +97,7 @@ npm run dataset:vo:verify:repair -- --split eval_ood --repair-model "$GLM_MODEL"
 npm run dataset:vo:pack
 ```
 
-> **Flags de concurrencia y reinicio en `verify`:** `--concurrency <n>` controla los workers locales paralelos del sandbox (AST + `tsc` + `vitest`, por defecto `4`). `--repair-concurrency <n>` limita las llamadas LLM de *self-repair* en vuelo (por defecto `2`, acorde al tope seguro de GLM — súbelo a `6` si reparas con Qwen). Igual que `generate`, `verify` reanuda automáticamente por `seedId`; añade **`--fresh`** (alias `--reset`) para borrar `vo-verified`, `vo-rejected`, `vo-qlora` y `vo-dpo-pairs` de ese *split* y empezar de cero.
+> **Flags de concurrencia y reinicio en `verify`:** `--concurrency <n>` controla los workers locales paralelos del sandbox (AST + `tsc` + `vitest`, por defecto `4`). `--repair-concurrency <n>` limita las llamadas LLM de *self-repair* en vuelo (por defecto `2`, acorde al tope seguro de GLM — súbelo a `6` si reparas con Qwen). Igual que `generate`, `verify` reanuda automáticamente por `seedId`; añade **`--retry-rejected`** para conservar todos los verificados y reevaluar solo `vo-rejected.<split>.jsonl` (ideal tras arreglos del verificador o sandbox), o **`--fresh`** (alias `--reset`) para borrar todas las salidas de verificación de ese *split*. El sandbox fija siempre **`TZ=UTC`**, detecta lecturas del reloj real sin congelar (**`REAL-CLOCK`**) y ejecuta Vitest con **`--reporter=json`** para darle a `self-repair` el diff exacto de cada aserción.
 >
 > Si quieres hacer una primera prueba rápida solo con la parte de Qwen (75 %) antes de levantar GLM, puedes lanzar `verify:repair -- --repair-model "$QWEN_MODEL" --concurrency 4 --repair-concurrency 6` y `pack` justo al terminar la Pasada 1.
 
@@ -265,6 +265,12 @@ npm run dataset:vo:eval -- --compare \
   "$DATASET_OUT_DIR/eval-base-human.json" \
   "$DATASET_OUT_DIR/eval-lora-human.json"
 ```
+
+### Bucle de iteración (v1 SFT → Eval → v2 / DPO opcional)
+
+1. **Cierra el ciclo v1 antes de sobre-optimizar el generador:** cuando tengas ~900–1.100 ejemplos verificados (Qwen + GLM), empaqueta, entrena el primer BF16 LoRA y compara **Base vs. LoRA** en `eval-human` + `eval_ood`. Los fallos reales del *student* en dominios nunca vistos dan 10× más señal que perseguir a ciegas el último 5 % del *teacher*.
+2. **Limpieza dirigida antes que regeneración completa:** si una auditoría detecta un fallo acotado (p. ej. muestras antiguas con `REAL-CLOCK`), usa `--retry-rejected` o un *self-repair* dirigido en lugar de tirar a la basura un lote de 2 horas.
+3. **Segunda pasada opcional con DPO / ORPO:** `vo-dpo-pairs.<split>.jsonl` acumula automáticamente pares `{ chosen, rejected }` cada vez que `self-repair` rescata una muestra. Si tu *student* v1 sigue arrastrando tics concretos en `eval_ood`, lanza una pasada corta de DPO/ORPO sobre esos pares sin generar semillas nuevas.
 
 ## Volver / Siguiente paso
 

@@ -9,7 +9,7 @@ sidebar:
   label: "DGX Spark + Unsloth Desktop"
   order: 2
 reviewStatus: reviewed
-reviewedAt: 2026-12-23
+reviewedAt: 2026-12-24
 questionnaire: na
 reviewNotes: "Operational guide for the NVIDIA DGX Spark (GB10 · 128 GB UMA) + Unsloth Desktop workflow targeting local Mac inference."
 ---
@@ -97,7 +97,7 @@ npm run dataset:vo:verify:repair -- --split eval_ood --repair-model "$GLM_MODEL"
 npm run dataset:vo:pack
 ```
 
-> **Verify concurrency & resume flags:** `--concurrency <n>` controls parallel local sandbox workers (AST + `tsc` + `vitest`, default `4`). `--repair-concurrency <n>` caps in-flight LLM self-repair calls (default `2`, matching GLM's safe cap — raise to `6` when repairing with Qwen). Like `generate`, `verify` auto-resumes by `seedId`; pass **`--fresh`** (alias `--reset`) to wipe prior `vo-verified`, `vo-rejected`, `vo-qlora`, and `vo-dpo-pairs` outputs for that split.
+> **Verify concurrency & resume flags:** `--concurrency <n>` controls parallel local sandbox workers (AST + `tsc` + `vitest`, default `4`). `--repair-concurrency <n>` caps in-flight LLM self-repair calls (default `2`, matching GLM's safe cap — raise to `6` when repairing with Qwen). Like `generate`, `verify` auto-resumes by `seedId`; pass **`--retry-rejected`** to keep all verified rows while clearing and re-evaluating only `vo-rejected.<split>.jsonl` (ideal after verifier/sandbox fixes), or **`--fresh`** (alias `--reset`) to wipe all verification outputs for that split. The sandbox always pins **`TZ=UTC`**, flags unfrozen system-clock usage (**`REAL-CLOCK`**), and runs Vitest with **`--reporter=json`** so `self-repair` receives exact assertion diffs.
 >
 > If you want a quick first training run using only the Qwen share (75%) before loading GLM, you can run `verify:repair -- --repair-model "$QWEN_MODEL" --concurrency 4 --repair-concurrency 6` and `pack` right after Pass 1.
 
@@ -265,6 +265,12 @@ npm run dataset:vo:eval -- --compare \
   "$DATASET_OUT_DIR/eval-base-human.json" \
   "$DATASET_OUT_DIR/eval-lora-human.json"
 ```
+
+### Iteration loop (v1 SFT → Eval → v2 / optional DPO)
+
+1. **Close the v1 loop before over-optimizing the generator:** once you have ~900–1,100 verified samples (Qwen + GLM), pack, train your first BF16 LoRA, and benchmark **Base vs. LoRA** on `eval-human` + `eval_ood`. Real student failures on unseen domains give 10× clearer signal than chasing the last 5% of teacher pass rate blind.
+2. **Targeted cleanup over full regeneration:** if an audit spots a localized defect (such as legacy `REAL-CLOCK` samples from an earlier pass), use `--retry-rejected` or targeted 1-shot self-repair instead of regenerating a 2-hour batch.
+3. **Optional DPO / ORPO second pass:** `vo-dpo-pairs.<split>.jsonl` automatically accumulates `{ chosen, rejected }` preference pairs whenever `self-repair` rescues a failed sample. If your v1 SFT student still exhibits specific tics on `eval_ood`, run a short DPO/ORPO pass over those pairs without generating new seeds.
 
 ## Back / Next steps
 

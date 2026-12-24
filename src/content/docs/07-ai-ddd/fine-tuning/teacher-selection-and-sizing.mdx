@@ -9,7 +9,7 @@ sidebar:
   label: "Teacher Selection & Timing"
   order: 3
 reviewStatus: reviewed
-reviewedAt: 2026-12-22
+reviewedAt: 2026-12-24
 questionnaire: na
 reviewNotes: "Reference guide for choosing teacher models per DDD station, estimating multi-node generation time, and designing A/B test sets."
 ---
@@ -65,6 +65,13 @@ Not every station benefits from a 150B model. In **`02 · Value Objects`**, dete
 | **`06 · Events & Reliability`** | Events, outbox & idempotency | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | Optional short (A/B) | Distributed patterns and delivery guarantees |
 | **`08 · Persistence & Repos`** | Domain ↔ storage mapping | **`Qwen 3.8 Flash-Next (150B)`** | `25–30%` | `false` or short | Clean translation without leaking ORM/SQL into domain |
 | **`09 · Observability & Flags`** | Traces, metrics & feature flags | **`Qwen4-35B-A3B`** or **`150B`** | `25%` | `false` | Semi-mechanical rules; scales with cross-cutting context |
+
+### Asymmetric teacher thinking: `codeGen: false`, `selfRepair: true`
+
+Do not confuse **student** thinking (direct SFT for fast IDE output) with **teacher** thinking during dataset generation:
+
+- **First-pass `codeGen` (`thinking: false`):** on deterministic stations (`02`, `07`, `10`), running without thinking yields ~80–85% first-pass verification at **3–4× lower wall-clock time** than thinking-enabled generation. Because the deterministic oracle (`AST + tsc + vitest + REAL-CLOCK`) discards every failure, the verified samples entering `vo-train-final.jsonl` have the **exact same quality** as a ~94% thinking run at a fraction of the time.
+- **Targeted `selfRepair` (`thinking: true`, optional for v2):** the highest-ROI place to enable teacher reasoning (discarding `<think>` before saving) is **only on `selfRepair`** (~15–20% of records). That way you only pay reasoning-token latency when a sample already tripped on an off-by-one or code/test mismatch.
 
 ---
 
