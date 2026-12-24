@@ -186,6 +186,7 @@ export async function callChatCompletion(
 		responseFormat?: Record<string, unknown>;
 		baseUrl?: string;
 		rejectTruncated?: boolean;
+		timeoutMs?: number;
 	}
 ): Promise<string> {
 	const baseUrl = (
@@ -193,7 +194,7 @@ export async function callChatCompletion(
 	).replace(/\/+$/, '');
 	const apiKey = process.env[cfg.provider.apiKeyEnv] || cfg.provider.defaultApiKey;
 	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), cfg.provider.timeoutMs);
+	const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? cfg.provider.timeoutMs);
 
 	const payload: Record<string, unknown> = {
 		model,

@@ -550,6 +550,7 @@ ${rec.tests}
 							enableThinking: effectiveRepairThinking,
 							responseFormat: effectiveRepairThinking ? undefined : CODE_RECORD_JSON_SCHEMA,
 							rejectTruncated: true,
+							timeoutMs: effectiveRepairThinking ? Math.max(cfg.provider.timeoutMs, 420000) : undefined,
 							baseUrl: endpoints[repairAttemptIdx++ % endpoints.length],
 						}
 					);

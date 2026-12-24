@@ -252,6 +252,18 @@ With `glm-5.3-flash` running `enable_thinking: false` + `json_schema` (`concurre
 
 Rather than spending extra time repairing GLM's `94` rejected rows (+~50–60 VOs, ~6%), we closed Run #2 ready for **SFT v1** in Unsloth Desktop. All rejected rows remain versioned in `vo-rejected.*` so they can optionally be recovered later via `--retry-rejected`.
 
+### 8. Testing `--repair-thinking` on GLM & `VO-005` collection friction
+
+Before starting SFT v1, we ran a short probe on `--repair-thinking` and audited a slice of `vo-rejected.train.jsonl`. Three practical lessons came out:
+
+1. **`enable_thinking: true` + `json_schema` stalls on vLLM:** probing `glm-5.3-flash` live on `chappie` with both flags timed out at `60 s` (0 bytes returned). Omitting `response_format` finished cleanly in `17 s` (`finish_reason: "stop"`), keeping chain-of-thought in `message.reasoning` and clean JSON in `message.content`. We enforced four leak guards (`message.content`-only reads, `stripThinking()`, the `THINK-LEAK` check, and full `AST + tsc + vitest`).
+2. **Why the first `--repair-thinking` pass rescued `0 / 25`:** a silent `catch` swallowed 25 consecutive `AbortController` timeouts (`provider.timeoutMs = 180 s`) on large collection VOs running at `repair-concurrency=2` on one GPU. Adding `repairError` logging exposed `"This operation was aborted"` immediately (`vo-ts-train-0119`, `0127`, `0101`, `0058`).
+   - **Fix:** `verify-vo-dataset.ts` now persists and logs `repairError`, bumps `timeoutMs` to `420 s` when `--repair-thinking` is active, and `5-verify.sh` defaults GLM thinking repair to `repair-concurrency=1`.
+3. **`VO-005` collection friction & prompt-gen hardening (for v2 / stations `03`–`10`):** auditing the rejected slice showed `8 / 8` `VO-005` violations were single-property `collection` VOs exposing semantic getters (`get stops()`, `get items()`), alongside isolated metadata leaks (`"this archetype is..."`) and contradictory prompt examples.
+   - **Fix:** both CI and standalone `VO-005` validators (plus the web tooltip) now accept semantic public getters on single-property collection types (`T[]`, `Array<T>`, `ReadonlyArray<T>`, `Set`/`Map`), while `prompt-gen-template.ts` and `detectPromptLeak` block metadata leaks and require self-contained examples that literally match stated format rules.
+
+**Decision:** keep Run #2's **`1,069` clean rows** untouched and move straight to **BF16 LoRA SFT v1** rather than spending hours recovering the tail of rejected samples.
+
 ---
 
 ## Upcoming entries

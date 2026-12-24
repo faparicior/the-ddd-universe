@@ -252,6 +252,18 @@ Con `glm-5.3-flash` corriendo con `enable_thinking: false` + `json_schema` (`con
 
 En lugar de invertir más tiempo ahora en rescatar los `94` rechazos de GLM (+~50–60 VOs, apenas un `6 %`), cerramos la Ejecución #2 lista para el **SFT v1** en Unsloth Desktop. Los rechazados quedan versionados en `vo-rejected.*` para poder recuperarlos más adelante con `--retry-rejected`.
 
+### 8. Prueba de `--repair-thinking` en GLM y fricción de `VO-005` con colecciones
+
+Antes de lanzar el SFT v1 hicimos una prueba rápida de `--repair-thinking` y auditamos una muestra de `vo-rejected.train.jsonl`. Salieron tres aprendizajes prácticos:
+
+1. **`enable_thinking: true` + `json_schema` bloquea vLLM:** al probar `glm-5.3-flash` en vivo en `chappie` con ambos flags a la vez, la petición agotó `60 s` (0 bytes). Sin `response_format` terminó limpio en `17 s` (`finish_reason: "stop"`), aislando el razonamiento en `message.reasoning` y el JSON limpio en `message.content`. Añadimos cuatro barreras anti-fuga (lectura exclusiva de `message.content`, `stripThinking()`, guarda `THINK-LEAK` y `AST + tsc + vitest`).
+2. **Por qué la primera pasada de `--repair-thinking` rescató `0 / 25`:** un `catch` silencioso se tragó 25 *timeouts* seguidos de `AbortController` (`provider.timeoutMs = 180 s`) en VOs de colección largos ejecutados con `repair-concurrency=2` en una sola GPU. Al registrar `repairError` apareció al instante `"This operation was aborted"` (`vo-ts-train-0119`, `0127`, `0101`, `0058`).
+   - **Solución:** `verify-vo-dataset.ts` guarda e imprime `repairError`, sube `timeoutMs` a `420 s` cuando `--repair-thinking` está activo y `5-verify.sh` baja por defecto la reparación de GLM con *thinking* a `repair-concurrency=1`.
+3. **Fricción de `VO-005` con colecciones y endurecimiento de `prompt-gen` (para v2 / estaciones `03`–`10`):** en la muestra auditada, `8 / 8` fallos de `VO-005` eran VOs `collection` de una sola propiedad que exponían getters semánticos (`get stops()`, `get items()`), además de fugas puntuales de metadatos (`"this archetype is..."`) y ejemplos contradictorios en el prompt.
+   - **Solución:** los validadores `VO-005` CI y standalone (y el tooltip de la web) aceptan ahora getters públicos semánticos en colecciones de una sola propiedad (`T[]`, `Array<T>`, `ReadonlyArray<T>`, `Set`/`Map`), y `prompt-gen-template.ts` + `detectPromptLeak` bloquean fugas de metadatos y exigen ejemplos autocontenidos que cumplan literalmente la regla descrita.
+
+**Decisión:** conservar intactas las **`1.069` filas limpias** de la Ejecución #2 y pasar directamente al **BF16 LoRA SFT v1** en lugar de gastar horas persiguiendo la cola de rechazados.
+
 ---
 
 ## Próximas entradas
