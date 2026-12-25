@@ -189,9 +189,15 @@ Al terminar todo el pipeline (`generate` → `replay` → `verify:repair` → `p
 
 | Campo en Unsloth Desktop | Valor recomendado | Alternativas / notas |
 | --- | --- | --- |
-| **Base Model** | **`unsloth/Qwen3.5-9B`** | Ligero 4B: `unsloth/Qwen3.5-4B` o `Gemma 4 E4B` · MoE en DGX: `unsloth/Qwen4-35B-A3B` |
+| **Base Model** | **`unsloth/Qwen3.5-9B`** *(chat/instruct, **no** `-Base`)* | Ligero 4B: `unsloth/Qwen3.5-4B` o `Gemma 4 E4B` · MoE en DGX: `unsloth/Qwen4-35B-A3B` |
 | **Training Method / Precision** | **`LoRA (16-bit / BF16)`** | Con **128 GB UMA** en la GB10, un 9B en BF16 entrena mucho más limpio y preciso que 4-bit QLoRA. Usa **QLoRA 4-bit** solo si entrenas en una GPU discreta de 16–24 GB |
 | **Backend CUDA (entorno GB10)** | **PyTorch `cu130` (`sm_121`)** | Evita kernels en modo compatibilidad heredada sobre Blackwell GB10 |
+
+> **Comprobación previa en DGX Spark GB10 (peculiaridad de `buff/cache`):** Linux guarda en RAM los pesos de vLLM o descargas recientes (`buff/cache`), y en memoria unificada CUDA puede mirar solo `free` en vez de `available`. Si Unsloth aborta en el paso 0 con `device_map='sequential' produced offloaded modules: lm_head=disk, model.language_model=disk`, libera la caché inactiva justo antes de pulsar *Entrenar*:
+>
+> ```bash
+> sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' && free -h
+> ```
 
 ### 2.2 Sección *Dataset*
 
@@ -233,9 +239,23 @@ Al terminar todo el pipeline (`generate` → `replay` → `verify:repair` → `p
 | **Eval / Save Steps** | Eval cada **`100`** · Save cada **`200`** | Permite recuperar el mejor *checkpoint* si la última época sobreajusta |
 | **Seed** | **`20261222`** | Reproducibilidad entre experimentos A/B |
 
+> **Notas en lenguaje llano sobre tres ajustes que suelen generar dudas:**
+> - **Batch efectivo (`batch × acum. de gradiente = 8`):** no existe una casilla con ese nombre. Con `Tamaño de batch = 2` y `Acum. de gradiente = 4`, la GPU procesa 2 secuencias largas (`8192` tokens) cada vez pero acumula 8 ejemplos antes de actualizar pesos una sola vez: misma estabilidad que batch 8 evitando picos de memoria.
+> - **Por qué `packing = false` en la v1:** *packing* agrupa 2–3 ejemplos en un mismo bloque de `8192` tokens (~1,5–2× más rápido), pero junto a *Solo completaciones del asistente* puede desalinear máscaras en algunas versiones de TRL/Unsloth. En la v1 lo dejamos desactivado para tener un *baseline* 100 % limpio; en la v2 puedes activarlo para ganar velocidad.
+> - **Por qué el *drafter* MTP va desactivado en la v1:** la predicción multitoken (*MTP*) solo acelera inferencia en motores compatibles (vLLM/SGLang) y no aporta nada a la calidad de TypeScript ni al cumplimiento de AST. Reentrenarla con ~1.000 ejemplos suele bajar su tasa de acierto; déjala congelada hasta tener la suite `01`–`10` completa.
+
 ---
 
-## 3. Señales de salud durante el entrenamiento
+## 3. Señales de salud durante el entrenamiento (cómo leer las 4 gráficas)
+
+Unsloth Studio muestra cuatro gráficas en vivo. Esto es lo que significa cada una:
+
+| Gráfica | Qué significa en lenguaje llano | Cómo se ve cuando va bien |
+| --- | --- | --- |
+| **Tasa de aprendizaje (*LR*)** | **Tamaño de cada paso** al actualizar los pesos. Sube suave en el *warmup* para no desestabilizar el modelo, alcanza su cima y luego cae en curva coseno hacia `0` para afinar al final. | Rampa suave → cima casi plana *(¡sigue aprendiendo a velocidad máxima!)* → caída suave hacia `0`. |
+| **Pérdida de entrenamiento (`train_loss`)** | **Cuánto se sorprende el modelo** al predecir el siguiente token de tus ejemplos de entreno. Cuanto más baja, mejor imita tus convenciones DDD. | Empieza bajita (~`0,2–1,5` porque `Qwen3.5-9B` ya domina TS) y baja progresiva sin desplomarse a `0,00`. |
+| **Norma del gradiente** | **La fuerza del volantazo** que da el modelo en cada paso. Baja = correcciones pequeñas y seguras; picos enormes = algún ejemplo raro/corrupto o LR muy agresiva. | Banda tranquila y estable (p. ej. `0,10`–`0,50`) sin picos verticales bruscos (`2,0`, `5,0`, `10,0+`). |
+| **Pérdida de evaluación (`eval_loss`)** | **La nota real de examen:** la misma sorpresa medida sobre el `5 %` reservado (`vo-valid-final.jsonl`) que el modelo nunca entrena. | Baja o se estabiliza acompañando a `train_loss`. Si empieza a subir mientras `train_loss` baja, está memorizando. |
 
 Vigila la gráfica de `train_loss` frente a `eval_loss` en Unsloth Desktop:
 

@@ -189,9 +189,15 @@ Once the full pipeline (`generate` → `replay` → `verify:repair` → `pack`) 
 
 | Unsloth Desktop field | Recommended value | Alternatives / notes |
 | --- | --- | --- |
-| **Base Model** | **`unsloth/Qwen3.5-9B`** | 4B lightweight: `unsloth/Qwen3.5-4B` or `Gemma 4 E4B` · MoE on DGX: `unsloth/Qwen4-35B-A3B` |
+| **Base Model** | **`unsloth/Qwen3.5-9B`** *(chat/instruct, **not** `-Base`)* | 4B lightweight: `unsloth/Qwen3.5-4B` or `Gemma 4 E4B` · MoE on DGX: `unsloth/Qwen4-35B-A3B` |
 | **Training Method / Precision** | **`LoRA (16-bit / BF16)`** | With **128 GB UMA** on GB10, a 9B model in BF16 trains cleaner and more accurately than 4-bit QLoRA. Use **4-bit QLoRA** only on a discrete 16–24 GB GPU |
 | **CUDA Backend (GB10 env)** | **PyTorch `cu130` (`sm_121`)** | Avoids legacy compatibility kernels on Blackwell GB10 |
+
+> **DGX Spark GB10 pre-flight (`buff/cache` quirk):** Linux caches previously loaded vLLM weights and downloads in RAM (`buff/cache`), and in unified memory CUDA can report only `free` instead of `available`. If Unsloth fails at step 0 with `device_map='sequential' produced offloaded modules: lm_head=disk, model.language_model=disk`, drop idle page caches right before clicking *Train*:
+>
+> ```bash
+> sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' && free -h
+> ```
 
 ### 2.2 *Dataset* section
 
@@ -233,9 +239,23 @@ Once the full pipeline (`generate` → `replay` → `verify:repair` → `pack`) 
 | **Eval / Save Steps** | Eval every **`100`** · Save every **`200`** | Lets you pick the best checkpoint if the final epoch overfits |
 | **Seed** | **`20261222`** | Reproducibility across A/B runs |
 
+> **Plain-language notes on three settings that trip people up:**
+> - **Effective batch size (`batch × grad_accum = 8`):** there is no single field with this name. Setting `Per-Device Batch Size = 2` and `Gradient Accumulation = 4` lets the GPU process 2 long `8192`-token sequences at a time while waiting to collect 8 examples before updating weights once — identical stability to batch 8 with much lower memory spikes.
+> - **Why `packing = false` on v1:** packing merges 2–3 examples into one `8192`-token block (~1.5–2× faster), but combining it with *Train on responses only* can occasionally misalign response masks in some TRL/Unsloth versions. Keep it `false` for a rock-solid v1 baseline; test `true` in v2 for speed.
+> - **Why the MTP speculative drafter stays off on v1:** *Multi-Token Prediction* only speeds up inference on MTP-aware engines (vLLM/SGLang) and adds zero quality to TypeScript/AST rules. Retraining it on ~1,000 examples risks lowering its acceptance rate; leave it frozen until you have the full `01`–`10` dataset.
+
 ---
 
-## 3. Health signals during training
+## 3. Health signals during training (how to read the 4 charts)
+
+Unsloth Studio shows four live charts during training. Here is what each one actually tells you:
+
+| Chart | Plain-language meaning | What "healthy" looks like |
+| --- | --- | --- |
+| **Learning Rate (LR)** | **Step size** of each weight update. Ramps up gently during *warmup* so you don't shock the model, peaks, then decays along a cosine curve toward `0` for fine adjustments. | Smooth ramp → flat-looking cosine crest *(still learning at max speed!)* → gentle curve down toward `0`. |
+| **Training Loss (`train_loss`)** | **How surprised the model is** when predicting the next token of your training examples. Lower = matches your DDD conventions better. | Starts low (~`0.2–1.5`, since `Qwen3.5-9B` already knows TS) and drops steadily without collapsing straight to `0.00`. |
+| **Gradient Norm** | **How sharp the steering correction is** on each step. Low values = small, confident adjustments; huge spikes = a weird/corrupted sample or an aggressive LR. | Calm, steady band (e.g., `0.10`–`0.50`) with no sudden vertical spikes (`2.0`, `5.0`, `10.0+`). |
+| **Evaluation Loss (`eval_loss`)** | **The real exam score** — same surprise metric, measured on the `5%` holdout (`vo-valid-final.jsonl`) the model never trains on. | Drops or plateaus alongside `train_loss`. If it starts climbing while `train_loss` keeps falling, stop or roll back to an earlier checkpoint. |
 
 Watch `train_loss` vs. `eval_loss` inside Unsloth Desktop:
 
