@@ -628,10 +628,47 @@ describe('groupBy', () => {
 
 ---
 
+## Entrada 04 — Benchmark objetivo Base vs. LoRA v1 (`eval-human`) (`2026-12-26`)
+
+Al terminar el SFT v1, extrajimos el adaptador LoRA del volumen Docker `unsloth` en `chappie` y servimos **a la vez** `unsloth/Qwen3.5-9B` y `vo-v1` en vLLM (`eugr/spark-vllm-b12x:latest`, `--enable-lora --max-lora-rank 32 --lora-modules vo-v1=/lora/vo-v1 --max-model-len 8192 --gpu-memory-utilization 0.6`).
+
+### 1. Ajuste del arnés de evaluación para *continuous batching* BF16
+
+- El primer intento de `eval-human` corrió en secuencial (`concurrency=1`) con timeout de `180 s`. A `~9 tok/s` (BF16 sin fusionar + *overhead* dinámico de LoRA + sin MTP), las respuestas verbosas del modelo base saltaban `AbortController` (`human-vo-002`, `005`).
+- **Solución en `eval-model.ts`:** pool asíncrono con **`--concurrency 4`** (`runSandboxChecksAsync` aprovechando el *continuous batching* de vLLM, ~`3×` más throughput) y **`--timeout-ms` por defecto en `420000` (7 min)** para que `base` nunca pierda por timeout.
+
+### 2. Resultados cara a cara (`eval-human`: 25 VOs + 5 negativos, CERO *skill* DDD en el prompt)
+
+| Métrica | `base` (`unsloth/Qwen3.5-9B`) | `lora-v1` (`vo-v1`) | Delta |
+| --- | ---: | ---: | ---: |
+| VO Compile (`tsc --noEmit`) | `12 %` | **`92 %`** | **`+80 %`** |
+| VO AST Pass (`VO-000..008`) | `0 %` | **`96 %`** | **`+96 %`** |
+| VO Unit Tests (`vitest`) | `4 %` | **`56 %`** | **`+52 %`** |
+| **VO All-Green (Compile + AST + Tests)** | **`0 %`** | **`56 %`** | **`+56 %`** |
+| Negativos: Sin sobre-disparo VO | `100 %` | **`100 %`** | `0 %` |
+| Negativos: Compile (`tsc`) | `20 %` | **`80 %`** | **`+60 %`** |
+
+*(Solo `1` prompt del modelo base falló por `fetch failed`; los `30` de `lora-v1` terminaron limpios.)*
+
+### 3. Diagnóstico real de los fallos de `lora-v1` (`14 / 30`)
+
+Inspeccionando `eval-lora-v1-human.json`, el cumplimiento de reglas DDD es altísimo:
+
+- **Arquitectura (`VO-000..008`):** en la práctica **`100 %` (`24 / 24` VOs parseados)**. El único fallo de AST (`human-vo-001`, código postal español) fue un literal octal (`01000`, `TS1121`) que frenó el parser antes de evaluar las reglas — **cero violaciones reales de DDD en los 25 VOs**.
+- **Compilador (`2 / 25` fallos en VOs):** `human-vo-001` (octal `01000`) y `human-vo-025` (`Math.gcd` no existe en TypeScript, `TS2339`).
+- **Vitest (`9 / 25` discrepancias de 1 aserción):** techo habitual de un `9B` sin *thinking* escribiendo clase + 20 tests de un tirón (p. ej., `AllergenTags` mete `"Nuts-123"` contra su propia regex de letras y guiones; `Dimensions` prueba `(300, 300, 300)` con un tope de perímetro de `400 cm`; `ReservationWindow` pasa `start > end` en un test de `equals`).
+- **Negativos (`3 / 5` detalles menores de TS/Vitest, `0` sobre-disparos):** `100 %` sin envolver utilidades normales en VOs, subiendo compilación del `20 % → 80 %`.
+
+### 4. Siguiente hipótesis A/B: Fase 2 DPO
+
+Ya tenemos **`326` pares únicos de preferencia verificados** en `vo-dpo-pairs.train.jsonl` (`279` `VO-007`, `184` `TS-COMPILE`, `111` `REAL-CLOCK`, `103` `UNIT-TEST`, `0` >8.192 tokens, `0` reescrituras extremas). Lanzar una pasada corta de **`1 epoch` DPO** (`beta=0,1`, `LR=5e-6`, `ref_model=None`) directamente sobre `vo-v1` permite medir si el ajuste por preferencias sube `vitest` y `tsc` por encima del `56 %` / `92 %` sin gastar ni un token extra de *teacher*.
+
+---
+
 ## Próximas entradas
 
-- **Entrada 04 — Benchmark objetivo Base vs. LoRA v1:** evaluación automática sobre `eval-human.vo.jsonl` (`30` prompts: 25 VOs + 5 negativos) y `eval_ood` (`4` dominios nunca vistos).
-- **Entrada 05 — Fase 2 DPO/ORPO y DDP en 2 nodos (`chappie` + `tars`):** prueba de ajuste por preferencias con `vo-dpo-pairs` y escalado entre las dos DGX Spark.
+- **Entrada 05 — Comparativa A/B de Fase 2 DPO:** pasada de `1 epoch` DPO sobre `vo-dpo-train-final.jsonl` (`beta=0,1`, `LR=5e-6`) encima de `vo-v1` para medir si el ajuste por preferencias empuja `vitest` y `tsc` por encima del `56 %` / `92 %`.
+- **Entrada 06 — `eval_ood` y salto a MoE `35B-A3B`:** evaluación en 4 dominios nuevos y entreno del dataset validado sobre un MoE rápido en 4-bit + MTP (`50–100 tok/s` en DGX Spark).
 
 ## Guías relacionadas
 

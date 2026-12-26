@@ -628,10 +628,47 @@ describe('groupBy', () => {
 
 ---
 
+## Entry 04 — Objective Base vs. LoRA v1 Benchmark (`eval-human`) (`2026-12-26`)
+
+With SFT v1 finished, we extracted the LoRA adapter from the `unsloth` Docker volume on `chappie` and served **both** `unsloth/Qwen3.5-9B` and `vo-v1` simultaneously in vLLM (`eugr/spark-vllm-b12x:latest`, `--enable-lora --max-lora-rank 32 --lora-modules vo-v1=/lora/vo-v1 --max-model-len 8192 --gpu-memory-utilization 0.6`).
+
+### 1. Fixing the eval harness for BF16 continuous batching
+
+- The first `eval-human` attempt ran sequentially (`concurrency=1`) with a `180 s` timeout. At `~9 tok/s` (unmerged BF16 + dynamic LoRA overhead + zero MTP), verbose Base answers hit `AbortController` before finishing (`human-vo-002`, `005`).
+- **Fix in `eval-model.ts`:** upgraded to async worker pool **`--concurrency 4`** (using `runSandboxChecksAsync` to exploit vLLM continuous batching for ~`3×` throughput) and raised default **`--timeout-ms` to `420000` (7 min)** so Base never loses to timeout.
+
+### 2. Side-by-side results (`eval-human`: 25 VOs + 5 non-VO negatives, ZERO DDD skill in prompt)
+
+| Metric | `base` (`unsloth/Qwen3.5-9B`) | `lora-v1` (`vo-v1`) | Delta |
+| --- | ---: | ---: | ---: |
+| VO Compile (`tsc --noEmit`) | `12%` | **`92%`** | **`+80%`** |
+| VO AST Pass (`VO-000..008`) | `0%` | **`96%`** | **`+96%`** |
+| VO Unit Tests (`vitest`) | `4%` | **`56%`** | **`+52%`** |
+| **VO All-Green (Compile + AST + Tests)** | **`0%`** | **`56%`** | **`+56%`** |
+| Negatives: No VO Over-Trigger | `100%` | **`100%`** | `0%` |
+| Negatives: Compile (`tsc`) | `20%` | **`80%`** | **`+60%`** |
+
+*(Only `1` Base prompt errored with `fetch failed`; all `30` `lora-v1` prompts completed cleanly.)*
+
+### 3. Root-cause breakdown of `lora-v1` failures (`14 / 30`)
+
+Inspecting `eval-lora-v1-human.json` showed how clean the DDD adherence really is:
+
+- **Architecture rules (`VO-000..008`):** effectively **`100%` (`24 / 24` parsed VOs)**. The single AST failure (`human-vo-001`, Spanish postal code) was an octal literal syntax error (`01000`, `TS1121`) that stopped the parser before AST rules even ran — **zero actual DDD violations across all 25 VOs**.
+- **Compiler (`2 / 25` VO misses):** `human-vo-001` (`01000` octal literal) and `human-vo-025` (`Math.gcd` does not exist in TypeScript, `TS2339`).
+- **Vitest (`9 / 25` single-assertion mismatches):** typical of a direct `9B` model without thinking writing code + 20 assertions in one pass (e.g., `AllergenTags` passing `"Nuts-123"` against its own letters-and-hyphens regex; `Dimensions` testing `(300, 300, 300)` against a `400 cm` girth cap; `ReservationWindow` passing `start > end` inside an `equals` test).
+- **Negatives (`3 / 5` minor TS/Vitest slips, `0` over-triggers):** `100%` avoided turning plain helpers into VOs (`paginate`, `groupBy`, etc.), while `20% → 80%` compiled.
+
+### 4. Next A/B hypothesis: Phase 2 DPO
+
+We already have **`326` unique verified preference pairs** in `vo-dpo-pairs.train.jsonl` (`279` `VO-007`, `184` `TS-COMPILE`, `111` `REAL-CLOCK`, `103` `UNIT-TEST`, `0` >8192 tokens, `0` extreme rewrites). Running a short **`1 epoch` DPO pass** (`beta=0.1`, `LR=5e-6`, `ref_model=None`) directly on top of `vo-v1` tests whether preference tuning lifts `vitest` and `tsc` beyond `56%` / `92%` without re-generating a single token.
+
+---
+
 ## Upcoming entries
 
-- **Entry 04 — Objective Base vs. LoRA v1 benchmark:** automated scoring on `eval-human.vo.jsonl` (`30` prompts: 25 VOs + 5 negatives) and `eval_ood` (`4` unseen domains).
-- **Entry 05 — Phase 2 DPO/ORPO & 2-node DDP (`chappie` + `tars`):** testing preference tuning on `vo-dpo-pairs` and scaling training throughput across both DGX Spark nodes.
+- **Entry 05 — Phase 2 DPO A/B comparison:** running `1 epoch` DPO on `vo-dpo-train-final.jsonl` (`beta=0.1`, `LR=5e-6`) on top of `vo-v1` to measure whether preference tuning lifts `vitest` and `tsc` past `56%` / `92%`.
+- **Entry 06 — `eval_ood` & MoE `35B-A3B` scaling:** unseen-domain scores and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
 
 ## Related guides
 
