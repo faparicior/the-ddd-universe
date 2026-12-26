@@ -721,10 +721,44 @@ This is one of the most valuable lessons in fine-tuning — and a great reason *
 
 ---
 
+## Entry 06 — Inference-Time Thinking Test & Train/Serve Parity (`2026-12-26`)
+
+### 1. Hypothesis tested
+
+Since `10 / 11` remaining VO failures in direct mode were small arithmetic/counting slips in unit-test assertions, we ran `eval-human` (`30` prompts, `--concurrency 4 --timeout-ms 600000`) on `vo-v1-dpo` **with thinking enabled** (omitting `--no-thinking`, using Qwen3.5's default reasoning template) to check whether letting the model reason before coding breaks the `56%` ceiling.
+
+### 2. 4-way `eval-human` results
+
+| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` | — |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **`92%`** | **`96%`** | **`56%`** | **`56%`** | **`80%`** | `99.2 s` |
+| `lora-v1-dpo` (`vo-v1-dpo`, no thinking) | `88%` | `96%` | `52%` | `52%` | `60%*` | `107.1 s` |
+| `lora-v1-dpo-thinking` (**with thinking**) | `84%` | `92%` | `28%` | **`28%`** | `60%` | `159.6 s` |
+
+*\*One `fetch failed` error on `human-neg-004` in `lora-v1-dpo` without thinking. Negatives stayed at **`100%` no over-trigger** across every run.*
+
+Enabling thinking **cut All-Green in half (`52% → 28%`)** and increased average latency by **`+49%`** vs. `vo-v1-dpo` (`+61%` vs. `vo-v1`).
+
+### 3. Root cause: Train/Serve mismatch (*distribution shift*)
+
+All `30` prompts finished cleanly (zero timeouts, zero empty responses). Inspecting `eval-lora-v1-dpo-thinking-human.json` shows a textbook **train/serve mismatch**:
+
+1. **Neither LoRA ever saw a single `<think>` token during training:** both SFT (`8.5 h`) and DPO (`4.5 h`) were trained 100% in direct mode (`enable_thinking=False`).
+2. **Forcing `<think>` at inference pushes the adapter out of distribution:** the base model opens a reasoning trace, then the LoRA weights take over on a context pattern they were never optimized for.
+3. **Observed regressions in the JSON:**
+   - **Only 1 win:** `human-vo-001` stopped emitting the octal literal `01000`.
+   - **7 previously green VOs broke:** `005`, `006`, `008`, `015`, `016`, `018`, and `021`.
+   - **6 exception-instance mismatches** between class and test (`expected error to be instance of ...` in `005`, `016`, `018`, `020`, `022`, `025`).
+   - **New syntax errors** (`human-vo-006`, `human-vo-010`) and a missing import in `human-neg-004` (`parseCsvLine is not defined`).
+
+> **Golden rule:** if you train a LoRA without `<think>`, **always serve it with `--no-thinking`**. If you want a fine-tuned model to reason before writing code, you must include verified `<think>...</think>` traces inside the training dataset itself. **`vo-v1` without thinking remains our champion (`56%` All-Green, `96%` AST).**
+
+---
+
 ## Upcoming entries
 
-- **Entry 06 — Testing `vo-v1` with inference-time thinking on `eval-human`:** measure whether letting the champion SFT adapter reason before writing tests breaks the `56%` arithmetic/counting ceiling.
-- **Entry 07 — `eval_ood` & MoE `35B-A3B` scaling:** unseen-domain scores and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
+- **Entry 07 — `eval_ood`, exporting `vo-v1`, & MoE `35B-A3B` scaling:** unseen-domain scores, GGUF/MLX export of the champion SFT adapter, and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
 
 ## Related guides
 

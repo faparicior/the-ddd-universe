@@ -721,10 +721,44 @@ Esta es una de las lecciones más valiosas del *fine-tuning* — y la prueba de 
 
 ---
 
+## Entrada 06 — Prueba de *thinking* en inferencia y paridad entrenamiento–inferencia (`2026-12-26`)
+
+### 1. Hipótesis probada
+
+Como `10 / 11` fallos restantes en VOs en modo directo eran pequeños deslices de aritmética o conteo en los tests unitarios, lanzamos `eval-human` (`30` prompts, `--concurrency 4 --timeout-ms 600000`) sobre `vo-v1-dpo` **con *thinking* activado** (omitiendo `--no-thinking`, usando la plantilla por defecto de Qwen3.5) para comprobar si dejar razonar al modelo rompía el techo del `56 %`.
+
+### 2. Resultados a 4 bandas en `eval-human`
+
+| Configuración (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latencia media |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (`Qwen3.5-9B`, sin *thinking*) | `12 %` | `0 %` | `4 %` | **`0 %`** | `20 %` | — |
+| **`lora-v1` (`vo-v1`, sin *thinking*)** 🏆 | **`92 %`** | **`96 %`** | **`56 %`** | **`56 %`** | **`80 %`** | `99,2 s` |
+| `lora-v1-dpo` (`vo-v1-dpo`, sin *thinking*) | `88 %` | `96 %` | `52 %` | `52 %` | `60 %*` | `107,1 s` |
+| `lora-v1-dpo-thinking` (**con *thinking***) | `84 %` | `92 %` | `28 %` | **`28 %`** | `60 %` | `159,6 s` |
+
+*\*Un `fetch failed` puntual en `human-neg-004` en `lora-v1-dpo` sin thinking. Los negativos mantuvieron **`100 %` sin sobre-disparo** en todas las pasadas.*
+
+Activar *thinking* **hundió el All-Green casi a la mitad (`52 % → 28 %`)** y subió la latencia media un **`+49 %`** frente a `vo-v1-dpo` (`+61 %` frente a `vo-v1`).
+
+### 3. Causa raíz: falta de paridad entrenamiento–inferencia (*distribution shift*)
+
+Los `30` prompts terminaron limpios (cero *timeouts* y cero respuestas vacías). Al inspeccionar `eval-lora-v1-dpo-thinking-human.json`, el motivo es un **desajuste clásico entre entrenamiento e inferencia**:
+
+1. **El LoRA no vio ni un solo `<think>` durante el entrenamiento:** tanto el SFT (`8,5 h`) como el DPO (`4,5 h`) se entrenaron al 100 % en modo directo (`enable_thinking=False`).
+2. **Forzar `<think>` en inferencia saca al adaptador de distribución:** el modelo base abre una traza de razonamiento y después los pesos LoRA toman el relevo sobre un contexto que nunca habían visto.
+3. **Regresiones observadas en el JSON:**
+   - **Solo 1 mejora:** `human-vo-001` dejó de escribir el literal octal `01000`.
+   - **Rompió 7 VOs que antes pasaban en verde:** `005`, `006`, `008`, `015`, `016`, `018` y `021`.
+   - **6 desajustes de instancia de excepción** entre clase y test (`expected error to be instance of ...` en `005`, `016`, `018`, `020`, `022`, `025`).
+   - **Errores de sintaxis nuevos** (`human-vo-006`, `human-vo-010`) y un import olvidado en `human-neg-004` (`parseCsvLine is not defined`).
+
+> **Regla de oro:** si entrenas un LoRA sin `<think>`, **sírvelo siempre con `--no-thinking`**. Si algún día quieres un modelo fine-tuneado que razone antes de escribir código, hay que incluir trazas `<think>...</think>` verificadas dentro del propio dataset de entrenamiento. **`vo-v1` sin *thinking* sigue siendo el campeón (`56 %` All-Green, `96 %` AST).**
+
+---
+
 ## Próximas entradas
 
-- **Entrada 06 — Evaluar `vo-v1` con *thinking* en inferencia sobre `eval-human`:** medir si dejar razonar al adaptador SFT campeón antes de escribir los tests rompe el techo del `56 %` en aritmética y conteo.
-- **Entrada 07 — `eval_ood` y salto a MoE `35B-A3B`:** evaluación en 4 dominios nuevos y entreno del dataset validado sobre un MoE rápido en 4-bit + MTP (`50–100 tok/s` en DGX Spark).
+- **Entrada 07 — `eval_ood`, exportación de `vo-v1` y salto a MoE `35B-A3B`:** evaluación en 4 dominios nuevos, exportación GGUF/MLX del adaptador SFT campeón y entreno del dataset validado sobre un MoE rápido en 4-bit + MTP (`50–100 tok/s` en DGX Spark).
 
 ## Guías relacionadas
 
