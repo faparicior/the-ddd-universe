@@ -15,7 +15,7 @@ import {
 } from './run-vo-generation';
 import {
 	detectSandboxTools,
-	runSandboxChecks,
+	runSandboxChecksAsync,
 	type SandboxAvailability,
 } from './sandbox-check';
 
@@ -84,6 +84,8 @@ function parseArgs(): {
 	skipSandbox: boolean;
 	skipTests: boolean;
 	noThinking: boolean;
+	concurrency: number;
+	timeoutMs: number;
 	compareFiles?: [string, string];
 } {
 	const args = process.argv.slice(2);
@@ -97,6 +99,8 @@ function parseArgs(): {
 	let skipSandbox = false;
 	let skipTests = false;
 	let noThinking = false;
+	let concurrency = 4;
+	let timeoutMs = 420_000;
 	let compareFiles: [string, string] | undefined;
 
 	for (let i = 0; i < args.length; i++) {
@@ -125,10 +129,36 @@ function parseArgs(): {
 			skipTests = true;
 		} else if (args[i] === '--no-thinking') {
 			noThinking = true;
+		} else if (args[i] === '--concurrency' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isInteger(parsed) || parsed < 1) {
+				throw new Error(`Invalid --concurrency "${parsed}" (use a positive integer)`);
+			}
+			concurrency = parsed;
+		} else if (args[i] === '--timeout-ms' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isFinite(parsed) || parsed < 1000) {
+				throw new Error(`Invalid --timeout-ms "${parsed}" (use >= 1000)`);
+			}
+			timeoutMs = Math.round(parsed);
 		}
 	}
 
-	return { mode, model, baseUrl, outDir, label, suite, limit, skipSandbox, skipTests, noThinking, compareFiles };
+	return {
+		mode,
+		model,
+		baseUrl,
+		outDir,
+		label,
+		suite,
+		limit,
+		skipSandbox,
+		skipTests,
+		noThinking,
+		concurrency,
+		timeoutMs,
+		compareFiles,
+	};
 }
 
 function extractCodeAndTests(rawReply: string, fallbackId: string): {
@@ -305,81 +335,99 @@ async function main(): Promise<void> {
 	let items = loadEvalItems(args.suite, outDir);
 	if (args.limit) items = items.slice(0, args.limit);
 
-	console.log(`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}]`);
-	const results: ItemResult[] = [];
+	const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
+	console.log(
+		`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s]`
+	);
+	const results: ItemResult[] = new Array(items.length);
+	let cursor = 0;
+	let completed = 0;
 
-	for (let i = 0; i < items.length; i++) {
-		const item = items[i];
-		const t0 = Date.now();
-		try {
-			const reply = await callChatCompletion(
-				cfg,
-				args.model,
-				[
-					{ role: 'system', content: cfg.qloraExport.systemPrompt },
-					{ role: 'user', content: item.prompt },
-				],
-				0.0,
-				cfg.codeGen.maxTokens,
-				{ enableThinking: args.noThinking ? false : undefined }
-			);
-			const latencyMs = Date.now() - t0;
-			const { filePath, code, tests } = extractCodeAndTests(reply, item.id);
+	const worker = async () => {
+		while (true) {
+			const i = cursor++;
+			if (i >= items.length) break;
+			const item = items[i];
+			const t0 = Date.now();
+			try {
+				const reply = await callChatCompletion(
+					cfg,
+					args.model,
+					[
+						{ role: 'system', content: cfg.qloraExport.systemPrompt },
+						{ role: 'user', content: item.prompt },
+					],
+					0.0,
+					cfg.codeGen.maxTokens,
+					{
+						enableThinking: args.noThinking ? false : undefined,
+						timeoutMs: args.timeoutMs,
+						baseUrl: endpoints[i % endpoints.length],
+					}
+				);
+				const latencyMs = Date.now() - t0;
+				const { filePath, code, tests } = extractCodeAndTests(reply, item.id);
 
-			const astViolations = item.expectedKind === 'value_object' ? validateAst(code, filePath) : [];
-			const sandboxViolations = args.skipSandbox
-				? []
-				: runSandboxChecks({
-						seedId: item.id,
-						filePath,
-						code,
-						tests,
-						tools: sandboxTools,
-						runTests: !args.skipTests,
-					});
+				const astViolations = item.expectedKind === 'value_object' ? validateAst(code, filePath) : [];
+				const sandboxViolations = args.skipSandbox
+					? []
+					: await runSandboxChecksAsync({
+							seedId: item.id,
+							filePath,
+							code,
+							tests,
+							tools: sandboxTools,
+							runTests: !args.skipTests,
+						});
 
-			const compilePass = !sandboxViolations.some((v) => v.rule === 'TS-COMPILE');
-			const testPass = compilePass && !sandboxViolations.some((v) => v.rule === 'UNIT-TEST');
-			const astPass = astViolations.length === 0;
-			const overTriggered = item.expectedKind === 'non_vo' && looksLikeVoOverTrigger(code);
+				const compilePass = !sandboxViolations.some((v) => v.rule === 'TS-COMPILE');
+				const testPass = compilePass && !sandboxViolations.some((v) => v.rule === 'UNIT-TEST');
+				const astPass = astViolations.length === 0;
+				const overTriggered = item.expectedKind === 'non_vo' && looksLikeVoOverTrigger(code);
 
-			const allGreen =
-				item.expectedKind === 'value_object'
-					? astPass && compilePass && testPass
-					: !overTriggered && compilePass && testPass;
+				const allGreen =
+					item.expectedKind === 'value_object'
+						? astPass && compilePass && testPass
+						: !overTriggered && compilePass && testPass;
 
-			results.push({
-				id: item.id,
-				suite: item.suite,
-				expectedKind: item.expectedKind,
-				latencyMs,
-				astPass,
-				compilePass,
-				testPass,
-				overTriggered,
-				allGreen,
-				violations: [...astViolations, ...sandboxViolations],
-			});
+				results[i] = {
+					id: item.id,
+					suite: item.suite,
+					expectedKind: item.expectedKind,
+					latencyMs,
+					astPass,
+					compilePass,
+					testPass,
+					overTriggered,
+					allGreen,
+					violations: [...astViolations, ...sandboxViolations],
+				};
 
-			const badge = allGreen ? '✓' : '✗';
-			console.log(`  ${badge} [${i + 1}/${items.length}] ${item.id} (${item.expectedKind}) ${latencyMs}ms`);
-		} catch (err) {
-			const latencyMs = Date.now() - t0;
-			results.push({
-				id: item.id,
-				suite: item.suite,
-				expectedKind: item.expectedKind,
-				latencyMs,
-				astPass: false,
-				compilePass: false,
-				testPass: false,
-				overTriggered: false,
-				allGreen: false,
-				violations: [{ rule: 'EVAL-ERROR', message: (err as Error).message }],
-			});
-			console.error(`  ✗ [${i + 1}/${items.length}] ${item.id} error: ${(err as Error).message}`);
+				completed++;
+				const badge = allGreen ? '✓' : '✗';
+				console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind}) ${latencyMs}ms`);
+			} catch (err) {
+				const latencyMs = Date.now() - t0;
+				results[i] = {
+					id: item.id,
+					suite: item.suite,
+					expectedKind: item.expectedKind,
+					latencyMs,
+					astPass: false,
+					compilePass: false,
+					testPass: false,
+					overTriggered: false,
+					allGreen: false,
+					violations: [{ rule: 'EVAL-ERROR', message: (err as Error).message }],
+				};
+				completed++;
+				console.error(`  ✗ [${completed}/${items.length}] ${item.id} error: ${(err as Error).message}`);
+			}
 		}
-	}
+	};
+
+	const workerCount = Math.min(args.concurrency, Math.max(1, items.length));
+	await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
 	const voResults = results.filter((r) => r.expectedKind === 'value_object');
 	const negResults = results.filter((r) => r.expectedKind === 'non_vo');
