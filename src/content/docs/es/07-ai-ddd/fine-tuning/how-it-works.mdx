@@ -14,6 +14,8 @@ questionnaire: na
 reviewNotes: "Punto de entrada para principiantes que explica todo el flujo de datasets sintéticos y LoRA/DPO en lenguaje llano antes de pasar a comandos y parámetros."
 ---
 
+import TrainingCurvesGuide from '../../../../../components/TrainingCurvesGuide.astro';
+
 Si términos como *semillas*, *QLoRA*, *replay mix*, *DPO* o *mode collapse* suenan abrumadores al principio, empieza por aquí. Esta página explica todo el flujo en lenguaje llano: qué estamos construyendo, qué ocurre en cada paso y por qué tomamos (o evitamos) cada decisión.
 
 ---
@@ -77,6 +79,35 @@ Piénsalo como incorporar a un desarrollador *junior* brillante: el **modelo bas
 | **SFT v1 → DPO (evitar multi-turno con errores en SFT)** | En Unsloth, `train_on_responses_only=True` aplica *loss* a **todos** los turnos `assistant`, así que meter código roto en el turno 1 enseña a cometer el bug primero. | Poner el código rechazado en el primer mensaje `assistant` refuerza justo el error que quieres eliminar. |
 | **Evaluar siempre en `eval_ood` + `eval-human`** | Mide si el *student* generalizó de verdad fuera de los dominios y fraseos de entrenamiento. | La *loss* puede verse preciosa mientras el modelo falla en cuanto alguien formula la petición de otra manera. |
 | **Empezar por `02 · Value Objects` antes que `01`–`10`** | Reglas acotadas y autocontenidas permiten validar *todo* el ciclo (datos → entreno → eval) en días. | Lanzar las 10 estaciones el primer día multiplica cada bug sutil por miles de muestras desperdiciadas. |
+
+---
+
+## 5. Cómo leer las gráficas de entrenamiento (Bien vs. Mal, sin tecnicismos)
+
+**No** hace falta ser experto en *machine learning* para saber si un entrenamiento va bien. Casi todo se resume en cuatro señales muy simples:
+
+- **Tasa de aprendizaje (`LR`) — *el tamaño de cada paso*:** sube despacio al principio (*warmup*) para no desestabilizar el modelo, avanza cerca de la cima y luego cae en curva hacia `0` para afinar al final. Una cima casi plana **no** significa que haya dejado de aprender: aprende a velocidad máxima.
+- **Pérdida de entrenamiento (`train_loss`) — *la nota estudiando*:** cuánto se sorprende el modelo con los ejemplos que **sí** está estudiando. Cuanto más baja, mejor encaja con tu estilo (pero llegar a `0,00` suele significar memorizar).
+- **Pérdida de evaluación (`eval_loss`) — *la nota en el examen real*:** exactamente la misma sorpresa medida sobre el `5 %` reservado (`vo-valid-final.jsonl`) que **nunca** estudia. Esta es la gráfica que de verdad importa.
+- **Norma del gradiente (`grad_norm`) — *la fuerza del volantazo*:** lo brusca que es la corrección en cada paso. Baja y constante (`0,10–0,50`) es conducir suave; picos altos (`2,0`, `10,0+`) indican algún ejemplo roto o una LR demasiado agresiva.
+
+<TrainingCurvesGuide lang="es" />
+
+### Cómo se ve un entrenamiento sano real (nuestro SFT v1)
+
+Fíjate en que `train_loss` cae suave (`0,22 → 0,07`), `grad_norm` se mantiene plano (`~0,12`), la `LR` dibuja una curva coseno limpia y `eval_loss` baja de principio a fin (`0,116 → ~0,097`) sin rebotar en «U»:
+
+![Curvas reales de un entrenamiento sano BF16 LoRA SFT v1 sobre Qwen3.5-9B en Unsloth Studio](/img/fine-tuning/sft-v1-qwen35-9b-curves.jpg)
+
+### Chuleta rápida para los logs de Fase 2 DPO
+
+Cuando lanzas **DPO** (`chosen` vs. `rejected`), no hay gráficas de Unsloth Studio — solo vigilas tres números en la terminal:
+
+| Métrica del log | Señal sana | Señal de alerta |
+| --- | --- | --- |
+| **`loss` / `eval_loss`** | Arranca en **`0,69`** (moneda al aire 50/50) y baja suave hacia **`0,45–0,55`**. | Clavada en `0,69` (no aprende) o desplomada a `0,01` (castiga demasiado). |
+| **`eval_rewards/accuracies`** | Sube de **`50 %` → `85–95 %`** (prefiere el código verificado frente al error real). | Estancada cerca del `50 %` a mitad de época. |
+| **`eval_rewards/margins` y `logps/chosen`** | El margen se vuelve claramente **positivo** (`+0,10` → `+0,30+`) mientras `logps/chosen` apenas se mueve (elimina *malos* hábitos sin olvidar el código bueno). | Margen negativo o `logps/chosen` cayendo en picado. |
 
 ---
 

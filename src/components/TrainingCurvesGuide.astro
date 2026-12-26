@@ -1,0 +1,391 @@
+---
+/**
+ * TrainingCurvesGuide — beginner-friendly 2x2 visual chart comparing healthy
+ * vs. problematic fine-tuning loss & gradient norm curves. Zero client JS.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+}
+
+const { lang = 'en' } = Astro.props;
+const isEs = lang === 'es';
+
+const copy = isEs
+	? {
+			legendTrain: 'train_loss (estudio)',
+			legendEval: 'eval_loss (examen real)',
+			legendGrad: 'grad_norm (volantazo)',
+			xAxis: 'pasos →',
+			actionLabel: 'Qué hacer:',
+			cards: [
+				{
+					id: 'healthy',
+					tone: 'ok',
+					badge: '✓ Sano (ideal)',
+					title: 'Las dos curvas bajan juntas',
+					desc: 'El modelo mejora en lo que estudia y también en los ejemplos que nunca vio — igual que nuestro SFT v1 real.',
+					action: 'Déjalo terminar y exporta el modelo final.',
+					train: 'M34,26 C70,58 110,68 158,76 C205,94 252,100 302,104',
+					eval: 'M34,54 C76,74 120,86 168,94 C216,97 262,99 302,101',
+					grad: null,
+					marker: null,
+				},
+				{
+					id: 'overfit',
+					tone: 'warn',
+					badge: '⚠ Overfitting (memoriza)',
+					title: 'train baja, eval rebota en «U»',
+					desc: 'Se sabe de memoria las respuestas de entrenamiento, pero empieza a fallar en preguntas nuevas.',
+					action: 'Usa el checkpoint en el punto más bajo de eval_loss, baja epochs o sube dropout a 0,05.',
+					train: 'M34,28 C82,58 128,84 180,98 C228,108 268,113 302,115',
+					eval: 'M34,46 C78,66 122,82 162,84 C210,82 256,56 302,34',
+					grad: null,
+					marker: { cx: 162, cy: 84, label: 'mejor checkpoint' },
+				},
+				{
+					id: 'underfit',
+					tone: 'info',
+					badge: '○ Underfitting (no aprende)',
+					title: 'Ambas curvas altas y casi planas',
+					desc: 'El modelo apenas cambia sus hábitos: los pasos son demasiado tímidos o el formato del dataset no encaja.',
+					action: 'Sube learning_rate, añade 1 época o revisa la plantilla de chat del JSONL.',
+					train: 'M34,36 C90,34 148,38 205,35 C252,37 278,34 302,35',
+					eval: 'M34,44 C92,43 152,46 210,43 C256,45 280,43 302,44',
+					grad: null,
+					marker: null,
+				},
+				{
+					id: 'unstable',
+					tone: 'bad',
+					badge: '✗ Inestable (volantazos)',
+					title: 'Picos bruscos en loss y gradiente',
+					desc: 'Algún ejemplo roto/truncado o una LR demasiado agresiva hace que el modelo dé tumbos en vez de afinar.',
+					action: 'Baja learning_rate a la mitad, sube warmup y revisa ejemplos corruptos en el dataset.',
+					train: 'M34,60 L66,44 L92,76 L122,22 L146,84 L176,30 L204,70 L238,26 L268,88 L302,42',
+					eval: 'M34,68 L74,56 L116,66 L158,48 L198,62 L246,42 L302,52',
+					grad: 'M34,98 L68,94 L92,96 L122,18 L138,94 L176,22 L192,96 L238,16 L252,98 L302,92',
+					marker: null,
+				},
+			],
+		}
+	: {
+			legendTrain: 'train_loss (study)',
+			legendEval: 'eval_loss (real exam)',
+			legendGrad: 'grad_norm (steering jolt)',
+			xAxis: 'steps →',
+			actionLabel: 'What to do:',
+			cards: [
+				{
+					id: 'healthy',
+					tone: 'ok',
+					badge: '✓ Healthy (ideal)',
+					title: 'Both curves drop together',
+					desc: 'The model improves on training rows and on unseen holdout rows — just like our real SFT v1 run.',
+					action: 'Let it finish and export the final model.',
+					train: 'M34,26 C70,58 110,68 158,76 C205,94 252,100 302,104',
+					eval: 'M34,54 C76,74 120,86 168,94 C216,97 262,99 302,101',
+					grad: null,
+					marker: null,
+				},
+				{
+					id: 'overfit',
+					tone: 'warn',
+					badge: '⚠ Overfitting (memorizing)',
+					title: 'train drops, eval bends into a “U”',
+					desc: 'It memorizes training answers verbatim while getting worse on new prompts it never saw.',
+					action: 'Export the checkpoint at the lowest eval_loss point, lower epochs, or raise dropout to 0.05.',
+					train: 'M34,28 C82,58 128,84 180,98 C228,108 268,113 302,115',
+					eval: 'M34,46 C78,66 122,82 162,84 C210,82 256,56 302,34',
+					grad: null,
+					marker: { cx: 162, cy: 84, label: 'best checkpoint' },
+				},
+				{
+					id: 'underfit',
+					tone: 'info',
+					badge: '○ Underfitting (not learning)',
+					title: 'Both curves high and nearly flat',
+					desc: 'The model barely adjusts its habits: steps are too tiny or the chat template does not match the JSONL.',
+					action: 'Raise learning_rate, add an epoch, or double-check your JSONL chat template.',
+					train: 'M34,36 C90,34 148,38 205,35 C252,37 278,34 302,35',
+					eval: 'M34,44 C92,43 152,46 210,43 C256,45 280,43 302,44',
+					grad: null,
+					marker: null,
+				},
+				{
+					id: 'unstable',
+					tone: 'bad',
+					badge: '✗ Unstable (whiplash)',
+					title: 'Sharp spikes in loss and gradient',
+					desc: 'A corrupted/truncated sample or too-aggressive LR causes wild steering jolts instead of steady learning.',
+					action: 'Halve learning_rate, increase warmup, and inspect your dataset for broken rows.',
+					train: 'M34,60 L66,44 L92,76 L122,22 L146,84 L176,30 L204,70 L238,26 L268,88 L302,42',
+					eval: 'M34,68 L74,56 L116,66 L158,48 L198,62 L246,42 L302,52',
+					grad: 'M34,98 L68,94 L92,96 L122,18 L138,94 L176,22 L192,96 L238,16 L252,98 L302,92',
+					marker: null,
+				},
+			],
+		};
+---
+
+<div class="tcg" role="region" aria-label={isEs ? 'Guía visual de gráficas de entrenamiento' : 'Visual training curves guide'}>
+	<div class="tcg__legend">
+		<span class="tcg__leg-item"><i class="tcg__swatch tcg__swatch--train"></i>{copy.legendTrain}</span>
+		<span class="tcg__leg-item"><i class="tcg__swatch tcg__swatch--eval"></i>{copy.legendEval}</span>
+		<span class="tcg__leg-item"><i class="tcg__swatch tcg__swatch--grad"></i>{copy.legendGrad}</span>
+	</div>
+
+	<div class="tcg__grid">
+		{copy.cards.map((card) => (
+			<figure class={`tcg__card tcg__card--${card.tone}`}>
+				<div class="tcg__head">
+					<span class={`tcg__badge tcg__badge--${card.tone}`}>{card.badge}</span>
+					<strong class="tcg__title">{card.title}</strong>
+				</div>
+
+				<svg
+					class="tcg__svg"
+					viewBox="0 0 320 132"
+					width="320"
+					height="132"
+					aria-hidden="true"
+				>
+					<line x1="28" y1="28" x2="306" y2="28" class="tcg__gridline" />
+					<line x1="28" y1="58" x2="306" y2="58" class="tcg__gridline" />
+					<line x1="28" y1="88" x2="306" y2="88" class="tcg__gridline" />
+					<line x1="28" y1="14" x2="28" y2="118" class="tcg__axis" />
+					<line x1="28" y1="118" x2="308" y2="118" class="tcg__axis" />
+					<text x="306" y="129" text-anchor="end" class="tcg__axis-label">{copy.xAxis}</text>
+
+					{card.grad && <path d={card.grad} class="tcg__line tcg__line--grad" />}
+					<path d={card.train} class="tcg__line tcg__line--train" />
+					<path d={card.eval} class="tcg__line tcg__line--eval" />
+
+					{card.marker && (
+						<g>
+							<line
+								x1={card.marker.cx}
+								y1={card.marker.cy}
+								x2={card.marker.cx}
+								y2="118"
+								class="tcg__marker-line"
+							/>
+							<circle cx={card.marker.cx} cy={card.marker.cy} r="4.5" class="tcg__marker-dot" />
+							<text x={card.marker.cx} y={card.marker.cy - 10} text-anchor="middle" class="tcg__marker-label">
+								{card.marker.label}
+							</text>
+						</g>
+					)}
+				</svg>
+
+				<figcaption class="tcg__body">
+					<p class="tcg__desc">{card.desc}</p>
+					<p class="tcg__action"><strong>{copy.actionLabel}</strong> {card.action}</p>
+				</figcaption>
+			</figure>
+		))}
+	</div>
+</div>
+
+<style>
+	.tcg {
+		margin: 1.5rem 0;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-hairline-light);
+		border-radius: 0.75rem;
+		background: var(--sl-color-bg-nav);
+	}
+
+	.tcg__legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.25rem;
+		margin-bottom: 0.9rem;
+		font-size: 0.82rem;
+		color: var(--sl-color-gray-2);
+	}
+
+	.tcg__leg-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.tcg__swatch {
+		display: inline-block;
+		width: 14px;
+		height: 3px;
+		border-radius: 2px;
+	}
+
+	.tcg__swatch--train {
+		background: #3b82f6;
+	}
+
+	.tcg__swatch--eval {
+		background: #ef4444;
+	}
+
+	.tcg__swatch--grad {
+		background: #f59e0b;
+		height: 0;
+		border-top: 2px dashed #f59e0b;
+	}
+
+	.tcg__grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.9rem;
+	}
+
+	@media (max-width: 720px) {
+		.tcg__grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.tcg__card {
+		margin: 0;
+		padding: 0.85rem;
+		border: 1px solid var(--sl-color-hairline-light);
+		border-radius: 0.6rem;
+		background: var(--sl-color-bg);
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+	}
+
+	.tcg__card--ok {
+		border-top: 3px solid #10b981;
+	}
+
+	.tcg__card--warn {
+		border-top: 3px solid #f59e0b;
+	}
+
+	.tcg__card--info {
+		border-top: 3px solid #64748b;
+	}
+
+	.tcg__card--bad {
+		border-top: 3px solid #ef4444;
+	}
+
+	.tcg__head {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.tcg__badge {
+		display: inline-block;
+		width: fit-content;
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 0.1rem 0.45rem;
+		border-radius: 999px;
+		letter-spacing: 0.01em;
+	}
+
+	.tcg__badge--ok {
+		background: rgba(16, 185, 129, 0.15);
+		color: #10b981;
+	}
+
+	.tcg__badge--warn {
+		background: rgba(245, 158, 11, 0.16);
+		color: #d97706;
+	}
+
+	.tcg__badge--info {
+		background: rgba(100, 116, 139, 0.16);
+		color: var(--sl-color-gray-2);
+	}
+
+	.tcg__badge--bad {
+		background: rgba(239, 68, 68, 0.15);
+		color: #ef4444;
+	}
+
+	.tcg__title {
+		font-size: 0.94rem;
+		color: var(--sl-color-text);
+	}
+
+	.tcg__svg {
+		width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	.tcg__gridline {
+		stroke: var(--sl-color-hairline-light);
+		stroke-width: 1;
+		stroke-dasharray: 3 3;
+	}
+
+	.tcg__axis {
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1.2;
+	}
+
+	.tcg__axis-label {
+		font-size: 9px;
+		fill: var(--sl-color-gray-3);
+	}
+
+	.tcg__line {
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.tcg__line--train {
+		stroke: #3b82f6;
+		stroke-width: 2.5;
+	}
+
+	.tcg__line--eval {
+		stroke: #ef4444;
+		stroke-width: 2.5;
+	}
+
+	.tcg__line--grad {
+		stroke: #f59e0b;
+		stroke-width: 1.6;
+		stroke-dasharray: 4 3;
+		opacity: 0.85;
+	}
+
+	.tcg__marker-line {
+		stroke: #10b981;
+		stroke-width: 1.2;
+		stroke-dasharray: 3 2;
+	}
+
+	.tcg__marker-dot {
+		fill: #10b981;
+		stroke: var(--sl-color-bg);
+		stroke-width: 1.5;
+	}
+
+	.tcg__marker-label {
+		font-size: 9px;
+		font-weight: 600;
+		fill: #10b981;
+	}
+
+	.tcg__body {
+		font-size: 0.82rem;
+		line-height: 1.45;
+		color: var(--sl-color-gray-2);
+	}
+
+	.tcg__desc {
+		margin: 0 0 0.35rem;
+	}
+
+	.tcg__action {
+		margin: 0;
+		color: var(--sl-color-text);
+	}
+</style>

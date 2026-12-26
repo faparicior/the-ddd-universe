@@ -14,6 +14,8 @@ questionnaire: na
 reviewNotes: "Plain-language beginner entry point explaining the end-to-end synthetic dataset and LoRA/DPO fine-tuning workflow before jumping into CLI commands."
 ---
 
+import TrainingCurvesGuide from '../../../../components/TrainingCurvesGuide.astro';
+
 If terms like *seeds*, *QLoRA*, *replay mix*, *DPO*, or *mode collapse* feel overwhelming at first, start here. This page walks through the entire pipeline in plain language — what we are building, what happens at every step, and why we make (or avoid) each decision.
 
 ---
@@ -77,6 +79,35 @@ Think of it like onboarding a sharp junior developer: the **base model** already
 | **SFT v1 → DPO (not naive multi-turn error SFT)** | In Unsloth, `train_on_responses_only=True` applies loss to *every* `assistant` turn, so putting broken code in turn 1 teaches the model to emit bugs first. | Putting rejected code in the first `assistant` message reinforces the exact mistake you want to eliminate. |
 | **Always benchmark on `eval_ood` + `eval-human`** | Measures whether the student actually generalized beyond the training domains and wording. | Training loss can look gorgeous while the model fails the moment a developer phrases a request slightly differently. |
 | **Start with `02 · Value Objects` before `01`–`10`** | Tight, self-contained, single-file rules let you validate the *entire* pipeline (data → train → eval) in days. | Trying to generate all 10 stations on day one multiplies every subtle bug across thousands of wasted samples. |
+
+---
+
+## 5. How to read training charts (Good vs. Bad, in plain language)
+
+You do **not** need a machine-learning degree to tell whether a run is working. Every training screen boils down to four simple signals:
+
+- **Learning Rate (`LR`) — *step size*:** starts small (*warmup*) so you don't shock the model, cruises near the top, then curves down toward `0` for fine polish. A flat-looking crest early on does **not** mean it stopped learning — it means it is learning at full speed.
+- **Training Loss (`train_loss`) — *study score*:** how surprised the model is on examples it **is** studying. Lower means it matches your style better, though hitting `0.00` usually means rote memorization.
+- **Evaluation Loss (`eval_loss`) — *real exam score*:** the exact same surprise score measured on the `5%` holdout (`vo-valid-final.jsonl`) it **never** trains on. This is the curve that actually matters.
+- **Gradient Norm (`grad_norm`) — *steering jolt*:** how violently weights are pushed on each step. Low and steady (`0.10–0.50`) is calm driving; sudden spikes (`2.0`, `10.0+`) mean a bad row or too high an LR.
+
+<TrainingCurvesGuide lang="en" />
+
+### What a real healthy run looks like (our SFT v1)
+
+Notice how `train_loss` drops smoothly (`0.22 → 0.07`), `grad_norm` stays calm (`~0.12`), `LR` follows a clean cosine arc, and `eval_loss` drops monotonically (`0.116 → ~0.097`) with zero U-turn:
+
+![Real healthy BF16 LoRA SFT v1 curves on Qwen3.5-9B in Unsloth Studio](/img/fine-tuning/sft-v1-qwen35-9b-curves.jpg)
+
+### Cheat sheet for Phase 2 DPO logs
+
+When you later run **DPO** (`chosen` vs. `rejected`), there are no Unsloth Studio charts — you watch three numbers scroll by in the terminal:
+
+| Log metric | Healthy signal | Red flag |
+| --- | --- | --- |
+| **`loss` / `eval_loss`** | Starts near **`0.69`** (50/50 coin flip) and drops smoothly toward **`0.45–0.55`**. | Stuck at `0.69` (not learning) or crashing to `0.01` (over-penalizing). |
+| **`eval_rewards/accuracies`** | Climbs from **`50%` → `85–95%`** (prefers verified code over real teacher mistakes). | Stuck near `50%` after half an epoch. |
+| **`eval_rewards/margins` & `logps/chosen`** | Margin turns clearly **positive** (`+0.10` → `+0.30+`) while `logps/chosen` stays nearly flat (it drops *bad* habits without forgetting good code). | Margin stays negative, or `logps/chosen` plunges sharply downward. |
 
 ---
 
