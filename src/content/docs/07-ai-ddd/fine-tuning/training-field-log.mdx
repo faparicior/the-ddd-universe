@@ -665,10 +665,66 @@ We already have **`326` unique verified preference pairs** in `vo-dpo-pairs.trai
 
 ---
 
+## Entry 05 — Phase 2 DPO A/B Comparison (`vo-v1` vs. `vo-v1-dpo`) (`2026-12-26`)
+
+### 1. Training run & `trl` environment fix
+
+We ran Phase 2 DPO directly on top of the `vo-v1` SFT adapter using `./run.sh train-dpo --docker` inside the `unsloth` container on `chappie`:
+
+- **Dataset:** `310` train / `16` eval preference pairs (`vo-dpo-train-final.jsonl` and `vo-dpo-valid-final.jsonl`), packed from `vo-dpo-pairs.train.jsonl`.
+- **Hyperparameters:** `1 epoch` (`39 steps`), `LR = 5e-6`, `beta = 0.1`, `ref_model = None` (implicit reference via adapter toggle), `batch = 1 × grad_accum = 8` (effective batch `8`).
+- **Compute & cost:** `1.78M` tokens processed in **`4h 36m 38s`** (`~0.11 €` electricity on DGX Spark GB10).
+- **Environment fix (`7-train-dpo.sh`):** the default Studio venv (`/opt/unsloth-studio/unsloth_studio/bin/python`, `trl 0.23.1`) crashed on `DPOTrainer` import with `ModuleNotFoundError: No module named 'mergekit'`. Switching `7-train-dpo.sh` to prefer `/opt/unsloth-venv/bin/python` (`trl 1.15.0`) resolved the import cleanly.
+
+### 2. DPO training metrics (textbook convergence)
+
+From the outside, the DPO training curves looked like a textbook success:
+
+| Metric | Progression / Final | Meaning |
+| --- | --- | --- |
+| `eval_loss` | `0.6931 → 0.6415 → 0.5709 → 0.5480 → 0.5375` | Monotonic decrease — zero overfitting |
+| `eval_rewards/accuracies` | **`93.8%` (`15 / 16`)** | Ranked the verified code above the rejected draft almost every time |
+| `eval_rewards/margins` | **`+0.3655`** | Healthy, growing separation between *chosen* and *rejected* |
+| `eval_logps/chosen` | `-167.6 → -168.1` (`98.0%` token acc) | Preserved SFT fluency without probability collapse |
+
+### 3. Objective 3-way `eval-human` comparison (`Base` vs. `SFT v1` vs. `SFT v1 + DPO`)
+
+We then ran the exact same blind holdout (`eval-human`: 25 VOs + 5 non-VO negatives, zero DDD skill in prompt, `--no-thinking`, `--concurrency 4`) against `vo-v1-dpo`:
+
+| Metric | `base` (`Qwen3.5-9B`) | `lora-v1` (`vo-v1`) | `lora-v1-dpo` (`vo-v1-dpo`) |
+| --- | ---: | ---: | ---: |
+| VO Compile (`tsc --noEmit`) | `12%` | **`92%`** | `88%` |
+| VO AST Pass (`VO-000..008`) | `0%` | **`96%`** | **`96%`** |
+| VO Unit Tests (`vitest`) | `4%` | **`56%`** | `52%` |
+| **VO All-Green (Compile + AST + Tests)** | **`0%`** | **`56%`** | `52%` |
+| Negatives: No VO Over-Trigger | `100%` | **`100%`** | **`100%`** |
+| Negatives: Compile (`tsc`) | `20%` | **`80%`** | `60%*` |
+
+*\*`human-neg-004` failed due to a transient `fetch failed` network error (`EVAL-ERROR`); excluding that network hiccup, Negatives Compile is an **`80%` (`4/5`) tie**.*
+
+On the 25 Value Objects, **only 3 cases changed** between `vo-v1` and `vo-v1-dpo`:
+
+- **Won (`+1`):** `human-vo-005` (`ReservationWindow`) — fixed the inverted-date test case inside `equals`.
+- **Lost (`-2`, both unit-test arithmetic/counting slips, NOT DDD errors):**
+  - `human-vo-013` (`BirthDate`) — VO compiled and passed AST, but an `ageOn` assertion was off by 1 year (`-1` vs `0`).
+  - `human-vo-020` (`PhoneNumber`) — test labeled *"exactly 15 digits"* passed a **16-digit** string (`got 16`).
+
+### 4. Why textbook DPO curves didn't beat SFT v1 (*off-policy* vs. *on-policy*)
+
+This is one of the most valuable lessons in fine-tuning — and a great reason **never** to skip objective benchmarks even when loss curves look perfect:
+
+1. **The DPO pairs were *off-policy*:** our `310` preference pairs came from **teacher** mistakes (`qwen-4-35b` / `glm-5.3-flash`), where the majority of rejections were **DDD architecture errors** (`VO-007` missing domain exceptions, `REAL-CLOCK`, `TS-COMPILE`).
+2. **The student (`vo-v1`) had already cleared that bar:** `vo-v1` left SFT with **`96%` AST pass rate (`24 / 24` parsed VOs)**. There were essentially no DDD violations left for *off-policy* DPO to fix.
+3. **The real remaining bottleneck is *direct-mode* counting & arithmetic:** `10 / 11` remaining VO failures are small slips in unit-test assertions (counting 15 vs. 16 digits, 512-char URLs, date boundaries) — a known ceiling of a dense `9B` model generating code + tests in a single shot with `--no-thinking`.
+
+> **Verdict:** **`vo-v1` (SFT) remains our champion adapter** (`56%` All-Green, `92%` compile, `96%` AST). Publishing a clean negative result is just as important as publishing a win: we keep `vo-v1` instead of promoting `vo-v1-dpo`, and test whether enabling **inference-time thinking** breaks the `56%` ceiling without retraining a single weight.
+
+---
+
 ## Upcoming entries
 
-- **Entry 05 — Phase 2 DPO A/B comparison:** running `1 epoch` DPO on `vo-dpo-train-final.jsonl` (`beta=0.1`, `LR=5e-6`) on top of `vo-v1` to measure whether preference tuning lifts `vitest` and `tsc` past `56%` / `92%`.
-- **Entry 06 — `eval_ood` & MoE `35B-A3B` scaling:** unseen-domain scores and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
+- **Entry 06 — Testing `vo-v1` with inference-time thinking on `eval-human`:** measure whether letting the champion SFT adapter reason before writing tests breaks the `56%` arithmetic/counting ceiling.
+- **Entry 07 — `eval_ood` & MoE `35B-A3B` scaling:** unseen-domain scores and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
 
 ## Related guides
 
