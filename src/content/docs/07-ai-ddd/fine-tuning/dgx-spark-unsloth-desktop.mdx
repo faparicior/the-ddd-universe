@@ -328,10 +328,37 @@ Because `verify:repair` already saves every rescued failure in **`vo-dpo-pairs.<
 | **Phase 2 DPO / ORPO** *(preference pass)* | `rejected` field | **Yes (1st upgrade)** | Run a short pass over your SFT v1 adapter (`1 epoch`, `beta = 0.1`, LR `5e-6`–`1e-5` via Unsloth `DPOTrainer` / `ORPOTrainer`). Apply a **minimal-diff filter** (e.g., drop pairs where `chosen` rewrote >60% of the file for a trivial fix) to keep the signal sharp. |
 | **Code Review / Bug-Fix SFT** *(10–15% of v2)* | `user` turn (+ `violations`) | **Optional (IDE autofix)** | Model never learns to generate the bug — only to diagnose exact AST/`tsc`/`vitest` failures and output the verified `<chosen>` fix. Derive directly from `vo-dpo-pairs` with no LLM calls. |
 
+### Off-policy vs. On-policy DPO (`dataset:vo:dpo:onpolicy`)
+
+In our lab run ([Entry 05](/07-ai-ddd/fine-tuning/training-field-log/#entry-05--phase-2-dpo-ab-comparison-vo-v1-vs-vo-v1-dpo-2026-12-26)), *off-policy* DPO on teacher mistakes achieved `93.8%` eval accuracy on teacher pairs yet tied `vo-v1` on `eval-human` (`52%` vs. `56%`) because `vo-v1` already passed **`96%` AST** — the remaining bottleneck is unit-test and compiler slips.
+
+**On-policy DPO** targets the student's *actual* failures at zero teacher cost:
+
+```bash
+# 1) Sample rollouts from vo-v1 (--no-thinking by default for train/serve parity),
+#    verify against AST + tsc + vitest, and pack failing pairs with verified chosen answers:
+npm run dataset:vo:dpo:onpolicy -- \
+  --base-url http://chappie:8000/v1 \
+  --model vo-v1 \
+  --limit 350 \
+  --target-pairs 150 \
+  --concurrency 4 \
+  --temperature 0.35
+
+# 2) Sync vo-dpo-onpolicy-{train,valid}.jsonl to chappie and run Phase 2 DPO:
+./run.sh train-dpo --docker \
+  --adapter /workspace/host/vo-v1 \
+  --output-dir /workspace/host/vo-v1-dpo-onpolicy \
+  --train-file 02-value-objects/vo-dpo-onpolicy-train.jsonl \
+  --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl
+```
+
+The collector auto-resumes via `vo-dpo-onpolicy-raw.jsonl` (Ctrl+C loses zero progress) and supports `--pack-only` to re-split collected pairs without calling vLLM.
+
 ### Disciplined A/B ladder (same `eval-human` + `eval_ood` holdouts)
 
 ```text
-Base model  →  SFT v1 (happy-path + replay)  →  SFT v1 + DPO/ORPO  →  SFT v2 (+10–15% Review/Bug-Fix)
+Base model  →  SFT v1 (happy-path + replay)  →  SFT v1 + DPO (off-policy vs. on-policy)  →  SFT v2 (+10–15% Review/Bug-Fix)
 ```
 
 Change **one lever per run** so you know exactly which improvement moved `% compile`, `% AST`, `% tests`, and `% no over-trigger`.

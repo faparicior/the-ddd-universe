@@ -328,10 +328,37 @@ Como `verify:repair` ya guarda cada fallo rescatado en **`vo-dpo-pairs.<split>.j
 | **Fase 2 DPO / ORPO** *(preferencias)* | Campo `rejected` | **Sí (1ª mejora)** | Pasada corta sobre tu adaptador SFT v1 (`1 epoch`, `beta = 0.1`, LR `5e-6`–`1e-5` con `DPOTrainer` / `ORPOTrainer` de Unsloth). Aplica un **filtro de *diff* mínimo** (descartar pares donde `chosen` reescribió >60 % del fichero para un ajuste trivial) para mantener la señal limpia. |
 | **SFT *Code Review / Bug Fix*** *(10–15 % de v2)* | Turno `user` (+ `violations`) | **Opcional (autofix IDE)** | El modelo nunca aprende a generar el fallo, solo a diagnosticar errores exactos de AST/`tsc`/`vitest` y devolver el `<chosen>` verificado. Se deriva directo de `vo-dpo-pairs` sin llamar al LLM. |
 
+### DPO *off-policy* vs. *on-policy* (`dataset:vo:dpo:onpolicy`)
+
+En nuestro laboratorio ([Entrada 05](/es/07-ai-ddd/fine-tuning/training-field-log/#entrada-05--comparativa-ab-de-fase-2-dpo-vo-v1-vs-vo-v1-dpo-2026-12-26)), el DPO *off-policy* con fallos del *teacher* alcanzó un `93,8 %` de precisión evaluando pares del *teacher*, pero empató con `vo-v1` en `eval-human` (`52 %` vs. `56 %`) porque `vo-v1` ya pasaba **`96 %` de AST** — el cuello de botella real son los despistes en tests unitarios y compilación.
+
+El **DPO *on-policy*** ataca justo los fallos *reales* del alumno a coste 0 de *teacher*:
+
+```bash
+# 1) Muestrea salidas reales de vo-v1 (--no-thinking por defecto para mantener paridad),
+#    verifica con AST + tsc + vitest y empaqueta los fallos junto a su respuesta chosen verificada:
+npm run dataset:vo:dpo:onpolicy -- \
+  --base-url http://chappie:8000/v1 \
+  --model vo-v1 \
+  --limit 350 \
+  --target-pairs 150 \
+  --concurrency 4 \
+  --temperature 0.35
+
+# 2) Sincroniza vo-dpo-onpolicy-{train,valid}.jsonl a chappie y lanza la Fase 2 DPO:
+./run.sh train-dpo --docker \
+  --adapter /workspace/host/vo-v1 \
+  --output-dir /workspace/host/vo-v1-dpo-onpolicy \
+  --train-file 02-value-objects/vo-dpo-onpolicy-train.jsonl \
+  --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl
+```
+
+El colector se reanuda automáticamente usando `vo-dpo-onpolicy-raw.jsonl` (`Ctrl+C` no pierde progreso) y admite `--pack-only` para re-empaquetar los pares guardados sin volver a llamar a vLLM.
+
 ### Escalera A/B disciplinada (siempre sobre `eval-human` + `eval_ood`)
 
 ```text
-Modelo base  →  SFT v1 (happy-path + replay)  →  SFT v1 + DPO/ORPO  →  SFT v2 (+10–15 % Review/Bug-Fix)
+Modelo base  →  SFT v1 (happy-path + replay)  →  SFT v1 + DPO (off-policy vs. on-policy)  →  SFT v2 (+10–15 % Review/Bug-Fix)
 ```
 
 Cambia **una sola variable por corrida** para medir con números reales qué aporta cada técnica en `% compila`, `% AST`, `% tests` y `% sin sobre-disparo`.

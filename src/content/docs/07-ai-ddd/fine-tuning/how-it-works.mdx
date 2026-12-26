@@ -65,7 +65,10 @@ Think of it like onboarding a sharp junior developer: the **base model** already
   - **DPO (*Direct Preference Optimization*):** a short second pass on top of SFT using pairs for the *same* prompt (`chosen` vs. `rejected`) that simultaneously pushes *up* good code and pushes *down* real teacher mistakes.
   - **ORPO (*Odds Ratio Preference Optimization*):** the same preference idea, folded into a single pass without needing a separate reference model.
   - *Where `vo-dpo-pairs` comes from:* **only** from samples that failed first-pass checks and were **rescued by `self-repair`** (permanent failures go to `vo-rejected`, never to `vo-dpo-pairs`).
-- **Thinking mode (Teacher vs. Student):** we keep **student** thinking *off* (direct SFT) on mechanical stations like `02 · Value Objects` so IDE autocomplete stays fast; for the **teacher**, skipping thinking on first-pass generation is 3–4× faster (the automated judge guarantees quality anyway), and turning thinking *on* only inside `self-repair` gives the best return.
+  - **Off-policy vs. On-policy DPO:**
+    - *Off-policy DPO* uses the **teacher's** rescued mistakes (`vo-dpo-pairs.train.jsonl`) — useful if SFT still breaks AST rules, but limited once the student already cleared them.
+    - *On-policy DPO* samples real failures from **your own SFT student** (`dataset:vo:dpo:onpolicy`) and pairs each failure with the verified `chosen` answer already in `vo-train-final.jsonl` (zero teacher cost), directly targeting the student's actual `vitest`/`tsc` blind spots.
+- **Thinking mode (Teacher vs. Student):** we keep **student** thinking *off* (direct SFT) on mechanical stations like `02 · Value Objects` so IDE autocomplete stays fast; for the **teacher**, skipping thinking on first-pass generation is 3–4× faster (the automated judge guarantees quality anyway), and turning thinking *on* only inside `self-repair` gives the best return. **Train/Serve parity:** if a student LoRA was trained without `<think>`, always serve it with `--no-thinking` (enabling thinking at inference without `<think>` traces in SFT causes *distribution shift* and cuts pass rate in half).
 
 ---
 
@@ -79,6 +82,8 @@ Think of it like onboarding a sharp junior developer: the **base model** already
 | **SFT v1 → DPO (not naive multi-turn error SFT)** | In Unsloth, `train_on_responses_only=True` applies loss to *every* `assistant` turn, so putting broken code in turn 1 teaches the model to emit bugs first. | Putting rejected code in the first `assistant` message reinforces the exact mistake you want to eliminate. |
 | **Always benchmark on `eval_ood` + `eval-human`** | Measures whether the student actually generalized beyond the training domains and wording. | Training loss can look gorgeous while the model fails the moment a developer phrases a request slightly differently. |
 | **Start with `02 · Value Objects` before `01`–`10`** | Tight, self-contained, single-file rules let you validate the *entire* pipeline (data → train → eval) in days. | Trying to generate all 10 stations on day one multiplies every subtle bug across thousands of wasted samples. |
+| **Collect *on-policy* DPO pairs from your SFT student** | Targets the student's actual failing `vitest`/`tsc` edge cases at zero teacher cost. | *Off-policy* teacher pairs mostly fix AST errors the student already mastered, giving flat `eval-human` gains. |
+| **Keep train/serve thinking parity (`--no-thinking`)** | Matches the exact format the LoRA weights were trained on. | Forcing `<think>` at inference on a non-thinking LoRA triggers distribution shift (`52% → 28%` in our lab test). |
 
 ---
 

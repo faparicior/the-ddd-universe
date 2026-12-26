@@ -65,7 +65,10 @@ Piénsalo como incorporar a un desarrollador *junior* brillante: el **modelo bas
   - **DPO (*Direct Preference Optimization*):** una segunda pasada corta encima del SFT con parejas para el **mismo** prompt (`chosen` vs. `rejected`) que **sube** la probabilidad del código bueno y **baja** la de los errores típicos del *teacher*.
   - **ORPO (*Odds Ratio Preference Optimization*):** la misma idea de preferencias, integrada en una sola pasada sin necesitar un modelo de referencia aparte.
   - *De dónde sale `vo-dpo-pairs`:* **solo** de las muestras que fallaron en 1ª pasada pero **`self-repair` sí consiguió rescatar** (las que siguen fallando tras reparar van a `vo-rejected`, nunca a `vo-dpo-pairs`).
-- **Modo *thinking* (*Teacher* vs. *Student*):** en el ***student*** lo mantenemos **apagado** (SFT directo) en estaciones mecánicas como `02 · Value Objects` para que responda rápido en el IDE; en el ***teacher***, ir sin *thinking* en 1ª pasada es 3–4× más rápido (el juez automático garantiza la calidad igualmente), y activarlo solo en `self-repair` ofrece el mejor retorno.
+  - **DPO *off-policy* vs. *on-policy*:**
+    - ***Off-policy* DPO** usa los fallos rescatados del ***teacher*** (`vo-dpo-pairs.train.jsonl`): útil si el SFT aún viola reglas AST, pero limitado cuando el alumno ya superó ese listón.
+    - ***On-policy* DPO** muestrea fallos reales del **propio modelo SFT** (`dataset:vo:dpo:onpolicy`) y empareja cada fallo con la respuesta `chosen` ya verificada en `vo-train-final.jsonl` (coste de *teacher* = 0), atacando justo sus puntos ciegos reales en `vitest`/`tsc`.
+- **Modo *thinking* (*Teacher* vs. *Student*):** en el ***student*** lo mantenemos **apagado** (SFT directo) en estaciones mecánicas como `02 · Value Objects` para que responda rápido en el IDE; en el ***teacher***, ir sin *thinking* en 1ª pasada es 3–4× más rápido (el juez automático garantiza la calidad igualmente), y activarlo solo en `self-repair` ofrece el mejor retorno. **Paridad entrenamiento–inferencia:** si entrenas un LoRA sin `<think>`, sírvelo siempre con `--no-thinking` (activar *thinking* en inferencia sin trazas `<think>` en el SFT provoca *distribution shift* y hunde la tasa de acierto a la mitad).
 
 ---
 
@@ -79,6 +82,8 @@ Piénsalo como incorporar a un desarrollador *junior* brillante: el **modelo bas
 | **SFT v1 → DPO (evitar multi-turno con errores en SFT)** | En Unsloth, `train_on_responses_only=True` aplica *loss* a **todos** los turnos `assistant`, así que meter código roto en el turno 1 enseña a cometer el bug primero. | Poner el código rechazado en el primer mensaje `assistant` refuerza justo el error que quieres eliminar. |
 | **Evaluar siempre en `eval_ood` + `eval-human`** | Mide si el *student* generalizó de verdad fuera de los dominios y fraseos de entrenamiento. | La *loss* puede verse preciosa mientras el modelo falla en cuanto alguien formula la petición de otra manera. |
 | **Empezar por `02 · Value Objects` antes que `01`–`10`** | Reglas acotadas y autocontenidas permiten validar *todo* el ciclo (datos → entreno → eval) en días. | Lanzar las 10 estaciones el primer día multiplica cada bug sutil por miles de muestras desperdiciadas. |
+| **Recolectar pares DPO *on-policy* de tu modelo SFT** | Ataca los fallos reales de `vitest`/`tsc` del propio alumno a coste 0 de *teacher*. | Los pares *off-policy* del *teacher* corrigen errores AST que el alumno ya domina y apenas mueven `eval-human`. |
+| **Mantener paridad de *thinking* (`--no-thinking`)** | Respeta exactamente el formato que vieron los pesos LoRA al entrenar. | Forzar `<think>` en inferencia sobre un LoRA directo provoca *distribution shift* (`52 % → 28 %` en nuestro laboratorio). |
 
 ---
 
