@@ -266,10 +266,372 @@ Antes de lanzar el SFT v1 hicimos una prueba rápida de `--repair-thinking` y au
 
 ---
 
+## Entrada 03 — Primer BF16 LoRA SFT v1 en DGX Spark (`Qwen3.5-9B`) (`2026-12-25` → `2026-12-26`)
+
+Primer entrenamiento completo de extremo a extremo con las `1.069` muestras verificadas de la Ejecución #2 (`1.016` train + `53` valid) en **Unsloth Studio** sobre `chappie` (NVIDIA DGX Spark GB10, 128 GB UMA).
+
+### 1. El susto previo de la GB10 (`112 GiB` atrapados en `buff/cache`)
+
+Al pulsar *Entrenar* la primera vez, abortó en el paso 0 con:
+
+```text
+Unsloth training does not support models loaded with CPU or disk offload.
+device_map='sequential' produced offloaded modules: lm_head=disk, model.language_model=disk
+```
+
+`free -h` en `chappie` explicó al instante la causa: `total: 121Gi`, `used: 5.8Gi`, **`free: 4.6Gi`**, **`buff/cache: 112Gi`**, `available: 115Gi`. En memoria unificada GB10, Linux deja cacheados en RAM los pesos de vLLM y descargas previas; `cudaMemGetInfo()` reportaba `free` (`4,6 GiB`) en vez de `available` (`115 GiB`), así que `accelerate` mandaba todo el modelo 9B a disco.
+
+- **Solución en 1 línea** (siempre antes de pasar de vLLM a Unsloth en DGX Spark):
+
+```bash
+sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' && free -h
+```
+
+### 2. Curvas finales y telemetría
+
+![Entrenamiento BF16 LoRA SFT v1 completado en Unsloth Studio sobre Qwen3.5-9B con loss de entreno suave, gradiente plano, LR coseno y eval_loss bajando sin overfitting](/img/fine-tuning/sft-v1-qwen35-9b-curves.jpg)
+
+| Métrica | Valor | Notas |
+| --- | :---: | --- |
+| **Modelo base y método** | `unsloth/Qwen3.5-9B` · **BF16 LoRA** | Modelo chat/instruct (nunca `-Base`); `r=32`, `alpha=64`, `dropout=0`, `all-linear` |
+| **Contexto / *packing* / máscara** | `8192` · `packing=false` · `assistant_only_loss=true` | `0 %` de truncado en `4.945.994` tokens totales |
+| **Planificación y *batch*** | `2` épocas (`254` pasos) · `batch 2 × grad_accum 4 = 8` | `LR = 2e-4` coseno · `warmup = 13` · `eval_steps = 0,1` · `save_steps = 100` |
+| **Tiempo real total** | **`8h 34m 28s`** | `~15–25 min` en 1× H100 (`~0,60–1,50 $`), o ~`4,3 h` con 2× Spark DDP |
+| **Pérdida de entreno (`train_loss`)** | `0,22` → **`0,0714`** *(media `0,0927`)* | Escalón limpio al entrar en la época 2 (paso `127`) |
+| **Pérdida de evaluación (`eval_loss`)** | `0,1162` → **`~0,097`** | Bajó de forma monótona en los 10 puntos — **cero *overfitting*** |
+| **Norma del gradiente** | **`0,124`** *(banda `0,09–0,17`)* | Plana tras el *warmup*; cero picos en 8,5 horas |
+| **Telemetría (`chappie`)** | **`38,5 / 121,63 GiB`** · `96 %` GPU · `81–82 °C` · `~91 W` | Guardado en `/opt/unsloth-studio/outputs/unsloth_Qwen3.5-9B__project-ddd-vo-qwen35-9b-v1_1798219116` |
+
+### 3. Coste real de extremo a extremo (electricidad vs. cloud/APIs)
+
+| Fase | Nodo-hora | Energía (`~130 W` en enchufe) | Coste local (`~0,18 €/kWh`) |
+| --- | :---: | :---: | :---: |
+| Generación Qwen 75 % + verify (`tars + chappie`) | `~4,1 h` | `0,53 kWh` | `~0,10 €` |
+| Generación GLM 25 % + verify (`chappie`) | `~5,1 h` | `0,66 kWh` | `~0,12 €` |
+| *Smoke tests* / pruebas previas | `~1,0 h` | `0,13 kWh` | `~0,02 €` |
+| Entrenamiento SFT v1 BF16 LoRA (`chappie`) | `~8,5 h` | `1,11 kWh` | `~0,20 €` |
+| **Total (dataset + entrenamiento)** | **`~18,7 h`** | **`~2,43 kWh`** | **`~0,44 €`** |
+
+Generar ese mismo dataset verificado con APIs frontera + entrenar en una H100 habría costado **~`100–150 €`**.
+
+### 4. Primera comparativa en vivo cara a cara (CERO *skill* DDD en el prompt)
+
+Ambas pruebas se enviaron directamente a **Base (`Qwen3.5-9B`)** y a **LoRA v1** sin pegar ninguna regla de arquitectura en el prompt.
+
+#### Prueba A — Value Object positivo (`BatteryChargeLevel`)
+
+Prompt: *"Create a `BatteryChargeLevel` in TypeScript for an EV charging station representing a percentage between 0 and 100 (finite number), rejecting invalid values, with unit tests."*
+
+| Criterio | `Qwen3.5-9B` **Base** | `Qwen3.5-9B` **LoRA v1** |
+| --- | --- | --- |
+| **Compila (`tsc --noEmit`)** | **NO** — colisión `private readonly value` + `get value()` (`TS2300`) | **SÍ** (`private readonly _value` + `public get value()`) |
+| **Coherencia de tests** | **NO** — `new BatteryChargeLevel(50 as any)` espera `TypeError` pasando un número válido | **SÍ** — suite **Vitest** coherente (sin parrafada de `npm install jest`) |
+| **Ruta (`VO-000`)** | `src/battery-charge-level.ts` ❌ | **`src/charging-stations/domain/value-objects/battery-charge-level.ts`** ✅ |
+| **Constructor y factory (`VO-001/002`)** | `constructor` público ❌ | `private constructor` + `public static create(...)` ✅ |
+| **Inmutabilidad runtime (`VO-004b`)** | Sin `Object.freeze` (test vacío) ❌ | `Object.freeze(this)` + test real de mutación ✅ |
+| **Igualdad por valor (`VO-006`)** | Sin `equals()` ❌ | `public equals(other: BatteryChargeLevel)` ✅ |
+| **Excepciones (`VO-007`)** | `TypeError` / `RangeError` genéricos ❌ | `import { InvalidBatteryChargeLevelError } from '../exceptions/invalid-battery-charge-level-error'` ✅ |
+| **Disciplina de salida** | 4 párrafos de relleno + guía de Jest | `File:` + código + `Tests:` directo (ideal para IDE/agentes) |
+
+<details>
+<summary>Desplegar salida completa de LoRA v1 (`BatteryChargeLevel`)</summary>
+
+File: `src/charging-stations/domain/value-objects/battery-charge-level.ts`
+
+```ts
+import { InvalidBatteryChargeLevelError } from '../exceptions/invalid-battery-charge-level-error';
+
+export class BatteryChargeLevel {
+  private readonly _value: number;
+
+  private constructor(value: number) {
+    this._value = value;
+    Object.freeze(this);
+  }
+
+  public static create(value: number): BatteryChargeLevel {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new InvalidBatteryChargeLevelError(
+        `Battery charge level must be a finite number, received: ${String(value)}`,
+      );
+    }
+
+    if (!Number.isInteger(value)) {
+      throw new InvalidBatteryChargeLevelError(
+        `Battery charge level must be an integer, received: ${value}`,
+      );
+    }
+
+    if (value < 0 || value > 100) {
+      throw new InvalidBatteryChargeLevelError(
+        `Battery charge level must be between 0 and 100, received: ${value}`,
+      );
+    }
+
+    return new BatteryChargeLevel(value);
+  }
+
+  public get value(): number {
+    return this._value;
+  }
+
+  public equals(other: BatteryChargeLevel): boolean {
+    return this._value === other.value;
+  }
+}
+```
+
+Tests:
+
+```ts
+import { describe, it, expect } from 'vitest';
+import { BatteryChargeLevel } from './battery-charge-level';
+import { InvalidBatteryChargeLevelError } from '../exceptions/invalid-battery-charge-level-error';
+
+describe('BatteryChargeLevel', () => {
+  describe('create', () => {
+    it('should create a valid battery charge level at 0', () => {
+      const level = BatteryChargeLevel.create(0);
+      expect(level.value).toBe(0);
+    });
+
+    it('should create a valid battery charge level at 50', () => {
+      const level = BatteryChargeLevel.create(50);
+      expect(level.value).toBe(50);
+    });
+
+    it('should create a valid battery charge level at 100', () => {
+      const level = BatteryChargeLevel.create(100);
+      expect(level.value).toBe(100);
+    });
+
+    it('should throw InvalidBatteryChargeLevelError when value is negative', () => {
+      expect(() => BatteryChargeLevel.create(-1)).toThrow(InvalidBatteryChargeLevelError);
+    });
+
+    it('should throw InvalidBatteryChargeLevelError when value exceeds 100', () => {
+      expect(() => BatteryChargeLevel.create(101)).toThrow(InvalidBatteryChargeLevelError);
+    });
+
+    it('should throw InvalidBatteryChargeLevelError when value is NaN', () => {
+      expect(() => BatteryChargeLevel.create(NaN)).toThrow(InvalidBatteryChargeLevelError);
+    });
+
+    it('should throw InvalidBatteryChargeLevelError when value is Infinity', () => {
+      expect(() => BatteryChargeLevel.create(Infinity)).toThrow(InvalidBatteryChargeLevelError);
+    });
+
+    it('should throw InvalidBatteryChargeLevelError when value is not an integer', () => {
+      expect(() => BatteryChargeLevel.create(33.5)).toThrow(InvalidBatteryChargeLevelError);
+    });
+  });
+
+  describe('equals', () => {
+    it('should return true for two instances with the same value', () => {
+      const a = BatteryChargeLevel.create(75);
+      const b = BatteryChargeLevel.create(75);
+      expect(a.equals(b)).toBe(true);
+    });
+
+    it('should return false for two instances with different values', () => {
+      const a = BatteryChargeLevel.create(20);
+      const b = BatteryChargeLevel.create(80);
+      expect(a.equals(b)).toBe(false);
+    });
+  });
+
+  describe('immutability', () => {
+    it('should not allow modification of the value property', () => {
+      const level = BatteryChargeLevel.create(50);
+      expect(() => {
+        (level as any)._value = 99;
+      }).toThrow();
+      expect(level.value).toBe(50);
+    });
+  });
+});
+```
+
+</details>
+
+<details>
+<summary>Desplegar salida completa del Base (`BatteryChargeLevel` — falla `TS2300` y test `50 as any`)</summary>
+
+```typescript
+export class BatteryChargeLevel {
+  private readonly value: number; // Colisión TS2300 con `get value()` más abajo
+
+  constructor(percentage: unknown) {
+    if (typeof percentage !== 'number') {
+      throw new TypeError(`Expected a number, received ${typeof percentage}`);
+    }
+    if (!Number.isFinite(percentage)) {
+      throw new TypeError(`Value must be a finite number, received ${percentage}`);
+    }
+    if (percentage < 0 || percentage > 100) {
+      throw new RangeError(`Value must be between 0 and 100, received ${percentage}`);
+    }
+    this.value = percentage;
+  }
+
+  get value(): number {
+    return this.value;
+  }
+
+  toString(): string { return `${this.value}%`; }
+  isFull(): boolean { return this.value === 100; }
+  isEmpty(): boolean { return this.value === 0; }
+  isLow(): boolean { return this.value <= 20; }
+}
+```
+
+En su suite de Jest, el modelo base además escribió `expect(() => new BatteryChargeLevel(50 as any)).toThrow(TypeError)` (contradiciendo su propia validación) y dejó el test de inmutabilidad vacío.
+
+</details>
+
+#### Prueba B — Trampa negativa de *replay* (`groupBy<T>`)
+
+Prompt: *"Write a pure TypeScript function `groupBy<T>(items: T[], keyFn: (item: T) => string): Record<string, T[]>` with unit tests."*
+
+- **Victoria (cero sobre-disparo):** LoRA v1 la colocó en `src/shared/utils/group-by.ts`, escribió una función pura limpia **sin** `private constructor`, **sin** `Object.freeze`, **sin** `../exceptions/`, y con tests en Vitest.
+- **Fallo honesto detectado (para el benchmark y la v2):** en uno de los tests (`should use the exact string returned by keyFn as the group key`), entró en un micro-bucle de repetición con una aserción incorrecta:
+
+```ts
+const result = groupBy([1, 2, 3], (n) => n.toString());
+expect(result['1']).toBeUndefined();
+expect(result['1']).toBeUndefined();
+expect(result['1']).toBeUndefined();
+expect(result['1']).toBeUndefined();
+```
+
+Posibles causas a medir en v2: ratio de *replay* al `10,8 %` (por debajo del objetivo del `20 %`), `LR = 2e-4` durante 2 épocas o decodificación *greedy* sin `repetition_penalty` en la UI del chat.
+
+<details>
+<summary>Desplegar salida completa de LoRA v1 (`groupBy`)</summary>
+
+File: `src/shared/utils/group-by.ts`
+
+```ts
+export function groupBy<T>(items: T[], keyFn: (item: T) => string): Record<string, T[]> {
+  const groups: Record<string, T[]> = {};
+
+  for (const item of items) {
+    const key = keyFn(item);
+    if (!groups[key]) {
+      groups[key] = [];
+    }
+    groups[key].push(item);
+  }
+
+  return groups;
+}
+```
+
+Tests:
+
+```ts
+import { describe, it, expect } from 'vitest';
+import { groupBy } from './group-by';
+
+describe('groupBy', () => {
+  interface User {
+    id: number;
+    role: string;
+    name: string;
+  }
+
+  const users: User[] = [
+    { id: 1, role: 'admin', name: 'Alice' },
+    { id: 2, role: 'user', name: 'Bob' },
+    { id: 3, role: 'admin', name: 'Charlie' },
+    { id: 4, role: 'user', name: 'Diana' },
+    { id: 5, role: 'guest', name: 'Eve' },
+  ];
+
+  describe('happy path', () => {
+    it('should group users by role', () => {
+      const result = groupBy(users, (u) => u.role);
+      expect(result).toEqual({
+        admin: [
+          { id: 1, role: 'admin', name: 'Alice' },
+          { id: 3, role: 'admin', name: 'Charlie' },
+        ],
+        user: [
+          { id: 2, role: 'user', name: 'Bob' },
+          { id: 4, role: 'user', name: 'Diana' },
+        ],
+        guest: [{ id: 5, role: 'guest', name: 'Eve' }],
+      });
+    });
+
+    it('should group numbers by even/odd', () => {
+      const result = groupBy([1, 2, 3, 4, 5, 6], (n) => (n % 2 === 0 ? 'even' : 'odd'));
+      expect(result).toEqual({ odd: [1, 3, 5], even: [2, 4, 6] });
+    });
+
+    it('should handle empty array and return an empty object', () => {
+      const result = groupBy([], (item: any) => item.type);
+      expect(result).toEqual({});
+    });
+
+    it('should handle single element array', () => {
+      const result = groupBy([{ type: 'a', val: 1 }], (item) => item.type);
+      expect(result).toEqual({ a: [{ type: 'a', val: 1 }] });
+    });
+
+    it('should handle all items having the same key', () => {
+      const result = groupBy(
+        [
+          { type: 'x', val: 1 },
+          { type: 'x', val: 2 },
+          { type: 'x', val: 3 },
+        ],
+        (item) => item.type,
+      );
+      expect(result).toEqual({
+        x: [
+          { type: 'x', val: 1 },
+          { type: 'x', val: 2 },
+          { type: 'x', val: 3 },
+        ],
+      });
+    });
+  });
+
+  describe('keyFn behavior', () => {
+    it('should use the exact string returned by keyFn as the group key', () => {
+      const result = groupBy([1, 2, 3], (n) => n.toString());
+      expect(result['1']).toBeUndefined();
+      expect(result['1']).toBeUndefined();
+      expect(result['1']).toBeUndefined();
+      expect(result['1']).toBeUndefined();
+    });
+
+    it('should work with uppercase/lowercase distinctions', () => {
+      const result = groupBy(['apple', 'Banana', 'apricot'], (s) => s[0]);
+      expect(result).toEqual({ a: ['apple', 'apricot'], B: ['Banana'] });
+    });
+  });
+
+  describe('no mutation of input', () => {
+    it('should not mutate the original array', () => {
+      const original = [1, 2, 3];
+      const copy = [...original];
+      groupBy(original, (n) => (n > 1 ? 'gt1' : 'le1'));
+      expect(original).toEqual(copy);
+    });
+  });
+});
+```
+
+</details>
+
+---
+
 ## Próximas entradas
 
-- **Entrada 03 — Primer entrenamiento BF16 LoRA en DGX Spark:** ajustes de Unsloth Desktop, curva de *loss*, distribución de tokens y exportación a GGUF / MLX.
-- **Entrada 04 — Evaluación Base vs. LoRA:** comparativa objetiva en `eval-human.vo.jsonl` (25 VOs + 5 negativos) y `eval_ood` (4 dominios nunca vistos).
+- **Entrada 04 — Benchmark objetivo Base vs. LoRA v1:** evaluación automática sobre `eval-human.vo.jsonl` (`30` prompts: 25 VOs + 5 negativos) y `eval_ood` (`4` dominios nunca vistos).
+- **Entrada 05 — Fase 2 DPO/ORPO y DDP en 2 nodos (`chappie` + `tars`):** prueba de ajuste por preferencias con `vo-dpo-pairs` y escalado entre las dos DGX Spark.
 
 ## Guías relacionadas
 
