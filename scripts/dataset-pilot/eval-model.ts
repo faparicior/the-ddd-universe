@@ -27,16 +27,27 @@ interface Violation {
 
 interface EvalItem {
 	id: string;
-	suite: 'human' | 'ood';
+	suite: 'human' | 'ood' | 'contract';
 	expectedKind: 'value_object' | 'non_vo';
 	language: string;
 	style: string;
 	prompt: string;
+	externalTests?: string;
+}
+
+interface SavedEvalOutput {
+	id: string;
+	suite: 'human' | 'ood' | 'contract';
+	expectedKind: 'value_object' | 'non_vo';
+	filePath: string;
+	code: string;
+	tests: string;
+	rawReply: string;
 }
 
 interface ItemResult {
 	id: string;
-	suite: 'human' | 'ood';
+	suite: 'human' | 'ood' | 'contract';
 	expectedKind: 'value_object' | 'non_vo';
 	latencyMs: number;
 	astPass: boolean;
@@ -80,6 +91,7 @@ interface EvalReport {
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
 const VALIDATOR_CACHE_DIR = path.join(SCRIPT_DIR, 'sandbox', '.tmp');
 const HUMAN_EVAL_PATH = path.join(SCRIPT_DIR, 'eval-human.vo.jsonl');
+const CONTRACT_EVAL_PATH = path.join(SCRIPT_DIR, 'eval-contract.vo.jsonl');
 
 function parseArgs(): {
 	mode: 'eval' | 'compare';
@@ -87,11 +99,13 @@ function parseArgs(): {
 	baseUrl?: string;
 	outDir?: string;
 	label: string;
-	suite: 'human' | 'ood' | 'all';
+	suite: 'human' | 'ood' | 'contract' | 'all';
 	limit?: number;
 	skipSandbox: boolean;
 	skipTests: boolean;
 	noThinking: boolean;
+	saveOutputs: boolean;
+	rescorePath?: string;
 	concurrency: number;
 	timeoutMs: number;
 	maxRepairs: number;
@@ -104,11 +118,13 @@ function parseArgs(): {
 	let baseUrl: string | undefined;
 	let outDir: string | undefined;
 	let label = 'model';
-	let suite: 'human' | 'ood' | 'all' = 'human';
+	let suite: 'human' | 'ood' | 'contract' | 'all' = 'human';
 	let limit: number | undefined;
 	let skipSandbox = false;
 	let skipTests = false;
 	let noThinking = false;
+	let saveOutputs = false;
+	let rescorePath: string | undefined;
 	let concurrency = 4;
 	let timeoutMs = 420_000;
 	let maxRepairs = 0;
@@ -129,8 +145,8 @@ function parseArgs(): {
 			label = args[++i];
 		} else if (args[i] === '--suite' && args[i + 1]) {
 			const val = args[++i];
-			if (val !== 'human' && val !== 'ood' && val !== 'all') {
-				throw new Error(`Invalid --suite "${val}" (use human, ood, or all)`);
+			if (val !== 'human' && val !== 'ood' && val !== 'contract' && val !== 'all') {
+				throw new Error(`Invalid --suite "${val}" (use human, ood, contract, or all)`);
 			}
 			suite = val;
 		} else if (args[i] === '--limit' && args[i + 1]) {
@@ -141,6 +157,10 @@ function parseArgs(): {
 			skipTests = true;
 		} else if (args[i] === '--no-thinking') {
 			noThinking = true;
+		} else if (args[i] === '--save-outputs') {
+			saveOutputs = true;
+		} else if (args[i] === '--rescore' && args[i + 1]) {
+			rescorePath = args[++i];
 		} else if (args[i] === '--concurrency' && args[i + 1]) {
 			const parsed = Number(args[++i]);
 			if (!Number.isInteger(parsed) || parsed < 1) {
@@ -179,6 +199,8 @@ function parseArgs(): {
 		skipSandbox,
 		skipTests,
 		noThinking,
+		saveOutputs,
+		rescorePath,
 		concurrency,
 		timeoutMs,
 		maxRepairs,
@@ -304,8 +326,31 @@ async function loadStandaloneValidator(): Promise<(code: string, filePath?: stri
 	return mod.validateValueObjectSource;
 }
 
-function loadEvalItems(suite: 'human' | 'ood' | 'all', outDir: string): EvalItem[] {
+function loadEvalItems(suite: 'human' | 'ood' | 'contract' | 'all', outDir: string): EvalItem[] {
 	const items: EvalItem[] = [];
+
+	if (suite === 'contract') {
+		if (!fs.existsSync(CONTRACT_EVAL_PATH)) {
+			throw new Error(`Contract holdout not found: ${CONTRACT_EVAL_PATH}`);
+		}
+		const lines = fs
+			.readFileSync(CONTRACT_EVAL_PATH, 'utf8')
+			.split('\n')
+			.map((l) => l.trim())
+			.filter(Boolean);
+		for (const line of lines) {
+			const row = JSON.parse(line) as {
+				id: string;
+				expectedKind: 'value_object' | 'non_vo';
+				language: string;
+				style: string;
+				prompt: string;
+				externalTests?: string;
+			};
+			items.push({ ...row, suite: 'contract' });
+		}
+		return items;
+	}
 
 	if (suite === 'human' || suite === 'all') {
 		if (!fs.existsSync(HUMAN_EVAL_PATH)) {
@@ -401,7 +446,7 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	if (!args.model) {
+	if (!args.rescorePath && !args.model) {
 		throw new Error(
 			'Missing --model <model-id>. Example:\n' +
 			'  npm run dataset:vo:eval -- --model qwen2.5-coder-7b --label base --suite human'
@@ -426,17 +471,20 @@ async function main(): Promise<void> {
 	let items = loadEvalItems(args.suite, outDir);
 	if (args.limit) items = items.slice(0, args.limit);
 
-	const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
-	const repairTag = args.maxRepairs > 0 ? `, maxRepairs=${args.maxRepairs}, contextLimit=${args.contextLimit}` : '';
-	console.log(
-		`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}]`
-	);
-	const results: ItemResult[] = new Array(items.length);
-	let cursor = 0;
-	let completed = 0;
+	const resolveEffectiveTests = (item: EvalItem, filePath: string, generatedTests: string): string => {
+		if (!item.externalTests) return generatedTests;
+		const normalized = filePath.replace(/^\/+/, '').replace(/\.\.\//g, '');
+		const subjectBase = path.basename(normalized.endsWith('.ts') ? normalized.slice(0, -3) : normalized || 'value-object');
+		return item.externalTests.replace(/\.\/__SUBJECT__/g, `./${subjectBase}`);
+	};
 
-	const evaluateReply = async (item: EvalItem, reply: string) => {
-		const { filePath, code, tests } = extractCodeAndTests(reply, item.id);
+	const evaluateExtracted = async (
+		item: EvalItem,
+		filePath: string,
+		code: string,
+		generatedTests: string
+	) => {
+		const effectiveTests = resolveEffectiveTests(item, filePath, generatedTests);
 		const astViolations = item.expectedKind === 'value_object' ? validateAst(code, filePath) : [];
 		const sandboxViolations = args.skipSandbox
 			? []
@@ -444,7 +492,7 @@ async function main(): Promise<void> {
 					seedId: item.id,
 					filePath,
 					code,
-					tests,
+					tests: effectiveTests,
 					tools: sandboxTools,
 					runTests: !args.skipTests,
 				});
@@ -468,136 +516,215 @@ async function main(): Promise<void> {
 		};
 	};
 
-	const worker = async () => {
-		while (true) {
-			const i = cursor++;
-			if (i >= items.length) break;
+	const evaluateReply = async (item: EvalItem, reply: string) => {
+		const extracted = extractCodeAndTests(reply, item.id);
+		const evalResult = await evaluateExtracted(item, extracted.filePath, extracted.code, extracted.tests);
+		return { ...evalResult, ...extracted };
+	};
+
+	const safeLabel = args.label.replace(/[^a-z0-9_-]/gi, '_');
+	const savedOutputs: SavedEvalOutput[] = [];
+	const results: ItemResult[] = new Array(items.length);
+
+	if (args.rescorePath) {
+		const absRescore = path.resolve(args.rescorePath);
+		if (!fs.existsSync(absRescore)) {
+			throw new Error(`--rescore file not found: ${absRescore}`);
+		}
+		const savedLines = fs
+			.readFileSync(absRescore, 'utf8')
+			.split('\n')
+			.map((l) => l.trim())
+			.filter(Boolean);
+		const savedById = new Map<string, SavedEvalOutput>();
+		for (const line of savedLines) {
+			const rec = JSON.parse(line) as SavedEvalOutput;
+			savedById.set(rec.id, rec);
+		}
+		console.log(`→ Rescoring ${items.length} items from ${path.relative(process.cwd(), absRescore)} [suite=${args.suite}]`);
+		let completed = 0;
+		for (let i = 0; i < items.length; i++) {
 			const item = items[i];
-			const endpoint = endpoints[i % endpoints.length];
-			const t0 = Date.now();
-			try {
-				let lastReply = await callChatCompletion(
-					cfg,
-					args.model,
-					[
-						{ role: 'system', content: cfg.qloraExport.systemPrompt },
-						{ role: 'user', content: item.prompt },
-					],
-					0.0,
-					cfg.codeGen.maxTokens,
-					{
-						enableThinking: args.noThinking ? false : undefined,
-						timeoutMs: args.timeoutMs,
-						baseUrl: endpoint,
-					}
-				);
-
-				let current = await evaluateReply(item, lastReply);
-				const turn1AllGreen = current.allGreen;
-				const turn1CompilePass = current.compilePass;
-				let repairsAttempted = 0;
-
-				if (!current.allGreen && args.maxRepairs > 0) {
-					for (let attempt = 1; attempt <= args.maxRepairs; attempt++) {
-						const feedbackViolations: Violation[] =
-							current.violations.length > 0
-								? current.violations
-								: current.overTriggered
-									? [{ rule: 'OVER-TRIGGER', message: 'A plain helper/utility was requested, not a DDD Value Object.' }]
-									: [];
-						if (feedbackViolations.length === 0) break;
-
-						const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
-							{ role: 'system', content: cfg.qloraExport.systemPrompt },
-							{ role: 'user', content: item.prompt },
-							{ role: 'assistant', content: stripThinking(lastReply) },
-							{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
-						];
-						const repairMaxTokens = computeSafeMaxTokens(
-							repairMessages,
-							cfg.codeGen.maxTokens,
-							args.contextLimit
-						);
-
-						try {
-							const repairedReply = await callChatCompletion(
-								cfg,
-								args.model,
-								repairMessages,
-								0.0,
-								repairMaxTokens,
-								{
-									enableThinking: args.noThinking ? false : undefined,
-									timeoutMs: args.timeoutMs,
-									baseUrl: endpoint,
-								}
-							);
-							repairsAttempted = attempt;
-							lastReply = repairedReply;
-							current = await evaluateReply(item, repairedReply);
-							if (current.allGreen) break;
-						} catch (repairErr) {
-							console.warn(
-								`  ! ${item.id} repair #${attempt} failed: ${(repairErr as Error).message}`
-							);
-							break;
-						}
-					}
-				}
-
-				const latencyMs = Date.now() - t0;
-				const repaired = !turn1AllGreen && current.allGreen;
-
+			const rec = savedById.get(item.id);
+			if (!rec) {
 				results[i] = {
 					id: item.id,
 					suite: item.suite,
 					expectedKind: item.expectedKind,
-					latencyMs,
-					astPass: current.astPass,
-					compilePass: current.compilePass,
-					testPass: current.testPass,
-					overTriggered: current.overTriggered,
-					allGreen: current.allGreen,
-					...(args.maxRepairs > 0
-						? { turn1AllGreen, turn1CompilePass, repairsAttempted, repaired }
-						: {}),
-					violations: current.violations,
-				};
-
-				completed++;
-				const badge = current.allGreen ? '✓' : '✗';
-				const repairNote =
-					repairsAttempted > 0
-						? repaired
-							? ` [repaired in ${repairsAttempted}]`
-							: ` [after ${repairsAttempted} repair${repairsAttempted > 1 ? 's' : ''}]`
-						: '';
-				console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind})${repairNote} ${latencyMs}ms`);
-			} catch (err) {
-				const latencyMs = Date.now() - t0;
-				results[i] = {
-					id: item.id,
-					suite: item.suite,
-					expectedKind: item.expectedKind,
-					latencyMs,
+					latencyMs: 0,
 					astPass: false,
 					compilePass: false,
 					testPass: false,
 					overTriggered: false,
 					allGreen: false,
-					...(args.maxRepairs > 0
-						? { turn1AllGreen: false, turn1CompilePass: false, repairsAttempted: 0, repaired: false }
-						: {}),
-					violations: [{ rule: 'EVAL-ERROR', message: (err as Error).message }],
+					violations: [{ rule: 'MISSING-OUTPUT', message: `No saved output found for ${item.id}` }],
 				};
-				completed++;
-				console.error(`  ✗ [${completed}/${items.length}] ${item.id} error: ${(err as Error).message}`);
+			} else {
+				const evaluated = await evaluateExtracted(item, rec.filePath, rec.code, rec.tests);
+				results[i] = {
+					id: item.id,
+					suite: item.suite,
+					expectedKind: item.expectedKind,
+					latencyMs: 0,
+					...evaluated,
+				};
 			}
+			completed++;
+			const badge = results[i].allGreen ? '✓' : '✗';
+			console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind})`);
 		}
-	};
+	} else {
+		const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
+		const repairTag = args.maxRepairs > 0 ? `, maxRepairs=${args.maxRepairs}, contextLimit=${args.contextLimit}` : '';
+		console.log(
+			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
+		);
+		let cursor = 0;
+		let completed = 0;
 
-	const workerCount = Math.min(args.concurrency, Math.max(1, items.length));
-	await Promise.all(Array.from({ length: workerCount }, () => worker()));
+		const worker = async () => {
+			while (true) {
+				const i = cursor++;
+				if (i >= items.length) break;
+				const item = items[i];
+				const endpoint = endpoints[i % endpoints.length];
+				const t0 = Date.now();
+				try {
+					let lastReply = await callChatCompletion(
+						cfg,
+						args.model,
+						[
+							{ role: 'system', content: cfg.qloraExport.systemPrompt },
+							{ role: 'user', content: item.prompt },
+						],
+						0.0,
+						cfg.codeGen.maxTokens,
+						{
+							enableThinking: args.noThinking ? false : undefined,
+							timeoutMs: args.timeoutMs,
+							baseUrl: endpoint,
+						}
+					);
+
+					let current = await evaluateReply(item, lastReply);
+					const turn1AllGreen = current.allGreen;
+					const turn1CompilePass = current.compilePass;
+					let repairsAttempted = 0;
+
+					if (!current.allGreen && args.maxRepairs > 0) {
+						for (let attempt = 1; attempt <= args.maxRepairs; attempt++) {
+							const feedbackViolations: Violation[] =
+								current.violations.length > 0
+									? current.violations
+									: current.overTriggered
+										? [{ rule: 'OVER-TRIGGER', message: 'A plain helper/utility was requested, not a DDD Value Object.' }]
+										: [];
+							if (feedbackViolations.length === 0) break;
+
+							const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
+								{ role: 'system', content: cfg.qloraExport.systemPrompt },
+								{ role: 'user', content: item.prompt },
+								{ role: 'assistant', content: stripThinking(lastReply) },
+								{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
+							];
+							const repairMaxTokens = computeSafeMaxTokens(
+								repairMessages,
+								cfg.codeGen.maxTokens,
+								args.contextLimit
+							);
+
+							try {
+								const repairedReply = await callChatCompletion(
+									cfg,
+									args.model,
+									repairMessages,
+									0.0,
+									repairMaxTokens,
+									{
+										enableThinking: args.noThinking ? false : undefined,
+										timeoutMs: args.timeoutMs,
+										baseUrl: endpoint,
+									}
+								);
+								repairsAttempted = attempt;
+								lastReply = repairedReply;
+								current = await evaluateReply(item, repairedReply);
+								if (current.allGreen) break;
+							} catch (repairErr) {
+								console.warn(
+									`  ! ${item.id} repair #${attempt} failed: ${(repairErr as Error).message}`
+								);
+								break;
+							}
+						}
+					}
+
+					const latencyMs = Date.now() - t0;
+					const repaired = !turn1AllGreen && current.allGreen;
+
+					if (args.saveOutputs) {
+						savedOutputs.push({
+							id: item.id,
+							suite: item.suite,
+							expectedKind: item.expectedKind,
+							filePath: current.filePath,
+							code: current.code,
+							tests: current.tests,
+							rawReply: lastReply,
+						});
+					}
+
+					results[i] = {
+						id: item.id,
+						suite: item.suite,
+						expectedKind: item.expectedKind,
+						latencyMs,
+						astPass: current.astPass,
+						compilePass: current.compilePass,
+						testPass: current.testPass,
+						overTriggered: current.overTriggered,
+						allGreen: current.allGreen,
+						...(args.maxRepairs > 0
+							? { turn1AllGreen, turn1CompilePass, repairsAttempted, repaired }
+							: {}),
+						violations: current.violations,
+					};
+
+					completed++;
+					const badge = current.allGreen ? '✓' : '✗';
+					const repairNote =
+						repairsAttempted > 0
+							? repaired
+								? ` [repaired in ${repairsAttempted}]`
+								: ` [after ${repairsAttempted} repair${repairsAttempted > 1 ? 's' : ''}]`
+							: '';
+					console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind})${repairNote} ${latencyMs}ms`);
+				} catch (err) {
+					const latencyMs = Date.now() - t0;
+					results[i] = {
+						id: item.id,
+						suite: item.suite,
+						expectedKind: item.expectedKind,
+						latencyMs,
+						astPass: false,
+						compilePass: false,
+						testPass: false,
+						overTriggered: false,
+						allGreen: false,
+						...(args.maxRepairs > 0
+							? { turn1AllGreen: false, turn1CompilePass: false, repairsAttempted: 0, repaired: false }
+							: {}),
+						violations: [{ rule: 'EVAL-ERROR', message: (err as Error).message }],
+					};
+					completed++;
+					console.error(`  ✗ [${completed}/${items.length}] ${item.id} error: ${(err as Error).message}`);
+				}
+			}
+		};
+
+		const workerCount = Math.min(args.concurrency, Math.max(1, items.length));
+		await Promise.all(Array.from({ length: workerCount }, () => worker()));
+	}
 
 	const voResults = results.filter((r) => r.expectedKind === 'value_object');
 	const negResults = results.filter((r) => r.expectedKind === 'non_vo');
@@ -611,8 +738,8 @@ async function main(): Promise<void> {
 
 	const report: EvalReport = {
 		label: args.label,
-		model: args.model,
-		baseUrl: cfg.provider.baseUrl,
+		model: args.model || (args.rescorePath ? `rescore:${path.basename(args.rescorePath)}` : 'unknown'),
+		baseUrl: args.rescorePath ? 'local-rescore' : cfg.provider.baseUrl,
 		suite: args.suite,
 		timestamp: new Date().toISOString(),
 		...(args.maxRepairs > 0 ? { maxRepairs: args.maxRepairs } : {}),
@@ -638,10 +765,19 @@ async function main(): Promise<void> {
 		results,
 	};
 
-	const safeLabel = args.label.replace(/[^a-z0-9_-]/gi, '_');
 	const outFile = path.join(outDir, `eval-${safeLabel}-${args.suite}.json`);
 	fs.mkdirSync(outDir, { recursive: true });
 	fs.writeFileSync(outFile, JSON.stringify(report, null, 2) + '\n', 'utf8');
+
+	if (args.saveOutputs && savedOutputs.length > 0) {
+		const outputsFile = path.join(outDir, `eval-${safeLabel}-${args.suite}.outputs.jsonl`);
+		fs.writeFileSync(
+			outputsFile,
+			savedOutputs.map((o) => JSON.stringify(o)).join('\n') + '\n',
+			'utf8'
+		);
+		console.log(`✓ Saved raw outputs → ${path.relative(process.cwd(), outputsFile)} (${savedOutputs.length} rows)`);
+	}
 
 	console.log(`\n✓ Eval "${args.label}" (${args.suite}) saved → ${path.relative(process.cwd(), outFile)}`);
 	console.log(

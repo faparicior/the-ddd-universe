@@ -76,10 +76,10 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 
 ### 4. Plan exacto de ejecución en 4 pasos (traspaso para la próxima sesión)
 
-1. **Paso 1 — Arreglar la vara de medir (`eval-model.ts`):**
-   - Añadir **`--save-outputs`** para guardar el código generado en cada eval y poder repuntuar sin re-inferir.
-   - Crear **tests externos fijos de Vitest** con contratos de API pública explícitos (en una suite paralela `eval-contract` para no romper el histórico de `eval-human`) y medir **corrección funcional real**, no solo autocoherencia.
-   - Verificar que **`vo-verified.eval_ood.jsonl` (`89` VOs)** tiene **0 solapamiento** con `vo-train-thinking-final.jsonl`.
+1. **Paso 1 — Arreglar la vara de medir (`eval-model.ts`) — ✅ HECHO:**
+   - Añadido **`--save-outputs`** (guarda `eval-<label>-<suite>.outputs.jsonl`) y **`--rescore <fichero>`** para poder repuntuar cualquier eval sin re-inferir.
+   - Creado **`scripts/dataset-pilot/eval-contract.vo.jsonl`** (`--suite contract`): `25` Value Objects con contrato de API pública explícito y tests externos fijos de Vitest (`./__SUBJECT__`), manteniendo intacto `eval-human.vo.jsonl`.
+   - Verificado **`vo-verified.eval_ood.jsonl` (`89` VOs en `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` solapamiento exacto de prompts** con `train` (`1.008`) y `valid` (`53`), `3` nombres genéricos compartidos (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
 2. **Paso 2 — Medir ruido y fijar la línea base del `9B` (en `chappie`):**
    - Ejecutar **`vo-v2-thinking` 2 veces idénticas** para cuantificar la varianza real del arnés.
    - Evaluar `vo-v2-thinking` en **`eval_ood` (`89` VOs)** y reportarlo **por separado** de `eval-human` (nunca mezclado en un `114`).

@@ -76,10 +76,10 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 
 ### 4. Exact 4-step execution plan (handoff for next session)
 
-1. **Step 1 — Fix the measuring stick (`eval-model.ts`):**
-   - Add **`--save-outputs`** so every eval saves raw generated code and can be re-scored later without re-running inference.
-   - Create **fixed external Vitest tests** with explicit public API contracts (either a companion `eval-contract` suite or an extension that keeps historical `eval-human` intact) so we measure real **functional correctness**, not just self-consistency.
-   - Run a quick overlap check confirming **`vo-verified.eval_ood.jsonl` (`89` VOs)** shares **0** items with `vo-train-thinking-final.jsonl`.
+1. **Step 1 — Fix the measuring stick (`eval-model.ts`) — ✅ DONE:**
+   - Added **`--save-outputs`** (writes `eval-<label>-<suite>.outputs.jsonl`) and **`--rescore <file>`** so every eval can be re-scored later without re-running inference.
+   - Created **`scripts/dataset-pilot/eval-contract.vo.jsonl`** (`--suite contract`): `25` Value Objects with explicit public API contracts and fixed external Vitest tests (`./__SUBJECT__`), keeping `eval-human.vo.jsonl` untouched.
+   - Verified **`vo-verified.eval_ood.jsonl` (`89` VOs across `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` exact prompt overlap** with `train` (`1,008`) and `valid` (`53`), `3` generic shared class names (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
 2. **Step 2 — Measure noise & lock the `9B` baseline (on `chappie`):**
    - Run **`vo-v2-thinking` twice identically** to measure true run-to-run variance.
    - Evaluate `vo-v2-thinking` on **`eval_ood` (`89` VOs)** and report it **separately** from `eval-human` (never merged into a single `114` score).
