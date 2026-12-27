@@ -1,22 +1,24 @@
 ---
-title: "Training Field Log (DGX Spark Lab Diary)"
-description: "Living engineering diary of what breaks, why it breaks, and how we fix it while generating verified DDD datasets and training QLoRA models on NVIDIA DGX Spark."
+title: "Training Field Log — Part 1: Qwen3.5-9B (Closed)"
+description: "Closed 11-entry engineering diary covering the full Qwen3.5-9B pilot on 02 · Value Objects: synthetic dataset generation, SFT, off/on-policy DPO, distilled <think>, and 1-turn self-repair."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 4
 estMinutes: 12
 sidebar:
-  label: "Field Log (Diary)"
+  label: "Field Log — Part 1: Qwen3.5-9B"
   order: 4
 reviewStatus: reviewed
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-28
 questionnaire: na
-reviewNotes: "Append-only engineering diary tracking real dataset-generation failures, root causes, fixes, and talk-ready lessons from the DGX Spark lab."
+reviewNotes: "Closed Part 1 engineering diary (Qwen3.5-9B series, Entries 01–11). Continued in Part 2 (training-field-log-moe-35b.mdx)."
 ---
 
 import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
 
-This is a **living lab diary** recording what actually happens when we build synthetic DDD datasets and train local models on **NVIDIA DGX Spark (GB10 · 128 GB UMA)**. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes—raw material for future blog posts and conference talks.
+This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab diary, documenting Entries 01–11 across the full **`Qwen3.5-9B`** series on `02 · Value Objects`. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes.
+
+> **Series closed:** after 7 experiments on `Qwen3.5-9B` (`100%` `tsc` and `100%` AST on completed VOs, `56%–58%` Vitest ceiling), the next chapter continues in **[Part 2: Scaling to MoE (`unsloth/Qwen3.6-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
 
 ---
 
@@ -989,12 +991,13 @@ Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/fapa
 
 ---
 
-## Upcoming entries
+## Series closed — Continue in Part 2
 
-- **Entry 12 — Experiment B (`unsloth/Qwen3.6-35B-A3B` MoE scaling) & GGUF/MLX export:** training the exact same `vo-train-thinking-final.jsonl` dataset on a fast `35B-A3B` MoE (`3B` active params) to measure the true base-model ceiling jump and package winning models for local Mac/GPU use.
+This `Qwen3.5-9B` diary is now **closed** at Entry 11. Follow the exact same `vo-train-thinking-final.jsonl` dataset scaled to a faster MoE model in **[Training Field Log — Part 2: Scaling to MoE (`Qwen3.6-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
 
 ## Related guides
 
+- [Field Log — Part 2: Scaling to MoE (`Qwen3.6-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — Experiment B setup reusing the exact same verified `<think>` dataset.
 - [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — 4-phase pipeline, seed weights, and model strategy.
 - [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings and operational commands.
 - [Teacher Selection, Concurrency & Timing](/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — comparing `Qwen4-35B`, `Qwen 3.8 Flash-Next`, and `GLM`.

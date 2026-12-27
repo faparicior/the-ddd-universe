@@ -1,22 +1,24 @@
 ---
-title: "Diario de Entrenamiento (Laboratorio DGX Spark)"
-description: "Diario vivo de ingeniería con lo que falla, por qué falla y cómo lo resolvemos al generar datasets verificados de DDD y entrenar modelos QLoRA en NVIDIA DGX Spark."
+title: "Diario de Entrenamiento — Parte 1: Qwen3.5-9B (Cerrado)"
+description: "Diario cerrado de 11 entradas con toda la serie Qwen3.5-9B sobre 02 · Value Objects: generación de dataset sintético, SFT, DPO off/on-policy, <think> destilado y autorreparación en 1 turno."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 4
 estMinutes: 12
 sidebar:
-  label: "Diario de laboratorio"
+  label: "Diario · Parte 1: Qwen3.5-9B"
   order: 4
 reviewStatus: reviewed
-reviewedAt: 2026-12-24
+reviewedAt: 2026-12-28
 questionnaire: na
-reviewNotes: "Diario técnico incremental con fallos reales de generación de datasets, causas raíz, soluciones aplicadas y aprendizajes reutilizables para charlas."
+reviewNotes: "Parte 1 cerrada del diario de laboratorio (serie Qwen3.5-9B, Entradas 01–11). Continúa en la Parte 2 (training-field-log-moe-35b.mdx)."
 ---
 
 import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
 
-Este es un **diario vivo de laboratorio** donde vamos documentando lo que ocurre realmente al fabricar datasets sintéticos de DDD y entrenar modelos locales en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**. Cada entrada recoge números reales, fallos inesperados, causa raíz y solución aplicada—pensado como base para futuros artículos y charlas.
+Esta es la **Parte 1 (cerrada)** de nuestro diario de laboratorio en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**, recogiendo las Entradas 01–11 de toda la serie **`Qwen3.5-9B`** sobre `02 · Value Objects`. Cada entrada documenta números reales, fallos inesperados, causa raíz y solución aplicada.
+
+> **Serie cerrada:** tras 7 experimentos sobre `Qwen3.5-9B` (`100 %` `tsc` y `100 %` AST en los VOs completados, techo de `56 %–58 %` en Vitest), el siguiente capítulo continúa en la **[Parte 2: Escalado a MoE (`unsloth/Qwen3.6-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
 
 ---
 
@@ -989,12 +991,13 @@ Resultados completos en [`eval-lora-v2-thinking-repair1-human.json`](https://git
 
 ---
 
-## Próximas entradas
+## Serie cerrada — Continúa en la Parte 2
 
-- **Entrada 12 — Experimento B (escalado a MoE `unsloth/Qwen3.6-35B-A3B`) y exportación GGUF/MLX:** entrenar el mismo dataset `vo-train-thinking-final.jsonl` en un MoE rápido de `35B-A3B` (`3B` activos) para medir el salto real por capacidad del modelo base y empaquetar los modelos ganadores para Mac/GPU doméstica.
+Este diario de `Qwen3.5-9B` queda **cerrado** en la Entrada 11. Sigue el escalado del mismo dataset `vo-train-thinking-final.jsonl` sobre un modelo MoE rápido en el **[Diario de Entrenamiento — Parte 2: Escalado a MoE (`Qwen3.6-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
 
 ## Guías relacionadas
 
+- [Diario · Parte 2: Escalado a MoE (`Qwen3.6-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — preparación del Experimento B reutilizando exactamente el mismo dataset con `<think>`.
 - [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases, pesos de semillas y estrategia de modelos.
 - [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — parámetros exactos de Unsloth Desktop y comandos operativos.
 - [Selección de Teachers, Concurrencia y Tiempos](/es/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — comparativa entre `Qwen4-35B`, `Qwen 3.8 Flash-Next` y `GLM`.

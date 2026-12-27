@@ -1,0 +1,75 @@
+---
+title: "Training Field Log — Part 2: Scaling to MoE (Qwen3.6-35B-A3B)"
+description: "Second chapter of our DGX Spark fine-tuning lab: reusing the verified <think> dataset from Part 1 on unsloth/Qwen3.6-35B-A3B (MoE) to measure the true base-model ceiling jump."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 5
+estMinutes: 6
+sidebar:
+  label: "Field Log — Part 2: MoE 35B-A3B"
+  order: 5
+reviewStatus: reviewed
+reviewedAt: 2026-12-28
+questionnaire: na
+reviewNotes: "Part 2 engineering diary tracking Experiment B (scaling from dense Qwen3.5-9B to MoE Qwen3.6-35B-A3B on the exact same verified dataset)."
+---
+
+This is **Part 2** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** fine-tuning diary.
+
+In [Part 1 (`Qwen3.5-9B`, Entries 01–11)](/07-ai-ddd/fine-tuning/training-field-log/) — now **closed** — we ran **7 disciplined experiments** on `unsloth/Qwen3.5-9B` (Base, direct SFT, off-policy DPO, on-policy DPO, thinking mismatch, distilled `<think>` SFT, and 1-turn agentic self-repair). The takeaway was crystal clear: DDD architecture and TypeScript types hit **`100%` `tsc` and `100%` AST** on completed Value Objects, while unit tests plateaued at **`56%–58%`** regardless of recipe. Data and alignment are no longer the bottleneck — **base-model capacity is**.
+
+In **Part 2**, we change **only one variable**: keeping the **exact same verified dataset** while scaling up to **`unsloth/Qwen3.6-35B-A3B`** (Mixture of Experts, `35B` total / `3B` active parameters).
+
+---
+
+## Entry 01 — Experiment B Setup: `unsloth/Qwen3.6-35B-A3B` vs. `Qwen3.5-9B` (`2026-12-28`)
+
+### 1. Baseline to beat (from Part 1)
+
+| `Qwen3.5-9B` run (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `vo-v1` (direct SFT, no thinking) 🏆 | `92%` | `96%` | **`56%`** | **`56%`** | `80%` | **`99.2 s`** |
+| `vo-v2-thinking` (*one-shot*, thinking ON) | **`100%`** | `96%` | `52%` | `52%` | **`100%`** | `136.2 s` |
+| `vo-v2-thinking-repair1` (`+1 repair`, thinking ON) | `96%†` | `96%†` | **`56%`** | **`56%†`** | **`100%`** | `223.5 s` |
+
+*†One transient `fetch failed` on `human-vo-012` in Turn 1 — across the `24` completed VOs, `vo-v2-thinking-repair1` scored **`100%` `tsc`, `100%` AST, and `58.3%` All-Green (`14/24`)**.*
+
+### 2. Controlled architecture comparison (`9B` Dense vs. `35B-A3B` MoE)
+
+| Property (`config.json`) | `unsloth/Qwen3.5-9B` (Part 1) | `unsloth/Qwen3.6-35B-A3B` (Part 2) |
+| --- | --- | --- |
+| **Architecture** | Dense (`qwen3_5_text`) | MoE (`qwen3_5_moe_text`) |
+| **Total / Active params** | `9.47B` / `9.47B` | **`35B` / `3B` active** |
+| **BF16 disk / weights** | `18.1 GiB` | **`67 GB`** (`26` `.safetensors` shards, **already cached on `chappie`**) |
+| **`hidden_size`** | `4,096` (`256 KiB` residual) | `2,048` (`160 KiB` residual) |
+| **Layers (`Full Attn / Linear`)** | `32` (`8 / 24`) | **`40` (`10 / 30`)** |
+| **Experts / MLP** | Dense `12,288` | **`256` experts** (`8` active / token, `512` each) |
+| **Expected inference speed** | Baseline (`~9 tok/s` unmerged BF16) | **`~4–6×` faster** (`3B` active params) |
+
+### 3. Exact dataset reused (zero new data cost)
+
+- **`vo-train-thinking-final.jsonl`:** `1,008` verified rows (`903` Value Objects + `105` non-VO replay helpers, `10.4%`, max `< 8,192` tokens), mixing `Qwen 78% + GLM 22%` with deterministic prospective `<think>` blocks.
+- **`vo-valid-thinking-final.jsonl`:** `53` verified holdout rows.
+- Both live in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects).
+
+### 4. Pre-flight checklist before 2-node Docker DDP (`chappie + tars`)
+
+1. **Sync `unsloth/Qwen3.6-35B-A3B` (`67 GB`) to `tars`:** copy the Hugging Face cache from `chappie` (`10.0.0.1`) to `tars` (`10.0.0.47`) over the **200GbE ConnectX-7** link (`enp1s0f1np1`).
+2. **Tidy `train-ddp.py` before launching:**
+   - Move `import unsloth` above `trl` / `transformers` / `peft` so every Unsloth patch applies cleanly.
+   - Allow `target_modules: "all-linear"` passthrough so LoRA covers Qwen3.6's MoE and Gated DeltaNet layers alongside attention projections.
+3. **Train & evaluate symmetrically:** stop any running `vllm` containers, launch `6-train-ddp.sh --docker` with `enable_thinking: true`, then serve the adapter in vLLM and run blind `eval-human` **with thinking ON** (`--concurrency 8 --timeout-ms 600000`) directly against `vo-v2-thinking`.
+
+---
+
+## Upcoming entries
+
+- **Entry 02 — `Qwen3.6-35B-A3B` 2-node DDP run & `eval-human` benchmark:** real training curves, speedup, and whether scaling to a `35B-A3B` MoE breaks the `56%–58%` unit-test ceiling on the exact same dataset.
+- **Entry 03 — GGUF / MLX export & scaling to station `03 · Entities`:** packaging winning models for local Mac/GPU use and expanding the pipeline beyond Value Objects.
+
+## Related guides
+
+- [Field Log — Part 1: `Qwen3.5-9B` (Closed)](/07-ai-ddd/fine-tuning/training-field-log/) — Entries 01–11: dataset pilot, SFT, off/on-policy DPO, `<think>` distillation, and self-repair1.
+- [How Fine-Tuning Works (From Scratch)](/07-ai-ddd/fine-tuning/how-it-works/) — plain-language guide including the `config.json` working-memory calculation across `4B`, `9B`, `27B`, and `35B-A3B`.
+- [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings and operational commands.
+- [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — 4-phase architecture and student model shortlist.
