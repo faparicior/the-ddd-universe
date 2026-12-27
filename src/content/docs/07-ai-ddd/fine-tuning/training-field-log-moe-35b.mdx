@@ -38,7 +38,21 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 
 - **Always PASS (`5/5`) — `6` VOs:** `006`, `007`, `008`, `009`, `017`, `021`.
 - **Always FAIL (`0/5`) — `7` VOs:** `003` (`Iban`), `010` (`AllergenTags`), `011` (`Slug`), `012` (`Dimensions`), `019` (`SurveyOption`), `024` (`WebhookCallbackUrl`), `025` (`Fraction`).
-- **Oscillate (`1–4/5`) — `12` VOs:** `004`, `005`, `015`, `016`, `018`, `023` (`4/5`), `002`, `022` (`3/5`), `001`, `013`, `014` (`2/5`), `020` (`1/5`).
+- **Oscillate (`1–4/5`) — `12` VOs:** `004`, `005`, `015`, `016`, `018`, `023` (`4/5`), `002`, `022` (`3/5`), `001` (`0/3` non-thinking, `2/2` in `v2-thinking`, plus `v1-thk` pass), `013`, `014` (`2/5`), `020` (`1/5`).
+
+#### Root-cause classification of the `7` always-failing (`0/5`) VOs
+
+| VO (`0/5`) | Observed failures across the 5 valid `9B` LoRA runs | Primary cause |
+| --- | --- | --- |
+| `003` (`Iban`) | 4× "too short" test passed a valid IBAN (`≥ 11` chars); 1× normalization failure | **Test (4) / Code (1)** |
+| `010` (`AllergenTags`) | Test passed `"Nuts-123"` / `"tag-0"` against its own letters-only regex, or uppercase after normalizing | **Test / self-consistency** |
+| `011` (`Slug`) | Code normalizes `trim().toLowerCase()` (as requested) while test expects uppercase/spaces to throw | **Test (5/5)** |
+| `012` (`Dimensions`) | 4/4× test passed `(300, 300, 300)` expecting valid when `300 + 2×(300+300) = 1500 > 400` | **Test (4/4)** |
+| `019` (`SurveyOption`) | `v1`/`dpo`: `hasOption()` case/space bug; `v2`: confused 1 option with list of `2–10` (no class name in prompt) | **Code + prompt** |
+| `024` (`WebhookCallbackUrl`) | 3× test tried to build a `512`-char URL and produced `528`, `4,608`, or `2,304` chars; 2× `127.0.0.1` guard | **Test (3) / Code (2)** |
+| `025` (`Fraction`) | `v1`/`dpo`: invented `Math.gcd` (missing in TS); `v2`: fixed it, then missed negative denominator / zero numerator | **Code (5/5)** |
+
+> **Critical methodological finding:** in **5 of the 7** `0/5` VOs, the implementation was usually right and the **model-written unit test** failed. Because `eval-model.ts` lets the evaluated model write both code and tests, the `56%` `vitest` plateau measures **self-consistency** rather than true functional correctness. Note also that historical `eval-*.json` files did not store raw generated code, so re-scoring with external tests requires adding `--save-outputs` first.
 
 ### 2. Controlled architecture comparison & verified `chappie` container check
 
@@ -49,9 +63,9 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 | **BF16 weights on `chappie`** | `18.1 GiB` (cached on both) | **`~67–70 GB` BF16 to download** *(only `33 GB` `NVFP4` inference cache present)* | **`67 GB` BF16 already cached** (`26` shards) |
 | **`hidden_size` / Layers (`Full / Linear`)** | `4,096` / `32` (`8 / 24`) | `2,048` / `40` (`10 / 30`) | `2,048` / `40` (`10 / 30`) |
 | **Experts** | Dense `12,288` | **`256` experts** (`8` active, `512` each) | **`256` experts** (`8` active, `512` each) |
-| **Current `unsloth/unsloth:latest` support** | ✅ Supported | ⚠️ **`qwen4_moe_text` NOT in `transformers 5.17.0` `CONFIG_MAPPING`** | ✅ Supported out of the box |
+| **Current `unsloth/unsloth:latest` support** | ✅ Supported | **✅ Supported (`transformers 5.27.1`)** | ✅ Supported out of the box |
 
-> **Verified container finding on `chappie`:** inspecting `unsloth/unsloth:latest` (`transformers 5.17.0`) showed `CONFIG_MAPPING` currently lists `['qwen3_5', 'qwen3_5_moe', 'qwen3_5_moe_text', 'qwen3_5_moe_vision', 'qwen3_5_text', 'qwen3_5_vision', 'qwen4_exp', 'qwen4_exp_text', 'qwen4_exp_vision']` — **`qwen4_moe_text` is missing**. Before training `unsloth/Qwen4-35B-A3B` in BF16, either pull a newer `unsloth/unsloth:latest` image (or upgrade `transformers` + `unsloth` inside the container) so `qwen4_moe_text` is registered; otherwise `unsloth/Qwen3.6-35B-A3B` is ready immediately as the fallback.
+> **Verified container update on `chappie`:** pulling the latest `unsloth/unsloth:latest` upgraded from `sha256:87c59c9f5010` (`2026-11-15`, `transformers 5.17.0`, `qwen4_moe_text = False`) to **`sha256:7baca82baa30`** (`2026-12-26`, **`transformers 5.27.1`**), where **`qwen4_moe_text` is `True` in `CONFIG_MAPPING`** along with `qwen4`, `qwen4_text`, `qwen4_vision`, `qwen4_moe`, `qwen4_moe_vision`, and `qwen4_exp*`. Unsloth itself explicitly supports `qwen4_moe` (`vision.py`, `nf4_hybrid.py`, `_transformers_minimum.py >= 5.26.0`). **`chappie` currently has `121 GB` free** — free old caches before downloading `~67–70 GB` BF16 weights, and mirror the updated Docker image to `tars` over ConnectX-7 before running 2-node DDP.
 
 ### 3. Exact dataset reused (zero new data cost)
 
@@ -60,14 +74,21 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 - **`vo-verified.eval_ood.jsonl`:** `89` held-out VOs across 4 unseen domains for larger-sample evaluation (`25 + 89 = 114` VOs).
 - All live in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects).
 
-### 4. Rigorous pre-training checklist (`chappie + tars`)
+### 4. Exact 4-step execution plan (handoff for next session)
 
-1. **Audit the `7` always-failing (`0/5`) prompts** (`003`, `010`, `011`, `012`, `019`, `024`, `025`) to verify none have ambiguous specs (notably `human-vo-019`, `SurveyOption`). *(Note: in `eval-model.ts`, the evaluated model writes **both** code and tests, so failures reflect self-contradictions — not hidden external tests.)*
-2. **Update runtime & sync weights:** pull a newer `unsloth/unsloth:latest` (confirming `qwen4_moe_text` in `CONFIG_MAPPING`), download `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`), and sync it from `chappie` (`10.0.0.1`) to `tars` (`10.0.0.47`) over **ConnectX-7 200GbE** (`enp1s0f1np1`).
-3. **Evaluate `Qwen4-35B-A3B` BASE (zero LoRA) first:** without a base row, you cannot separate base-model capability from LoRA gain.
-4. **Fix the success criterion & expand sample size upfront:** with `n=25`, `52%` vs. `56%` is 1 case (noise; 95% CI on `14/25` is `~37%–73%`). Run **`--suite all` (`114` VOs)** in final comparisons and look for a clear paired gain (e.g., **`≥ +16–20 pp` on `eval-human`**, breaking multiple `0/5` VOs, confirmed on `eval_ood`).
-5. **Inspect `target_modules` before launching MoE DDP:** move `import unsloth` above `trl` in `train-ddp.py` and **print every trainable module name first** — do **not** apply `"all-linear"` blindly, as it can accidentally wrap the **vision tower (`visual.*`)** or the **MoE router/gate**.
-6. **Train & evaluate symmetrically:** stop any running `vllm` containers, launch `6-train-ddp.sh --docker` with `enable_thinking: true`, then serve the adapter in vLLM and benchmark with thinking ON directly against `Qwen4-35B-A3B` base and `vo-v2-thinking`.
+1. **Step 1 — Fix the measuring stick (`eval-model.ts`):**
+   - Add **`--save-outputs`** so every eval saves raw generated code and can be re-scored later without re-running inference.
+   - Create **fixed external Vitest tests** with explicit public API contracts (either a companion `eval-contract` suite or an extension that keeps historical `eval-human` intact) so we measure real **functional correctness**, not just self-consistency.
+   - Run a quick overlap check confirming **`vo-verified.eval_ood.jsonl` (`89` VOs)** shares **0** items with `vo-train-thinking-final.jsonl`.
+2. **Step 2 — Measure noise & lock the `9B` baseline (on `chappie`):**
+   - Run **`vo-v2-thinking` twice identically** to measure true run-to-run variance.
+   - Evaluate `vo-v2-thinking` on **`eval_ood` (`89` VOs)** and report it **separately** from `eval-human` (never merged into a single `114` score).
+3. **Step 3 — Evaluate `Qwen4-35B-A3B` BASE (zero LoRA) & sync both nodes:**
+   - Run the exact same suites (`eval-human`, fixed external tests, `eval_ood` separately) on **`Qwen4-35B-A3B` base** so we separate base-model skill from LoRA gain.
+   - Free unused cache on `chappie` (`121 GB` free today), download `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`), and mirror both the **BF16 weights** and **`unsloth/unsloth:latest` (`sha256:7baca82baa30`)** to `tars` (`10.0.0.47`) over **ConnectX-7 200GbE** (`enp1s0f1np1`).
+4. **Step 4 — Audit `target_modules` & run 2-node Docker DDP:**
+   - In `train-ddp.py`, move `import unsloth` above `trl` and **print every trainable module name before step 1** — do **not** pass `"all-linear"` blindly on a multimodal MoE, because it can accidentally wrap **`visual.*`** or the **MoE router/gate**.
+   - Stop any running `vllm` containers, launch `6-train-ddp.sh --docker` on `vo-train-thinking-final.jsonl` (`enable_thinking: true`), then serve the adapter in vLLM and compare **paired wins/losses** (ID by ID) against `Qwen4-35B-A3B` base and `vo-v2-thinking` across **`eval-human`**, **external tests**, and **`eval_ood`** separately.
 
 ---
 

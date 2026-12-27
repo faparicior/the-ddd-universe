@@ -38,7 +38,21 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 
 - **Pasan SIEMPRE (`5/5`) — `6` VOs:** `006`, `007`, `008`, `009`, `017`, `021`.
 - **Fallan SIEMPRE (`0/5`) — `7` VOs:** `003` (`Iban`), `010` (`AllergenTags`), `011` (`Slug`), `012` (`Dimensions`), `019` (`SurveyOption`), `024` (`WebhookCallbackUrl`), `025` (`Fraction`).
-- **Oscilan (`1–4/5`) — `12` VOs:** `004`, `005`, `015`, `016`, `018`, `023` (`4/5`), `002`, `022` (`3/5`), `001`, `013`, `014` (`2/5`), `020` (`1/5`).
+- **Oscilan (`1–4/5`) — `12` VOs:** `004`, `005`, `015`, `016`, `018`, `023` (`4/5`), `002`, `022` (`3/5`), `001` (`0/3` sin *thinking*, `2/2` en `v2-thinking`, más pass en `v1-thk`), `013`, `014` (`2/5`), `020` (`1/5`).
+
+#### Clasificación de causa raíz de los `7` VOs que fallan siempre (`0/5`)
+
+| VO (`0/5`) | Fallos observados en los 5 runs válidos del `9B` | Causa principal |
+| --- | --- | --- |
+| `003` (`Iban`) | 4× el test «demasiado corto» pasó un IBAN válido (`≥ 11` chars); 1× fallo de normalización | **Test (4) / Código (1)** |
+| `010` (`AllergenTags`) | El test metió `"Nuts-123"` / `"tag-0"` contra su propia regex sin dígitos, o mayúsculas tras normalizar | **Test / autocoherencia** |
+| `011` (`Slug`) | El código normaliza `trim().toLowerCase()` (como pide el prompt) y el test espera error en mayúsculas/espacios | **Test (5/5)** |
+| `012` (`Dimensions`) | 4/4× el test pasó `(300, 300, 300)` esperando válido cuando `300 + 2×(300+300) = 1500 > 400` | **Test (4/4)** |
+| `019` (`SurveyOption`) | `v1`/`dpo`: bug en `hasOption()` con mayúsculas/espacios; `v2`: confundió 1 opción con lista de `2–10` (prompt sin nombre de clase) | **Código + prompt** |
+| `024` (`WebhookCallbackUrl`) | 3× el test intentó fabricar `512` chars y generó `528`, `4.608` o `2.304`; 2× guarda `127.0.0.1` | **Test (3) / Código (2)** |
+| `025` (`Fraction`) | `v1`/`dpo`: inventó `Math.gcd` (no existe en TS); `v2`: lo corrigió pero falló signo negativo / numerador `0` | **Código (5/5)** |
+
+> **Hallazgo metodológico crítico:** en **5 de los 7** VOs `0/5`, la implementación solía estar bien y lo que fallaba era el **test escrito por el propio modelo**. Como `eval-model.ts` pide al modelo evaluado escribir código y tests a la vez, el techo del `56 %` medía **autocoherencia**, no corrección funcional real. Además, los `eval-*.json` históricos no guardan el código generado, así que repuntuar con tests externos requiere añadir primero `--save-outputs`.
 
 ### 2. Comparativa de arquitectura y chequeo verificado en `chappie`
 
@@ -49,9 +63,9 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 | **Pesos BF16 en `chappie`** | `18,1 GiB` (en ambos nodos) | **`~67–70 GB` BF16 por descargar** *(solo está el `NVFP4` de `33 GB` para vLLM)* | **`67 GB` BF16 ya en caché** (`26` shards) |
 | **`hidden_size` / Capas (`Full / Lineales`)** | `4.096` / `32` (`8 / 24`) | `2.048` / `40` (`10 / 30`) | `2.048` / `40` (`10 / 30`) |
 | **Expertos** | Denso `12.288` | **`256` expertos** (`8` activos, `512` c/u) | **`256` expertos** (`8` activos, `512` c/u) |
-| **Soporte en `unsloth/unsloth:latest`** | ✅ Soportado | ⚠️ **`qwen4_moe_text` NO está en `transformers 5.17.0`** | ✅ Soportado de fábrica |
+| **Soporte en `unsloth/unsloth:latest`** | ✅ Soportado | **✅ Soportado (`transformers 5.27.1`)** | ✅ Soportado de fábrica |
 
-> **Hallazgo verificado en el contenedor de `chappie`:** al consultar `CONFIG_MAPPING` dentro de `unsloth/unsloth:latest` (`transformers 5.17.0`), solo aparecen `['qwen3_5', 'qwen3_5_moe', 'qwen3_5_moe_text', 'qwen3_5_moe_vision', 'qwen3_5_text', 'qwen3_5_vision', 'qwen4_exp', 'qwen4_exp_text', 'qwen4_exp_vision']` — **`qwen4_moe_text` todavía no existe en esa versión**. Para entrenar `unsloth/Qwen4-35B-A3B` en BF16 habrá que actualizar `unsloth/unsloth:latest` (o subir `transformers` + `unsloth` en el contenedor); si no, `unsloth/Qwen3.6-35B-A3B` está listo como *fallback* inmediato.
+> **Actualización verificada en `chappie`:** tras hacer `docker pull unsloth/unsloth:latest`, pasamos de `sha256:87c59c9f5010` (`2026-11-15`, `transformers 5.17.0`, `qwen4_moe_text = False`) a **`sha256:7baca82baa30`** (`2026-12-26`, **`transformers 5.27.1`**), donde **`qwen4_moe_text` ya es `True` en `CONFIG_MAPPING`** junto con `qwen4`, `qwen4_text`, `qwen4_vision`, `qwen4_moe`, `qwen4_moe_vision` y `qwen4_exp*`. Unsloth también declara soporte explícito para `qwen4_moe` (`vision.py`, `nf4_hybrid.py`, `_transformers_minimum.py >= 5.26.0`). **En `chappie` quedan `121 GB` libres** — conviene limpiar cachés antiguos antes de descargar los `~67–70 GB` BF16 y espejar la nueva imagen Docker a `tars` por ConnectX-7 antes de lanzar el DDP.
 
 ### 3. Dataset exacto reutilizado (coste 0 en datos)
 
@@ -60,14 +74,21 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 - **`vo-verified.eval_ood.jsonl`:** `89` VOs *holdout* en 4 dominios inéditos para ampliar la muestra estadística (`25 + 89 = 114` VOs).
 - Todos están en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects).
 
-### 4. Checklist riguroso previo al doblete DDP (`chappie + tars`)
+### 4. Plan exacto de ejecución en 4 pasos (traspaso para la próxima sesión)
 
-1. **Auditar los `7` prompts que fallan siempre (`0/5`)** (`003`, `010`, `011`, `012`, `019`, `024`, `025`) para descartar ambigüedades en el enunciado (especialmente `human-vo-019`, `SurveyOption`). *(Nota: en `eval-model.ts`, el propio modelo escribe código **y** tests, así que los fallos son autocontradicciones, no tests externos ocultos.)*
-2. **Actualizar entorno y sincronizar pesos:** bajar una imagen `unsloth/unsloth:latest` más reciente (verificando `qwen4_moe_text` en `CONFIG_MAPPING`), descargar `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`) y copiarlo de `chappie` (`10.0.0.1`) a `tars` (`10.0.0.47`) por **ConnectX-7 200GbE** (`enp1s0f1np1`).
-3. **Evaluar primero `Qwen4-35B-A3B` BASE (sin LoRA):** sin esa fila no podemos separar cuánto aporta el modelo base y cuánto aporta el entrenamiento.
-4. **Fijar criterio de éxito y ampliar muestra antes de entrenar:** con `n=25`, `52 %` vs. `56 %` es 1 caso (ruido; el IC 95 % de `14/25` ronda `37 %–73 %`). Usar **`--suite all` (`114` VOs)** en la comparativa final y exigir un salto pareado claro (p. ej., **`≥ +16–20 pp` en `eval-human`**, rompiendo varios de los `7` casos `0/5`, y confirmado en `eval_ood`).
-5. **Inspeccionar `target_modules` antes de lanzar el DDP:** subir `import unsloth` antes de `trl` en `train-ddp.py` e **imprimir la lista exacta de módulos entrenables** — no aplicar `"all-linear"` a ciegas en un MoE multimodal, porque puede tocar la **torre visual (`visual.*`)** o el **router/gate** del MoE.
-6. **Entrenar y evaluar con simetría:** parar cualquier contenedor `vllm` activo, lanzar `6-train-ddp.sh --docker` con `enable_thinking: true`, servir el adaptador en vLLM y comparar en `eval-human` + `eval_ood` (**con *thinking* ON**) frente a `Qwen4-35B-A3B` base y `vo-v2-thinking`.
+1. **Paso 1 — Arreglar la vara de medir (`eval-model.ts`):**
+   - Añadir **`--save-outputs`** para guardar el código generado en cada eval y poder repuntuar sin re-inferir.
+   - Crear **tests externos fijos de Vitest** con contratos de API pública explícitos (en una suite paralela `eval-contract` para no romper el histórico de `eval-human`) y medir **corrección funcional real**, no solo autocoherencia.
+   - Verificar que **`vo-verified.eval_ood.jsonl` (`89` VOs)** tiene **0 solapamiento** con `vo-train-thinking-final.jsonl`.
+2. **Paso 2 — Medir ruido y fijar la línea base del `9B` (en `chappie`):**
+   - Ejecutar **`vo-v2-thinking` 2 veces idénticas** para cuantificar la varianza real del arnés.
+   - Evaluar `vo-v2-thinking` en **`eval_ood` (`89` VOs)** y reportarlo **por separado** de `eval-human` (nunca mezclado en un `114`).
+3. **Paso 3 — Evaluar `Qwen4-35B-A3B` BASE (sin LoRA) y sincronizar nodos:**
+   - Correr las mismas pruebas (`eval-human`, tests externos y `eval_ood` por separado) sobre **`Qwen4-35B-A3B` base** para separar cuánto pone el modelo base y cuánto el LoRA.
+   - Liberar cachés antiguos en `chappie` (`121 GB` libres ahora), descargar `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`) y espejar tanto los **pesos BF16** como **`unsloth/unsloth:latest` (`sha256:7baca82baa30`)** a `tars` (`10.0.0.47`) por **ConnectX-7 200GbE** (`enp1s0f1np1`).
+4. **Paso 4 — Auditar `target_modules` y lanzar doblete Docker DDP:**
+   - En `train-ddp.py`, subir `import unsloth` por encima de `trl` e **imprimir todos los módulos entrenables antes del paso 1** — **no** usar `"all-linear"` a ciegas en un MoE multimodal, porque puede tocar **`visual.*`** o el **router/gate** del MoE.
+   - Parar cualquier contenedor `vllm` activo, lanzar `6-train-ddp.sh --docker` con `vo-train-thinking-final.jsonl` (`enable_thinking: true`), servir el adaptador en vLLM y evaluar con **comparación pareada** (ganados/perdidos ID a ID frente a `Qwen4-35B-A3B` base y `vo-v2-thinking`, reportando `eval-human`, tests externos y `eval_ood` por separado).
 
 ---
 
