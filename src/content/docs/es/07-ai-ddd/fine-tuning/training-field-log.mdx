@@ -921,8 +921,6 @@ Respetando la paridad entrenamiento–inferencia, evaluamos `vo-v2-thinking` **c
 
 *\*Un `fetch failed` puntual en `human-neg-004` en `lora-v1-dpo`. Los negativos mantuvieron **`100 %` sin sobre-disparo** en las 6 pasadas.*
 
-<DpoLabCharts lang="es" view="eval-bars" />
-
 Dos titulares gigantes de esta tanda:
 
 1. **`30 / 30` (`100 %`) de compilación TypeScript en todo el benchmark:** `vo-v2-thinking` es el primer modelo que compila todos los Value Objects (`25/25`, `+8 pp` vs. `vo-v1`) y todas las utilidades no-VO (`5/5`, `+20 pp` vs. `vo-v1`) con cero errores de tipos o sintaxis.
@@ -949,9 +947,51 @@ Dos experimentos concretos atacan esto directamente ahora:
 
 ---
 
+## Entrada 11 — Experimento A: autorreparación agéntica (1 turno) en `vo-v2-thinking` y cierre de la serie `9B` (`2026-12-28`)
+
+### 1. Añadiendo un bucle neutro de herramienta a `eval-model.ts`
+
+Para medir si el modelo `9B` rompe el techo del `56 %` cuando recibe «papel y boli» (la salida real de `vitest` / `tsc` / AST), añadimos **`--max-repairs <N>`** y **`--context-limit <N>`** a [`eval-model.ts`](https://github.com/faparicior/the-ddd-universe/blob/main/scripts/dataset-pilot/eval-model.ts):
+
+- Sanea las rutas temporales del sandbox para mostrar rutas limpias (`src/...`), limita el feedback a 6 errores (~1.600 caracteres) y **no** añade ninguna pista de DDD.
+- Elimina el `<think>` del turno anterior antes de montar el prompt de reparación y recorta `max_tokens` dentro de `--context-limit 8192` para evitar errores HTTP 400.
+- Mantiene retrocompatibilidad total con los JSON anteriores y guarda `turn1AllGreen`, `repairsAttempted` y `repaired`.
+
+### 2. Resumen completo a 7 bandas en `eval-human` (cierre de `Qwen3.5-9B`)
+
+Resultados completos en [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/faparicior/ddd-training-dataset/blob/main/02-value-objects/eval-lora-v2-thinking-repair1-human.json).
+
+| Configuración (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latencia media |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (`Qwen3.5-9B`, sin *thinking*) | `12 %` | `0 %` | `4 %` | **`0 %`** | `20 %` | — |
+| **`lora-v1` (`vo-v1`, sin *thinking*)** 🏆 | `92 %` | **`96 %`** | **`56 %`** | **`56 %`** | `80 %` | **`99,2 s`** |
+| `lora-v1-dpo` (*off-policy*, sin *thinking*) | `88 %` | **`96 %`** | `52 %` | `52 %` | `60 %*` | `107,1 s` |
+| `lora-v1-dpo-onpolicy` (*on-policy*, sin *thinking*) | `92 %` | **`96 %`** | `52 %` | `52 %` | `80 %` | `106,1 s` |
+| `lora-v1-dpo-thinking` (**desajuste: *thinking* ON**) | `84 %` | `92 %` | `28 %` | `28 %` | `60 %` | `159,6 s` |
+| `lora-v2-thinking` (*one-shot*, *thinking* ON) | **`100 %`** | **`96 %`** | `52 %` | `52 %` | **`100 %`** | `136,2 s` |
+| **`lora-v2-thinking-repair1` (`+1 repair`, *thinking* ON)** | `96 %†` | `96 %†` | **`56 %`** | **`56 %†`** | **`100 %`** | `223,5 s` |
+
+*\*Un `fetch failed` puntual en `human-neg-004` en `lora-v1-dpo`. †Un `fetch failed` puntual en `human-vo-012` en el Turno 1 — sobre los **`24` VOs completados**, `vo-v2-thinking-repair1` clavó **`100 %` `tsc` (`24/24`), `100 %` AST (`24/24`) y `58,3 %` All-Green (`14/24`)**. Los negativos mantuvieron **`100 %` sin sobre-disparo** en las 7 pasadas y subieron al **`60 %` All-Green (`3/5`, `+2` reparados: `human-neg-003`, `005`)**.*
+
+<DpoLabCharts lang="es" view="eval-bars" />
+
+### 3. Qué pasó al reparar (el efecto «topo» o *whack-a-mole*)
+
+- **Mejora real sobre su propio Turno 1:** **`44 % → 56 %` (`+12 pp`)**, reparando **`3` VOs** (`human-vo-015`, `016`, `021`), **`2` negativos** (`human-neg-003`, `005`) y corrigiendo el **último fallo AST que quedaba (`human-vo-019`, `SurveyAnswerOption`, `VO-005`)** — logrando **`24/24` (`100 %`)** en AST y compilación.
+- **Por qué `10` VOs siguieron fallando tras ver `vitest`:** reescribir las ~150 líneas completas pasando otra vez por el cuello de botella de `256 KiB` generó un efecto **«topo»** (arreglas el bug A y rompes el bug B):
+  - `human-vo-013` (`BirthDate`): arregló `ageOn` (`-1 → 0`), pero rompió el test de `> 130 años`.
+  - `human-vo-024` (`WebhookCallbackUrl`): arregló `127.0.0.1`, pero generó una URL de **`2.304` caracteres** para un test que exigía **`512`**.
+  - `human-vo-025` (`Fraction`): arregló el signo del denominador negativo, pero rompió el caso de numerador `0` (`+0` vs. `1`).
+  - `human-vo-010` / `011` (`AllergenTags` / `Slug`): punto ciego semántico persistente — siguió normalizando a minúsculas mientras el test exige que las mayúsculas lancen error.
+- **Nota estructural:** `vo-v2-thinking` fue entrenado **100 % en 1 turno** (sin ejemplos multi-turno de *bug-fix*) y la latencia subió a **`223,5 s`** (`+87,3 s` frente a *one-shot*).
+
+> **Conclusión cerrada sobre `Qwen3.5-9B`:** tras **7 experimentos rigurosos**, la arquitectura DDD y el tipado TypeScript están resueltos (**`100 %` `tsc` + `100 %` AST** en los completados), y el techo práctico en tests unitarios ronda **`~56 %–58 %`**. El cuello de botella ya no son los datos ni el alineamiento: **es la capacidad del modelo base**. El siguiente paso es el **Experimento B**: entrenar exactamente el mismo dataset `vo-train-thinking-final.jsonl` en **`unsloth/Qwen3.6-35B-A3B`** (MoE BF16 de `67 GB`, `40` capas, `256` expertos, `8` activos), ya descargado en `chappie`.
+
+---
+
 ## Próximas entradas
 
-- **Entrada 11 — Benchmark de autorreparación (1 turno) en `vo-v2-thinking`, escalado a MoE `Qwen4-35B-A3B` y exportación GGUF/MLX:** medir la ganancia real dentro de un bucle agéntico en `9B`, escalar el dataset `<think>` a un MoE rápido y empaquetar los mejores modelos para Mac/GPU doméstica.
+- **Entrada 12 — Experimento B (escalado a MoE `unsloth/Qwen3.6-35B-A3B`) y exportación GGUF/MLX:** entrenar el mismo dataset `vo-train-thinking-final.jsonl` en un MoE rápido de `35B-A3B` (`3B` activos) para medir el salto real por capacidad del modelo base y empaquetar los modelos ganadores para Mac/GPU doméstica.
 
 ## Guías relacionadas
 

@@ -4,7 +4,7 @@
  * measured numbers from our DGX Spark GB10 lab runs:
  *   - view="dpo-curves": Off-policy vs. On-policy DPO (eval_loss, train_loss, margins)
  *   - view="ddp-curves": 2-node Docker DDP SFT v2 + <think> (train_loss, eval_loss, grad_norm)
- *   - view="eval-bars":  6-way eval-human holdout comparison bars
+ *   - view="eval-bars":  7-way eval-human holdout comparison bars
  *   - view="both":       renders DPO curves + eval bars stacked
  */
 interface Props {
@@ -162,6 +162,14 @@ const evalRows = [
 		compile: 100,
 		ast: 96,
 		green: 52,
+		champ: false,
+	},
+	{
+		label: 'SFT v2 + <think> + 1 repair',
+		sub: isEs ? 'con thinking · 100 % en 24/24' : 'thinking ON · 100% on 24/24',
+		compile: 96,
+		ast: 96,
+		green: 56,
 		champ: false,
 	},
 ];

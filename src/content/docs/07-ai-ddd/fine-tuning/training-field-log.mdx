@@ -921,8 +921,6 @@ Respecting strict train/serve parity, we evaluated `vo-v2-thinking` **with think
 
 *\*One transient `fetch failed` error on `human-neg-004` in `lora-v1-dpo`. Negatives held **`100%` no over-trigger** across all 6 runs.*
 
-<DpoLabCharts lang="en" view="eval-bars" />
-
 Two huge findings stand out immediately:
 
 1. **`30 / 30` (`100%`) TypeScript compilation across the entire suite:** `vo-v2-thinking` is the first model to compile every single Value Object (`25/25`, `+8 pp` vs. `vo-v1`) and every single non-VO helper (`5/5`, `+20 pp` vs. `vo-v1`) with zero type or syntax errors.
@@ -949,9 +947,51 @@ Two concrete experiments attack this directly next:
 
 ---
 
+## Entry 11 — Experiment A: Agentic 1-Turn Self-Repair on `vo-v2-thinking` & Closing the `9B` Series (`2026-12-28`)
+
+### 1. Adding a neutral tool-feedback loop to `eval-model.ts`
+
+To test whether a `9B` model breaks past `56%` once given "pen and paper" (real `vitest` / `tsc` / AST output), we added **`--max-repairs <N>`** and **`--context-limit <N>`** to [`eval-model.ts`](https://github.com/faparicior/the-ddd-universe/blob/main/scripts/dataset-pilot/eval-model.ts):
+
+- Sanitizes sandbox temp paths so the model only sees clean project-relative paths (`src/...`), caps feedback to 6 errors (~1,600 chars), and injects **zero** DDD hints.
+- Strips `<think>` from the previous assistant turn before building the repair prompt, and clamps `max_tokens` inside `--context-limit 8192` to prevent HTTP 400 overflows.
+- Preserves strict backwards compatibility with prior eval JSONs and tracks `turn1AllGreen`, `repairsAttempted`, and `repaired`.
+
+### 2. Full 7-way `eval-human` summary (closing `Qwen3.5-9B`)
+
+Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/faparicior/ddd-training-dataset/blob/main/02-value-objects/eval-lora-v2-thinking-repair1-human.json).
+
+| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` | — |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | `92%` | **`96%`** | **`56%`** | **`56%`** | `80%` | **`99.2 s`** |
+| `lora-v1-dpo` (*off-policy*, no thinking) | `88%` | **`96%`** | `52%` | `52%` | `60%*` | `107.1 s` |
+| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | `92%` | **`96%`** | `52%` | `52%` | `80%` | `106.1 s` |
+| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | `84%` | `92%` | `28%` | `28%` | `60%` | `159.6 s` |
+| `lora-v2-thinking` (*one-shot*, thinking ON) | **`100%`** | **`96%`** | `52%` | `52%` | **`100%`** | `136.2 s` |
+| **`lora-v2-thinking-repair1` (`+1 repair`, thinking ON)** | `96%†` | `96%†` | **`56%`** | **`56%†`** | **`100%`** | `223.5 s` |
+
+*\*One transient `fetch failed` on `human-neg-004` in `lora-v1-dpo`. †One transient `fetch failed` on `human-vo-012` in Turn 1 — on the **`24` completed VOs**, `vo-v2-thinking-repair1` scored **`100%` `tsc` (`24/24`), `100%` AST (`24/24`), and `58.3%` All-Green (`14/24`)**! Negatives held **`100%` no over-trigger** across all 7 runs and jumped to **`60%` All-Green (`3/5`, `+2` repaired: `human-neg-003`, `005`)**.*
+
+<DpoLabCharts lang="en" view="eval-bars" />
+
+### 3. What happened during repair (the *whack-a-mole* effect)
+
+- **Real gain over its own Turn 1:** **`44% → 56%` (`+12 pp`)**, repairing **`3` VOs** (`human-vo-015`, `016`, `021`), **`2` negatives** (`human-neg-003`, `005`), and fixing the **last remaining AST violation (`human-vo-019`, `SurveyAnswerOption`, `VO-005`)** — reaching **`24/24` (`100%`)** AST & compile on completed VOs.
+- **Why `10` VOs still failed after seeing `vitest`:** rewriting all ~150 lines from scratch through the same `256 KiB` residual bottleneck created a classic **whack-a-mole** loop (fix bug A, introduce bug B):
+  - `human-vo-013` (`BirthDate`): fixed `ageOn` (`-1 → 0`), then broke the `> 130 years` validation test.
+  - `human-vo-024` (`WebhookCallbackUrl`): fixed `127.0.0.1`, then built a **`2,304`-char URL** inside a test asserting length **`512`**.
+  - `human-vo-025` (`Fraction`): fixed negative denominator sign move, then broke the `0` numerator test (`+0` vs `1`).
+  - `human-vo-010` / `011` (`AllergenTags` / `Slug`): persistent semantic blind spot — kept normalizing to lowercase while keeping a test asserting uppercase throws.
+- **Structural note:** `vo-v2-thinking` was trained **100% single-turn** (never saw multi-turn bug-fix diffs), and latency rose to **`223.5 s`** (`+87.3 s` vs. one-shot).
+
+> **Series conclusion for `Qwen3.5-9B`:** after **7 disciplined experiments**, DDD architecture and TypeScript types are completely solved (**`100%` `tsc` + `100%` AST** on completed VOs), and the practical unit-test ceiling is **`~56%–58%`**. Data and alignment are no longer the bottleneck — **base-model capacity is**. Next up is **Experiment B**: training the exact same `vo-train-thinking-final.jsonl` dataset on **`unsloth/Qwen3.6-35B-A3B`** (`67 GB` BF16 MoE, `40` layers, `256` experts, `8` active) already cached on `chappie`.
+
+---
+
 ## Upcoming entries
 
-- **Entry 11 — Agentic 1-repair benchmark on `vo-v2-thinking`, `Qwen4-35B-A3B` MoE scaling & GGUF/MLX export:** measuring real agent self-repair gain on `9B`, scaling the exact same `<think>` dataset to a fast MoE, and packaging the best models for local Mac/GPU use.
+- **Entry 12 — Experiment B (`unsloth/Qwen3.6-35B-A3B` MoE scaling) & GGUF/MLX export:** training the exact same `vo-train-thinking-final.jsonl` dataset on a fast `35B-A3B` MoE (`3B` active params) to measure the true base-model ceiling jump and package winning models for local Mac/GPU use.
 
 ## Related guides
 
