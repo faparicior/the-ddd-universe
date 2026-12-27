@@ -15,6 +15,7 @@ reviewNotes: "Plain-language beginner entry point explaining the end-to-end synt
 ---
 
 import TrainingCurvesGuide from '../../../../components/TrainingCurvesGuide.astro';
+import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
 
 If terms like *seeds*, *QLoRA*, *replay mix*, *DPO*, or *mode collapse* feel overwhelming at first, start here. This page walks through the entire pipeline in plain language — what we are building, what happens at every step, and why we make (or avoid) each decision.
 
@@ -115,6 +116,10 @@ When you later run **DPO** (`chosen` vs. `rejected`), there are no Unsloth Studi
 | **`loss` / `eval_loss`** | Starts near **`0.69`** (50/50 coin flip) and drops smoothly toward **`0.45–0.55`**. | Stuck at `0.69` (not learning) or crashing to `0.01` (over-penalizing). |
 | **`eval_rewards/accuracies`** | Climbs from **`50%` → `85–95%`** (prefers verified code over real teacher mistakes). | Stuck near `50%` after half an epoch. |
 | **`eval_rewards/margins` & `logps/chosen`** | Margin turns clearly **positive** (`+0.10` → `+0.30+`) while `logps/chosen` stays nearly flat (it drops *bad* habits without forgetting good code). | Margin stays negative, or `logps/chosen` plunges sharply downward. |
+
+Here is what that looks like on our two real DPO runs — notice how **on-policy** (real mistakes from `vo-v1`) drops `eval_loss` further and nearly doubles the reward margin compared to **off-policy** (teacher mistakes):
+
+<DpoLabCharts lang="en" view="dpo-curves" />
 
 ---
 

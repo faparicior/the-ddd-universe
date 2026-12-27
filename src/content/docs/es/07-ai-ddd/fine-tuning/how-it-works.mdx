@@ -15,6 +15,7 @@ reviewNotes: "Punto de entrada para principiantes que explica todo el flujo de d
 ---
 
 import TrainingCurvesGuide from '../../../../../components/TrainingCurvesGuide.astro';
+import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
 
 Si términos como *semillas*, *QLoRA*, *replay mix*, *DPO* o *mode collapse* suenan abrumadores al principio, empieza por aquí. Esta página explica todo el flujo en lenguaje llano: qué estamos construyendo, qué ocurre en cada paso y por qué tomamos (o evitamos) cada decisión.
 
@@ -115,6 +116,10 @@ Cuando lanzas **DPO** (`chosen` vs. `rejected`), no hay gráficas de Unsloth Stu
 | **`loss` / `eval_loss`** | Arranca en **`0,69`** (moneda al aire 50/50) y baja suave hacia **`0,45–0,55`**. | Clavada en `0,69` (no aprende) o desplomada a `0,01` (castiga demasiado). |
 | **`eval_rewards/accuracies`** | Sube de **`50 %` → `85–95 %`** (prefiere el código verificado frente al error real). | Estancada cerca del `50 %` a mitad de época. |
 | **`eval_rewards/margins` y `logps/chosen`** | El margen se vuelve claramente **positivo** (`+0,10` → `+0,30+`) mientras `logps/chosen` apenas se mueve (elimina *malos* hábitos sin olvidar el código bueno). | Margen negativo o `logps/chosen` cayendo en picado. |
+
+Así se ven esos números en nuestras dos pasadas reales de DPO — fíjate en cómo ***on-policy*** (fallos reales de `vo-v1`) baja más `eval_loss` y casi duplica el margen frente a ***off-policy*** (fallos del *teacher*):
+
+<DpoLabCharts lang="es" view="dpo-curves" />
 
 ---
 

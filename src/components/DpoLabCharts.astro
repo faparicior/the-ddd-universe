@@ -1,0 +1,544 @@
+---
+/**
+ * DpoLabCharts — zero-JS, theme-aware bilingual SVG charts plotting exact
+ * measured numbers from our DGX Spark GB10 lab runs:
+ *   - view="dpo-curves": Off-policy vs. On-policy DPO (eval_loss, train_loss, margins)
+ *   - view="eval-bars":  4-way eval-human holdout comparison bars
+ *   - view="both":       renders both views stacked
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	view?: 'dpo-curves' | 'eval-bars' | 'both';
+}
+
+const { lang = 'en', view = 'both' } = Astro.props;
+const isEs = lang === 'es';
+const showDpo = view === 'dpo-curves' || view === 'both';
+const showBars = view === 'eval-bars' || view === 'both';
+
+// SVG plot bounds shared by both DPO line charts
+const W = 380;
+const H = 190;
+const PAD = { top: 18, right: 20, bottom: 28, left: 40 };
+const PW = W - PAD.left - PAD.right;
+const PH = H - PAD.top - PAD.bottom;
+
+const xAt = (frac: number) => Number((PAD.left + frac * PW).toFixed(1));
+const yLoss = (v: number) => Number((PAD.top + ((0.72 - v) / (0.72 - 0.18)) * PH).toFixed(1));
+const yMargin = (v: number) => Number((PAD.top + ((0.72 - v) / (0.72 - 0.0)) * PH).toFixed(1));
+
+// Exact measured on-policy DPO train_loss across all 30 steps
+const onPolicyTrainLoss = [
+	0.6931, 0.6931, 0.686, 0.6694, 0.6579, 0.6545, 0.6041, 0.5892, 0.5857, 0.5771,
+	0.5711, 0.5714, 0.4943, 0.5029, 0.513, 0.3722, 0.3615, 0.2436, 0.2504, 0.2987,
+	0.3436, 0.2932, 0.2861, 0.3418, 0.2717, 0.2779, 0.2979, 0.2033, 0.2916, 0.3563,
+];
+const onPolicyTrainPts = onPolicyTrainLoss
+	.map((v, i) => `${xAt((i + 1) / 30)},${yLoss(v)}`)
+	.join(' ');
+
+// Exact measured eval_loss points (normalized 0% -> 100% of run)
+const offPolicyEvalLoss = [
+	{ f: 0, v: 0.6931 },
+	{ f: 10 / 39, v: 0.6415 },
+	{ f: 20 / 39, v: 0.5709 },
+	{ f: 30 / 39, v: 0.548 },
+	{ f: 1, v: 0.5375 },
+];
+const onPolicyEvalLoss = [
+	{ f: 0, v: 0.6931 },
+	{ f: 10 / 30, v: 0.5347 },
+	{ f: 20 / 30, v: 0.4391 },
+	{ f: 1, v: 0.4371 },
+];
+
+// Exact verified eval_rewards/margins points
+const offPolicyMargins = [
+	{ f: 0, v: 0 },
+	{ f: 10 / 39, v: 0.109 },
+	{ f: 1, v: 0.3655 },
+];
+const onPolicyMargins = [
+	{ f: 0, v: 0 },
+	{ f: 10 / 30, v: 0.3598 },
+	{ f: 20 / 30, v: 0.6446 },
+	{ f: 1, v: 0.6513 },
+];
+
+const toPolyline = (pts: { f: number; v: number }[], yFn: (v: number) => number) =>
+	pts.map((p) => `${xAt(p.f)},${yFn(p.v)}`).join(' ');
+
+const offLossPts = toPolyline(offPolicyEvalLoss, yLoss);
+const onLossPts = toPolyline(onPolicyEvalLoss, yLoss);
+const offMarginPts = toPolyline(offPolicyMargins, yMargin);
+const onMarginPts = toPolyline(onPolicyMargins, yMargin);
+
+const fmtNum = (n: number, dec = 3) =>
+	isEs ? n.toFixed(dec).replace('.', ',') : n.toFixed(dec);
+
+const evalRows = [
+	{
+		label: isEs ? 'Base (Qwen3.5-9B)' : 'Base (Qwen3.5-9B)',
+		sub: isEs ? 'sin thinking' : 'no thinking',
+		compile: 12,
+		ast: 0,
+		green: 0,
+		champ: false,
+	},
+	{
+		label: isEs ? 'SFT v1 (vo-v1)' : 'SFT v1 (vo-v1)',
+		sub: isEs ? 'sin thinking · campeón' : 'no thinking · champion',
+		compile: 92,
+		ast: 96,
+		green: 56,
+		champ: true,
+	},
+	{
+		label: isEs ? 'DPO off-policy (vo-v1-dpo)' : 'Off-policy DPO (vo-v1-dpo)',
+		sub: isEs ? 'sin thinking' : 'no thinking',
+		compile: 88,
+		ast: 96,
+		green: 52,
+		champ: false,
+	},
+	{
+		label: isEs ? 'DPO off-policy + thinking' : 'Off-policy DPO + thinking',
+		sub: isEs ? 'desajuste train/serve' : 'train/serve mismatch',
+		compile: 84,
+		ast: 92,
+		green: 28,
+		champ: false,
+	},
+];
+
+const copy = isEs
+	? {
+			dpoHeading: 'Curvas reales de DPO: off-policy (teacher) vs. on-policy (vo-v1)',
+			lossTitle: 'eval_loss (menor es mejor)',
+			lossLegendOn: 'on-policy eval_loss',
+			lossLegendOnTrain: 'on-policy train_loss (30 pasos)',
+			lossLegendOff: 'off-policy eval_loss',
+			coinFlip: '0,693 (50/50)',
+			marginTitle: 'eval_rewards/margins (mayor es mejor)',
+			marginLegendOn: 'on-policy (100 % acc)',
+			marginLegendOff: 'off-policy (93,8 % acc)',
+			xAxis: 'progreso del entrenamiento →',
+			dpoNote:
+				'Por qué on-policy aprende mucho más rápido: en el paso 1, logps/rejected (-74) era mucho menos negativo que logps/chosen (-146) — es decir, vo-v1 encontraba sus propios bugs más probables que la solución buena.',
+			barsHeading: 'Comparativa objetiva en eval-human (30 prompts · 0 skill DDD en el prompt)',
+			legendCompile: 'Compila (tsc)',
+			legendAst: 'AST (VO-000..008)',
+			legendGreen: 'All-Green (tsc + AST + Vitest)',
+		}
+	: {
+			dpoHeading: 'Real DPO curves: off-policy (teacher) vs. on-policy (vo-v1)',
+			lossTitle: 'eval_loss (lower is better)',
+			lossLegendOn: 'on-policy eval_loss',
+			lossLegendOnTrain: 'on-policy train_loss (30 steps)',
+			lossLegendOff: 'off-policy eval_loss',
+			coinFlip: '0.693 (50/50)',
+			marginTitle: 'eval_rewards/margins (higher is better)',
+			marginLegendOn: 'on-policy (100% acc)',
+			marginLegendOff: 'off-policy (93.8% acc)',
+			xAxis: 'training progress →',
+			dpoNote:
+				'Why on-policy learns much faster: at step 1, logps/rejected (-74) was far closer to 0 than logps/chosen (-146) — meaning vo-v1 actually rated its own bugs more likely than the verified fix.',
+			barsHeading: 'Objective eval-human comparison (30 prompts · 0 DDD skill in prompt)',
+			legendCompile: 'Compile (tsc)',
+			legendAst: 'AST (VO-000..008)',
+			legendGreen: 'All-Green (tsc + AST + Vitest)',
+		};
+
+const lossTicks = [0.7, 0.6, 0.5, 0.4, 0.3, 0.2];
+const marginTicks = [0.0, 0.2, 0.4, 0.6];
+const xTicks = [
+	{ f: 0, label: '0%' },
+	{ f: 0.333, label: '33%' },
+	{ f: 0.667, label: '67%' },
+	{ f: 1, label: '100%' },
+];
+---
+
+<div class="dlc not-content">
+	{showDpo && (
+		<section class="dlc__block" aria-label={copy.dpoHeading}>
+			<div class="dlc__block-title">{copy.dpoHeading}</div>
+			<div class="dlc__grid">
+				<article class="dlc__card">
+					<div class="dlc__card-head">
+						<strong class="dlc__card-title">{copy.lossTitle}</strong>
+						<div class="dlc__legend">
+							<span><i class="dlc__swatch dlc__swatch--on"></i>{copy.lossLegendOn}</span>
+							<span><i class="dlc__swatch dlc__swatch--ontrain"></i>{copy.lossLegendOnTrain}</span>
+							<span><i class="dlc__swatch dlc__swatch--off"></i>{copy.lossLegendOff}</span>
+						</div>
+					</div>
+					<svg viewBox={`0 0 ${W} ${H}`} class="dlc__svg" role="img" aria-label={copy.lossTitle}>
+						{lossTicks.map((t) => (
+							<g>
+								<line x1={PAD.left} y1={yLoss(t)} x2={W - PAD.right} y2={yLoss(t)} class="dlc__gridline" />
+								<text x={PAD.left - 6} y={yLoss(t) + 3} text-anchor="end" class="dlc__axis-label">
+									{fmtNum(t, 1)}
+								</text>
+							</g>
+						))}
+						<line
+							x1={PAD.left}
+							y1={yLoss(0.6931)}
+							x2={W - PAD.right}
+							y2={yLoss(0.6931)}
+							class="dlc__refline"
+						/>
+						<text x={W - PAD.right} y={yLoss(0.6931) - 4} text-anchor="end" class="dlc__ref-label">
+							{copy.coinFlip}
+						</text>
+
+						<line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} class="dlc__axis" />
+						<line x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} class="dlc__axis" />
+						{xTicks.map((xt) => (
+							<text x={xAt(xt.f)} y={H - PAD.bottom + 12} text-anchor="middle" class="dlc__axis-label">
+								{xt.label}
+							</text>
+						))}
+						<text x={xAt(0.5)} y={H - 3} text-anchor="middle" class="dlc__axis-label">{copy.xAxis}</text>
+
+						<polyline points={onPolicyTrainPts} class="dlc__line dlc__line--ontrain" />
+						<polyline points={offLossPts} class="dlc__line dlc__line--off" />
+						<polyline points={onLossPts} class="dlc__line dlc__line--on" />
+
+						{offPolicyEvalLoss.map((p) => (
+							<circle cx={xAt(p.f)} cy={yLoss(p.v)} r="3" class="dlc__dot dlc__dot--off" />
+						))}
+						{onPolicyEvalLoss.map((p) => (
+							<circle cx={xAt(p.f)} cy={yLoss(p.v)} r="3.5" class="dlc__dot dlc__dot--on" />
+						))}
+						<text x={xAt(1) - 4} y={yLoss(0.5375) - 7} text-anchor="end" class="dlc__val dlc__val--off">
+							{fmtNum(0.5375, 3)}
+						</text>
+						<text x={xAt(1) - 4} y={yLoss(0.4371) + 14} text-anchor="end" class="dlc__val dlc__val--on">
+							{fmtNum(0.4371, 3)}
+						</text>
+					</svg>
+				</article>
+
+				<article class="dlc__card">
+					<div class="dlc__card-head">
+						<strong class="dlc__card-title">{copy.marginTitle}</strong>
+						<div class="dlc__legend">
+							<span><i class="dlc__swatch dlc__swatch--on"></i>{copy.marginLegendOn}</span>
+							<span><i class="dlc__swatch dlc__swatch--off"></i>{copy.marginLegendOff}</span>
+						</div>
+					</div>
+					<svg viewBox={`0 0 ${W} ${H}`} class="dlc__svg" role="img" aria-label={copy.marginTitle}>
+						{marginTicks.map((t) => (
+							<g>
+								<line x1={PAD.left} y1={yMargin(t)} x2={W - PAD.right} y2={yMargin(t)} class="dlc__gridline" />
+								<text x={PAD.left - 6} y={yMargin(t) + 3} text-anchor="end" class="dlc__axis-label">
+									+{fmtNum(t, 1)}
+								</text>
+							</g>
+						))}
+						<line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} class="dlc__axis" />
+						<line x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} class="dlc__axis" />
+						{xTicks.map((xt) => (
+							<text x={xAt(xt.f)} y={H - PAD.bottom + 12} text-anchor="middle" class="dlc__axis-label">
+								{xt.label}
+							</text>
+						))}
+						<text x={xAt(0.5)} y={H - 3} text-anchor="middle" class="dlc__axis-label">{copy.xAxis}</text>
+
+						<polyline points={offMarginPts} class="dlc__line dlc__line--off" />
+						<polyline points={onMarginPts} class="dlc__line dlc__line--on" />
+
+						{offPolicyMargins.map((p) => (
+							<circle cx={xAt(p.f)} cy={yMargin(p.v)} r="3" class="dlc__dot dlc__dot--off" />
+						))}
+						{onPolicyMargins.map((p) => (
+							<circle cx={xAt(p.f)} cy={yMargin(p.v)} r="3.5" class="dlc__dot dlc__dot--on" />
+						))}
+						<text x={xAt(1) - 4} y={yMargin(0.3655) - 7} text-anchor="end" class="dlc__val dlc__val--off">
+							+{fmtNum(0.3655, 3)}
+						</text>
+						<text x={xAt(1) - 4} y={yMargin(0.6513) - 7} text-anchor="end" class="dlc__val dlc__val--on">
+							+{fmtNum(0.6513, 3)}
+						</text>
+					</svg>
+				</article>
+			</div>
+			<p class="dlc__note">{copy.dpoNote}</p>
+		</section>
+	)}
+
+	{showBars && (
+		<section class="dlc__block" aria-label={copy.barsHeading}>
+			<div class="dlc__block-title">{copy.barsHeading}</div>
+			<div class="dlc__card dlc__card--bars">
+				<div class="dlc__legend dlc__legend--top">
+					<span><i class="dlc__swatch dlc__swatch--compile"></i>{copy.legendCompile}</span>
+					<span><i class="dlc__swatch dlc__swatch--ast"></i>{copy.legendAst}</span>
+					<span><i class="dlc__swatch dlc__swatch--green"></i>{copy.legendGreen}</span>
+				</div>
+				<div class="dlc__bars">
+					{evalRows.map((row) => (
+						<div class={`dlc__bar-row ${row.champ ? 'dlc__bar-row--champ' : ''}`}>
+							<div class="dlc__bar-meta">
+								<strong>{row.champ ? `🏆 ${row.label}` : row.label}</strong>
+								<span>{row.sub}</span>
+							</div>
+							<div class="dlc__bar-group">
+								<div class="dlc__bar-track">
+									<div class="dlc__bar dlc__bar--compile" style={`width: ${Math.max(row.compile, 0.5)}%`}></div>
+									<span class="dlc__bar-val">{row.compile}%</span>
+								</div>
+								<div class="dlc__bar-track">
+									<div class="dlc__bar dlc__bar--ast" style={`width: ${Math.max(row.ast, 0.5)}%`}></div>
+									<span class="dlc__bar-val">{row.ast}%</span>
+								</div>
+								<div class="dlc__bar-track">
+									<div class="dlc__bar dlc__bar--green" style={`width: ${Math.max(row.green, 0.5)}%`}></div>
+									<span class="dlc__bar-val dlc__bar-val--strong">{row.green}%</span>
+								</div>
+							</div>
+						</div>
+					))}
+				</div>
+			</div>
+		</section>
+	)}
+</div>
+
+<style>
+	.dlc {
+		margin: 1.25rem 0;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 0.75rem;
+		background: var(--sl-color-bg-nav);
+		display: flex;
+		flex-direction: column;
+		gap: 1.1rem;
+	}
+
+	.dlc__block {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
+
+	.dlc__block-title {
+		font-size: 0.9rem;
+		font-weight: 700;
+		color: var(--sl-color-text);
+	}
+
+	.dlc__grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.85rem;
+	}
+
+	@media (max-width: 720px) {
+		.dlc__grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.dlc__card {
+		padding: 0.8rem 0.85rem;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 0.6rem;
+		background: var(--sl-color-bg);
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.dlc__card-head {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+
+	.dlc__card-title {
+		font-size: 0.86rem;
+		color: var(--sl-color-text);
+	}
+
+	.dlc__legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem 0.75rem;
+		font-size: 0.73rem;
+		color: var(--sl-color-gray-2);
+	}
+
+	.dlc__legend--top {
+		margin-bottom: 0.35rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--sl-color-hairline-light);
+	}
+
+	.dlc__legend span {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.32rem;
+	}
+
+	.dlc__swatch {
+		display: inline-block;
+		width: 0.85rem;
+		height: 0.24rem;
+		border-radius: 99px;
+	}
+
+	.dlc__swatch--on { background: #10b981; }
+	.dlc__swatch--ontrain { background: #10b981; opacity: 0.38; }
+	.dlc__swatch--off { background: #64748b; }
+	.dlc__swatch--compile { background: #3b82f6; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--ast { background: #8b5cf6; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--green { background: #10b981; height: 0.5rem; border-radius: 2px; }
+
+	.dlc__svg {
+		width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	.dlc__gridline {
+		stroke: var(--sl-color-hairline-light);
+		stroke-width: 1;
+		stroke-dasharray: 3 3;
+	}
+
+	.dlc__refline {
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1;
+		stroke-dasharray: 4 4;
+		opacity: 0.8;
+	}
+
+	.dlc__ref-label {
+		font-size: 8.5px;
+		fill: var(--sl-color-gray-3);
+	}
+
+	.dlc__axis {
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1.2;
+	}
+
+	.dlc__axis-label {
+		font-size: 9px;
+		fill: var(--sl-color-gray-3);
+	}
+
+	.dlc__line {
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.dlc__line--on { stroke: #10b981; stroke-width: 2.6; }
+	.dlc__line--ontrain { stroke: #10b981; stroke-width: 1.25; opacity: 0.35; }
+	.dlc__line--off { stroke: #64748b; stroke-width: 2.2; stroke-dasharray: 5 3; }
+
+	.dlc__dot {
+		stroke: var(--sl-color-bg);
+		stroke-width: 1.5;
+	}
+
+	.dlc__dot--on { fill: #10b981; }
+	.dlc__dot--off { fill: #64748b; }
+
+	.dlc__val {
+		font-size: 9.5px;
+		font-weight: 700;
+	}
+
+	.dlc__val--on { fill: #10b981; }
+	.dlc__val--off { fill: var(--sl-color-gray-2); }
+
+	.dlc__note {
+		margin: 0;
+		font-size: 0.8rem;
+		line-height: 1.45;
+		color: var(--sl-color-gray-2);
+	}
+
+	.dlc__bars {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
+
+	.dlc__bar-row {
+		display: grid;
+		grid-template-columns: 190px 1fr;
+		gap: 0.85rem;
+		align-items: center;
+		padding: 0.45rem 0.55rem;
+		border-radius: 0.45rem;
+	}
+
+	.dlc__bar-row--champ {
+		background: rgba(16, 185, 129, 0.08);
+		border: 1px solid rgba(16, 185, 129, 0.28);
+	}
+
+	@media (max-width: 640px) {
+		.dlc__bar-row {
+			grid-template-columns: 1fr;
+			gap: 0.35rem;
+		}
+	}
+
+	.dlc__bar-meta {
+		display: flex;
+		flex-direction: column;
+		font-size: 0.8rem;
+		line-height: 1.3;
+	}
+
+	.dlc__bar-meta strong {
+		color: var(--sl-color-text);
+	}
+
+	.dlc__bar-meta span {
+		font-size: 0.72rem;
+		color: var(--sl-color-gray-3);
+	}
+
+	.dlc__bar-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.dlc__bar-track {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		height: 0.72rem;
+	}
+
+	.dlc__bar {
+		height: 100%;
+		border-radius: 3px;
+		min-width: 2px;
+	}
+
+	.dlc__bar--compile { background: #3b82f6; }
+	.dlc__bar--ast { background: #8b5cf6; }
+	.dlc__bar--green { background: #10b981; }
+
+	.dlc__bar-val {
+		font-size: 0.72rem;
+		color: var(--sl-color-gray-2);
+		white-space: nowrap;
+	}
+
+	.dlc__bar-val--strong {
+		font-weight: 700;
+		color: var(--sl-color-text);
+	}
+</style>

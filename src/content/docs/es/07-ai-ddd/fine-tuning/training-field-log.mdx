@@ -14,6 +14,8 @@ questionnaire: na
 reviewNotes: "Diario técnico incremental con fallos reales de generación de datasets, causas raíz, soluciones aplicadas y aprendizajes reutilizables para charlas."
 ---
 
+import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
+
 Este es un **diario vivo de laboratorio** donde vamos documentando lo que ocurre realmente al fabricar datasets sintéticos de DDD y entrenar modelos locales en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**. Cada entrada recoge números reales, fallos inesperados, causa raíz y solución aplicada—pensado como base para futuros artículos y charlas.
 
 ---
@@ -738,6 +740,8 @@ Como `10 / 11` fallos restantes en VOs en modo directo eran pequeños deslices d
 
 *\*Un `fetch failed` puntual en `human-neg-004` en `lora-v1-dpo` sin thinking. Los negativos mantuvieron **`100 %` sin sobre-disparo** en todas las pasadas.*
 
+<DpoLabCharts lang="es" view="eval-bars" />
+
 Activar *thinking* **hundió el All-Green casi a la mitad (`52 % → 28 %`)** y subió la latencia media un **`+49 %`** frente a `vo-v1-dpo` (`+61 %` frente a `vo-v1`).
 
 ### 3. Causa raíz: falta de paridad entrenamiento–inferencia (*distribution shift*)
@@ -777,9 +781,22 @@ Para atacar el verdadero cuello de botella de `vo-v1` (`56 %` en Vitest, `92 %` 
 - **Resumen de la tanda:** `337` prompts evaluados (`208` pass = **`61,7 %`**, `129` fallos reales capturados, `0` descartados por longitud, duplicado o identidad).
 - **Nota operativa:** `25` peticiones largas en cola tocaron el *timeout* interno de `300 s` de Node/`undici` (`fetch failed`) con `--concurrency 16` y se ignoraron limpiamente sin ensuciar los pares (mejor usar `--concurrency 12` en futuras rondas en 2 nodos).
 
-### 3. Siguiente paso en curso
+### 3. Entrenamiento completado de `vo-v1-dpo-onpolicy` (`3h 13m 18s`, `~0,08 €`)
 
-- **Entrenamiento de `vo-v1-dpo-onpolicy`:** `./run.sh train-dpo --docker --adapter /workspace/host/vo-v1 --output-dir /workspace/host/vo-v1-dpo-onpolicy --train-file 02-value-objects/vo-dpo-onpolicy-train.jsonl --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl --epochs 2` (~`30` pasos en `chappie`), seguido del mismo benchmark ciego `eval-human` frente a `vo-v1` (`56 %` All-Green a batir).
+Entrenamos `2 epochs` (`30` pasos, `LR = 5e-6`, `beta = 0,1`, `batch = 1 × grad_accum = 8`, `1,27M` tokens) directamente encima de `vo-v1` en `chappie` — **las curvas DPO más limpias de todo el proyecto**:
+
+| Métrica | Paso 10 (`0,67 ep`) | Paso 20 (`1,34 ep`) | **Paso 30 (final, `2,0 ep`)** | vs. *off-policy* |
+| --- | ---: | ---: | ---: | ---: |
+| **`eval_loss`** | `0,5347` | `0,4391` | **`0,4371`** | `0,5375` |
+| **`eval_rewards/accuracies`** | `100 %` (`10/10`) | `100 %` (`10/10`) | **`100 %` (`10/10`)** | `93,8 %` |
+| **`eval_rewards/margins`** | `+0,360` | `+0,645` | **`+0,651`** | `+0,366` |
+| **`eval_logps/chosen`** | `-145,2` | `-145,9` | **`-146,5`** (`97,7 %` acc) | Plano y sano |
+
+- **Por qué la señal fue mucho más nítida:** en el paso 1, `logps/rejected` (`-74` a `-92`) estaba mucho más cerca de `0` que `logps/chosen` (`-144` a `-184`). A diferencia del *off-policy* (donde ambos partían casi empatados), **`vo-v1` encontraba sus propios fallos mucho más probables que la solución verificada**, dando al DPO una señal de gradiente clarísima.
+
+<DpoLabCharts lang="es" view="dpo-curves" />
+
+- **Siguiente paso:** lanzar `eval-human` a ciegas sobre `vo-v1-dpo-onpolicy` (`--no-thinking`, `--concurrency 8` en `chappie`) frente al campeón `vo-v1` (`56 %` All-Green a batir).
 
 ---
 
