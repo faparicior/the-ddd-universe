@@ -841,9 +841,58 @@ Ejecutar toda la escalera A/B con disciplina demostró algo que casi nunca se mi
 
 ---
 
+## Entrada 09 — Destilación determinista de `<think>` y preparación de DDP en 2 nodos (`vo-v2-thinking`) (`2026-12-27`)
+
+### 1. Por qué añadir `<think>` *a posteriori* en vez de regenerar todo
+
+Un modelo `9B` en `Q4_K_M` (`~5,5 GB`) cabe en cualquier Mac de 16 GB o GPU doméstica asequible — mucho más práctico que un `35B`. Para probar si un **checklist corto de ingeniería previo al código** dentro de `<think>...</think>` rompe el techo del `56 %` en modo directo sin tocar ni un byte del código y tests ya verificados, creamos [`enrich-thinking-dataset.ts`](https://github.com/faparicior/the-ddd-universe/blob/main/scripts/dataset-pilot/enrich-thinking-dataset.ts) (`npm run dataset:vo:enrich:thinking`).
+
+- **Paridad exacta con `chat_template.jinja`:** al revisar `vo-v1/chat_template.jinja` confirmamos que Qwen3.5 parsea de forma nativa `<think>\n...\n</think>\n\n<respuesta>` dentro de `messages[2].content`, idéntico al formato de `enable_thinking=true`.
+- **Llamadas rápidas y sin cuelgues:** usa `enable_thinking: false` y **sin** `response_format: json_schema` (evitando bloqueos de vLLM), enriqueciendo solo filas ya verificadas que ya contienen toda la mezcla **`Qwen 78 % + GLM 22 %`**.
+- **6 filtros deterministas (hasta 2 reintentos):** `THINK-TAG-LEAK`, `CODE-FENCE`, `RETROSPECTIVE-LEAK` (descarta *"the provided code"*, *"in the provided"*, etc.), `TOKEN-BUDGET` / `LINE-BUDGET`, `ANCHOR-MATCH` (debe citar el símbolo principal exacto y el error/fichero en VOs) y `MAX-TOTAL-TOKENS <= 8192`.
+
+### 2. Calibración en *smoke test* (`3 / 10 → 10 / 10`) y pasada completa
+
+La primera prueba de 10 ejemplos descartó 7 filas únicamente por unos topes iniciales demasiado estrechos (`110` / `340` tokens est. y `maxTokens=512`), mientras que la calidad real fue sobresaliente. Tras ajustar a **`55–600` tokens est. (`3–16` líneas) en VOs**, **`15–180` (`1–8` líneas) en utilidades no-VO** y `maxTokens=1024`, el *smoke test* clavó **`10 / 10`**.
+
+Pasada completa en 2 nodos (`qwen-4-35b` en `chappie + tars`, `--concurrency 12`, **`~22 min`**):
+
+| Split | Fichero de salida | Filas válidas | `<think>` VO (`avg / max`) | `<think>` no-VO (`avg / max`) | Total tokens est. (`avg / max`) |
+| --- | --- | :---: | :---: | :---: | :---: |
+| **`train`** | `vo-train-thinking-final.jsonl` | **`1.008 / 1.016` (`99,2 %`)** | `492 / 599` | `146 / 180` | `2.998 / 7.690` (`< 8192`) |
+| **`valid`** | `vo-valid-thinking-final.jsonl` | **`53 / 53` (`100 %`)** | `484 / 587` | `145 / 180` | `3.012 / 5.375` (`< 8192`) |
+
+- **Balance en `train`:** `903` VOs + `105` utilidades de *replay* (`10,4 %`), idéntico a `vo-v1`, con `0` bytes tocados en código y tests.
+- **Las `8` filas descartadas (`0,78 %`) se quedaron fuera limpiamente:** `1` VO por frase retrospectiva (`#269`: *"in the provided"*), `5` módulos no-VO con varias funciones (`184–238` tokens) y `2` utilidades no-VO sin el nombre exacto de la primera función exportada.
+
+<details>
+<summary>Desplegar bloque `<think>` real generado (`ReservationCode`)</summary>
+
+```text
+<think>
+- Plan: `ReservationCode` DDD Value Object at `src/reservations/domain/value-objects/reservation-code.ts`; domain error class `InvalidReservationCodeError` in `src/reservations/domain/exceptions/invalid-reservation-code-error.ts` extending `Error`.
+- Normalize before validating: trim input, then check non-empty string type guard; enforce prefix `RSV-` (case-sensitive, exact match via `startsWith`), extract segment via `slice(4)`.
+- Segment invariants: length must be ≥3 and ≤20; must match `/^[0-9A-Z]+$/` (uppercase alphanumeric only, no hyphens, spaces, or lowercase). Validate length bounds before regex to give precise error messages.
+- DDD structure: `private constructor` accepting pre-validated string, `Object.freeze(this)` for immutability, `static create(raw: string)` as the sole public factory, `equals(other: ReservationCode)` comparing internal `_value`.
+- `displayCode` getter: slice last 4 chars of segment; if segment length ≤ 4 return full segment (boundary: 3-char segment returns all 3 chars, not padded).
+- `sharePrefix(a, b)` static method: compare first 4 characters of each code's value — always true for valid codes since prefix is enforced, but test with identical and different codes to confirm contract.
+- Test boundary cases: segment exactly 3 chars (min valid), exactly 20 chars (max valid), 2 chars (reject), 21 chars (reject); empty string, whitespace-only, `null`, `undefined`, numeric cast; lowercase prefix `rsv-`, mixed-case `Rsv-`; special chars in segment (`-`, space, lowercase letters).
+- Immutability tests: assert `Object.isFrozen(code)` is true; attempt mutation of `_value` and expect throw in strict mode.
+</think>
+```
+
+</details>
+
+### 3. Preparación del doblete Docker DDP (`vo-v2-thinking`)
+
+Añadimos el modo `--docker` a `6-train-ddp.sh` (con `--network host` para que `torchrun` + NCCL usen el enlace **ConnectX-7 200GbE** `10.0.0.1 ↔ 10.0.0.47`), blindamos los kwargs de `SFTConfig`/`SFTTrainer` con `inspect.signature` para `trl 1.15.0`, y creamos `configs-training/vo-qwen35-9b-v2-thinking.yaml` (entrenando desde **`unsloth/Qwen3.5-9B` base**, NO encima de `vo-v1`, con `enable_thinking: true`).
+
+---
+
 ## Próximas entradas
 
-- **Entrada 09 — Siguiente hito (`MoE 35B-A3B` vs. SFT con `<think>` corto), `eval_ood` y exportación del campeón:** superar el techo del `56 %` del 9B directo y exportar el modelo ganador para uso diario en IDE/agentes.
+- **Entrada 10 — Doblete DDP `vo-v2-thinking` y `eval-human` con *thinking* activo:** curvas reales, aceleración entre `chappie + tars` y si el `<think>` estructurado rompe el techo del `56 %` en el 9B.
+- **Entrada 11 — Salto a MoE `Qwen4-35B-A3B` y exportación GGUF/MLX:** lanzar el formato ganador en un MoE moderno rápido y empaquetar los mejores modelos para Mac/GPU doméstica.
 
 ## Guías relacionadas
 
