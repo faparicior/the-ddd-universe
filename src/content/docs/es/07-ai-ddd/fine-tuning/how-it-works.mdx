@@ -84,6 +84,8 @@ Piénsalo como incorporar a un desarrollador *junior* brillante: el **modelo bas
 | **Empezar por `02 · Value Objects` antes que `01`–`10`** | Reglas acotadas y autocontenidas permiten validar *todo* el ciclo (datos → entreno → eval) en días. | Lanzar las 10 estaciones el primer día multiplica cada bug sutil por miles de muestras desperdiciadas. |
 | **Recolectar pares DPO *on-policy* de tu modelo SFT** | Ataca los fallos reales de `vitest`/`tsc` del propio alumno a coste 0 de *teacher*. | Los pares *off-policy* del *teacher* corrigen errores AST que el alumno ya domina y apenas mueven `eval-human`. |
 | **Mantener paridad de *thinking* (`--no-thinking`)** | Respeta exactamente el formato que vieron los pesos LoRA al entrenar. | Forzar `<think>` en inferencia sobre un LoRA directo provoca *distribution shift* (`52 % → 28 %` en nuestro laboratorio). |
+| **Adaptar el juez determinista a cada estación** | Las piezas puramente estructurales (DTOs, Commands, Queries) usan `AST + tsc`; VOs/Entities/Aggregates añaden `vitest`; Controllers y Use Cases usan `vitest` con *mocks/spies*. | Forzar tests unitarios en DTOs sin lógica desperdicia tokens, mientras que omitir AST deja colarse violaciones de capa. |
+| **Un modo de *thinking* coherente para agentes de código** | La mayoría de *harnesses* mantienen un único modo fijo por sesión. Entrena `<think>` *proporcional* en todas las estaciones (2 líneas en DTOs/Commands, profundo en Aggregates/Use Cases) o separa roles *Planner/Executor*. | Mezclar estaciones con y sin `<think>` en un solo adaptador dispara *distribution shift* cada vez que el agente cambia de tipo de archivo. |
 
 ---
 

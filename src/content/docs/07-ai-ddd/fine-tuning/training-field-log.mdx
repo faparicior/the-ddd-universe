@@ -756,9 +756,37 @@ All `30` prompts finished cleanly (zero timeouts, zero empty responses). Inspect
 
 ---
 
+## Entry 07 — On-Policy DPO Collection Across 2 Nodes (`chappie` + `tars`) (`2026-12-27`)
+
+### 1. New collector & 2-node ConnectX-7 setup
+
+To attack `vo-v1`'s real remaining bottleneck (`56%` Vitest, `92%` compile — **not** AST, which is already `96%`) at **zero teacher cost**, we built [`collect-onpolicy-dpo.ts`](https://github.com/faparicior/the-ddd-universe/blob/main/scripts/dataset-pilot/collect-onpolicy-dpo.ts) (`npm run dataset:vo:dpo:onpolicy`):
+
+- Samples real rollouts directly from `vo-v1` over `vo-train-final.jsonl` (`temperature=0.35`, **`--no-thinking`** by default for train/serve parity).
+- Verifies each rollout against **`AST + tsc + vitest`**, pairing every real failure (`rejected`) with the existing verified answer in `vo-train-final.jsonl` (`chosen`).
+- Appends every record immediately to `vo-dpo-onpolicy-raw.jsonl` (100% resumable on `Ctrl+C`, ignored in `.gitignore`).
+- **2-node sync:** mirrored `train-datasets-ddd` (`f0e4670`), the `vo-v1` adapter (`390M`), the `19 GB` `unsloth/Qwen3.5-9B` HuggingFace cache (**`33 s` over ConnectX-7 `10.0.0.47`**), and the exact `unsloth/unsloth:latest` Docker image (`87c59c9f5010`, `2m 47s` over ConnectX-7) onto `tars` so both DGX Spark nodes match identically.
+
+### 2. Off-policy vs. On-policy dataset contrast
+
+| DPO dataset | Pairs (train / valid) | Primary failure signal | Est. tokens (`avg / p95 / max`) |
+| --- | ---: | --- | --- |
+| **Off-policy** (teacher mistakes) | `310 / 16` (`326`) | `VO-007` (`279`), `REAL-CLOCK` (`111`) — rules `vo-v1` already passed | `3,052 / — / 7,126` |
+| **On-policy** (real `vo-v1` failures) | **`119 / 10` (`129`)** | **`UNIT-TEST=92`, `TS-COMPILE=33`** (`VO-007=4`, `VO-005=1`, `TS-SYNTAX=1`) | **`2,964 / 4,667 / 5,176`** (`0` dropped) |
+
+- **Rollout summary:** `337` prompts checked (`208` passed = **`61.7%`**, `129` real failures captured, `0` dropped for length/duplicates/identity).
+- **Operational note:** `25` long queued requests hit Node/`undici`'s default `300 s` `fetch failed` timeout under `--concurrency 16` and were cleanly skipped without polluting the preference pairs (prefer `--concurrency 12` for future dual-node runs).
+
+### 3. Active next step
+
+- **Training `vo-v1-dpo-onpolicy`:** `./run.sh train-dpo --docker --adapter /workspace/host/vo-v1 --output-dir /workspace/host/vo-v1-dpo-onpolicy --train-file 02-value-objects/vo-dpo-onpolicy-train.jsonl --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl --epochs 2` (~`30` steps on `chappie`), followed by the same blind `eval-human` comparison against `vo-v1` (`56%` All-Green to beat).
+
+---
+
 ## Upcoming entries
 
-- **Entry 07 — `eval_ood`, exporting `vo-v1`, & MoE `35B-A3B` scaling:** unseen-domain scores, GGUF/MLX export of the champion SFT adapter, and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
+- **Entry 08 — On-Policy DPO benchmark (`vo-v1` vs. `vo-v1-dpo-onpolicy`):** full `eval-human` delta once the `2-epoch` on-policy DPO run completes on `chappie`.
+- **Entry 09 — `eval_ood`, exporting champion LoRA, & MoE `35B-A3B` scaling:** unseen-domain scores, GGUF/MLX export, and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
 
 ## Related guides
 

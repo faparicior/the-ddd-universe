@@ -84,6 +84,8 @@ Think of it like onboarding a sharp junior developer: the **base model** already
 | **Start with `02 · Value Objects` before `01`–`10`** | Tight, self-contained, single-file rules let you validate the *entire* pipeline (data → train → eval) in days. | Trying to generate all 10 stations on day one multiplies every subtle bug across thousands of wasted samples. |
 | **Collect *on-policy* DPO pairs from your SFT student** | Targets the student's actual failing `vitest`/`tsc` edge cases at zero teacher cost. | *Off-policy* teacher pairs mostly fix AST errors the student already mastered, giving flat `eval-human` gains. |
 | **Keep train/serve thinking parity (`--no-thinking`)** | Matches the exact format the LoRA weights were trained on. | Forcing `<think>` at inference on a non-thinking LoRA triggers distribution shift (`52% → 28%` in our lab test). |
+| **Adapt the deterministic judge per station** | Pure structural pieces (DTOs, Commands, Queries) use `AST + tsc`; VOs/Entities/Aggregates add `vitest`; Controllers/Use Cases use `vitest` with mocks/spies. | Trying to force unit tests on pure DTOs wastes tokens, while skipping AST checks lets layer violations slip into production. |
+| **Use a consistent thinking mode for coding agents** | Most agent harnesses keep one fixed thinking toggle per session. Train *proportional* `<think>` across all stations (2 lines for DTOs/Commands, deeper for Aggregates/Use Cases) — or split Planner/Executor roles. | Mixing thinking-only stations with non-thinking stations in one adapter triggers *distribution shift* whenever the agent switches file types. |
 
 ---
 

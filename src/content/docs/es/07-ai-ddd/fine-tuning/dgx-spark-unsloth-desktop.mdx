@@ -176,6 +176,9 @@ Al terminar todo el pipeline (`generate` → `replay` → `verify:repair` → `p
 | **`vo-valid-final.jsonl`** | **Empaquetado (`pack`)** | **SÍ (Validation)** | **Dataset final de validación** (corte determinista del 5 % para vigilar `eval_loss`) |
 | `vo-rejected.<split>.jsonl` | Verificación | **No** | Muestras descartadas junto con sus `violations` exactas (útil para auditoría y detección de tics del *teacher*) |
 | `vo-dpo-pairs.<split>.jsonl` | Verificación | **No** *(solo si haces DPO)* | Pares `{ chosen, rejected }` de los ejemplos rescatados por *self-repair* |
+| `vo-dpo-train-final.jsonl` / `vo-dpo-valid-final.jsonl` | Empaquetado (DPO) | **DPO (*off-policy*)** | Pares conversacionales `{ prompt, chosen, rejected }` generados desde el *self-repair* del *teacher* (`310` train / `16` valid) |
+| `vo-dpo-onpolicy-train.jsonl` / `vo-dpo-onpolicy-valid.jsonl` | *Rollout* (DPO) | **DPO (*on-policy*)** | Fallos reales muestreados del modelo SFT (`vo-v1`) emparejados con su respuesta `chosen` verificada (`dataset:vo:dpo:onpolicy`) |
+| `eval-*-human.json` | Benchmark | **No** | Informes ciegos de `eval-human` (`tsc` + AST + `vitest`, 25 VOs + 5 negativos) |
 
 > **Qué fichero inspeccionar para evaluar calidad:** **no** audites `vo-raw.<split>.jsonl` como si fuera el dataset final — es normal que ahí haya errores que luego elimina o repara `verify`. Para revisar el código real que verá el modelo, abre **`vo-verified.train.jsonl`** o **`vo-train-final.jsonl`**; y usa **`vo-rejected.train.jsonl`** para diagnosticar patrones repetitivos de fallo del *teacher*.
 
@@ -336,21 +339,26 @@ El **DPO *on-policy*** ataca justo los fallos *reales* del alumno a coste 0 de *
 
 ```bash
 # 1) Muestrea salidas reales de vo-v1 (--no-thinking por defecto para mantener paridad),
-#    verifica con AST + tsc + vitest y empaqueta los fallos junto a su respuesta chosen verificada:
+#    verifica con AST + tsc + vitest y empaqueta los fallos junto a su respuesta chosen verificada.
+#    En 2 nodos (chappie + tars), pasa ambas URLs separadas por coma y --concurrency 12:
 npm run dataset:vo:dpo:onpolicy -- \
-  --base-url http://chappie:8000/v1 \
+  --out-dir ../train-datasets-ddd/02-value-objects \
+  --base-url http://chappie:8000/v1,http://tars:8000/v1 \
   --model vo-v1 \
   --limit 350 \
   --target-pairs 150 \
-  --concurrency 4 \
+  --concurrency 12 \
+  --timeout-ms 600000 \
   --temperature 0.35
 
-# 2) Sincroniza vo-dpo-onpolicy-{train,valid}.jsonl a chappie y lanza la Fase 2 DPO:
+# 2) Sincroniza vo-dpo-onpolicy-{train,valid}.jsonl a chappie y lanza la Fase 2 DPO
+#    (--epochs 2 mantiene una tanda de ~120 pares en ~30 pasos de gradiente):
 ./run.sh train-dpo --docker \
   --adapter /workspace/host/vo-v1 \
   --output-dir /workspace/host/vo-v1-dpo-onpolicy \
   --train-file 02-value-objects/vo-dpo-onpolicy-train.jsonl \
-  --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl
+  --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl \
+  --epochs 2
 ```
 
 El colector se reanuda automáticamente usando `vo-dpo-onpolicy-raw.jsonl` (`Ctrl+C` no pierde progreso) y admite `--pack-only` para re-empaquetar los pares guardados sin volver a llamar a vLLM.

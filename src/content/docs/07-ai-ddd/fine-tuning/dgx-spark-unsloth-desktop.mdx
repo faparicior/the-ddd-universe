@@ -176,6 +176,9 @@ Once the full pipeline (`generate` → `replay` → `verify:repair` → `pack`) 
 | **`vo-valid-final.jsonl`** | **Packing (`pack`)** | **YES (Validation)** | **Final validation dataset** (deterministic 5% split to monitor `eval_loss`) |
 | `vo-rejected.<split>.jsonl` | Verification | **No** | Dropped samples plus their exact `violations` (for auditing and spotting recurring teacher tics) |
 | `vo-dpo-pairs.<split>.jsonl` | Verification | **No** *(DPO only)* | `{ chosen, rejected }` preference pairs recovered by self-repair |
+| `vo-dpo-train-final.jsonl` / `vo-dpo-valid-final.jsonl` | Packing (DPO) | **DPO (*off-policy*)** | Conversational `{ prompt, chosen, rejected }` pairs packed from teacher self-repair (`310` train / `16` valid) |
+| `vo-dpo-onpolicy-train.jsonl` / `vo-dpo-onpolicy-valid.jsonl` | Rollout (DPO) | **DPO (*on-policy*)** | Real failures sampled from the SFT student (`vo-v1`) paired with verified `chosen` answers (`dataset:vo:dpo:onpolicy`) |
+| `eval-*-human.json` | Benchmark | **No** | Blind `eval-human` holdout reports (`tsc` + AST + `vitest`, 25 VOs + 5 negatives) |
 
 > **Which file to inspect for real quality:** do **not** judge the dataset by `vo-raw.<split>.jsonl` — compilation and AST failures there are expected before `verify` runs. Inspect **`vo-verified.train.jsonl`** or **`vo-train-final.jsonl`** for the actual code the student model sees, and check **`vo-rejected.train.jsonl`** to spot recurring teacher mistakes.
 
@@ -336,21 +339,26 @@ In our lab run ([Entry 05](/07-ai-ddd/fine-tuning/training-field-log/#entry-05--
 
 ```bash
 # 1) Sample rollouts from vo-v1 (--no-thinking by default for train/serve parity),
-#    verify against AST + tsc + vitest, and pack failing pairs with verified chosen answers:
+#    verify against AST + tsc + vitest, and pack failing pairs with verified chosen answers.
+#    For 2 nodes (chappie + tars), pass comma-separated URLs and --concurrency 12:
 npm run dataset:vo:dpo:onpolicy -- \
-  --base-url http://chappie:8000/v1 \
+  --out-dir ../train-datasets-ddd/02-value-objects \
+  --base-url http://chappie:8000/v1,http://tars:8000/v1 \
   --model vo-v1 \
   --limit 350 \
   --target-pairs 150 \
-  --concurrency 4 \
+  --concurrency 12 \
+  --timeout-ms 600000 \
   --temperature 0.35
 
-# 2) Sync vo-dpo-onpolicy-{train,valid}.jsonl to chappie and run Phase 2 DPO:
+# 2) Sync vo-dpo-onpolicy-{train,valid}.jsonl to chappie and run Phase 2 DPO
+#    (--epochs 2 keeps ~120-pair runs around ~30 gradient steps):
 ./run.sh train-dpo --docker \
   --adapter /workspace/host/vo-v1 \
   --output-dir /workspace/host/vo-v1-dpo-onpolicy \
   --train-file 02-value-objects/vo-dpo-onpolicy-train.jsonl \
-  --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl
+  --eval-file 02-value-objects/vo-dpo-onpolicy-valid.jsonl \
+  --epochs 2
 ```
 
 The collector auto-resumes via `vo-dpo-onpolicy-raw.jsonl` (Ctrl+C loses zero progress) and supports `--pack-only` to re-split collected pairs without calling vLLM.
