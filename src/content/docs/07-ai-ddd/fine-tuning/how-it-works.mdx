@@ -69,7 +69,7 @@ Think of it like onboarding a sharp junior developer: the **base model** already
   - **Off-policy vs. On-policy DPO:**
     - *Off-policy DPO* uses the **teacher's** rescued mistakes (`vo-dpo-pairs.train.jsonl`) — useful if SFT still breaks AST rules, but limited once the student already cleared them.
     - *On-policy DPO* samples real failures from **your own SFT student** (`dataset:vo:dpo:onpolicy`) and pairs each failure with the verified `chosen` answer already in `vo-train-final.jsonl` (zero teacher cost), directly targeting the student's actual `vitest`/`tsc` blind spots.
-- **Thinking mode (Teacher vs. Student):** we keep **student** thinking *off* (direct SFT) on mechanical stations like `02 · Value Objects` so IDE autocomplete stays fast; for the **teacher**, skipping thinking on first-pass generation is 3–4× faster (the automated judge guarantees quality anyway), and turning thinking *on* only inside `self-repair` gives the best return. **Train/Serve parity:** if a student LoRA was trained without `<think>`, always serve it with `--no-thinking` (enabling thinking at inference without `<think>` traces in SFT causes *distribution shift* and cuts pass rate in half).
+- **Thinking mode (Teacher vs. Student):** on the **teacher**, skipping thinking on first-pass generation is 3–4× faster (the automated judge guarantees quality anyway), and turning thinking *on* only inside `self-repair` gives the best return. On the **student**, **train/serve parity is mandatory**: if a LoRA was trained without `<think>`, serve it with `--no-thinking` (enabling thinking at inference causes *distribution shift* and cut `vo-v1-dpo` from `52% → 28%`). Training a fresh SFT with short verified `<think>` traces (`vo-v2-thinking`) cures that mismatch completely (`28% → 52%`) and pushes TypeScript compilation to **`100%` (`30/30`)**.
 
 ---
 
@@ -120,6 +120,22 @@ When you later run **DPO** (`chosen` vs. `rejected`), there are no Unsloth Studi
 Here is what that looks like on our two real DPO runs — notice how **on-policy** (real mistakes from `vo-v1`) drops `eval_loss` further and nearly doubles the reward margin compared to **off-policy** (teacher mistakes):
 
 <DpoLabCharts lang="en" view="dpo-curves" />
+
+### What is "working memory" in an LLM? (Not GPU VRAM!)
+
+You will see us hit a **`52%–56%` `vitest` ceiling** across four very different recipes on `Qwen3.5-9B` — even when TypeScript compilation hits **`100%`** and DDD AST rules hit **`96%`**. That ceiling is **not** a shortage of GPU RAM (`Qwen3.5-9B` weights occupy only **`18.1 GiB`** inside a `128 GiB` DGX Spark).
+
+Think of doing mental math without a notepad:
+- **GPU VRAM (`128 GiB`)** is the size of your **library shelf** — how big a model (and conversation history) can sit open at once.
+- **Working memory (model capacity)** is how many numbers and rules **your brain can juggle at the exact same instant** while predicting the next token. Inside `Qwen3.5-9B`, every token passes through a fixed-width internal vector of **`hidden_size = 4,096` numbers across `32` layers** (with `16` query / `4` KV attention heads and `12,288` MLP width). Roughly speaking, that single-token state holds only **~128 KB–256 KB** of live activations in BF16 (`4,096 × 2 bytes = 8 KB` per layer × `32` layers), fixed by the architecture forever.
+
+Adding more VRAM or running more DPO epochs never widens those `4,096`-number lanes. When a `9B` model writes 150 lines of code *plus* 20 unit tests **in one blind shot**, it occasionally drops one mental thread (`Dimensions` `(300,300,300)` exceeding its own `400 cm` girth rule, or normalizing to lowercase while testing that uppercase throws).
+
+Only two things truly expand effective working memory:
+1. **External feedback (an agent tool loop):** running `vitest` and showing the model one concrete failure line (`expected -1 to be +0`) resets the scratchpad onto the exact bug.
+2. **A larger base model (e.g., `35B-A3B` MoE):** wider internal vectors and deeper learned representations juggle more simultaneous constraints on the first try.
+
+<DpoLabCharts lang="en" view="eval-bars" />
 
 ---
 

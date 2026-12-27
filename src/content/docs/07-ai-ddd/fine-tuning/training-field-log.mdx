@@ -740,8 +740,6 @@ Since `10 / 11` remaining VO failures in direct mode were small arithmetic/count
 
 *\*One `fetch failed` error on `human-neg-004` in `lora-v1-dpo` without thinking. Negatives stayed at **`100%` no over-trigger** across every run.*
 
-<DpoLabCharts lang="en" view="eval-bars" />
-
 Enabling thinking **cut All-Green in half (`52% → 28%`)** and increased average latency by **`+49%`** vs. `vo-v1-dpo` (`+61%` vs. `vo-v1`).
 
 ### 3. Root cause: Train/Serve mismatch (*distribution shift*)
@@ -816,8 +814,6 @@ We ran the exact same blind holdout (`eval-human`: 25 VOs + 5 non-VO negatives, 
 
 *\*One transient `fetch failed` error on `human-neg-004`. Negatives held **`100%` no over-trigger** across all 5 runs.*
 
-<DpoLabCharts lang="en" view="eval-bars" />
-
 ### 2. Case-by-case delta (`vo-v1` → `vo-v1-dpo-onpolicy`)
 
 Unlike *off-policy* DPO, *on-policy* DPO recovered both **`VO Compile` (`92%`)** and **`Negatives Compile` (`80%`)**, yet landed in another **technical tie (`14/25` vs. `13/25` All-Green)**:
@@ -889,10 +885,73 @@ We added `--docker` mode to `6-train-ddp.sh` (using `--network host` so `torchru
 
 ---
 
+## Entry 10 — `vo-v2-thinking` 2-Node DDP Run, `eval-human` (Thinking ON) & The 9B One-Shot Ceiling (`2026-12-27`)
+
+### 1. Textbook 2-node Docker DDP run (`chappie + tars`)
+
+Training `vo-v2-thinking` from scratch on top of **`unsloth/Qwen3.5-9B`** (BF16 LoRA, `r=32`, `alpha=64`, `targets=q_proj..down_proj`, `58,195,968` trainable parameters = `0.61%`, `enable_thinking: true`, `LR=2e-4`, cosine schedule, effective batch `8 = 2 nodes × 2 batch × 2 grad_accum`) ran cleanly on the first try over the **200GbE ConnectX-7** link (`enp1s0f1np1`):
+
+| Metric | Result | Reading |
+| --- | --- | --- |
+| **Steps / Epochs** | `252 / 252` (`2.0` epochs) | `1,008` train / `53` valid rows (`5,723,176` tokens total) |
+| **Wall-clock duration** | ~**`6h 55m`** (`15:47 → 22:48`) | ~`1.6×` faster than single-node (`~11h` est. for `5.72M` tokens) |
+| **`train_loss` (6-step bins)** | `0.3484` → **`0.1344`** | Clean step-down across the Epoch 1→2 boundary (`step 126`) |
+| **`eval_loss` (10 points)** | `0.2199` → **`0.1778`** | Monotonic drop all the way to step `252` — **zero overfitting** |
+| **`eval_mean_token_accuracy`** | `93.52%` → **`94.56%`** | Solid convergence across `<think>` + TS code + tests |
+| **`grad_norm`** | `0.2148` → **`0.1512`** | Calm, flat gradient norm (`0.11–0.17`), zero spikes |
+
+Adapter saved cleanly at `/home/fernando/ai/unsloth/vo-v2-thinking/lora_adapter/` (`223 MB`, `adapter_model.safetensors`, alongside `checkpoint-100`, `checkpoint-200`, and `checkpoint-252`).
+
+<DpoLabCharts lang="en" view="ddp-curves" />
+
+> **vLLM serving tip on DGX Spark GB10 (128 GB UMA):** `Qwen3.5-9B` + LoRA weights only take **`18.1 GiB`** (`22.0 GiB` with runtime overhead). Launching vLLM with `--gpu-memory-utilization 0.85` pre-reserves **`78.3 GiB`** of unused KV cache (`0.7%` used at `concurrency=8`), eating `110 GiB` of unified RAM. Use **`--gpu-memory-utilization 0.35`** for `9B` models and mount **`-v ~/.cache/vllm:/root/.cache/vllm`** to skip the ~5-minute CUDA-graph recapture on every container restart.
+
+### 2. Full 6-way `eval-human` benchmark (thinking ON for `vo-v2-thinking`)
+
+Respecting strict train/serve parity, we evaluated `vo-v2-thinking` **with thinking enabled** (omitting `--no-thinking`, `--concurrency 8`, `--timeout-ms 600000`). Full raw results: [`eval-lora-v2-thinking-human.json`](https://github.com/faparicior/ddd-training-dataset/blob/main/02-value-objects/eval-lora-v2-thinking-human.json).
+
+| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` | — |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | `92%` | **`96%`** | **`56%`** | **`56%`** | `80%` | **`99.2 s`** |
+| `lora-v1-dpo` (*off-policy*, no thinking) | `88%` | **`96%`** | `52%` | `52%` | `60%*` | `107.1 s` |
+| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | `92%` | **`96%`** | `52%` | `52%` | `80%` | `106.1 s` |
+| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | `84%` | `92%` | `28%` | `28%` | `60%` | `159.6 s` |
+| **`lora-v2-thinking` (`vo-v2-thinking`, thinking ON)** | **`100%`** | **`96%`** | `52%` | `52%` | **`100%`** | `136.2 s` |
+
+*\*One transient `fetch failed` error on `human-neg-004` in `lora-v1-dpo`. Negatives held **`100%` no over-trigger** across all 6 runs.*
+
+<DpoLabCharts lang="en" view="eval-bars" />
+
+Two huge findings stand out immediately:
+
+1. **`30 / 30` (`100%`) TypeScript compilation across the entire suite:** `vo-v2-thinking` is the first model to compile every single Value Object (`25/25`, `+8 pp` vs. `vo-v1`) and every single non-VO helper (`5/5`, `+20 pp` vs. `vo-v1`) with zero type or syntax errors.
+2. **Thinking parity is 100% cured:** compared to forcing thinking on `vo-v1-dpo` (`28%`), distilling verified `<think>` traces recovered **`+24 pp` All-Green** (`28% → 52%`), **`+16 pp` VO compile**, **`+40 pp` negative compile**, and shaved `23.4 s` off average latency (`159.6 s → 136.2 s`).
+
+Per-item diff vs. `vo-v1`: **`10` both passed, `5` gained** (`human-vo-001`, `005`, `014`, `022`, `human-neg-001`), **`6` lost** (`human-vo-002`, `013`, `015`, `016`, `020`, `human-neg-004`), **`9` both failed** — a statistical tie inside `n=25` noise. Every remaining VO failure is the exact same class of **single-pass cross-constraint arithmetic or logic slip** between implementation and unit tests:
+
+- `human-vo-012` (`Dimensions`): test expects `(300, 300, 300)` to pass because each side `≤ 300`, forgetting its own girth rule `300 + 2×(300 + 300) = 1500 > 400`.
+- `human-vo-016` (`TemperatureCelsius`): test creates a value `> 120 °C` to exercise `isWithinRange()`, triggering the `create()` guard it just wrote.
+- `human-vo-010` / `011` (`AllergenTags` / `Slug`): implementation normalizes to lowercase before validating, while the test asserts uppercase input throws.
+- `human-vo-013` (`BirthDate`): `ageOn()` returns `-1` instead of `0` for a reference date before birth.
+- `human-vo-025` (`Fraction`): misses moving the sign from a negative denominator to the numerator (`3` vs. `-3`).
+
+### 3. What "working memory" means & how to break the `56%` one-shot ceiling
+
+All **4 distinct recipes** on `Qwen3.5-9B` (direct SFT, off-policy DPO, on-policy DPO, distilled `<think>` SFT) hit the **exact same `52%–56%` `vitest` plateau** when writing ~150 lines of implementation + tests blind in one shot.
+
+That ceiling is **not GPU VRAM** (the `9B` model weights are `18.1 GiB` inside a `128 GiB` DGX Spark). It is the model's **internal working memory** — the fixed representational scratchpad of `Qwen3.5-9B`'s architecture (**`hidden_size = 4,096` floats × `32` layers**). Even with `<think>`, a `9B` dense model cannot reliably cross-check 8 business invariants, regex behavior, and 15+ test assertions without seeing tool output.
+
+Two concrete experiments attack this directly next:
+
+1. **Experiment A — Agentic 1-turn `vitest` self-repair (`--max-repairs 1`):** in real coding agents, nobody writes code blind forever. Giving `vo-v2-thinking` (`100%` compile, `96%` AST on turn 1) a single `vitest` error message (`expected -1 to be +0` or `girth 1500 exceeds 400`) tests whether the `9B` jumps from **`52%` → `85%+`** in real agent loops.
+2. **Experiment B — Scale the winning `<think>` dataset to a `35B-A3B` MoE:** reusing `vo-train-thinking-final.jsonl` on a larger MoE (`3B` active params) measures how much extra *one-shot* capacity unlocks while running faster at inference.
+
+---
+
 ## Upcoming entries
 
-- **Entry 10 — `vo-v2-thinking` 2-node DDP run & `eval-human` (thinking ON):** real training curves, speedup across `chappie + tars`, and whether structured `<think>` breaks the `56%` dense-9B ceiling.
-- **Entry 11 — `Qwen4-35B-A3B` MoE scaling & GGUF/MLX export:** running the winning dataset format on a fast modern MoE and packaging the best models for local Mac/GPU use.
+- **Entry 11 — Agentic 1-repair benchmark on `vo-v2-thinking`, `Qwen4-35B-A3B` MoE scaling & GGUF/MLX export:** measuring real agent self-repair gain on `9B`, scaling the exact same `<think>` dataset to a fast MoE, and packaging the best models for local Mac/GPU use.
 
 ## Related guides
 

@@ -69,7 +69,7 @@ Piénsalo como incorporar a un desarrollador *junior* brillante: el **modelo bas
   - **DPO *off-policy* vs. *on-policy*:**
     - ***Off-policy* DPO** usa los fallos rescatados del ***teacher*** (`vo-dpo-pairs.train.jsonl`): útil si el SFT aún viola reglas AST, pero limitado cuando el alumno ya superó ese listón.
     - ***On-policy* DPO** muestrea fallos reales del **propio modelo SFT** (`dataset:vo:dpo:onpolicy`) y empareja cada fallo con la respuesta `chosen` ya verificada en `vo-train-final.jsonl` (coste de *teacher* = 0), atacando justo sus puntos ciegos reales en `vitest`/`tsc`.
-- **Modo *thinking* (*Teacher* vs. *Student*):** en el ***student*** lo mantenemos **apagado** (SFT directo) en estaciones mecánicas como `02 · Value Objects` para que responda rápido en el IDE; en el ***teacher***, ir sin *thinking* en 1ª pasada es 3–4× más rápido (el juez automático garantiza la calidad igualmente), y activarlo solo en `self-repair` ofrece el mejor retorno. **Paridad entrenamiento–inferencia:** si entrenas un LoRA sin `<think>`, sírvelo siempre con `--no-thinking` (activar *thinking* en inferencia sin trazas `<think>` en el SFT provoca *distribution shift* y hunde la tasa de acierto a la mitad).
+- **Modo *thinking* (*Teacher* vs. *Student*):** en el ***teacher***, ir sin *thinking* en 1ª pasada es 3–4× más rápido (el juez automático garantiza la calidad igualmente), y activarlo solo en `self-repair` ofrece el mejor retorno. En el ***student***, **la paridad entrenamiento–inferencia es obligatoria**: si entrenas un LoRA sin `<think>`, sírvelo con `--no-thinking` (activarlo en inferencia provoca *distribution shift* y hundió `vo-v1-dpo` del `52 % → 28 %`). Entrenar un SFT nuevo con trazas `<think>` cortas y verificadas (`vo-v2-thinking`) cura ese desajuste al completo (`28 % → 52 %`) y lleva la compilación TypeScript al **`100 %` (`30/30`)**.
 
 ---
 
@@ -120,6 +120,22 @@ Cuando lanzas **DPO** (`chosen` vs. `rejected`), no hay gráficas de Unsloth Stu
 Así se ven esos números en nuestras dos pasadas reales de DPO — fíjate en cómo ***on-policy*** (fallos reales de `vo-v1`) baja más `eval_loss` y casi duplica el margen frente a ***off-policy*** (fallos del *teacher*):
 
 <DpoLabCharts lang="es" view="dpo-curves" />
+
+### ¿Qué es la «memoria de trabajo» de un LLM? (¡No es la VRAM!)
+
+Verás que **cuatro recetas muy distintas** sobre `Qwen3.5-9B` chocan contra el mismo **techo de `52 %–56 %` en `vitest`**, aunque la compilación TypeScript llegue al **`100 %`** y el cumplimiento AST DDD esté en el **`96 %`**. Ese límite **no** es falta de memoria en la GPU (los pesos de `Qwen3.5-9B` ocupan solo **`18,1 GiB`** dentro de los `128 GiB` de la DGX Spark).
+
+Imagina hacer cálculo mental sin papel ni boli:
+- **La VRAM de la GPU (`128 GiB`)** es el tamaño de tu **estantería**: cuántos libros (el modelo y el historial del chat) caben abiertos a la vez.
+- **La memoria de trabajo (capacidad del modelo)** es cuántas reglas y cuentas **puede sostener el modelo en la cabeza a la vez** mientras predice el siguiente token. Dentro de `Qwen3.5-9B`, cada token atraviesa un vector interno de ancho fijo: **`hidden_size = 4.096` números × `32` capas** (`16` cabezas de atención / `4` KV y MLP de `12.288`). Dicho en bruto, el estado activo de un solo paso son apenas **~`256 KB`** en BF16 (`4.096 × 2 bytes = 8 KB` por capa × `32` capas), fijado por la arquitectura del modelo.
+
+Añadir más VRAM o lanzar más épocas de DPO nunca ensancha esos carriles de `4.096` números. Cuando un `9B` escribe 150 líneas de código *más* 20 tests unitarios **en un único disparo a ciegas**, de vez en cuando se le cae una bola del aire (`Dimensions` `(300,300,300)` superando su propio tope de perímetro de `400 cm`, o normalizar a minúsculas mientras el test exige que las mayúsculas lancen error).
+
+Solo dos cosas amplían de verdad esa memoria de trabajo efectiva:
+1. **Feedback externo (bucle de herramienta en un agente):** ejecutar `vitest` y devolverle al modelo una línea concreta del fallo (`expected -1 to be +0`) le devuelve el «papel y boli» sobre el bug exacto.
+2. **Un modelo base más grande (p. ej., un MoE `35B-A3B`):** vectores internos más anchos y representaciones más ricas sostienen más restricciones simultáneas a la primera.
+
+<DpoLabCharts lang="es" view="eval-bars" />
 
 ---
 
