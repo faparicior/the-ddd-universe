@@ -800,10 +800,50 @@ We ran `2 epochs` (`30` steps, `LR = 5e-6`, `beta = 0.1`, `batch = 1 × grad_acc
 
 ---
 
+## Entry 08 — On-Policy DPO Benchmark & The 9B Direct-Mode Ceiling (`2026-12-27`)
+
+### 1. Full 5-way `eval-human` comparison
+
+We ran the exact same blind holdout (`eval-human`: 25 VOs + 5 non-VO negatives, zero DDD skill in prompt, `--no-thinking`, `--concurrency 8`) against `vo-v1-dpo-onpolicy`:
+
+| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **`92%`** | **`96%`** | **`56%`** | **`56%`** | **`80%`** |
+| `lora-v1-dpo` (*off-policy*, no thinking) | `88%` | `96%` | `52%` | `52%` | `60%*` |
+| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | **`92%`** | **`96%`** | `52%` | `52%` | **`80%`** |
+| `lora-v1-dpo-thinking` (**with thinking**) | `84%` | `92%` | `28%` | `28%` | `60%` |
+
+*\*One transient `fetch failed` error on `human-neg-004`. Negatives held **`100%` no over-trigger** across all 5 runs.*
+
+<DpoLabCharts lang="en" view="eval-bars" />
+
+### 2. Case-by-case delta (`vo-v1` → `vo-v1-dpo-onpolicy`)
+
+Unlike *off-policy* DPO, *on-policy* DPO recovered both **`VO Compile` (`92%`)** and **`Negatives Compile` (`80%`)**, yet landed in another **technical tie (`14/25` vs. `13/25` All-Green)**:
+
+- **Won (`+2` VOs):** `human-vo-005` (`ReservationWindow`, date validation test) and `human-vo-022` (`WarehouseId`, hex regex validation).
+- **Lost (`-3` VOs — all arithmetic/counting/boundary slips in unit tests):**
+  - `human-vo-004` (`DiscountPercentage`) — test expected rounding to 2 decimals while validation threw an error.
+  - `human-vo-020` (`PhoneNumber`) — test labeled *"exactly 15 digits"* passed a 16-digit string.
+  - `human-vo-023` (`CreditScore`) — exact boundary `500` returned `'POOR'` when the test expected `'FAIR'`.
+- **Negatives:** `human-neg-004` (`parseCsvLine`) missed the trailing-comma empty field case.
+
+### 3. The big scientific takeaway
+
+Running the full disciplined A/B ladder proved something rarely measured cleanly in fine-tuning tutorials:
+
+1. **SFT v1 already captured virtually all DDD & syntax value** of a dense `9B` direct-mode model: AST jumped **`0% → 96%`**, compiler **`12% → 92%`**, and All-Green **`0% → 56%`**.
+2. **Preference tuning cannot break a working-memory ceiling:** neither *off-policy* DPO (`52%`) nor *on-policy* DPO (`52%` — even with **`100%` eval accuracy** and **`+0.651` reward margin**) pushed past `56%`. Counting 15 vs. 16 digits and cross-checking 8 business rules across ~200 lines of code + tests in a single shot without a scratchpad is a **capacity/reasoning limit**, not a preference problem.
+3. **Only two real levers move `56% → 80%+` in `pass@1`:**
+   - **Lever A — Larger/faster MoE base (`Qwen3.5-35B-A3B` / `Qwen3-Coder-30B-A3B`):** reuse the exact same `vo-train-final.jsonl` dataset (zero new data cost) and run **4–6× faster** on DGX Spark GB10.
+   - **Lever B — SFT with short verified `<think>` traces:** give the `9B` a 5–8 line scratchpad before writing regexes and test assertions while keeping strict train/serve parity.
+
+---
+
 ## Upcoming entries
 
-- **Entry 08 — On-Policy DPO benchmark (`vo-v1` vs. `vo-v1-dpo-onpolicy`):** full `eval-human` delta once the `2-epoch` on-policy DPO run completes on `chappie`.
-- **Entry 09 — `eval_ood`, exporting champion LoRA, & MoE `35B-A3B` scaling:** unseen-domain scores, GGUF/MLX export, and running the validated dataset on a fast 4-bit + MTP MoE model (`50–100 tok/s` on DGX Spark).
+- **Entry 09 — Next milestone (`MoE 35B-A3B` vs. short-`<think>` SFT), `eval_ood` & champion export:** breaking past the `56%` dense-9B direct-mode ceiling and exporting the winning model for everyday IDE/agent use.
 
 ## Related guides
 

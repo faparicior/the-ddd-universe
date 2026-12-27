@@ -800,10 +800,50 @@ Entrenamos `2 epochs` (`30` pasos, `LR = 5e-6`, `beta = 0,1`, `batch = 1 × grad
 
 ---
 
+## Entrada 08 — Benchmark DPO *on-policy* y el techo del 9B sin *thinking* (`2026-12-27`)
+
+### 1. Comparativa completa a 5 bandas en `eval-human`
+
+Lanzamos exactamente el mismo *holdout* ciego (`eval-human`: 25 VOs + 5 negativos, cero *skill* DDD en el prompt, `--no-thinking`, `--concurrency 8`) contra `vo-v1-dpo-onpolicy`:
+
+| Configuración (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `base` (`Qwen3.5-9B`, sin *thinking*) | `12 %` | `0 %` | `4 %` | **`0 %`** | `20 %` |
+| **`lora-v1` (`vo-v1`, sin *thinking*)** 🏆 | **`92 %`** | **`96 %`** | **`56 %`** | **`56 %`** | **`80 %`** |
+| `lora-v1-dpo` (*off-policy*, sin *thinking*) | `88 %` | `96 %` | `52 %` | `52 %` | `60 %*` |
+| `lora-v1-dpo-onpolicy` (*on-policy*, sin *thinking*) | **`92 %`** | **`96 %`** | `52 %` | `52 %` | **`80 %`** |
+| `lora-v1-dpo-thinking` (**con *thinking***) | `84 %` | `92 %` | `28 %` | `28 %` | `60 %` |
+
+*\*Un `fetch failed` puntual en `human-neg-004`. Los negativos mantuvieron **`100 %` sin sobre-disparo** en las 5 pasadas.*
+
+<DpoLabCharts lang="es" view="eval-bars" />
+
+### 2. Cambios caso por caso (`vo-v1` → `vo-v1-dpo-onpolicy`)
+
+A diferencia del DPO *off-policy*, el *on-policy* recuperó tanto **`VO Compile` (`92 %`)** como **`Negativos Compile` (`80 %`)**, pero volvió a quedar en **empate técnico (`14/25` vs. `13/25` All-Green)**:
+
+- **Ganó (`+2` VOs):** `human-vo-005` (`ReservationWindow`, validación de fechas) y `human-vo-022` (`WarehouseId`, regex hex).
+- **Perdió (`-3` VOs — los tres por aritmética, conteo o borde en los tests):**
+  - `human-vo-004` (`DiscountPercentage`) — el test esperaba redondeo a 2 decimales y la validación lanzó error.
+  - `human-vo-020` (`PhoneNumber`) — un test que decía *"exactly 15 digits"* volvió a pasar un string de 16 dígitos.
+  - `human-vo-023` (`CreditScore`) — el borde exacto `500` devolvió `'POOR'` cuando el test esperaba `'FAIR'`.
+- **Negativos:** `human-neg-004` (`parseCsvLine`) falló el caso de coma final (`''`).
+
+### 3. La gran conclusión científica de la serie
+
+Ejecutar toda la escalera A/B con disciplina demostró algo que casi nunca se mide con rigor:
+
+1. **SFT v1 ya exprimió prácticamente todo lo que da un `9B` denso sin *thinking*:** AST pasó de **`0 % → 96 %`**, compilación de **`12 % → 92 %`** y All-Green de **`0 % → 56 %`**.
+2. **El ajuste por preferencias no rompe un techo de memoria de trabajo:** ni DPO *off-policy* (`52 %`) ni DPO *on-policy* (`52 %`, incluso con **`100 %` de *eval accuracy*** y **`+0,651` de margen**) superaron el `56 %`. Contar 15 vs. 16 dígitos y cruzar 8 reglas de negocio en ~200 líneas de código + tests de un tirón sin borrador es un **límite de capacidad/razonamiento**, no un problema de preferencias.
+3. **Solo dos palancas reales suben del `56 %` al `80 %+` en `pass@1`:**
+   - **Palanca A — Modelo base MoE más grande y rápido (`Qwen3.5-35B-A3B` / `Qwen3-Coder-30B-A3B`):** reutilizar exactamente el mismo `vo-train-final.jsonl` (coste 0 en datos) y correr **4–6× más rápido** en DGX Spark GB10.
+   - **Palanca B — SFT con trazas `<think>` cortas verificadas:** darle al `9B` un borrador de 5–8 líneas antes de escribir regexes y aserciones, manteniendo paridad estricta entre entrenamiento e inferencia.
+
+---
+
 ## Próximas entradas
 
-- **Entrada 08 — Benchmark DPO *on-policy* (`vo-v1` vs. `vo-v1-dpo-onpolicy`):** comparativa completa en `eval-human` cuando termine el entrenamiento de `2 epochs` en `chappie`.
-- **Entrada 09 — `eval_ood`, exportación del adaptador campeón y salto a MoE `35B-A3B`:** evaluación en 4 dominios nuevos, exportación GGUF/MLX y entreno del dataset validado sobre un MoE rápido en 4-bit + MTP (`50–100 tok/s` en DGX Spark).
+- **Entrada 09 — Siguiente hito (`MoE 35B-A3B` vs. SFT con `<think>` corto), `eval_ood` y exportación del campeón:** superar el techo del `56 %` del 9B directo y exportar el modelo ganador para uso diario en IDE/agentes.
 
 ## Guías relacionadas
 
