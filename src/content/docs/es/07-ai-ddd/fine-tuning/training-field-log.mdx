@@ -940,7 +940,7 @@ Dos titulares gigantes de esta tanda:
 
 Las **4 recetas distintas** sobre `Qwen3.5-9B` (SFT directo, DPO *off-policy*, DPO *on-policy* y SFT con `<think>` destilado) convergen al **mismo techo exacto de `52 %–56 %` en `vitest`** al escribir ~150 líneas de código + tests a ciegas en un único turno.
 
-Ese límite **no es la VRAM de la GPU** (los pesos del `9B` son `18,1 GiB` dentro de `128 GiB` en la DGX Spark). Es la **memoria de trabajo interna** del modelo: el tamaño fijo del espacio de estado de `Qwen3.5-9B` (**`hidden_size = 4.096` floats × `32` capas**). Incluso con `<think>`, un modelo denso de `9B` no logra cruzar de cabeza 8 reglas de negocio, una regex y 15+ aserciones sin ver nunca la salida de una herramienta.
+Ese límite **no es la VRAM de la GPU** (los pesos del `9B` son `18,1 GiB` dentro de `128 GiB` en la DGX Spark). Es la **memoria de trabajo interna** del modelo: el tamaño fijo del espacio de estado de `Qwen3.5-9B` (**`hidden_size = 4.096` floats × `32` capas = `256 KiB` de flujo residual BF16**). Incluso con `<think>`, un modelo denso de `9B` no logra cruzar de cabeza 8 reglas de negocio, una regex y 15+ aserciones sin ver nunca la salida de una herramienta. En [Cómo funciona](/es/07-ai-ddd/fine-tuning/how-it-works/) tienes el cálculo completo paso a paso desde `config.json` (pesos vs. caché KV vs. flujo residual de `256 KiB`) comparado entre 4 modelos (`4B`, `9B`, `27B` y `35B-A3B`).
 
 Dos experimentos concretos atacan esto directamente ahora:
 

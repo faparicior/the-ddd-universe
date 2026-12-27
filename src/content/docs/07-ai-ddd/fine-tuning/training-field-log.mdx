@@ -940,7 +940,7 @@ Per-item diff vs. `vo-v1`: **`10` both passed, `5` gained** (`human-vo-001`, `00
 
 All **4 distinct recipes** on `Qwen3.5-9B` (direct SFT, off-policy DPO, on-policy DPO, distilled `<think>` SFT) hit the **exact same `52%–56%` `vitest` plateau** when writing ~150 lines of implementation + tests blind in one shot.
 
-That ceiling is **not GPU VRAM** (the `9B` model weights are `18.1 GiB` inside a `128 GiB` DGX Spark). It is the model's **internal working memory** — the fixed representational scratchpad of `Qwen3.5-9B`'s architecture (**`hidden_size = 4,096` floats × `32` layers**). Even with `<think>`, a `9B` dense model cannot reliably cross-check 8 business invariants, regex behavior, and 15+ test assertions without seeing tool output.
+That ceiling is **not GPU VRAM** (the `9B` model weights are `18.1 GiB` inside a `128 GiB` DGX Spark). It is the model's **internal working memory** — the fixed representational scratchpad of `Qwen3.5-9B`'s architecture (**`hidden_size = 4,096` floats × `32` layers = `256 KiB` BF16 residual state**). Even with `<think>`, a `9B` dense model cannot reliably cross-check 8 business invariants, regex behavior, and 15+ test assertions without seeing tool output. See [How It Works](/07-ai-ddd/fine-tuning/how-it-works/) for the full step-by-step `config.json` calculation (weights vs. KV cache vs. `256 KiB` residual stream) across 4 cached models (`4B`, `9B`, `27B`, `35B-A3B`).
 
 Two concrete experiments attack this directly next:
 

@@ -125,15 +125,60 @@ Here is what that looks like on our two real DPO runs — notice how **on-policy
 
 You will see us hit a **`52%–56%` `vitest` ceiling** across four very different recipes on `Qwen3.5-9B` — even when TypeScript compilation hits **`100%`** and DDD AST rules hit **`96%`**. That ceiling is **not** a shortage of GPU RAM (`Qwen3.5-9B` weights occupy only **`18.1 GiB`** inside a `128 GiB` DGX Spark).
 
-Think of doing mental math without a notepad:
-- **GPU VRAM (`128 GiB`)** is the size of your **library shelf** — how big a model (and conversation history) can sit open at once.
-- **Working memory (model capacity)** is how many numbers and rules **your brain can juggle at the exact same instant** while predicting the next token. Inside `Qwen3.5-9B`, every token passes through a fixed-width internal vector of **`hidden_size = 4,096` numbers across `32` layers** (with `16` query / `4` KV attention heads and `12,288` MLP width). Roughly speaking, that single-token state holds only **~128 KB–256 KB** of live activations in BF16 (`4,096 × 2 bytes = 8 KB` per layer × `32` layers), fixed by the architecture forever.
+When people say "memory" about an LLM, they actually mix **three completely different things**. Think of doing mental math without a notepad:
+
+| Type of memory | Human analogy | What it stores | Size on `Qwen3.5-9B` (BF16) | Can you buy more? |
+| --- | --- | --- | --- | --- |
+| **1. Weights (parameters)** | Your **library shelf** / long-term knowledge | Learned patterns frozen after training | **`18.1 GiB`** (`9.47B × 2 B`) | Only by loading a larger model |
+| **2. KV cache (+ linear state)** | Your **scratch notebook** of past lines | Summaries of earlier tokens in the prompt/reply | **`32 KiB / token`** (`256 MiB` @ 8K ctx) | Yes — more VRAM / longer context |
+| **3. Residual stream (per-token activations)** | What you **juggle in your head right now** | The live vector deciding the *next* single token | **`256 KiB`** (`4,096 × 2 B × 32` layers) | **No** — fixed by architecture |
+
+#### How we calculate those numbers straight from `config.json` (BF16 = `2 bytes` per number)
+
+For `unsloth/Qwen3.5-9B` (`model_type: qwen3_5_text`), its Hugging Face `config.json` reports `hidden_size = 4096`, `num_hidden_layers = 32`, `num_attention_heads = 16`, `num_key_value_heads = 4`, `head_dim = 256`, `intermediate_size = 12288`, and `full_attention_interval = 4`:
+
+1. **Weights (long-term memory):** `9.47B` parameters × `2 B` ≈ **`18.1 GiB`** in VRAM (plus a few GiB of PyTorch/CUDA runtime overhead).
+2. **Full-attention KV cache (short-term notes):** because `full_attention_interval = 4`, only `32 / 4 = 8` layers are full-attention layers (the other `24` are recurrent Gated DeltaNet layers with a small fixed-size state). Each full-attention layer stores both **K** and **V**:
+   - `8 layers × 2 (K + V) × 4 KV heads × 256 head_dim × 2 B = 32,768 B = 32 KiB / token`.
+   - At an `8,192`-token context window: `8,192 × 32 KiB = 256 MiB` per request — which explains why **`8` concurrent requests barely touched `0.7%`** of vLLM's `78.3 GiB` pre-allocated KV pool.
+3. **Instantaneous working memory (per-token residual stream):** as a single token travels from layer 1 to layer 32, it rides through a fixed highway of `hidden_size = 4,096` floats (`4,096 × 2 B = 8 KiB` per layer):
+   - `4,096 × 2 B × 32 layers = 262,144 B = 256 KiB` total (expanding transiently to `12,288` floats / `24 KiB` inside each layer's MLP).
+   - *Honest caveat:* `256 KiB` is a **concrete proxy for the per-token representational bottleneck**, not a RAM slider you can upgrade — every simultaneous business rule, regex boundary, and test assertion must squeeze through those `4,096` dimensions across `32` sequential hops.
+
+#### Real comparison across 4 models cached on our DGX Spark
+
+| Model | Architecture | `hidden_size` | Layers (`Full / Linear`) | `KV heads × head_dim` | Residual state / token (BF16) | Full-attn KV / token (BF16) | MLP / Experts |
+| --- | --- | ---: | :---: | :---: | ---: | ---: | --- |
+| `unsloth/Qwen3.5-4B` | Dense (`4B`) | `2,560` | `32` (`8 / 24`) | `4 × 256` | `160 KiB` | `32 KiB` | Dense `9,216` |
+| `unsloth/Qwen3.5-9B` | Dense (`9.47B`) | `4,096` | `32` (`8 / 24`) | `4 × 256` | **`256 KiB`** | `32 KiB` (`256 MiB` @ 8K) | Dense `12,288` |
+| `nvidia/Qwen3.8-27B` | Dense (`27B`) | `5,120` | `64` (`16 / 48`) | `4 × 256` | **`640 KiB`** | `64 KiB` (`512 MiB` @ 8K) | Dense `17,408` |
+| `Qwen4-35B-A3B` / `Qwen3.6-35B-A3B` | MoE (`35B`, `3B` active) | `2,048` | `40` (`10 / 30`) | `2 × 256` | `160 KiB` | `20 KiB` (`160 MiB` @ 8K) | `256` experts (`8` active, `512` each) |
+
+**Subtle Dense vs. MoE takeaway:** notice that `Qwen4-35B-A3B` actually has a *narrower* `hidden_size` (`2,048`, `160 KiB`) than `Qwen3.5-9B` (`4,096`, `256 KiB`), yet it gains reasoning headroom from **more sequential hops (`40` layers vs. `32`)** and **`256` specialized expert MLPs (`35B` total parameters, `8` active per token)**. By contrast, a dense `27B` (`Qwen3.8-27B`) scales by widening the residual highway itself (`5,120 × 64 = 640 KiB`, **`2.5×` `9B`**).
+
+<details>
+<summary>Verify these exact fields from any model's `config.json` (Python one-liner)</summary>
+
+```bash
+python3 -c '
+import json, sys
+c = json.load(open(sys.argv[1]))
+tc = c.get("text_config", c)
+h, L = tc["hidden_size"], tc["num_hidden_layers"]
+kvh, hd = tc["num_key_value_heads"], tc["head_dim"]
+full_L = L // tc.get("full_attention_interval", 1)
+print(f"Residual/tok (BF16): {h * 2 * L / 1024:.0f} KiB ({h} x 2B x {L}L)")
+print(f"Full-attn KV/tok (BF16): {full_L * 2 * kvh * hd * 2 / 1024:.0f} KiB ({full_L} full layers)")
+' ~/.cache/huggingface/hub/models--unsloth--Qwen3.5-9B/snapshots/*/config.json
+```
+
+</details>
 
 Adding more VRAM or running more DPO epochs never widens those `4,096`-number lanes. When a `9B` model writes 150 lines of code *plus* 20 unit tests **in one blind shot**, it occasionally drops one mental thread (`Dimensions` `(300,300,300)` exceeding its own `400 cm` girth rule, or normalizing to lowercase while testing that uppercase throws).
 
 Only two things truly expand effective working memory:
 1. **External feedback (an agent tool loop):** running `vitest` and showing the model one concrete failure line (`expected -1 to be +0`) resets the scratchpad onto the exact bug.
-2. **A larger base model (e.g., `35B-A3B` MoE):** wider internal vectors and deeper learned representations juggle more simultaneous constraints on the first try.
+2. **A larger base model (e.g., `35B-A3B` MoE or `27B` dense):** more layers, wider highways, or specialized experts juggle more simultaneous constraints on the first try.
 
 <DpoLabCharts lang="en" view="eval-bars" />
 
