@@ -18,7 +18,7 @@ import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
 
 Esta es la **Parte 1 (cerrada)** de nuestro diario de laboratorio en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**, recogiendo las Entradas 01–11 de toda la serie **`Qwen3.5-9B`** sobre `02 · Value Objects`. Cada entrada documenta números reales, fallos inesperados, causa raíz y solución aplicada.
 
-> **Serie cerrada:** tras 7 experimentos sobre `Qwen3.5-9B` (`100 %` `tsc` y `100 %` AST en los VOs completados, techo de `56 %–58 %` en Vitest), el siguiente capítulo continúa en la **[Parte 2: Escalado a MoE (`unsloth/Qwen3.6-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
+> **Serie cerrada:** tras 7 experimentos sobre `Qwen3.5-9B` (`100 %` `tsc` y `100 %` AST en los VOs completados, techo de `56 %–58 %` en Vitest), el siguiente capítulo continúa en la **[Parte 2: Escalado a MoE (`unsloth/Qwen4-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
 
 ---
 
@@ -993,11 +993,11 @@ Resultados completos en [`eval-lora-v2-thinking-repair1-human.json`](https://git
 
 ## Serie cerrada — Continúa en la Parte 2
 
-Este diario de `Qwen3.5-9B` queda **cerrado** en la Entrada 11. Sigue el escalado del mismo dataset `vo-train-thinking-final.jsonl` sobre un modelo MoE rápido en el **[Diario de Entrenamiento — Parte 2: Escalado a MoE (`Qwen3.6-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
+Este diario de `Qwen3.5-9B` queda **cerrado** en la Entrada 11. Sigue el escalado del mismo dataset `vo-train-thinking-final.jsonl` sobre un modelo MoE rápido en el **[Diario de Entrenamiento — Parte 2: Escalado a MoE (`Qwen4-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
 
 ## Guías relacionadas
 
-- [Diario · Parte 2: Escalado a MoE (`Qwen3.6-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — preparación del Experimento B reutilizando exactamente el mismo dataset con `<think>`.
+- [Diario · Parte 2: Escalado a MoE (`Qwen4-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — preparación del Experimento B reutilizando exactamente el mismo dataset con `<think>`.
 - [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases, pesos de semillas y estrategia de modelos.
 - [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — parámetros exactos de Unsloth Desktop y comandos operativos.
 - [Selección de Teachers, Concurrencia y Tiempos](/es/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — comparativa entre `Qwen4-35B`, `Qwen 3.8 Flash-Next` y `GLM`.
