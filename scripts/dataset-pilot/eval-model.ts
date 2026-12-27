@@ -44,6 +44,10 @@ interface ItemResult {
 	testPass: boolean;
 	overTriggered: boolean;
 	allGreen: boolean;
+	turn1AllGreen?: boolean;
+	turn1CompilePass?: boolean;
+	repairsAttempted?: number;
+	repaired?: boolean;
 	violations: Violation[];
 }
 
@@ -53,6 +57,7 @@ interface EvalReport {
 	baseUrl: string;
 	suite: string;
 	timestamp: string;
+	maxRepairs?: number;
 	sandboxActive: { tsc: boolean; vitest: boolean };
 	summary: {
 		total: number;
@@ -62,8 +67,11 @@ interface EvalReport {
 		voAstRate: number;
 		voTestRate: number;
 		voAllGreenRate: number;
+		voTurn1AllGreenRate?: number;
+		voRepairedCount?: number;
 		negNoOverTriggerRate: number;
 		negCompileRate: number;
+		negTurn1CompileRate?: number;
 		avgLatencyMs: number;
 	};
 	results: ItemResult[];
@@ -86,6 +94,8 @@ function parseArgs(): {
 	noThinking: boolean;
 	concurrency: number;
 	timeoutMs: number;
+	maxRepairs: number;
+	contextLimit: number;
 	compareFiles?: [string, string];
 } {
 	const args = process.argv.slice(2);
@@ -101,6 +111,8 @@ function parseArgs(): {
 	let noThinking = false;
 	let concurrency = 4;
 	let timeoutMs = 420_000;
+	let maxRepairs = 0;
+	let contextLimit = 8192;
 	let compareFiles: [string, string] | undefined;
 
 	for (let i = 0; i < args.length; i++) {
@@ -141,6 +153,18 @@ function parseArgs(): {
 				throw new Error(`Invalid --timeout-ms "${parsed}" (use >= 1000)`);
 			}
 			timeoutMs = Math.round(parsed);
+		} else if (args[i] === '--max-repairs' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isInteger(parsed) || parsed < 0) {
+				throw new Error(`Invalid --max-repairs "${parsed}" (use an integer >= 0)`);
+			}
+			maxRepairs = parsed;
+		} else if (args[i] === '--context-limit' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isInteger(parsed) || parsed < 2048) {
+				throw new Error(`Invalid --context-limit "${parsed}" (use an integer >= 2048)`);
+			}
+			contextLimit = parsed;
 		}
 	}
 
@@ -157,8 +181,65 @@ function parseArgs(): {
 		noThinking,
 		concurrency,
 		timeoutMs,
+		maxRepairs,
+		contextLimit,
 		compareFiles,
 	};
+}
+
+function stripThinking(rawReply: string): string {
+	// Strip complete <think>...</think> blocks AND any leading fragment before </think>
+	// (when Qwen3.5's generation prompt pre-fills "<think>\n" without a reasoning parser).
+	return rawReply
+		.replace(/<think>[\s\S]*?<\/think>/gi, '')
+		.replace(/^[\s\S]*?<\/think>/i, '')
+		.trim();
+}
+
+function sanitizeViolationMessage(msg: string): string {
+	return msg
+		.replace(/file:\/\/\/[^\s]*\/sandbox\/\.tmp\/[^/\s]+\//g, '')
+		.replace(/\/[^\s]*\/sandbox\/\.tmp\/[^/\s]+\//g, '')
+		.trim();
+}
+
+function formatRepairFeedback(violations: Violation[]): string {
+	const MAX_ITEMS = 6;
+	const MAX_ITEM_CHARS = 450;
+	const MAX_TOTAL_CHARS = 1600;
+	const lines: string[] = [];
+	let totalChars = 0;
+
+	for (let idx = 0; idx < Math.min(violations.length, MAX_ITEMS); idx++) {
+		const v = violations[idx];
+		const cleaned = sanitizeViolationMessage(v.message);
+		const clipped =
+			cleaned.length > MAX_ITEM_CHARS
+				? `${cleaned.slice(0, MAX_ITEM_CHARS)}...`
+				: cleaned;
+		const entry = `${idx + 1}. [${v.rule}] ${clipped}`;
+		if (totalChars + entry.length > MAX_TOTAL_CHARS && lines.length > 0) break;
+		lines.push(entry);
+		totalChars += entry.length;
+	}
+
+	return [
+		'The automated checks (TypeScript / Vitest / architecture validator) failed on your previous response:',
+		'',
+		...lines,
+		'',
+		'Fix the root cause (in the implementation and/or unit tests as appropriate) and return the complete corrected response in the exact same format (`File: `...``, implementation TypeScript code block, and `Tests:` Vitest code block).',
+	].join('\n');
+}
+
+function computeSafeMaxTokens(
+	messages: { role: string; content: string }[],
+	desiredMaxTokens: number,
+	contextLimit: number
+): number {
+	const totalChars = messages.reduce((sum, m) => sum + m.content.length, 0);
+	const estPromptTokens = Math.ceil(totalChars / 3) + messages.length * 16 + 128;
+	return Math.min(desiredMaxTokens, Math.max(512, contextLimit - estPromptTokens - 256));
 }
 
 function extractCodeAndTests(rawReply: string, fallbackId: string): {
@@ -167,7 +248,7 @@ function extractCodeAndTests(rawReply: string, fallbackId: string): {
 	tests: string;
 } {
 	// Strip <think> blocks if the evaluated model is a reasoning model
-	const cleaned = rawReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+	const cleaned = stripThinking(rawReply);
 
 	// Try to parse explicit File: `...` header
 	const fileMatch = cleaned.match(/File:\s*`([^`]+\.ts)`/i);
@@ -295,6 +376,16 @@ function printComparison(fileA: string, fileB: string): void {
 	console.log(`| VO Compile (\`tsc --noEmit\`) | ${a.summary.voCompileRate}% | ${b.summary.voCompileRate}% | ${fmtDelta(a.summary.voCompileRate, b.summary.voCompileRate)} |`);
 	console.log(`| VO AST Pass (\`VO-000..008\`) | ${a.summary.voAstRate}% | ${b.summary.voAstRate}% | ${fmtDelta(a.summary.voAstRate, b.summary.voAstRate)} |`);
 	console.log(`| VO Unit Tests (\`vitest\`) | ${a.summary.voTestRate}% | ${b.summary.voTestRate}% | ${fmtDelta(a.summary.voTestRate, b.summary.voTestRate)} |`);
+	if (
+		(a.maxRepairs && a.maxRepairs > 0) ||
+		(b.maxRepairs && b.maxRepairs > 0) ||
+		a.summary.voTurn1AllGreenRate !== undefined ||
+		b.summary.voTurn1AllGreenRate !== undefined
+	) {
+		const aT1 = a.summary.voTurn1AllGreenRate ?? a.summary.voAllGreenRate;
+		const bT1 = b.summary.voTurn1AllGreenRate ?? b.summary.voAllGreenRate;
+		console.log(`| VO Turn-1 All-Green (\`pass@1\`) | ${aT1}% | ${bT1}% | ${fmtDelta(aT1, bT1)} |`);
+	}
 	console.log(`| **VO All-Green (Compile + AST + Tests)** | **${a.summary.voAllGreenRate}%** | **${b.summary.voAllGreenRate}%** | **${fmtDelta(a.summary.voAllGreenRate, b.summary.voAllGreenRate)}** |`);
 	if (a.summary.negCount > 0 || b.summary.negCount > 0) {
 		console.log(`| Negatives: No VO Over-Trigger | ${a.summary.negNoOverTriggerRate}% | ${b.summary.negNoOverTriggerRate}% | ${fmtDelta(a.summary.negNoOverTriggerRate, b.summary.negNoOverTriggerRate)} |`);
@@ -336,21 +427,56 @@ async function main(): Promise<void> {
 	if (args.limit) items = items.slice(0, args.limit);
 
 	const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
+	const repairTag = args.maxRepairs > 0 ? `, maxRepairs=${args.maxRepairs}, contextLimit=${args.contextLimit}` : '';
 	console.log(
-		`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s]`
+		`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}]`
 	);
 	const results: ItemResult[] = new Array(items.length);
 	let cursor = 0;
 	let completed = 0;
+
+	const evaluateReply = async (item: EvalItem, reply: string) => {
+		const { filePath, code, tests } = extractCodeAndTests(reply, item.id);
+		const astViolations = item.expectedKind === 'value_object' ? validateAst(code, filePath) : [];
+		const sandboxViolations = args.skipSandbox
+			? []
+			: await runSandboxChecksAsync({
+					seedId: item.id,
+					filePath,
+					code,
+					tests,
+					tools: sandboxTools,
+					runTests: !args.skipTests,
+				});
+
+		const compilePass = !sandboxViolations.some((v) => v.rule === 'TS-COMPILE');
+		const testPass = compilePass && !sandboxViolations.some((v) => v.rule === 'UNIT-TEST');
+		const astPass = astViolations.length === 0;
+		const overTriggered = item.expectedKind === 'non_vo' && looksLikeVoOverTrigger(code);
+		const allGreen =
+			item.expectedKind === 'value_object'
+				? astPass && compilePass && testPass
+				: !overTriggered && compilePass && testPass;
+
+		return {
+			astPass,
+			compilePass,
+			testPass,
+			overTriggered,
+			allGreen,
+			violations: [...astViolations, ...sandboxViolations],
+		};
+	};
 
 	const worker = async () => {
 		while (true) {
 			const i = cursor++;
 			if (i >= items.length) break;
 			const item = items[i];
+			const endpoint = endpoints[i % endpoints.length];
 			const t0 = Date.now();
 			try {
-				const reply = await callChatCompletion(
+				let lastReply = await callChatCompletion(
 					cfg,
 					args.model,
 					[
@@ -362,50 +488,91 @@ async function main(): Promise<void> {
 					{
 						enableThinking: args.noThinking ? false : undefined,
 						timeoutMs: args.timeoutMs,
-						baseUrl: endpoints[i % endpoints.length],
+						baseUrl: endpoint,
 					}
 				);
+
+				let current = await evaluateReply(item, lastReply);
+				const turn1AllGreen = current.allGreen;
+				const turn1CompilePass = current.compilePass;
+				let repairsAttempted = 0;
+
+				if (!current.allGreen && args.maxRepairs > 0) {
+					for (let attempt = 1; attempt <= args.maxRepairs; attempt++) {
+						const feedbackViolations: Violation[] =
+							current.violations.length > 0
+								? current.violations
+								: current.overTriggered
+									? [{ rule: 'OVER-TRIGGER', message: 'A plain helper/utility was requested, not a DDD Value Object.' }]
+									: [];
+						if (feedbackViolations.length === 0) break;
+
+						const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
+							{ role: 'system', content: cfg.qloraExport.systemPrompt },
+							{ role: 'user', content: item.prompt },
+							{ role: 'assistant', content: stripThinking(lastReply) },
+							{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
+						];
+						const repairMaxTokens = computeSafeMaxTokens(
+							repairMessages,
+							cfg.codeGen.maxTokens,
+							args.contextLimit
+						);
+
+						try {
+							const repairedReply = await callChatCompletion(
+								cfg,
+								args.model,
+								repairMessages,
+								0.0,
+								repairMaxTokens,
+								{
+									enableThinking: args.noThinking ? false : undefined,
+									timeoutMs: args.timeoutMs,
+									baseUrl: endpoint,
+								}
+							);
+							repairsAttempted = attempt;
+							lastReply = repairedReply;
+							current = await evaluateReply(item, repairedReply);
+							if (current.allGreen) break;
+						} catch (repairErr) {
+							console.warn(
+								`  ! ${item.id} repair #${attempt} failed: ${(repairErr as Error).message}`
+							);
+							break;
+						}
+					}
+				}
+
 				const latencyMs = Date.now() - t0;
-				const { filePath, code, tests } = extractCodeAndTests(reply, item.id);
-
-				const astViolations = item.expectedKind === 'value_object' ? validateAst(code, filePath) : [];
-				const sandboxViolations = args.skipSandbox
-					? []
-					: await runSandboxChecksAsync({
-							seedId: item.id,
-							filePath,
-							code,
-							tests,
-							tools: sandboxTools,
-							runTests: !args.skipTests,
-						});
-
-				const compilePass = !sandboxViolations.some((v) => v.rule === 'TS-COMPILE');
-				const testPass = compilePass && !sandboxViolations.some((v) => v.rule === 'UNIT-TEST');
-				const astPass = astViolations.length === 0;
-				const overTriggered = item.expectedKind === 'non_vo' && looksLikeVoOverTrigger(code);
-
-				const allGreen =
-					item.expectedKind === 'value_object'
-						? astPass && compilePass && testPass
-						: !overTriggered && compilePass && testPass;
+				const repaired = !turn1AllGreen && current.allGreen;
 
 				results[i] = {
 					id: item.id,
 					suite: item.suite,
 					expectedKind: item.expectedKind,
 					latencyMs,
-					astPass,
-					compilePass,
-					testPass,
-					overTriggered,
-					allGreen,
-					violations: [...astViolations, ...sandboxViolations],
+					astPass: current.astPass,
+					compilePass: current.compilePass,
+					testPass: current.testPass,
+					overTriggered: current.overTriggered,
+					allGreen: current.allGreen,
+					...(args.maxRepairs > 0
+						? { turn1AllGreen, turn1CompilePass, repairsAttempted, repaired }
+						: {}),
+					violations: current.violations,
 				};
 
 				completed++;
-				const badge = allGreen ? '✓' : '✗';
-				console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind}) ${latencyMs}ms`);
+				const badge = current.allGreen ? '✓' : '✗';
+				const repairNote =
+					repairsAttempted > 0
+						? repaired
+							? ` [repaired in ${repairsAttempted}]`
+							: ` [after ${repairsAttempted} repair${repairsAttempted > 1 ? 's' : ''}]`
+						: '';
+				console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind})${repairNote} ${latencyMs}ms`);
 			} catch (err) {
 				const latencyMs = Date.now() - t0;
 				results[i] = {
@@ -418,6 +585,9 @@ async function main(): Promise<void> {
 					testPass: false,
 					overTriggered: false,
 					allGreen: false,
+					...(args.maxRepairs > 0
+						? { turn1AllGreen: false, turn1CompilePass: false, repairsAttempted: 0, repaired: false }
+						: {}),
 					violations: [{ rule: 'EVAL-ERROR', message: (err as Error).message }],
 				};
 				completed++;
@@ -435,6 +605,9 @@ async function main(): Promise<void> {
 		results.length > 0
 			? Math.round(results.reduce((sum, r) => sum + r.latencyMs, 0) / results.length)
 			: 0;
+	const voRepairedCount = voResults.filter((r) => r.repaired).length;
+	const voTurn1AllGreenRate = pct(voResults.filter((r) => r.turn1AllGreen).length, voResults.length);
+	const negTurn1CompileRate = pct(negResults.filter((r) => r.turn1CompilePass).length, negResults.length);
 
 	const report: EvalReport = {
 		label: args.label,
@@ -442,6 +615,7 @@ async function main(): Promise<void> {
 		baseUrl: cfg.provider.baseUrl,
 		suite: args.suite,
 		timestamp: new Date().toISOString(),
+		...(args.maxRepairs > 0 ? { maxRepairs: args.maxRepairs } : {}),
 		sandboxActive: {
 			tsc: Boolean(sandboxTools.tscPath),
 			vitest: Boolean(!args.skipTests && sandboxTools.vitestPath),
@@ -454,6 +628,9 @@ async function main(): Promise<void> {
 			voAstRate: pct(voResults.filter((r) => r.astPass).length, voResults.length),
 			voTestRate: pct(voResults.filter((r) => r.testPass).length, voResults.length),
 			voAllGreenRate: pct(voResults.filter((r) => r.allGreen).length, voResults.length),
+			...(args.maxRepairs > 0
+				? { voTurn1AllGreenRate, voRepairedCount, negTurn1CompileRate }
+				: {}),
 			negNoOverTriggerRate: pct(negResults.filter((r) => !r.overTriggered).length, negResults.length),
 			negCompileRate: pct(negResults.filter((r) => r.compilePass).length, negResults.length),
 			avgLatencyMs,
@@ -470,6 +647,11 @@ async function main(): Promise<void> {
 	console.log(
 		`  VO All-Green: ${report.summary.voAllGreenRate}% (tsc: ${report.summary.voCompileRate}%, AST: ${report.summary.voAstRate}%, vitest: ${report.summary.voTestRate}%)`
 	);
+	if (args.maxRepairs > 0) {
+		console.log(
+			`  Turn-1 → Final (VO): ${voTurn1AllGreenRate}% → ${report.summary.voAllGreenRate}% (+${voRepairedCount} repaired)`
+		);
+	}
 	if (negResults.length > 0) {
 		console.log(
 			`  Negatives:    ${report.summary.negNoOverTriggerRate}% no over-trigger | ${report.summary.negCompileRate}% compile`
