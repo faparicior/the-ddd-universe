@@ -118,25 +118,25 @@ function validateThinkBlock(
 		.filter(Boolean);
 
 	if (anchors.isVo) {
-		if (thinkTokens < 55 || thinkTokens > 340) {
+		if (thinkTokens < 55 || thinkTokens > 600) {
 			violations.push(
-				`TOKEN-BUDGET: Value Object checklist must be 55–340 est. tokens (got ${thinkTokens}).`
+				`TOKEN-BUDGET: Value Object checklist must be 55–600 est. tokens (got ${thinkTokens}).`
 			);
 		}
-		if (lines.length < 3 || lines.length > 14) {
+		if (lines.length < 3 || lines.length > 16) {
 			violations.push(
-				`LINE-BUDGET: Value Object checklist must have 3–14 non-empty lines (got ${lines.length}).`
+				`LINE-BUDGET: Value Object checklist must have 3–16 non-empty lines (got ${lines.length}).`
 			);
 		}
 	} else {
-		if (thinkTokens < 15 || thinkTokens > 110) {
+		if (thinkTokens < 15 || thinkTokens > 180) {
 			violations.push(
-				`TOKEN-BUDGET: Non-VO helper checklist must be 15–110 est. tokens (got ${thinkTokens}).`
+				`TOKEN-BUDGET: Non-VO helper checklist must be 15–180 est. tokens (got ${thinkTokens}).`
 			);
 		}
-		if (lines.length < 1 || lines.length > 6) {
+		if (lines.length < 1 || lines.length > 8) {
 			violations.push(
-				`LINE-BUDGET: Non-VO helper checklist must have 1–6 non-empty lines (got ${lines.length}).`
+				`LINE-BUDGET: Non-VO helper checklist must have 1–8 non-empty lines (got ${lines.length}).`
 			);
 		}
 	}
@@ -180,7 +180,7 @@ function buildMessages(
 		? [
 				'You write ultra-concise, prospective engineering checklists (internal reasoning notes) that a developer plans BEFORE writing a TypeScript DDD Value Object and its Vitest tests.',
 				'Rules:',
-				'- Output ONLY plain bullet points (5 to 9 bullets, ~120–220 tokens total, max 12 lines).',
+				'- Output ONLY plain bullet points (4 to 8 concise bullets, ~150–350 tokens total, max 14 lines).',
 				'- NO <think> tags, NO markdown code fences (```), NO intro/outro text.',
 				'- Write in the PROSPECTIVE tense as a plan BEFORE coding ("Plan:", "Normalize before validating...", "Check boundary..."). NEVER reference "the provided code", "given solution", "existing implementation", or "as shown above".',
 				'- Cover: (1) Kind (DDD Value Object), exact target file path, and domain error name; (2) normalization order, exact regex/range/domain invariants, and JS/TS pitfalls to avoid (no octal literals, no Math.gcd, inject clock); (3) DDD structure (`private constructor`, `Object.freeze(this)`, `static create()`, `equals()`); (4) concrete test boundary checks (exact character/digit counts, inclusive vs exclusive limits, mutation test).',
@@ -189,7 +189,7 @@ function buildMessages(
 		: [
 				'You write ultra-concise, prospective engineering checklists (internal reasoning notes) that a developer plans BEFORE writing a plain TypeScript utility (NOT a DDD Value Object) and its tests.',
 				'Rules:',
-				'- Output ONLY plain bullet points (2 to 4 bullets, ~30–65 tokens total, max 5 lines).',
+				'- Output ONLY plain bullet points (2 to 4 concise bullets, ~40–110 tokens total, max 6 lines).',
 				'- NO <think> tags, NO markdown code fences (```), NO intro/outro text.',
 				'- Write in the PROSPECTIVE tense BEFORE coding. NEVER say "the provided code", "given solution", or "as shown above".',
 				'- Confirm this is a plain utility/helper (NOT a Value Object), name the file/function, and list 2–3 key edge cases to test.',
@@ -273,7 +273,7 @@ Options:
   --concurrency <C>       Parallel workers (default: 8)
   --timeout-ms <ms>       Per-request timeout in ms (default: 120000)
   --temperature <T>       Sampling temperature (default: 0.2)
-  --max-retries <R>       Retries per row on validator failure (default: 1)
+  --max-retries <R>       Retries per row on validator failure (default: 2)
   --max-total-tokens <M>  Max total est. tokens after wrapping <think> (default: 8192)
   --fresh                 Delete existing vo-thinking-cache.<split>.jsonl before running
   --help                  Show this help message
@@ -291,7 +291,7 @@ function parseArgs() {
 	let concurrency = 8;
 	let timeoutMs = 120_000;
 	let temperature = 0.2;
-	let maxRetries = 1;
+	let maxRetries = 2;
 	let maxTotalTokens = 8192;
 	let fresh = false;
 
@@ -423,7 +423,7 @@ async function processSplit(
 						model,
 						messages,
 						args.temperature,
-						512,
+						1024,
 						{
 							enableThinking: false,
 							rejectTruncated: true,
