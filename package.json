@@ -24,6 +24,7 @@
     "dataset:vo:pack": "node scripts/dataset-pilot/pack-qlora-dataset.ts",
     "dataset:vo:pack:dpo": "node scripts/dataset-pilot/pack-dpo-dataset.ts",
     "dataset:vo:dpo:onpolicy": "npx -y tsx scripts/dataset-pilot/collect-onpolicy-dpo.ts",
+    "dataset:vo:enrich:thinking": "npx -y tsx scripts/dataset-pilot/enrich-thinking-dataset.ts",
     "dataset:vo:mlx:prepare": "node scripts/dataset-pilot/training/prepare-mlx-data.ts",
     "dataset:vo:eval": "npx -y tsx scripts/dataset-pilot/eval-model.ts"
   },
