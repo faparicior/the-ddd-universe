@@ -109,6 +109,8 @@ function main(): void {
 	const famEValid = load('v3-family-e-existing-tests.valid.jsonl');
 	const famFTrain = load('v3-family-f-repair.train.jsonl');
 	const famFValid = load('v3-family-f-repair.valid.jsonl');
+	const famGTrain = load('v3-family-g-evolution.train.jsonl');
+	const famGValid = load('v3-family-g-evolution.valid.jsonl');
 	const famHTrain = load('v3-family-h-replay.train.jsonl');
 	const famHValid = load('v3-family-h-replay.valid.jsonl');
 
@@ -126,7 +128,7 @@ function main(): void {
 	const v3bTrain = shuffle(v3bTrainRaw, args.seed).map((r) => ({ messages: r.messages }));
 	const v3bValid = shuffle(v3bValidRaw, args.seed + 100).map((r) => ({ messages: r.messages }));
 
-	// v3-C: Balanced multi-family mix (A, B, C, D, E, F, H)
+	// v3-C: Balanced multi-family mix (A, B, C, D, E, F, G, H)
 	const cPartsTrain: Record<string, AnyRow[]> = {
 		A_gen: takeUpTo(famATrain, 600, args.seed + 21, args.maxTokens),
 		B_tdd: takeUpTo(famBTrain, 500, args.seed + 22, args.maxTokens),
@@ -134,6 +136,7 @@ function main(): void {
 		D_ctr: takeUpTo(famDTrain, 99999, args.seed + 24, args.maxTokens),
 		E_tests: takeUpTo(famETrain, 250, args.seed + 25, args.maxTokens),
 		F_repair: takeUpTo(famFTrain, 99999, args.seed + 26, args.maxTokens),
+		G_evol: takeUpTo(famGTrain, 220, args.seed + 28, args.maxTokens),
 		H_replay: takeUpTo(famHTrain, 99999, args.seed + 27, args.maxTokens),
 	};
 	const cPartsValid: Record<string, AnyRow[]> = {
@@ -143,6 +146,7 @@ function main(): void {
 		D_ctr: takeUpTo(famDValid, 99999, args.seed + 34, args.maxTokens),
 		E_tests: takeUpTo(famEValid, 15, args.seed + 35, args.maxTokens),
 		F_repair: takeUpTo(famFValid, 99999, args.seed + 36, args.maxTokens),
+		G_evol: takeUpTo(famGValid, 25, args.seed + 38, args.maxTokens),
 		H_replay: takeUpTo(famHValid, 99999, args.seed + 37, args.maxTokens),
 	};
 
