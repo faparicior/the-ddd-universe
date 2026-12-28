@@ -49,6 +49,7 @@ interface FamilyRow {
 		family: 'C_prediction' | 'D_counterexample';
 		operator: MutationOperator;
 		mutantId: string;
+		teacher: string;
 		split: 'train' | 'valid';
 		estTokens: number;
 	};
@@ -62,6 +63,12 @@ function parseArgs(): {
 	concurrency: number;
 	mutantsOnly: boolean;
 	generateCd: boolean;
+	useExistingMutants: boolean;
+	append: boolean;
+	start: number;
+	count?: number;
+	validStart: number;
+	validCount?: number;
 	baseUrl?: string;
 	model: string;
 	timeoutMs: number;
@@ -74,6 +81,12 @@ function parseArgs(): {
 	let concurrency = 8;
 	let generateCd = false;
 	let mutantsOnly = true;
+	let useExistingMutants = false;
+	let append = false;
+	let start = 0;
+	let count: number | undefined;
+	let validStart = 0;
+	let validCount: number | undefined;
 	let baseUrl: string | undefined;
 	let model = 'qwen-4-35b';
 	let timeoutMs = 120_000;
@@ -95,6 +108,18 @@ function parseArgs(): {
 		} else if (args[i] === '--mutants-only') {
 			mutantsOnly = true;
 			generateCd = false;
+		} else if (args[i] === '--use-existing-mutants') {
+			useExistingMutants = true;
+		} else if (args[i] === '--append') {
+			append = true;
+		} else if (args[i] === '--start' && args[i + 1]) {
+			start = Number(args[++i]);
+		} else if (args[i] === '--count' && args[i + 1]) {
+			count = Number(args[++i]);
+		} else if (args[i] === '--valid-start' && args[i + 1]) {
+			validStart = Number(args[++i]);
+		} else if (args[i] === '--valid-count' && args[i + 1]) {
+			validCount = Number(args[++i]);
 		} else if (args[i] === '--base-url' && args[i + 1]) {
 			baseUrl = args[++i];
 		} else if (args[i] === '--model' && args[i + 1]) {
@@ -111,6 +136,12 @@ function parseArgs(): {
 		concurrency,
 		mutantsOnly,
 		generateCd,
+		useExistingMutants,
+		append,
+		start,
+		count,
+		validStart,
+		validCount,
 		baseUrl,
 		model,
 		timeoutMs,
@@ -341,7 +372,8 @@ async function generateFamiliesCd(
 	baseUrls: string[],
 	model: string,
 	concurrency: number,
-	timeoutMs: number
+	timeoutMs: number,
+	append: boolean
 ): Promise<void> {
 	const baseCfg = loadTeacherConfig();
 	const sys = baseCfg.qloraExport.systemPrompt;
@@ -395,6 +427,7 @@ async function generateFamiliesCd(
 							family: 'C_prediction',
 							operator: m.operator,
 							mutantId: m.id,
+							teacher: model,
 							split,
 							estTokens: estimateTokens(messages),
 						},
@@ -464,6 +497,7 @@ async function generateFamiliesCd(
 							family: 'D_counterexample',
 							operator: m.operator,
 							mutantId: m.id,
+							teacher: model,
 							split,
 							estTokens: estimateTokens(messages),
 						},
@@ -479,9 +513,13 @@ async function generateFamiliesCd(
 		Array.from({ length: Math.min(concurrency, Math.max(1, mutants.length)) }, () => worker())
 	);
 
-	writeJsonl(path.join(outDir, `v3-family-c-predict.${split}.jsonl`), predictRows);
-	writeJsonl(path.join(outDir, `v3-family-d-counterexample.${split}.jsonl`), counterRows);
-	console.log(`  ✓ Stage 2 (${split}): C_prediction=${predictRows.length}, D_counterexample=${counterRows.length} (double-verified)`);
+	const cPath = path.join(outDir, `v3-family-c-predict.${split}.jsonl`);
+	const dPath = path.join(outDir, `v3-family-d-counterexample.${split}.jsonl`);
+	const finalC = append ? [...readJsonl<FamilyRow>(cPath), ...predictRows] : predictRows;
+	const finalD = append ? [...readJsonl<FamilyRow>(dPath), ...counterRows] : counterRows;
+	writeJsonl(cPath, finalC);
+	writeJsonl(dPath, finalD);
+	console.log(`  ✓ Stage 2 (${split}, teacher=${model}, append=${append}): +C=${predictRows.length} (total ${finalC.length}), +D=${counterRows.length} (total ${finalD.length})`);
 }
 
 async function main(): Promise<void> {
@@ -492,31 +530,41 @@ async function main(): Promise<void> {
 		throw new Error('Sandbox tools (tsc / vitest) not found. Run `npm run dataset:vo:sandbox:install`.');
 	}
 
-	const trainMutants = await buildMutantsForSplit(
-		'train',
-		path.join(outDir, 'vo-train-final.jsonl'),
-		args.limitTrain,
-		args.maxMutantsPerVo,
-		sandboxTools,
-		args.concurrency
-	);
-	const validMutants = await buildMutantsForSplit(
-		'valid',
-		path.join(outDir, 'vo-valid-final.jsonl'),
-		args.limitValid,
-		args.maxMutantsPerVo,
-		sandboxTools,
-		args.concurrency
-	);
-
-	writeJsonl(path.join(outDir, 'v3-mutants.train.jsonl'), trainMutants);
-	writeJsonl(path.join(outDir, 'v3-mutants.valid.jsonl'), validMutants);
-	console.log(`✓ Saved mutant bank → v3-mutants.train.jsonl (${trainMutants.length}), v3-mutants.valid.jsonl (${validMutants.length})`);
+	let trainMutants: VerifiedMutant[];
+	let validMutants: VerifiedMutant[];
+	if (args.useExistingMutants) {
+		trainMutants = readJsonl<VerifiedMutant>(path.join(outDir, 'v3-mutants.train.jsonl'));
+		validMutants = readJsonl<VerifiedMutant>(path.join(outDir, 'v3-mutants.valid.jsonl'));
+		console.log(`→ Loaded existing mutant bank: train=${trainMutants.length}, valid=${validMutants.length}`);
+	} else {
+		trainMutants = await buildMutantsForSplit(
+			'train',
+			path.join(outDir, 'vo-train-final.jsonl'),
+			args.limitTrain,
+			args.maxMutantsPerVo,
+			sandboxTools,
+			args.concurrency
+		);
+		validMutants = await buildMutantsForSplit(
+			'valid',
+			path.join(outDir, 'vo-valid-final.jsonl'),
+			args.limitValid,
+			args.maxMutantsPerVo,
+			sandboxTools,
+			args.concurrency
+		);
+		writeJsonl(path.join(outDir, 'v3-mutants.train.jsonl'), trainMutants);
+		writeJsonl(path.join(outDir, 'v3-mutants.valid.jsonl'), validMutants);
+		console.log(`✓ Saved mutant bank → v3-mutants.train.jsonl (${trainMutants.length}), v3-mutants.valid.jsonl (${validMutants.length})`);
+	}
 
 	if (args.generateCd && !args.mutantsOnly) {
 		const baseUrls = parseBaseUrls(args.baseUrl || loadTeacherConfig().provider.baseUrl);
-		await generateFamiliesCd('train', trainMutants, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs);
-		await generateFamiliesCd('valid', validMutants, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs);
+		const trainSlice = trainMutants.slice(args.start, args.count !== undefined ? args.start + args.count : undefined);
+		const validSlice = validMutants.slice(args.validStart, args.validCount !== undefined ? args.validStart + args.validCount : undefined);
+		console.log(`→ Stage 2 slices: train[${args.start}..${args.start + trainSlice.length}] (${trainSlice.length}), valid[${args.validStart}..${args.validStart + validSlice.length}] (${validSlice.length})`);
+		await generateFamiliesCd('train', trainSlice, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs, args.append);
+		await generateFamiliesCd('valid', validSlice, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs, args.append);
 	}
 }
 
