@@ -16,7 +16,7 @@ En la [Entrada 11 de la Parte 1](/es/07-ai-ddd/fine-tuning/training-field-log/) 
 
 Ese fallo cambia la pregunta que nos llevamos del laboratorio de **DGX Spark**. Si el mismo modelo escribe la solución y el examen, ¿qué mide exactamente nuestro `56 %`?
 
-> **Plan de laboratorio · 2026-12-28 · Paso 1 completado (`v3-en-v1`: `contract 92 %`, `human 56 %`, `ood 55,0 %` completados / `49,4 %` bruto).** En v3 mantenemos `Qwen3.5-9B` y cambiamos las tareas de aprendizaje en `02 · Value Objects`. En la [Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) mantenemos el dataset v2 y cambiamos el modelo. Así podremos estudiar cada decisión por separado.
+> **Plan de laboratorio · 2026-12-28 · Pasos 1 y 2 completados (`v3-en-v1`: `contract 92 %`, `human 56 %`, `ood 55,0 %` completados; `T0–T3` probó que el SFT de una sola tarea bloquea el formato).** En v3 mantenemos `Qwen3.5-9B` y cambiamos las tareas de aprendizaje en `02 · Value Objects`. En la [Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) mantenemos el dataset v2 y cambiamos el modelo. Así podremos estudiar cada decisión por separado.
 
 ---
 
@@ -176,6 +176,24 @@ Las tres suites de evaluación se ejecutaron por separado sobre `vo-v1` (`--no-t
 | T3 | Implementación con tests visibles de referencia | — |
 
 Prepararemos los cuatro modos sobre los mismos requisitos. Los tests ocultos serán distintos de los visibles de T3. Compararemos por ID, con presupuesto total de generación comparable y sin reparación. Mediremos también qué tests del alumno pasan en la referencia y qué proporción de mutantes válidos detectan.
+
+#### Resultados medidos del Paso 2 (`vo-v1`, `--suite contract`, 25 VOs, 100 % inglés)
+
+Primero ampliamos `scripts/dataset-pilot/eval-model.ts` con un extractor de código/tests agnóstico al orden, el flag `--tdd-mode <t0|t1|t2|t3>` y evaluación dual (puntuando el `código` contra tests externos ocultos **y** los tests generados por el propio modelo contra su propio código). Las cuatro ejecuciones están guardadas en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-tdd-t{0,1,2,3}-contract.{json,outputs.jsonl}`).
+
+| Modo (`vo-v1`, `contract`) | Completados | `tsc` | AST | Externo (*bruto*) | Externo (*completados*) | Tests propios | Latencia media |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v3-en-v1` (ref., sin pedir tests) | `25/25` | `100 %` | `100 %` | `92 %` (`23/25`) | **`92,0 %` (`23/25`)** | — | `117,6 s` |
+| `T0` (código → tests, 1 turno) | `25/25` | `92 %` | `100 %` | `88 %` (`22/25`) | `88,0 %` (`22/25`) | `56 %` pass (`100 %` pres.) | `138,9 s` |
+| `T1` (tests → código, 1 turno) | `24/25` *(003 `fetch`)* | `88 %` | `92 %` | `80 %` (`20/25`) | `83,3 %` (`20/24`) | `52 %` pass (`96 %` pres.) | `143,0 s` |
+| `T2` (2 turnos: tests → código) | `24/25` *(003 `fetch`)* | `96 %` | `96 %` | `88 %` (`22/25`) | **`91,7 %` (`22/24`)** | `56 %` pass (`96 %` pres.) | `179,3 s` |
+| `T3` (*smoke* visible + ocultos) | `25/25` | `96 %` | `96 %` | `88 %` (`22/25`) | `88,0 %` (`22/25`) | — | **`99,9 s`** |
+
+Tres conclusiones que justifican al 100 % el Paso 3 (`v3`):
+
+1. **Brecha código vs. test propio en los mismos 25 ficheros:** en `T0` y `T2`, `vo-v1` aprueba el **`88 %–91,7 %`** contra tests externos fijos pero solo el **`56 %`** contra sus propios tests — calcando `human` (`56,0 %`) y `ood` (`56,3 %`).
+2. **El SFT de una sola tarea bloqueó el formato de salida:** `vo-v1` ignoró «tests primero» en `T1` (**`24/24`** siguieron escribiendo código primero) e ignoró «solo tests» en `T2` Turno 1 (**`24/24`** escribieron clase + tests). En `T2` Turno 2 sí obedeció y reescribió solo el código (`0/24` tests), funcionando como auto-revisión (`22/24 = 91,7 %`, arreglando `018` y `024`). Esto demuestra que **el *prompting* por sí solo no cambia un LoRA `9B` monotarea a TDD o flujos multi-turno** — hay que entrenar esas familias explícitamente en el Paso 3 (`v3`).
+3. **Diferencias pareadas y muro persistente:** `T1 vs T0` (`1–2`), `T2 vs T0` (`2–1`), `T3 vs T0` (`2–2`, el más rápido con `99,9 s`); `contract-vo-025` (`Fraction`) falló **`5/5`** en todos los modos.
 
 ### Paso 3 · Construir y entrenar por etapas
 

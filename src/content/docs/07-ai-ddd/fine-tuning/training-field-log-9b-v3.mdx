@@ -16,7 +16,7 @@ In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log/), we asked the 
 
 That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
 
-> **Lab plan · 2026-12-28 · Step 1 complete (`v3-en-v1`: `contract 92%`, `human 56%`, `ood 55.0%` completed / `49.4%` raw).** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
+> **Lab plan · 2026-12-28 · Steps 1 & 2 complete (`v3-en-v1`: `contract 92%`, `human 56%`, `ood 55.0%` completed; `T0–T3` proved single-task SFT locks format).** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
 
 ---
 
@@ -176,6 +176,24 @@ All three evaluation suites were run separately on `vo-v1` (`--no-thinking`, `~6
 | T3 | Implementation with visible reference tests | — |
 
 We’ll build all four modes around the same requirements. Hidden tests will differ from T3’s visible examples. We’ll compare by ID with comparable total generation budgets and no repairs. We’ll also measure which student tests pass on the reference and the share of valid mutants they catch.
+
+#### Measured Step 2 results (`vo-v1`, `--suite contract`, 25 VOs, 100% English)
+
+First we upgraded `scripts/dataset-pilot/eval-model.ts` with an order-agnostic code/test extractor, `--tdd-mode <t0|t1|t2|t3>`, and dual evaluation (scoring `code` against hidden external contract tests **and** scoring the student's own generated tests against the student's own code). All four runs are saved in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-tdd-t{0,1,2,3}-contract.{json,outputs.jsonl}`).
+
+| Mode (`vo-v1`, `contract`) | Completed | `tsc` | AST | External (*raw*) | External (*completed*) | Student self-tests | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v3-en-v1` (ref., no tests asked) | `25/25` | `100%` | `100%` | `92%` (`23/25`) | **`92.0%` (`23/25`)** | — | `117.6 s` |
+| `T0` (code → tests, 1 turn) | `25/25` | `92%` | `100%` | `88%` (`22/25`) | `88.0%` (`22/25`) | `56%` pass (`100%` pres.) | `138.9 s` |
+| `T1` (tests → code, 1 turn) | `24/25` *(003 `fetch`)* | `88%` | `92%` | `80%` (`20/25`) | `83.3%` (`20/24`) | `52%` pass (`96%` pres.) | `143.0 s` |
+| `T2` (2 turns: tests → code) | `24/25` *(003 `fetch`)* | `96%` | `96%` | `88%` (`22/25`) | **`91.7%` (`22/24`)** | `56%` pass (`96%` pres.) | `179.3 s` |
+| `T3` (visible smoke + hidden tests) | `25/25` | `96%` | `96%` | `88%` (`22/25`) | `88.0%` (`22/25`) | — | **`99.9 s`** |
+
+Three findings that lock in Step 3 (`v3`):
+
+1. **Same-file code vs. self-test gap:** on the exact same 25 VOs in `T0` and `T2`, `vo-v1` passes **`88%–91.7%`** against fixed external tests while passing only **`56%`** against its own tests — reproducing `human` (`56.0%`) and `ood` (`56.3%`) identically.
+2. **Single-task SFT locked the output template:** `vo-v1` ignored tests-first in `T1` (**`24/24`** still wrote code first) and ignored tests-only in `T2` Turn 1 (**`24/24`** wrote code + tests). In `T2` Turn 2 it obeyed and rewrote only the code (`0/24` tests), acting as a self-rewrite pass (`22/24 = 91.7%`, fixing `018` and `024`). This proves **prompting alone cannot switch a single-task `9B` LoRA to TDD or multi-turn workflows** — those families must be trained explicitly in Step 3 (`v3`).
+3. **Paired diffs & persistent wall:** `T1 vs T0` (`1–2`), `T2 vs T0` (`2–1`), `T3 vs T0` (`2–2`, fastest at `99.9 s`); `contract-vo-025` (`Fraction`) failed **`5/5`** across all modes.
 
 ### Step 3 · Build and train in stages
 

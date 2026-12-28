@@ -60,6 +60,8 @@ interface ItemResult {
 	turn1CompilePass?: boolean;
 	repairsAttempted?: number;
 	repaired?: boolean;
+	studentTestPresent?: boolean;
+	studentTestPass?: boolean;
 	violations: Violation[];
 }
 
@@ -70,6 +72,7 @@ interface EvalReport {
 	suite: string;
 	timestamp: string;
 	maxRepairs?: number;
+	tddMode?: 't0' | 't1' | 't2' | 't3';
 	systemPromptMode?: 'default' | 'spec' | 'file';
 	systemPromptChars?: number;
 	systemPromptEstTokens?: number;
@@ -85,6 +88,8 @@ interface EvalReport {
 		voAllGreenRate: number;
 		voTurn1AllGreenRate?: number;
 		voRepairedCount?: number;
+		voStudentTestPresentRate?: number;
+		voStudentTestPassRate?: number;
 		negNoOverTriggerRate: number;
 		negCompileRate: number;
 		negTurn1CompileRate?: number;
@@ -114,6 +119,7 @@ function parseArgs(): {
 	withSpecPrompt: boolean;
 	specObjectFreeze: boolean;
 	systemPromptFile?: string;
+	tddMode?: 't0' | 't1' | 't2' | 't3';
 	concurrency: number;
 	timeoutMs: number;
 	maxRepairs: number;
@@ -136,6 +142,7 @@ function parseArgs(): {
 	let withSpecPrompt = false;
 	let specObjectFreeze = false;
 	let systemPromptFile: string | undefined;
+	let tddMode: 't0' | 't1' | 't2' | 't3' | undefined;
 	let concurrency = 4;
 	let timeoutMs = 420_000;
 	let maxRepairs = 0;
@@ -178,6 +185,12 @@ function parseArgs(): {
 			specObjectFreeze = true;
 		} else if (args[i] === '--system-prompt-file' && args[i + 1]) {
 			systemPromptFile = args[++i];
+		} else if (args[i] === '--tdd-mode' && args[i + 1]) {
+			const val = args[++i];
+			if (val !== 't0' && val !== 't1' && val !== 't2' && val !== 't3') {
+				throw new Error(`Invalid --tdd-mode "${val}" (use t0, t1, t2, or t3)`);
+			}
+			tddMode = val;
 		} else if (args[i] === '--concurrency' && args[i + 1]) {
 			const parsed = Number(args[++i]);
 			if (!Number.isInteger(parsed) || parsed < 1) {
@@ -225,6 +238,7 @@ function parseArgs(): {
 		withSpecPrompt,
 		specObjectFreeze,
 		systemPromptFile,
+		tddMode,
 		concurrency,
 		timeoutMs,
 		maxRepairs,
@@ -301,6 +315,92 @@ function computeSafeMaxTokens(
 	return Math.min(desiredMaxTokens, Math.max(512, contextLimit - estPromptTokens - 256));
 }
 
+function extractVisibleSmokeTest(externalTests: string): string {
+	const lines = externalTests.split('\n');
+	const out: string[] = [];
+	let inFirstIt = false;
+	let foundFirstIt = false;
+	let braceDepth = 0;
+
+	for (const line of lines) {
+		const trimmed = line.trim();
+		if (!foundFirstIt) {
+			out.push(line);
+			if (/^(?:it|test)\s*\(/.test(trimmed)) {
+				foundFirstIt = true;
+				inFirstIt = true;
+				for (const ch of line) {
+					if (ch === '{') braceDepth++;
+					else if (ch === '}') braceDepth--;
+				}
+				if (braceDepth <= 0 && /\)\s*;?\s*$/.test(trimmed)) {
+					inFirstIt = false;
+					break;
+				}
+			}
+			continue;
+		}
+		if (inFirstIt) {
+			out.push(line);
+			for (const ch of line) {
+				if (ch === '{') braceDepth++;
+				else if (ch === '}') braceDepth--;
+			}
+			if (braceDepth <= 0) {
+				inFirstIt = false;
+				break;
+			}
+		}
+	}
+
+	if (!out.some((l) => /^\s*describe\s*\(/.test(l))) {
+		return externalTests.replace(/\.\/__SUBJECT__/g, './value-object');
+	}
+	return [...out, '});'].join('\n').replace(/\.\/__SUBJECT__/g, './value-object');
+}
+
+function stripTrailingReturnInstruction(prompt: string): string {
+	return prompt
+		.replace(/\s*Return\s+`File:\s*\\`[^`]*\\``\s+and\s+the\s+TypeScript\s+implementation\.?\s*$/i, '')
+		.trim();
+}
+
+function buildTddPrompt(
+	item: EvalItem,
+	tddMode?: 't0' | 't1' | 't2' | 't3'
+): string {
+	if (!tddMode) return item.prompt;
+	const basePrompt = stripTrailingReturnInstruction(item.prompt);
+	if (tddMode === 't0') {
+		return `${basePrompt}\n\nWrite the TypeScript Value Object implementation FIRST (\`File: \`...\`\` and a \`\`\`ts block), followed by a Vitest unit test suite (\`Tests:\` and a \`\`\`ts block) covering happy path, boundary cases, immutability, and value equality.`;
+	}
+	if (tddMode === 't1') {
+		return `${basePrompt}\n\nUse TDD order in a single response: write the Vitest unit test suite FIRST (\`Tests:\` and a \`\`\`ts block) covering happy path, boundary cases, immutability, and value equality, and THEN write the TypeScript Value Object implementation (\`File: \`...\`\` and a \`\`\`ts block).`;
+	}
+	if (tddMode === 't2') {
+		return `${basePrompt}\n\nStep 1 (TDD): write ONLY the Vitest unit test suite (\`Tests:\` and a \`\`\`ts block) against the required public API above, covering happy path, boundary cases, immutability, and value equality. Do not write the implementation yet.`;
+	}
+	// t3: visible smoke test + hidden contract tests
+	const smoke = item.externalTests ? extractVisibleSmokeTest(item.externalTests) : '';
+	return `${basePrompt}\n\nVisible reference smoke test (additional hidden boundary and invariant tests will also be run):\n\`\`\`ts\n${smoke}\n\`\`\`\nReturn \`File: \`...\`\` and the TypeScript implementation.`;
+}
+
+function extractFirstCodeBlock(rawReply: string): string {
+	const cleaned = stripThinking(rawReply);
+	const blockRe = /```(?:ts|typescript|tsx)?\s*\n([\s\S]*?)```/gi;
+	const blocks: string[] = [];
+	let m: RegExpExecArray | null;
+	while ((m = blockRe.exec(cleaned)) !== null) {
+		const content = m[1].trim();
+		if (content) blocks.push(content);
+	}
+	if (blocks.length === 0) return cleaned;
+	const isTestBlock = (src: string) =>
+		/\b(describe|it|test)\s*\(/.test(src) && /\bexpect\s*\(/.test(src);
+	const testIdx = blocks.findIndex((b) => isTestBlock(b));
+	return testIdx !== -1 ? blocks[testIdx] : blocks[0];
+}
+
 function extractCodeAndTests(rawReply: string, fallbackId: string): {
 	filePath: string;
 	code: string;
@@ -309,9 +409,15 @@ function extractCodeAndTests(rawReply: string, fallbackId: string): {
 	// Strip <think> blocks if the evaluated model is a reasoning model
 	const cleaned = stripThinking(rawReply);
 
-	// Try to parse explicit File: `...` header
-	const fileMatch = cleaned.match(/File:\s*`([^`]+\.ts)`/i);
-	const filePath = fileMatch?.[1] || `src/domain/value-objects/${fallbackId}.ts`;
+	// Try to parse explicit File: `...` header, preferring non-test implementation paths
+	const fileRe = /File:\s*`([^`]+\.ts)`/gi;
+	const fileMatches: string[] = [];
+	let fm: RegExpExecArray | null;
+	while ((fm = fileRe.exec(cleaned)) !== null) {
+		fileMatches.push(fm[1]);
+	}
+	const implFile = fileMatches.find((f) => !/\.(?:test|spec)\.ts$/i.test(f));
+	const filePath = implFile || fileMatches[0] || `src/domain/value-objects/${fallbackId}.ts`;
 
 	// Extract all fenced TS/JS code blocks
 	const blockRe = /```(?:ts|typescript|tsx)?\s*\n([\s\S]*?)```/gi;
@@ -329,15 +435,20 @@ function extractCodeAndTests(rawReply: string, fallbackId: string): {
 	const isTestBlock = (src: string) =>
 		/\b(describe|it|test)\s*\(/.test(src) && /\bexpect\s*\(/.test(src);
 
-	let code = blocks[0];
+	const testIdx = blocks.findIndex((b) => isTestBlock(b));
+	const codeIdx = blocks.findIndex((b, idx) => idx !== testIdx && !isTestBlock(b));
+
+	let code: string;
 	let tests = '';
-	if (blocks.length >= 2) {
-		const testIdx = blocks.findIndex((b, idx) => idx > 0 && isTestBlock(b));
-		if (testIdx !== -1) {
-			tests = blocks[testIdx];
-		} else {
-			tests = blocks[1];
-		}
+	if (codeIdx !== -1) {
+		code = blocks[codeIdx];
+		tests =
+			testIdx !== -1
+				? blocks[testIdx]
+				: (blocks.find((_, idx) => idx !== codeIdx) ?? '');
+	} else {
+		code = blocks[0];
+		tests = blocks.length >= 2 ? blocks[1] : '';
 	}
 
 	return { filePath, code, tests };
@@ -569,6 +680,28 @@ async function main(): Promise<void> {
 		};
 	};
 
+	const evaluateStudentTests = async (
+		item: EvalItem,
+		filePath: string,
+		code: string,
+		studentTests: string
+	): Promise<{ studentTestPresent: boolean; studentTestPass: boolean }> => {
+		const present = studentTests.trim().length > 0;
+		if (!present || args.skipSandbox || args.skipTests) {
+			return { studentTestPresent: present, studentTestPass: false };
+		}
+		const studentViolations = await runSandboxChecksAsync({
+			seedId: `${item.id}-student`,
+			filePath,
+			code,
+			tests: studentTests,
+			tools: sandboxTools,
+			runTests: true,
+		});
+		const passed = !studentViolations.some((v) => v.rule === 'TS-COMPILE' || v.rule === 'UNIT-TEST');
+		return { studentTestPresent: true, studentTestPass: passed };
+	};
+
 	const evaluateReply = async (item: EvalItem, reply: string) => {
 		const extracted = extractCodeAndTests(reply, item.id);
 		const evalResult = await evaluateExtracted(item, extracted.filePath, extracted.code, extracted.tests);
@@ -629,12 +762,13 @@ async function main(): Promise<void> {
 	} else {
 		const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
 		const repairTag = args.maxRepairs > 0 ? `, maxRepairs=${args.maxRepairs}, contextLimit=${args.contextLimit}` : '';
+		const tddTag = args.tddMode ? `, tddMode=${args.tddMode}` : '';
 		const promptTag =
 			systemPromptMode !== 'default'
 				? `, promptMode=${systemPromptMode} (~${systemPromptEstTokens}tok${args.specObjectFreeze ? ', objectFreeze=true' : ''})`
 				: '';
 		console.log(
-			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
+			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${tddTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
 		);
 		let cursor = 0;
 		let completed = 0;
@@ -647,23 +781,94 @@ async function main(): Promise<void> {
 				const endpoint = endpoints[i % endpoints.length];
 				const t0 = Date.now();
 				try {
-					let lastReply = await callChatCompletion(
-						cfg,
-						args.model,
-						[
-							{ role: 'system', content: systemPrompt },
-							{ role: 'user', content: item.prompt },
-						],
-						0.0,
-						cfg.codeGen.maxTokens,
-						{
-							enableThinking: args.noThinking ? false : undefined,
-							timeoutMs: args.timeoutMs,
-							baseUrl: endpoint,
-						}
-					);
+					const userPrompt = buildTddPrompt(item, args.tddMode);
+					let lastReply: string;
+					let current: Awaited<ReturnType<typeof evaluateReply>>;
 
-					let current = await evaluateReply(item, lastReply);
+					if (args.tddMode === 't2') {
+						const turn1Reply = await callChatCompletion(
+							cfg,
+							args.model,
+							[
+								{ role: 'system', content: systemPrompt },
+								{ role: 'user', content: userPrompt },
+							],
+							0.0,
+							cfg.codeGen.maxTokens,
+							{
+								enableThinking: args.noThinking ? false : undefined,
+								timeoutMs: args.timeoutMs,
+								baseUrl: endpoint,
+							}
+						);
+						const turn1Tests = extractFirstCodeBlock(turn1Reply);
+						const turn2Messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
+							{ role: 'system', content: systemPrompt },
+							{ role: 'user', content: userPrompt },
+							{ role: 'assistant', content: stripThinking(turn1Reply) },
+							{
+								role: 'user',
+								content:
+									'Step 2 (TDD): now write ONLY the TypeScript Value Object implementation (`File: `...`` and a ```ts block) that satisfies the contract and passes your tests.',
+							},
+						];
+						const turn2MaxTokens = computeSafeMaxTokens(
+							turn2Messages,
+							cfg.codeGen.maxTokens,
+							args.contextLimit
+						);
+						const turn2Reply = await callChatCompletion(
+							cfg,
+							args.model,
+							turn2Messages,
+							0.0,
+							turn2MaxTokens,
+							{
+								enableThinking: args.noThinking ? false : undefined,
+								timeoutMs: args.timeoutMs,
+								baseUrl: endpoint,
+							}
+						);
+						const turn2Extracted = extractCodeAndTests(turn2Reply, item.id);
+						const evalResult = await evaluateExtracted(
+							item,
+							turn2Extracted.filePath,
+							turn2Extracted.code,
+							turn1Tests
+						);
+						lastReply = `--- TURN 1 (TESTS) ---\n${turn1Reply}\n\n--- TURN 2 (CODE) ---\n${turn2Reply}`;
+						current = {
+							...evalResult,
+							filePath: turn2Extracted.filePath,
+							code: turn2Extracted.code,
+							tests: turn1Tests,
+						};
+					} else {
+						lastReply = await callChatCompletion(
+							cfg,
+							args.model,
+							[
+								{ role: 'system', content: systemPrompt },
+								{ role: 'user', content: userPrompt },
+							],
+							0.0,
+							cfg.codeGen.maxTokens,
+							{
+								enableThinking: args.noThinking ? false : undefined,
+								timeoutMs: args.timeoutMs,
+								baseUrl: endpoint,
+							}
+						);
+						current = await evaluateReply(item, lastReply);
+					}
+
+					const checkStudentTests =
+						args.tddMode === 't0' || args.tddMode === 't1' || args.tddMode === 't2';
+					const studentCheck =
+						checkStudentTests && item.expectedKind === 'value_object'
+							? await evaluateStudentTests(item, current.filePath, current.code, current.tests)
+							: undefined;
+
 					const turn1AllGreen = current.allGreen;
 					const turn1CompilePass = current.compilePass;
 					let repairsAttempted = 0;
@@ -680,7 +885,7 @@ async function main(): Promise<void> {
 
 							const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
 								{ role: 'system', content: systemPrompt },
-								{ role: 'user', content: item.prompt },
+								{ role: 'user', content: userPrompt },
 								{ role: 'assistant', content: stripThinking(lastReply) },
 								{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
 							];
@@ -744,6 +949,7 @@ async function main(): Promise<void> {
 						...(args.maxRepairs > 0
 							? { turn1AllGreen, turn1CompilePass, repairsAttempted, repaired }
 							: {}),
+						...(studentCheck ?? {}),
 						violations: current.violations,
 					};
 
@@ -792,6 +998,16 @@ async function main(): Promise<void> {
 	const voRepairedCount = voResults.filter((r) => r.repaired).length;
 	const voTurn1AllGreenRate = pct(voResults.filter((r) => r.turn1AllGreen).length, voResults.length);
 	const negTurn1CompileRate = pct(negResults.filter((r) => r.turn1CompilePass).length, negResults.length);
+	const trackStudentTests =
+		args.tddMode === 't0' || args.tddMode === 't1' || args.tddMode === 't2';
+	const voStudentTestPresentRate = pct(
+		voResults.filter((r) => r.studentTestPresent).length,
+		voResults.length
+	);
+	const voStudentTestPassRate = pct(
+		voResults.filter((r) => r.studentTestPass).length,
+		voResults.length
+	);
 
 	const report: EvalReport = {
 		label: args.label,
@@ -800,6 +1016,7 @@ async function main(): Promise<void> {
 		suite: args.suite,
 		timestamp: new Date().toISOString(),
 		...(args.maxRepairs > 0 ? { maxRepairs: args.maxRepairs } : {}),
+		...(args.tddMode ? { tddMode: args.tddMode } : {}),
 		systemPromptMode,
 		systemPromptChars,
 		systemPromptEstTokens,
@@ -818,6 +1035,9 @@ async function main(): Promise<void> {
 			voAllGreenRate: pct(voResults.filter((r) => r.allGreen).length, voResults.length),
 			...(args.maxRepairs > 0
 				? { voTurn1AllGreenRate, voRepairedCount, negTurn1CompileRate }
+				: {}),
+			...(trackStudentTests
+				? { voStudentTestPresentRate, voStudentTestPassRate }
 				: {}),
 			negNoOverTriggerRate: pct(negResults.filter((r) => !r.overTriggered).length, negResults.length),
 			negCompileRate: pct(negResults.filter((r) => r.compilePass).length, negResults.length),
@@ -847,6 +1067,11 @@ async function main(): Promise<void> {
 	if (args.maxRepairs > 0) {
 		console.log(
 			`  Turn-1 → Final (VO): ${voTurn1AllGreenRate}% → ${report.summary.voAllGreenRate}% (+${voRepairedCount} repaired)`
+		);
+	}
+	if (trackStudentTests) {
+		console.log(
+			`  Student self-tests: ${voStudentTestPassRate}% pass (${voStudentTestPresentRate}% present)`
 		);
 	}
 	if (negResults.length > 0) {
