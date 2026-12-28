@@ -3,11 +3,11 @@ title: "Training Field Log — Part 2: Scaling to MoE (Qwen4-35B-A3B)"
 description: "Second chapter of our DGX Spark fine-tuning lab: reusing the verified <think> dataset from Part 1 on unsloth/Qwen4-35B-A3B (with Qwen3.6-35B-A3B fallback) to measure the true base-model ceiling jump."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
-order: 5
+order: 6
 estMinutes: 7
 sidebar:
   label: "Field Log — Part 2: MoE 35B-A3B"
-  order: 5
+  order: 6
 reviewStatus: reviewed
 reviewedAt: 2026-12-28
 questionnaire: na
@@ -17,6 +17,8 @@ reviewNotes: "Part 2 engineering diary tracking Experiment B (scaling from dense
 This is **Part 2** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** fine-tuning diary.
 
 In [Part 1 (`Qwen3.5-9B`, Entries 01–11)](/07-ai-ddd/fine-tuning/training-field-log/) — now **closed** — we ran **7 disciplined experiments** on `unsloth/Qwen3.5-9B` (Base, direct SFT, off-policy DPO, on-policy DPO, thinking mismatch, distilled `<think>` SFT, and 1-turn agentic self-repair). DDD architecture and TypeScript types hit **`100%` `tsc` and `100%` AST** on completed Value Objects, while unit tests plateaued at **`56%–58%`** regardless of recipe.
+
+The [Interlude · Natural-language training plan for 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) examines the other variable in this experiment. Here we retain the v2 dataset to compare models.
 
 In **Part 2**, we treat *"the bottleneck is base-model capacity"* as a **strong hypothesis to test rigorously** — not a foregone conclusion — by keeping the **exact same verified dataset** and moving to **`unsloth/Qwen4-35B-A3B`** (the same model family that generated `78%` of our code and `100%` of our `<think>` blocks → *Rejection Sampling Fine-Tuning* / verified self-distillation, mixed with `22%` `GLM-5.3-Flash`).
 

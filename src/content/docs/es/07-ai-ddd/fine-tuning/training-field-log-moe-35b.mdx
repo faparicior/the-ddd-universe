@@ -3,11 +3,11 @@ title: "Diario de Entrenamiento — Parte 2: Escalado a MoE (Qwen4-35B-A3B)"
 description: "Segundo capítulo de nuestro laboratorio en DGX Spark: reutilizamos el dataset verificado con <think> de la Parte 1 sobre unsloth/Qwen4-35B-A3B (con fallback a Qwen3.6-35B-A3B) para medir el salto real por capacidad del modelo base."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
-order: 5
+order: 6
 estMinutes: 7
 sidebar:
   label: "Diario · Parte 2: MoE 35B-A3B"
-  order: 5
+  order: 6
 reviewStatus: reviewed
 reviewedAt: 2026-12-28
 questionnaire: na
@@ -17,6 +17,8 @@ reviewNotes: "Diario técnico de la Parte 2 centrado en el Experimento B (escala
 Esta es la **Parte 2** de nuestro diario de *fine-tuning* en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**.
 
 En la [Parte 1 (`Qwen3.5-9B`, Entradas 01–11)](/es/07-ai-ddd/fine-tuning/training-field-log/) — ya **cerrada** — completamos **7 experimentos rigurosos** sobre `unsloth/Qwen3.5-9B` (Base, SFT directo, DPO *off-policy*, DPO *on-policy*, desajuste de *thinking*, SFT con `<think>` destilado y autorreparación agéntica en 1 turno). La arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` en `tsc` y `100 %` en AST** sobre los Value Objects completados, mientras que los tests unitarios se estancaron en **`56 %–58 %`** con cualquier receta.
+
+El [Interludio · Plan v3 del 9B en lenguaje natural](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) estudia la otra variable del experimento. Aquí conservamos el dataset v2 para poder comparar modelos.
 
 En esta **Parte 2** tratamos *«el cuello de botella es la capacidad del modelo base»* como una **hipótesis fuerte a comprobar con rigor** — no como una verdad cerrada — manteniendo exactamente el **mismo dataset verificado** y dando el salto a **`unsloth/Qwen4-35B-A3B`** (la misma familia que generó el `78 %` del código y el `100 %` de los bloques `<think>` → *Rejection Sampling Fine-Tuning* / autodestilación verificada, mezclada con un `22 %` de `GLM-5.3-Flash`).
 

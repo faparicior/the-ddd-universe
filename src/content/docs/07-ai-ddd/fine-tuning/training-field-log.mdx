@@ -18,7 +18,7 @@ import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
 
 This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab diary, documenting Entries 01–11 across the full **`Qwen3.5-9B`** series on `02 · Value Objects`. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes.
 
-> **Series closed:** after 7 experiments on `Qwen3.5-9B` (`100%` `tsc` and `100%` AST on completed VOs, `56%–58%` Vitest ceiling), the next chapter continues in **[Part 2: Scaling to MoE (`unsloth/Qwen4-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
+> **Series closed at Entry 11.** The 56% score measures generated code and tests together. We revisit that result in the [Interlude · Natural-language training plan for 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).
 
 ---
 
@@ -991,9 +991,9 @@ Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/fapa
 
 ---
 
-## Series closed — Continue in Part 2
+## Between Part 1 and Part 2
 
-This `Qwen3.5-9B` diary is now **closed** at Entry 11. Follow the exact same `vo-train-thinking-final.jsonl` dataset scaled to a faster MoE model in **[Training Field Log — Part 2: Scaling to MoE (`Qwen4-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)**.
+[Interlude · Natural-language training plan for 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — how we plan to separate implementation, test and repair quality before comparing models.
 
 ## Related guides
 

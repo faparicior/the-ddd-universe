@@ -1,0 +1,172 @@
+---
+title: "Training Field Log — Interlude: the Qwen3.5-9B v3 training plan"
+description: "How we plan to measure code, tests and repair separately with 3,000 natural-language examples before comparing the 9B with the 35B MoE."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 5
+estMinutes: 8
+sidebar:
+  label: "Field Log — Interlude: 9B v3"
+  order: 5
+reviewStatus: in-progress
+questionnaire: na
+---
+
+In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log/), we asked the `9B` to fix a webhook URL case. It fixed `127.0.0.1` and built a **2,304-character** URL to test the **512-character** boundary. Vitest went red. Did the Value Object fail, or did the test build the wrong input?
+
+That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
+
+> **Lab plan · 2026-12-28 · Pending execution.** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
+
+---
+
+## 01 · What seven experiments taught us
+
+| `eval-human` · 25 VOs | `tsc` | AST | *All Green* |
+|---|---:|---:|---:|
+| `vo-v1` | 23/25 | 24/25 | **14/25** |
+| `vo-v2-thinking` | 25/25 | 24/25 | **13/25** |
+| `vo-v2-thinking` + 1 *repair* | 24/25 | 24/25 | **11 → 14/25** |
+
+The last row includes one `fetch failed`. The repair run recovered three cases and averaged `223.5 s` compared with `136.2 s` for the separate v2 run. A single case moves the score by four points. We’ll track infrastructure errors separately and report both denominators.
+
+**Did we teach it to write tests?** Yes. In `vo-train-thinking-final.jsonl`, `946/1,008` responses contain Vitest tests. All `1,008` conversations end after `system → user → assistant`. None demonstrates what to do when the next turn brings back a real Vitest failure.
+
+A second clue comes from `human-vo-011`. The original `Slug` already called `trim().toLowerCase()`. The model preserved that behavior and wrote a test rejecting uppercase input. The new contract explicitly requires normalization first. Switching to `contract` also changes the prompt and API. To isolate test effects we’ll run **the same implementation** against both suites wherever the contracts match.
+
+## 02 · Three papers and three design decisions
+
+- **[Comet-9B · section 3](https://arxiv.org/html/2609.34359v1)**. Working from `Qwen3.5-9B Base`, the authors combine `8,418` SFT trajectories. Adding input/output and precondition/postcondition reasoning yields a reported `+9.70` points on SWT-Bench Verified. **We’ll test** whether predicting VO behavior helps uncover counterexamples. Their SFT starts from a checkpoint already trained with Code RL.
+- **[ReTerm-9B · Table 1](https://arxiv.org/html/2610.18484v1)**. With recovery demonstrations and RL, the authors report a gain from `45.2` to `58.4` on SWE-bench Verified. **We’ll reuse** the student’s own failures as repair context. The published result combines both stages. Our pilot uses SFT alone.
+- **[TDD-Agent · Table 2 and ablations](https://arxiv.org/html/2608.16742v1)**. On RepoEval, `Qwen3-Coder-30B-A3B` goes from `52.97` with mini-SWE-agent to `58.46` with five TDD iterations. The authors also study the cost of freezing flawed tests. **We’ll separate** student tests, revisable with evidence, from immutable hidden acceptance tests.
+
+These are author-reported results on different benchmarks. None establishes a ceiling for the `9B` on TypeScript and DDD.
+
+---
+
+## 03 · One business rule, eight tasks
+
+> Our promotions allow discounts from 0 to 80%, inclusive. Decimals are fine. Could you write the TypeScript type and its tests?
+
+We keep the original request. The generator stores `seedId`, language, family and mutation as internal metadata. A user can write a ticket, story, Markdown plan or review question without translating the domain into YAML.
+
+### From 1,008 examples in v2 to 3,000 in v3
+
+Matching prompts in `vo-train-thinking-final.jsonl` against `vo-qlora.train.jsonl` and `replay-qlora.train.jsonl` gives **903 VOs and 105 replay examples**. We already varied the domain and wording in v2. In v3 we’ll also vary what the model does with each rule.
+
+To preserve the generation practice that accompanied the 96% AST score, we raise its planned share from 15% to **25%**. We also double the proposed share for evolution to **10%** to prepare for work on existing code. We’ll measure whether performance holds.
+
+| Family | Actual v2 | Initial v3 | Revised v3 | Task |
+|---|---:|---:|---:|---|
+| A · Generation | 819 (81.25%) | 15% | **750 (25%)** | Implement `DiscountPercentage` and add tests. |
+| B · TDD | 0 (0%) | 25% | **600 (20%)** | Write boundary tests first, then code. |
+| C · Prediction | 0 (0%) | 15% | **300 (10%)** | What does this code do with `80.01` and `NaN`? |
+| D · Counterexamples | 0 (0%) | 10% | **300 (10%)** | Find an input that violates the rule but passes validation. |
+| E · Existing tests | 0 (0%) | 10% | **300 (10%)** | Implement the contract without editing the supplied tests. |
+| F · Repair | 0 (0%) | 15% | **300 (10%)** | Reproduce the failure and fix the permitted file. |
+| G · Evolution | 84 (8.3%) | 5% | **300 (10%)** | Raise the cap to 95% while preserving the API. |
+| H · Replay | 105 (10.4%) | 5% | **150 (5%)** | Write a mapper or ask for a missing rule. |
+| **Total** | **1,008** | **100%** | **3,000 (100%)** | |
+
+In v2 we count refactoring from primitives under A and reserve G for `evolve-existing`. Zero means the task had no dedicated training examples. For instance, **878 of 903 VOs** do include tests, written after the implementation. Percentages count examples. We’ll also measure supervised tokens per family.
+
+### Variety to retain within each task
+
+These three breakdowns describe the same **903 VOs** in v2. We’ll use them to check v3 coverage within each applicable family.
+
+| Dimension | v2 distribution |
+|---|---|
+| Prompt | Implicit without DDD (223), short direct request (206), refactor from primitives (190), ticket (127), evolve existing code (84), detailed direct request (73) |
+| Complexity | Single invariant (340), multiple invariants (331), rich behavior (232) |
+| Type | Composite (172), number (159), string (149), date (106), collection (91), enum (90), UUID (82), boolean (54) |
+
+**Language control.** All 954 verified training VOs are tagged as English. We’ll try 60% English and 40% Spanish in v3. Since `da0a8cf`, all 25 VOs in `eval-human` are in English. The historical version had 13 in Spanish and 12 in English. We’ll pin each suite revision and rerun the baseline before comparing. The contract suite retains 13 Spanish and 12 English cases.
+
+### From requirement to a test that catches the defect
+
+For families C and D we deliberately supply this incomplete implementation.
+
+```ts
+if (value < 0 || value > 80) {
+  throw new InvalidDiscountPercentageError();
+}
+```
+
+The requirement excludes `NaN`. Both comparisons evaluate to `false`. The first task asks the model to predict that the snippet lets the value through. The second asks it to demonstrate the defect.
+
+```ts
+it('rejects NaN', () => {
+  expect(() => DiscountPercentage.create(NaN))
+    .toThrow(InvalidDiscountPercentageError);
+});
+```
+
+We accept the example if the test **fails on the mutant and passes on the reference** that checks `Number.isFinite(value)`. We repeat with `>` changed to `>=`, missing defensive copies and omitted normalization. We discard equivalent mutants and compilation failures.
+
+### From a real failure to a multi-turn example
+
+We have `119` on-policy pairs from `vo-v1`. Of these, `86` carry only `UNIT-TEST` and `27` only `TS-COMPILE`. We’ll replay them. A Vitest label alone cannot identify the faulty file. All `326` DPO pairs share seeds with verified examples, and the `219` rejected rows need a verified fix before reuse.
+
+1. **User** — original request and available files.
+2. **Assistant** — real failed attempt, masked out of the loss.
+3. **User** — Vitest or `tsc` diagnostics and the files that may change.
+4. **Assistant** — concise diagnosis and verified fix. Only this answer contributes to the loss.
+
+Of the `300` repair cases we propose `120` implementation fixes, `80` test fixes, `50` compilation fixes, `30` architecture fixes and `20` ambiguous requirements. For the last group we’ll teach the model to ask, for example, whether to normalize uppercase input or reject it.
+
+---
+
+## 04 · DGX Spark runbook
+
+### Step 1 · Measure before training
+
+We already have `--suite contract`, `--save-outputs` and `--rescore`. From the website root, with `vo-v2-thinking` served on `chappie`, our first planned run is below.
+
+```bash
+npm run dataset:vo:eval -- \
+  --model vo-v2-thinking \
+  --base-url http://chappie:8000/v1 \
+  --label v3-baseline-v2-r1 \
+  --suite contract --save-outputs --max-repairs 0
+```
+
+- **Before scoring**, distinguish requested, present, executed and passing tests. Today the sandbox can skip Vitest when the test block is missing. We’ll check that both `tsc` and Vitest are active.
+- Repeat under another label to measure variation. Compare base, v1 (`--no-thinking`) and v2. Record prompts, outputs, settings, tokens and latency. `--rescore` matches IDs within a suite. It cannot automatically map `human-vo-011` to `contract-vo-011`.
+- Keep `human` (25 VOs + 5 negatives), `contract` (25) and `ood` (89) separate. Run `contract` explicitly because `--suite all` omits it.
+
+### Step 2 · Isolate TDD before training another LoRA
+
+| Planned test | Turn 1 | Turn 2 |
+|---|---|---|
+| T0 | Code then tests | — |
+| T1 | Tests then code | — |
+| T2 | Tests against the agreed API | Implementation |
+| T3 | Implementation with visible reference tests | — |
+
+We’ll build all four modes around the same requirements. Hidden tests will differ from T3’s visible examples. We’ll compare by ID with comparable total generation budgets and no repairs. We’ll also measure which student tests pass on the reference and the share of valid mutants they catch.
+
+### Step 3 · Build and train in stages
+
+We’ll split `train`, `valid` and evaluation **before** expanding seeds. Each problem stays with its translations, repairs and mutants. We’ll reserve unseen contracts for the final decision. In the first batch we’ll inspect truncation, `<think>` and `-100` labels, especially at the end of tests and in failed attempts.
+
+| LoRA | Change | Question |
+|---|---|---|
+| v3-A | Same complete v2 examples, tests first | Does order matter? |
+| v3-B | Add prediction and counterexamples | Does it catch boundary errors? |
+| v3-C | Eight-family mix | Does the full workflow improve without AST regressions? |
+| v3-D · optional | Repeat C without thinking | Is the latency worthwhile? |
+
+Each LoRA will start from the same base checkpoint. We’ll match supervised token budgets for controlled comparisons and keep thinking settings aligned across training and inference. Before T1 and v3-A we’ll adapt the `eval-model.ts` extractor, which currently treats the first block as implementation. The pilot uses SFT without another DPO or GRPO round.
+
+## 05 · When to move to entities
+
+Our primary measure will be **external contracts passed on the first attempt**. We’ll report wins and losses by ID, AST and `tsc` regressions, mutation scores, recoveries on reproducible failures and cost per valid solution. If differences fall within run-to-run variation, we’ll expand the contracts before choosing a checkpoint.
+
+If contracts pass but student tests fail, we’ll work on test data. If both fail, we’ll review invariants and compare the `35B` on those same cases. The first `03 · Entities` task will implement `Customer` using existing `CustomerId` and `Email` types without changing their APIs. We’ll then apply the same technique to state transitions and use cases described in natural language.
+
+---
+
+## Related guides
+
+- [Part 1 · The 11 entries from the `9B` pilot](/07-ai-ddd/fine-tuning/training-field-log/)
+- [Part 2 · Scaling to MoE with the v2 dataset](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)
