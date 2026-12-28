@@ -16,7 +16,7 @@ En la [Entrada 11 de la Parte 1](/es/07-ai-ddd/fine-tuning/training-field-log/) 
 
 Ese fallo cambia la pregunta que nos llevamos del laboratorio de **DGX Spark**. Si el mismo modelo escribe la solución y el examen, ¿qué mide exactamente nuestro `56 %`?
 
-> **Plan de laboratorio · 2026-12-28 · Pendiente de ejecución.** En v3 mantenemos `Qwen3.5-9B` y cambiamos las tareas de aprendizaje en `02 · Value Objects`. En la [Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) mantenemos el dataset v2 y cambiamos el modelo. Así podremos estudiar cada decisión por separado.
+> **Plan de laboratorio · 2026-12-28 · Paso 1 medido (`base 0 % → vo-v2 76 % → vo-v1 92 %` en contratos externos).** En v3 mantenemos `Qwen3.5-9B` y cambiamos las tareas de aprendizaje en `02 · Value Objects`. En la [Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) mantenemos el dataset v2 y cambiamos el modelo. Así podremos estudiar cada decisión por separado.
 
 ---
 
@@ -80,7 +80,7 @@ Estos tres desgloses describen los mismos **903 VOs** de v2. Los usaremos para r
 | Complejidad | Una invariante (340), varias invariantes (331), comportamiento rico (232) |
 | Tipo | Compuesto (172), número (159), cadena (149), fecha (106), colección (91), enum (90), UUID (82), booleano (54) |
 
-**Control de idioma.** Los 954 VOs verificados de entrenamiento están etiquetados como inglés. Probaremos 60 % inglés y 40 % español en v3. Desde `da0a8cf`, los 25 VOs de `eval-human` están en inglés. La versión histórica tenía 13 en español y 12 en inglés. Fijaremos la revisión de cada suite y repetiremos la línea base antes de comparar. `contract` conserva 13 casos en español y 12 en inglés.
+**Control de idioma.** Los 954 VOs verificados de entrenamiento están etiquetados como inglés. Para eliminar el idioma como variable extra en las comparativas, **todas las suites de evaluación (`eval-human`, `eval-contract` y `eval_ood`) están ahora 100 % en inglés**: `eval-human` se tradujo en `da0a8cf` y `eval-contract` se tradujo justo después de la primera pasada bilingüe del Paso 1 (`13 ES / 12 EN`) documentada abajo. Fijaremos la revisión de cada suite antes de comparar modelos.
 
 ### Del requisito al test que detecta el defecto
 
@@ -133,6 +133,24 @@ npm run dataset:vo:eval -- \
 - **Antes de puntuar**, distinguir tests solicitados, presentes, ejecutados y superados. Hoy el *sandbox* puede omitir Vitest si falta el bloque de tests. Verificaremos que `tsc` y Vitest estén activos.
 - Repetir con otra etiqueta para medir variación. Comparar base, v1 (`--no-thinking`) y v2. Guardar prompts, salidas, configuración, tokens y latencia. `--rescore` empareja por ID dentro de la suite. No permite intercambiar automáticamente `human-vo-011` y `contract-vo-011`.
 - Separar `human` (25 VOs + 5 negativos), `contract` (25) y `ood` (89). Lanzar `contract` explícitamente porque `--suite all` no la incluye.
+
+#### Resultados medidos del Paso 1 (`--suite contract`, revisión inicial bilingüe `13 ES / 12 EN`)
+
+Las cuatro ejecuciones guardaron su código bruto junto al informe en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-baseline-*-contract.{json,outputs.jsonl}`).
+
+| Modelo (`Qwen3.5-9B`, `contract`, 25 VOs) | Modo | `tsc` | AST | Vitest (ext.) | **All-Green** | ES (`13`) | EN (`12`) | Latencia media |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (`unsloth/Qwen3.5-9B`) | `--no-thinking` | `40 %` | `0 %` | `8 %` | **`0 %` (`0/25`)** | `0/13` | `0/12` | `129,0 s` |
+| **`vo-v1` (SFT directo · `102M` `all-linear`)** 🏆 | `--no-thinking` | `96 %` | **`100 %`** | **`92 %`** | **`92 %` (`23/25`)** | **`11/13` (`84,6 %`)** | **`12/12` (`100 %`)** | **`116,3 s`** |
+| `vo-v2-thinking` — pasada 1 (`58M`) | *thinking* ON | `96 %` | `96 %` | `76 %` | `76 %` (`19/25`) | `8/13` (`61,5 %`) | `11/12` (`91,7 %`) | `142,9 s` |
+| `vo-v2-thinking` — pasada 2 (`58M`) | *thinking* ON | **`100 %`** | **`100 %`** | `76 %` | `76 %` (`19/25`) | `9/13` (`69,2 %`) | `10/12` (`83,3 %`) | `144,9 s` |
+
+Cuatro conclusiones que cambian todo el roadmap:
+
+1. **El techo del `56 %` era autocoherencia con tests propios, no capacidad de implementar VOs:** contra tests externos fijos de Vitest, **`vo-v1` salta del `0 %` (base) al `92 %` (`23/25`), `100 %` AST (`25/25`) y `12/12` (`100 %`) en inglés** — siendo además más rápido que `base` y que `vo-v2-thinking`. Sus únicos 2 fallos fueron en prompts en español: `contract-vo-019` (`SurveyOptions` pasó a minúsculas las etiquetas guardadas en vez de conservar mayúsculas) y `contract-vo-025` (`Fraction`, `Math.gcd` `TS2339`).
+2. **Ruido medido entre pasadas idénticas (`v2-r1` vs. `v2-r2`):** clavaron **`76 %` (`19/25`)**, con solo `2` flips (`contract-vo-001` `false → true`, `contract-vo-014` `true → false`) — varianza real en `n=25` ≈ `±1–2` casos (`±4–8 pp`).
+3. **Comparativa pareada (`vo-v1` vs. `vo-v2-r2`): `5–1` a favor de `vo-v1`:** `vo-v1` ganó `003`, `005`, `013`, `014` y `024`, y solo perdió `019`. Causa más probable: `vo-v1` (Unsloth Studio) entrenó **`all-linear` (`102M` parámetros = `1,06 %`, incluyendo las 24 capas híbridas *Gated DeltaNet* de Qwen3.5)**, mientras que `vo-v2-thinking` (DDP) solo cubrió los 7 módulos clásicos (`58M` = `0,61 %`), y `<think>` añadió `+28 s` y más margen de error en VOs mecánicos.
+4. **Siguiente paso inmediato:** con `eval-contract.vo.jsonl` ya estandarizado **100 % en inglés**, evaluar el modelo `35B` base sobre `--suite contract --save-outputs` antes de gastar 60–80 h de GPU en un `v3` completo de 3.000 ejemplos.
 
 ### Paso 2 · Aislar el efecto de TDD sin otro LoRA
 

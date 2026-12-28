@@ -16,7 +16,7 @@ In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log/), we asked the 
 
 That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
 
-> **Lab plan · 2026-12-28 · Pending execution.** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
+> **Lab plan · 2026-12-28 · Step 1 measured (`base 0% → vo-v2 76% → vo-v1 92%` on external contracts).** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
 
 ---
 
@@ -80,7 +80,7 @@ These three breakdowns describe the same **903 VOs** in v2. We’ll use them to 
 | Complexity | Single invariant (340), multiple invariants (331), rich behavior (232) |
 | Type | Composite (172), number (159), string (149), date (106), collection (91), enum (90), UUID (82), boolean (54) |
 
-**Language control.** All 954 verified training VOs are tagged as English. We’ll try 60% English and 40% Spanish in v3. Since `da0a8cf`, all 25 VOs in `eval-human` are in English. The historical version had 13 in Spanish and 12 in English. We’ll pin each suite revision and rerun the baseline before comparing. The contract suite retains 13 Spanish and 12 English cases.
+**Language control.** All 954 verified training VOs are tagged as English. To eliminate language as a confounding variable during benchmarking, **all evaluation suites (`eval-human`, `eval-contract`, and `eval_ood`) are now 100% English**: `eval-human` was translated in `da0a8cf`, and `eval-contract` was translated right after the initial Step 1 bilingual run (`13 ES / 12 EN`) reported below. We’ll pin each suite revision before comparing models.
 
 ### From requirement to a test that catches the defect
 
@@ -133,6 +133,24 @@ npm run dataset:vo:eval -- \
 - **Before scoring**, distinguish requested, present, executed and passing tests. Today the sandbox can skip Vitest when the test block is missing. We’ll check that both `tsc` and Vitest are active.
 - Repeat under another label to measure variation. Compare base, v1 (`--no-thinking`) and v2. Record prompts, outputs, settings, tokens and latency. `--rescore` matches IDs within a suite. It cannot automatically map `human-vo-011` to `contract-vo-011`.
 - Keep `human` (25 VOs + 5 negatives), `contract` (25) and `ood` (89) separate. Run `contract` explicitly because `--suite all` omits it.
+
+#### Measured Step 1 results (`--suite contract`, initial bilingual `13 ES / 12 EN` revision)
+
+All four runs saved their raw generated code alongside the report in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-baseline-*-contract.{json,outputs.jsonl}`).
+
+| Model (`Qwen3.5-9B`, `contract`, 25 VOs) | Mode | `tsc` | AST | Vitest (ext.) | **All-Green** | ES (`13`) | EN (`12`) | Avg Latency |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` (`unsloth/Qwen3.5-9B`) | `--no-thinking` | `40%` | `0%` | `8%` | **`0%` (`0/25`)** | `0/13` | `0/12` | `129.0 s` |
+| **`vo-v1` (SFT direct · `102M` `all-linear`)** 🏆 | `--no-thinking` | `96%` | **`100%`** | **`92%`** | **`92%` (`23/25`)** | **`11/13` (`84.6%`)** | **`12/12` (`100%`)** | **`116.3 s`** |
+| `vo-v2-thinking` — run 1 (`58M`) | thinking ON | `96%` | `96%` | `76%` | `76%` (`19/25`) | `8/13` (`61.5%`) | `11/12` (`91.7%`) | `142.9 s` |
+| `vo-v2-thinking` — run 2 (`58M`) | thinking ON | **`100%`** | **`100%`** | `76%` | `76%` (`19/25`) | `9/13` (`69.2%`) | `10/12` (`83.3%`) | `144.9 s` |
+
+Four findings that reshape the whole roadmap:
+
+1. **The `56%` `9B` ceiling was self-written test coherence, not VO coding ability:** against fixed external Vitest tests, **`vo-v1` jumps from `0%` (base) to `92%` (`23/25`), `100%` AST (`25/25`), and `12/12` (`100%`) in English** — faster than both `base` and `vo-v2-thinking`. Its only 2 misses were both on Spanish prompts: `contract-vo-019` (`SurveyOptions` lowercased stored labels instead of keeping original casing) and `contract-vo-025` (`Fraction`, `Math.gcd` `TS2339`).
+2. **Measured run-to-run noise (`v2-r1` vs. `v2-r2`):** identical **`76%` (`19/25`)**, with only `2` flips (`contract-vo-001` `false → true`, `contract-vo-014` `true → false`) — batching variance on `n=25` is roughly `±1–2` cases (`±4–8 pp`).
+3. **Paired comparison (`vo-v1` vs. `vo-v2-r2`): `5–1` for `vo-v1`:** `vo-v1` won `003`, `005`, `013`, `014`, and `024`, losing only `019`. Likely cause: `vo-v1` (Unsloth Studio) trained **`all-linear` (`102M` params = `1.06%`, including Qwen3.5's 24 hybrid *Gated DeltaNet* layers)**, whereas `vo-v2-thinking` (DDP) only wrapped the 7 classic modules (`58M` = `0.61%`), and `<think>` added `+28 s` latency and drift on mechanical VOs.
+4. **Immediate next step:** with `eval-contract.vo.jsonl` now standardized to **100% English**, run the `35B` base model against `--suite contract --save-outputs` before investing 60–80 GPU-hours in a full 3,000-row v3 suite.
 
 ### Step 2 · Isolate TDD before training another LoRA
 
