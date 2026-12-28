@@ -27,6 +27,7 @@
     "dataset:vo:enrich:thinking": "npx -y tsx scripts/dataset-pilot/enrich-thinking-dataset.ts",
     "dataset:vo:v3:tdd": "npx -y tsx scripts/dataset-pilot/build-v3-tdd-swap.ts",
     "dataset:vo:v3:repair": "npx -y tsx scripts/dataset-pilot/build-v3-repair.ts",
+    "dataset:vo:v3:mutants": "npx -y tsx scripts/dataset-pilot/generate-v3-mutants.ts",
     "dataset:vo:mlx:prepare": "node scripts/dataset-pilot/training/prepare-mlx-data.ts",
     "dataset:vo:eval": "npx -y tsx scripts/dataset-pilot/eval-model.ts"
   },
