@@ -182,6 +182,25 @@ Solo dos cosas amplían de verdad esa memoria de trabajo efectiva:
 
 <DpoLabCharts lang="es" view="eval-bars" />
 
+### ¿Qué es el enmascarado de pérdida (`-100`)? Aprender a arreglar bugs sin aprender a escribirlos
+
+Durante el *fine-tuning*, cada token de un ejemplo lleva una etiqueta objetivo. En PyTorch (`CrossEntropyLoss(ignore_index=-100)`), el valor especial **`-100`** le dice al entrenador: **«lee este token como contexto, pero genera pérdida `0` y gradiente `0`»** — el modelo nunca intenta aprender a imitarlo.
+
+Piénsalo como **repasar un examen corregido**: lees el enunciado, tu respuesta equivocada y la nota en rojo del profesor para entender *qué* falló — pero **solo memorizas la solución correcta** del final.
+
+Esa diferencia es crítica en la **Familia F (Reparación multi-turno)**, donde cada conversación incluye un intento real roto, el error de `tsc` / `Vitest` / `AST` y el arreglo verificado:
+
+| Turno | Contenido | `assistant_only_loss` estándar | `superviseLastAssistantOnly` |
+| --- | --- | --- | --- |
+| 1 · `system` | Rol e instrucciones | `-100` (solo contexto) | `-100` (solo contexto) |
+| 2 · `user` | Petición original | `-100` (solo contexto) | `-100` (solo contexto) |
+| 3 · `assistant` | **Código ROTO real (`vo-v1`)** | **❌ Supervisado (¡enseña el bug!)** | **✅ Enmascarado `-100` (solo contexto)** |
+| 4 · `user` | Error real de `tsc` / `Vitest` / `AST` | `-100` (solo contexto) | `-100` (solo contexto) |
+| 5 · `assistant` | **Arreglo verificado** | ✅ Supervisado | **✅ Supervisado (¡único gradiente!)** |
+
+- En **datasets de 1 solo turno** (`vo-train-final.jsonl`, `v3-a-train.jsonl`) solo hay un mensaje `assistant`, así que `assistant_only_loss=True` ya funciona bien.
+- En **datasets multi-turno de reparación** (`v3-family-f-repair.{train,valid}.jsonl`) es **obligatorio** activar `superviseLastAssistantOnly` en `train-ddp.py` para que el modelo aprenda a *leer* sus propios fallos y *corregirlos* — nunca a fabricarlos en el Turno 1.
+
 ---
 
 ## A dónde ir ahora

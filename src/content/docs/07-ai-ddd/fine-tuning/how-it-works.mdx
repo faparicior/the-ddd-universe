@@ -182,6 +182,25 @@ Only two things truly expand effective working memory:
 
 <DpoLabCharts lang="en" view="eval-bars" />
 
+### What is loss masking (`-100`)? Learning to fix bugs without learning to write them
+
+During fine-tuning, every token in a training example gets a target label. In PyTorch (`CrossEntropyLoss(ignore_index=-100)`), the special value **`-100`** tells the trainer: **"read this token as context, but produce zero loss and zero gradient"** — the model never tries to imitate it.
+
+Think of it like **studying a graded exam**: you read the question, your own wrong answer, and the teacher's red-ink note so you understand *what* went wrong — but you only memorize the corrected solution at the bottom.
+
+That distinction is critical in **Family F (Multi-turn Repair)**, where each conversation shows a real broken attempt followed by a `tsc` / `Vitest` / `AST` failure and the verified fix:
+
+| Turn | Content | Standard `assistant_only_loss` | `superviseLastAssistantOnly` |
+| --- | --- | --- | --- |
+| 1 · `system` | Role & instructions | `-100` (context only) | `-100` (context only) |
+| 2 · `user` | Original task prompt | `-100` (context only) | `-100` (context only) |
+| 3 · `assistant` | **Real broken code (`vo-v1`)** | **❌ Supervised (teaches the bug!)** | **✅ `-100` masked (context only)** |
+| 4 · `user` | Real `tsc` / `Vitest` / `AST` error | `-100` (context only) | `-100` (context only) |
+| 5 · `assistant` | **Verified fix** | ✅ Supervised | **✅ Supervised (only gradient!)** |
+
+- **1-turn datasets** (`vo-train-final.jsonl`, `v3-a-train.jsonl`) only have one `assistant` turn, so standard `assistant_only_loss=True` already does the right thing.
+- **Multi-turn repair datasets** (`v3-family-f-repair.{train,valid}.jsonl`) **require** `superviseLastAssistantOnly` in `train-ddp.py` so the model learns how to *read* its own mistakes and *fix* them — never how to generate them on Turn 1.
+
 ---
 
 ## Where to go next
