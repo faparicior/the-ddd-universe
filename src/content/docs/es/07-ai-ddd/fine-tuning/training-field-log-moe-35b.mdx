@@ -4,14 +4,14 @@ description: "Segundo capítulo de nuestro laboratorio en DGX Spark: reutilizamo
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 6
-estMinutes: 9
+estMinutes: 11
 sidebar:
   label: "Diario · Parte 2: MoE 35B-A3B"
   order: 6
 reviewStatus: reviewed
 reviewedAt: 2026-12-28
 questionnaire: na
-reviewNotes: "Diario técnico de la Parte 2 centrado en el Experimento B (escalado desde Qwen3.5-9B denso a Qwen4-35B-A3B MoE, verificación qwen4_moe_text en contenedor y Entrada 02 de benchmark base-35b con prompt corto frente a --with-spec-prompt)."
+reviewNotes: "Diario técnico de la Parte 2 centrado en el Experimento B (escalado desde Qwen3.5-9B denso a Qwen4-35B-A3B MoE, verificación qwen4_moe_text en contenedor y Entrada 02 con la matriz completa 2x2 Prompting frente a LoRA en --suite contract)."
 ---
 
 Esta es la **Parte 2** de nuestro diario de *fine-tuning* en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**.
@@ -94,31 +94,38 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 
 ---
 
-## Entrada 02 — Benchmark base de `Qwen4-35B-A3B`: Prompting frente a LoRA (`2026-12-28`)
+## Entrada 02 — Matriz `2×2` completa: Prompting frente a LoRA (`9B` vs. `35B-A3B`, `2026-12-28`)
 
-Servimos `qwen-4-35b` (`kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn`, `--no-thinking`, **sin LoRA**) en `http://chappie:8000/v1` y lo evaluamos contra **`--suite contract` 100 % en inglés** (`25` Value Objects con tests externos fijos de Vitest y `--save-outputs`) en dos modos controlados:
+Ejecutamos la **matriz completa `2×2` de Prompting frente a LoRA** contra **`--suite contract`** (`25` Value Objects con tests externos fijos de Vitest y `--save-outputs`), comparando **`Qwen3.5-9B` denso (`BF16`)** y **`qwen-4-35b` MoE (`kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn`, sin LoRA)** en tres modos de prompt desde `scripts/dataset-pilot/eval-model.ts`:
 
-1. **Prompt corto (`base-35b`):** exactamente el mismo *system prompt* mínimo de `259` caracteres (`~65` tokens estimados) usado en toda la Parte 1 y el Interludio.
-2. **Prompt completo de Executable Spec (`base-35b-spec-prompt`):** añadimos el flag **`--with-spec-prompt`** a `scripts/dataset-pilot/eval-model.ts`, inyectando el *Assistant Prompt* de la Executable Spec de `02 · Value Objects` más las reglas de formato de salida (`2.357` caracteres / `~590` tokens estimados — **`9,1×` más grande**).
+1. **Prompt corto (`~65` tokens est. / `259` caracteres):** el *system prompt* mínimo usado en toda la Parte 1 y el Interludio.
+2. **Prompt de Executable Spec (`--with-spec-prompt`, `~590` tokens est. / `2.357` caracteres):** inyecta el *Assistant Prompt* de `02 · Value Objects` más las reglas de formato de salida (`9,1×` más grande). Como `DEFAULT_VO_SPEC.objectFreeze` vale **`false`**, esta variante omite `Object.freeze(this)` del *system prompt* aunque cada contrato de usuario sí lo pide.
+3. **Prompt de Spec alineado (`--with-spec-prompt --spec-object-freeze`, `~601` tokens est. / `2.403` caracteres):** añade `Object.freeze(this)` al *system prompt* (`9,2×` más grande) para que sistema y usuario no se contradigan.
 
-Artefactos guardados en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-base-35b-contract.{json,outputs.jsonl}` y `eval-base-35b-spec-prompt-contract.{json,outputs.jsonl}`).
+Todos los artefactos están en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-base-35b-contract.*`, `eval-base-35b-spec-prompt-contract.*`, `eval-v3-en-v1-contract.*`, `eval-base-9b-spec-prompt-contract.*` y `eval-base-9b-spec-prompt-freeze-contract.*`).
 
 | Modelo / Config | System Prompt | Rev. suite | `tsc` | AST (`VO-000..008`) | Vitest (ext.) | **All-Green** | Latencia media |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `base-9b` (`Qwen3.5-9B`) | `~65 tok` | `13 ES / 12 EN` | `40 %` | `0 %` | `8 %` (`2/25`) | **`0 %`** | `129,0 s` |
-| `base-35b` (`qwen-4-35b`, prompt corto) | `~65 tok` | `25 EN` | `60 %` | `0 %` | `60 %` (`15/25`) | **`0 %`** | `40,4 s` |
-| **`base-35b-spec-prompt`** (`qwen-4-35b` + Spec) | **`~590 tok`** | `25 EN` | `92 %` | `92 %` | `88 %` (`22/25`) | **`88 %`** | **`13,9 s`** |
+| `base-9b` (`Qwen3.5-9B`, corto) | `~65 tok` | `13 ES / 12 EN` | `40 %` | `0 %` | `8 %` (`2/25`) | **`0 %`** | `129,0 s` |
+| `base-9b-spec-prompt` (sin `objectFreeze`) | `~590 tok` | `25 EN` | `84 %` | `96 %` | `0 %` (`0/25`)* | **`0 %`** | `33,4 s` |
+| `base-9b-spec-prompt-freeze` (`+freeze`) | `~601 tok` | `25 EN` | `80 %` | **`100 %`** | `56 %` (`14/25`) | **`56 %`** | `34,0 s` |
 | `vo-v2-thinking` (`9B` LoRA, `58M`, r1 / r2) | `~65 tok` | `13 ES / 12 EN` | `96 % / 100 %` | `96 % / 100 %` | `76 %` (`19/25`) | `76 %` | `142,9–144,9 s` |
-| **`vo-v1` (`9B` LoRA, `102M` `all-linear`)** 🏆 | **`~65 tok`** | `13 ES / 12 EN` | **`96 %`** | **`100 %`** | **`92 %` (`23/25`)** | **`92 %`** | `116,3 s` |
+| `vo-v1` (`9B` LoRA, `102M`, rev. bilingüe) | `~65 tok` | `13 ES / 12 EN` | `96 %` | **`100 %`** | **`92 %` (`23/25`)** | **`92 %`** | `116,3 s` |
+| **`v3-en-v1` (`9B` LoRA, `102M`, EN puro)** 🏆 | **`~65 tok`** | **`25 EN`** | **`100 %`** | **`100 %`** | **`92 %` (`23/25`)** | **`92 %`** | `117,6 s` |
+| `base-35b` (`qwen-4-35b`, corto) | `~65 tok` | `25 EN` | `60 %` | `0 %` | `60 %` (`15/25`) | **`0 %`** | `40,4 s` |
+| **`base-35b-spec-prompt`** (`35B` + Spec) | **`~590 tok`** | **`25 EN`** | `92 %` | `92 %` | `88 %` (`22/25`) | **`88 %`** | **`13,9 s`** |
 
-> **Nota de latencia (precisión + parámetros activos + verborrea):** la brecha de `13,9 s` frente a `116,3 s` **no** es solo mérito del MoE. Al decodificar en DGX Spark (GB10, limitado por ancho de banda de memoria), se multiplican tres factores: (1) **precisión** — `qwen-4-35b` se sirvió en **NVFP4 + atención FP8** (`~0,5 B/parám.`), mientras que todas las ejecuciones de `Qwen3.5-9B` iban en **BF16** (`2 B/parám.`); (2) **parámetros activos** — `3B` activos (`~1,5–2 GB` leídos por token en NVFP4) frente a `9,47B` densos (`~19 GB` leídos por token en BF16, alrededor de `~10×` menos tráfico de memoria); y (3) **longitud de salida** — `base-35b` (`40,4 s`) añadía árboles de carpetas, explicaciones y tests no pedidos, mientras que `base-35b-spec-prompt` (`13,9 s`) iba directo al bloque único limpio. Para una comparativa justa en producción conviene cuantizar ambos a 4 bits (GGUF / MLX / NVFP4), donde el `9B` también acelera `~3,5–4×` (`~30 s`) y el `35B-A3B` sigue siendo `~2–3×` más rápido por sus `3B` parámetros activos.
+*\*`19/21` fallos de Vitest fueron únicamente por faltar `Object.freeze(this)` porque `DEFAULT_VO_SPEC.objectFreeze` vale `false` (ver hallazgo 3).*
 
-### Cuatro hallazgos respaldados por los datos
+> **Nota de latencia (precisión + parámetros activos + longitud de salida):** la brecha de `13,9 s` frente a `117,6 s` **no** es solo mérito del MoE. Al decodificar en DGX Spark (GB10, limitado por ancho de banda de memoria), se multiplican tres factores: (1) **precisión** — `qwen-4-35b` se sirvió en **NVFP4 + atención FP8** (`~0,5 B/parám.`), mientras que todas las ejecuciones de `Qwen3.5-9B` iban en **BF16** (`2 B/parám.`); (2) **parámetros activos** — `3B` activos (`~1,5–2 GB` leídos por token en NVFP4) frente a `9,47B` densos (`~19 GB` leídos por token en BF16, alrededor de `~10×` menos tráfico de memoria); y (3) **longitud de salida** — la comparativa más limpia de generación pura de VO (sin tests no pedidos) es **`base-9b-spec-prompt` (`33,4–34,0 s` en BF16) frente a `base-35b-spec-prompt` (`13,9 s` en NVFP4 — `2,4×` más rápido)**, mientras que `v3-en-v1` (`117,6 s`) también generó la suite completa de Vitest. Para una comparativa justa en producción conviene cuantizar ambos a 4 bits (GGUF / MLX / NVFP4), donde el `9B` también acelera `~3,5–4×` y el `35B-A3B` sigue siendo `~2–3×` más rápido.
 
-1. **Sin las reglas en el prompt, ni un MoE de 35B pasa de `0 %` AST (`0/25` All-Green):** `54` violaciones `VO-007` (excepciones inline / `Error` genérico), `10` `VO-CLASS`, `7` `VO-000` y `2` `VO-STRICT`. En los `10` fallos de `TS-COMPILE`, **`9` imprimieron un árbol de directorios ASCII** (`src/\n  domain/...`) como primer bloque de código (`error TS2304: Cannot find name 'src'`) y `1` (`contract-vo-001`) imprimió `DomainError.ts` primero. Aun así, en los `15` VOs donde la clase del VO sí salió primero, **`15/15` (`100 %`) compilaron y pasaron todos los tests externos de Vitest**.
-2. **Inyectar la Executable Spec (`--with-spec-prompt`) disparó `base-35b` de `0 % → 88 %` (`22/25`) en `13,9 s` (`8,4×` más rápido que `vo-v1`):** sobre las `23` respuestas que terminaron de generarse, marcó **`23/23` (`100 %`) en `tsc` y `23/23` (`100 %`) en AST**. Dos de los tres fallos (`contract-vo-004`, `rawLen=527` en `2,9 s`; `contract-vo-014`, `rawLen=666` en `3,1 s`) fueron cortes prematuros a mitad de fichero (`TS1005: '}' expected`), y el único fallo real de lógica fue `contract-vo-024` (`WebhookCallbackUrl`, un caso límite de IP privada/`localhost`, pasando tanto `tsc` como AST).
-3. **Comparativa pareada (`vo-v1` vs. `base-35b-spec-prompt`):** **`20` pasan en ambos, `0` fallan en ambos**; `vo-v1` gana `3` (`004`, `014`, `024`) y `base-35b-spec-prompt` gana `2` (`019` `SurveyOptions` y `025` `Fraction`, implementando correctamente el algoritmo de Euclides en `private static gcd` en vez de inventar `Math.gcd`).
-4. **Qué implica Prompting frente a LoRA para el Paso 4:** el *prompting* funciona sorprendentemente bien en una sola estación (`88 %` en `13,9 s`), pero cobra un peaje de **`9,1×` más tokens de *system prompt* en cada turno** (`~590` frente a `~65`) — un impuesto que se multiplica al combinar las estaciones `01`–`10` — y aun así sigue por detrás de `vo-v1` (`92 %`, `100 %` AST). Entrenar un **LoRA BF16 en modo directo sobre `unsloth/Qwen4-35B-A3B`** busca juntar las tres ventajas: **`~96 %–100 %` de acierto, prompt de `~65` tokens y `~14 s` por VO**.
+### Cinco hallazgos respaldados por los datos
+
+1. **Sin reglas en el prompt, ambos modelos base sacan `0 %` AST (`0/25` All-Green):** en `base-35b` se registraron `54` violaciones `VO-007` (excepciones inline / `Error` genérico), `10` `VO-CLASS`, `7` `VO-000` y `2` `VO-STRICT`. En los `10` fallos de `TS-COMPILE`, **`9` imprimieron un árbol de directorios ASCII** (`src/\n  domain/...`) como primer bloque (`error TS2304: Cannot find name 'src'`) y `1` (`contract-vo-001`) imprimió `DomainError.ts` primero. Aun así, en los `15` VOs donde la clase salió primero, **`15/15` (`100 %`) compilaron y pasaron todos los tests externos de Vitest**.
+2. **`v3-en-v1` (`100 %` EN) confirma a `vo-v1` en `92 %` (`25/25` `tsc`, `25/25` AST):** pasar `contract` a inglés puro arregló `contract-vo-019` (`SurveyOptions`) y subió `tsc` de `96 % → 100 %`. Solo quedaron 2 fallos: `contract-vo-020` (`PhoneNumber` devolvió `countryPrefix` `'+3461'` en vez de `^\+[1-9]\d{0,2}$`) y `contract-vo-025` (`Fraction`, signo invertido: `expected 3 to be -3`). Pareado frente a `base-35b-spec-prompt` (ambos `25 EN`): **`20` pasan en ambos, `0` fallan en ambos**, **`3–2` para `v3-en-v1`** (`004`, `014`, `024` frente a `020`, `025`).
+3. **El hallazgo de `Object.freeze(this)` (gestión de conflicto *system* vs. *user* en `9B` frente a `35B`):** `DEFAULT_VO_SPEC.objectFreeze` vale `false`, así que `--with-spec-prompt` **no** mencionaba `Object.freeze(this)` en el *system prompt* aunque cada prompt de usuario sí lo pedía. **`base-35b-spec-prompt`** reconcilió ambos y puso `Object.freeze(this)` en **`25/25`** salidas; **`base-9b-spec-prompt`** obedeció el *system prompt* literalmente y solo lo puso en **`1/25`** — provocando `19/21` fallos de Vitest pese a tener `96 %` de AST. Al alinear el *system prompt* (`--spec-object-freeze`), `Object.freeze(this)` subió a **`23/25`**, AST a **`100 %`** y All-Green de **`0 % → 56 %` (`14/25`)** — dejando aún `5` errores de `tsc` (`013, 015, 018, 019, 021`) y `6` fallos de Vitest (`003, 005, 010, 020, 024, 025`).
+4. **Por qué LoRA arrasa en el `9B` (`9–0` pareado frente al mejor *prompting* del `9B`):** comparar `v3-en-v1` (`92 %`, `~65` tok) directamente frente a `base-9b-spec-prompt-freeze` (`56 %`, `~601` tok) da **`+36 pp` (`14` pasan en ambos, `2` fallan en ambos `020/025`, `9` victorias para LoRA frente a `0` para *prompting*)** gastando **`9,2×` menos tokens de *system prompt*** en cada turno.
+5. **Qué predice esto para el Paso 4 (LoRA en `Qwen4-35B-A3B`):** inyectar la spec ya disparó a `base-35b` de `0 % → 88 %` (`22/25`) en `13,9 s` — clavando **`23/23` (`100 %`) en `tsc` y `23/23` (`100 %`) en AST** en las respuestas que terminaron de generarse (los 3 fallos fueron dos cortes prematuros en `004`/`014` en `~3 s` y un caso límite de IP privada en `024`). Pareado frente a `base-9b-spec-prompt-freeze`, `base-35b-spec-prompt` gana **`10–2` (`+32 pp`)**. Entrenar un **LoRA BF16 en modo directo sobre `unsloth/Qwen4-35B-A3B`** busca juntar las tres ventajas: **`~96 %–100 %` de acierto, prompt de `~65` tokens y `~14 s` de latencia**.
 
 ---
 

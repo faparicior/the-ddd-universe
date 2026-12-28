@@ -73,6 +73,7 @@ interface EvalReport {
 	systemPromptMode?: 'default' | 'spec' | 'file';
 	systemPromptChars?: number;
 	systemPromptEstTokens?: number;
+	specObjectFreeze?: boolean;
 	sandboxActive: { tsc: boolean; vitest: boolean };
 	summary: {
 		total: number;
@@ -111,6 +112,7 @@ function parseArgs(): {
 	saveOutputs: boolean;
 	rescorePath?: string;
 	withSpecPrompt: boolean;
+	specObjectFreeze: boolean;
 	systemPromptFile?: string;
 	concurrency: number;
 	timeoutMs: number;
@@ -132,6 +134,7 @@ function parseArgs(): {
 	let saveOutputs = false;
 	let rescorePath: string | undefined;
 	let withSpecPrompt = false;
+	let specObjectFreeze = false;
 	let systemPromptFile: string | undefined;
 	let concurrency = 4;
 	let timeoutMs = 420_000;
@@ -171,6 +174,8 @@ function parseArgs(): {
 			rescorePath = args[++i];
 		} else if (args[i] === '--with-spec-prompt') {
 			withSpecPrompt = true;
+		} else if (args[i] === '--spec-object-freeze') {
+			specObjectFreeze = true;
 		} else if (args[i] === '--system-prompt-file' && args[i + 1]) {
 			systemPromptFile = args[++i];
 		} else if (args[i] === '--concurrency' && args[i + 1]) {
@@ -218,6 +223,7 @@ function parseArgs(): {
 		saveOutputs,
 		rescorePath,
 		withSpecPrompt,
+		specObjectFreeze,
 		systemPromptFile,
 		concurrency,
 		timeoutMs,
@@ -227,8 +233,11 @@ function parseArgs(): {
 	};
 }
 
-function buildSpecSystemPrompt(): string {
-	const base = generateVoAssistantPrompt(DEFAULT_VO_SPEC, 'en', 'ts').replace(/\n\n## Task\n[\s\S]*$/, '');
+function buildSpecSystemPrompt(includeObjectFreeze = false): string {
+	const spec = includeObjectFreeze
+		? { ...DEFAULT_VO_SPEC, objectFreeze: true }
+		: DEFAULT_VO_SPEC;
+	const base = generateVoAssistantPrompt(spec, 'en', 'ts').replace(/\n\n## Task\n[\s\S]*$/, '');
 	return `${base}
 
 ## Output format
@@ -500,7 +509,7 @@ async function main(): Promise<void> {
 		systemPrompt = fs.readFileSync(absPromptPath, 'utf8').trim();
 		systemPromptMode = 'file';
 	} else if (args.withSpecPrompt) {
-		systemPrompt = buildSpecSystemPrompt();
+		systemPrompt = buildSpecSystemPrompt(args.specObjectFreeze);
 		systemPromptMode = 'spec';
 	}
 	const systemPromptChars = systemPrompt.length;
@@ -620,7 +629,10 @@ async function main(): Promise<void> {
 	} else {
 		const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
 		const repairTag = args.maxRepairs > 0 ? `, maxRepairs=${args.maxRepairs}, contextLimit=${args.contextLimit}` : '';
-		const promptTag = systemPromptMode !== 'default' ? `, promptMode=${systemPromptMode} (~${systemPromptEstTokens}tok)` : '';
+		const promptTag =
+			systemPromptMode !== 'default'
+				? `, promptMode=${systemPromptMode} (~${systemPromptEstTokens}tok${args.specObjectFreeze ? ', objectFreeze=true' : ''})`
+				: '';
 		console.log(
 			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
 		);
@@ -791,6 +803,7 @@ async function main(): Promise<void> {
 		systemPromptMode,
 		systemPromptChars,
 		systemPromptEstTokens,
+		...(args.specObjectFreeze ? { specObjectFreeze: true } : {}),
 		sandboxActive: {
 			tsc: Boolean(sandboxTools.tscPath),
 			vitest: Boolean(!args.skipTests && sandboxTools.vitestPath),
