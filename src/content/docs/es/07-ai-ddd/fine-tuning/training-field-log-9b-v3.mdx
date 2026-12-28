@@ -16,7 +16,7 @@ En la [Entrada 11 de la Parte 1](/es/07-ai-ddd/fine-tuning/training-field-log/) 
 
 Ese fallo cambia la pregunta que nos llevamos del laboratorio de **DGX Spark**. Si el mismo modelo escribe la solución y el examen, ¿qué mide exactamente nuestro `56 %`?
 
-> **Plan de laboratorio · 2026-12-28 · Paso 1 medido (`base 0 % → vo-v2 76 % → vo-v1 92 %` en contratos externos).** En v3 mantenemos `Qwen3.5-9B` y cambiamos las tareas de aprendizaje en `02 · Value Objects`. En la [Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) mantenemos el dataset v2 y cambiamos el modelo. Así podremos estudiar cada decisión por separado.
+> **Plan de laboratorio · 2026-12-28 · Paso 1 completado (`v3-en-v1`: `contract 92 %`, `human 56 %`, `ood 55,0 %` completados / `49,4 %` bruto).** En v3 mantenemos `Qwen3.5-9B` y cambiamos las tareas de aprendizaje en `02 · Value Objects`. En la [Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) mantenemos el dataset v2 y cambiamos el modelo. Así podremos estudiar cada decisión por separado.
 
 ---
 
@@ -151,6 +151,20 @@ Cuatro conclusiones que cambian todo el roadmap:
 2. **Ruido medido entre pasadas idénticas (`v2-r1` vs. `v2-r2`):** clavaron **`76 %` (`19/25`)**, con solo `2` flips (`contract-vo-001` `false → true`, `contract-vo-014` `true → false`) — varianza real en `n=25` ≈ `±1–2` casos (`±4–8 pp`).
 3. **Comparativa pareada (`vo-v1` vs. `vo-v2-r2`): `5–1` a favor de `vo-v1`:** `vo-v1` ganó `003`, `005`, `013`, `014` y `024`, y solo perdió `019`. Causa más probable: `vo-v1` (Unsloth Studio) entrenó **`all-linear` (`102M` parámetros = `1,06 %`, incluyendo las 24 capas híbridas *Gated DeltaNet* de Qwen3.5)**, mientras que `vo-v2-thinking` (DDP) solo cubrió los 7 módulos clásicos (`58M` = `0,61 %`), y `<think>` añadió `+28 s` y más margen de error en VOs mecánicos.
 4. **Completado en la [Parte 2, Entrada 02](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/#entrada-02--matriz-22-completa-prompting-frente-a-lora-9b-vs-35b-a3b-2026-12-28):** con `eval-contract.vo.jsonl` ya estandarizado **100 % en inglés**, medimos la **matriz completa `2×2` Prompting frente a LoRA** (el `9B` con *prompting* toca techo en `56 %` con `~601` tokens frente al LoRA `v3-en-v1` **`92 %`** con `~65` tokens — **`9–0` pareado**; el `35B` base salta `0 % → 88 %` en `13,9 s` con `--with-spec-prompt`).
+
+#### Línea base completa en 100 % inglés en las 3 suites (`v3-en-v1` / `vo-v1`)
+
+Las tres suites de evaluación se ejecutaron por separado sobre `vo-v1` (`--no-thinking`, `~65` tokens de *system prompt*, `concurrency=16` entre `chappie + tars`) y se guardaron en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-en-v1-{contract,human,ood}.{json,outputs.jsonl}`).
+
+| Suite (separada) | Completados | `tsc` | AST (`VO-000..008`) | Vitest | **All-Green** | Latencia media |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `contract` (tests externos fijos) | `25/25` | `100,0 %` (`25/25`) | `100,0 %` (`25/25`) | `92,0 %` (`23/25`) | **`92,0 %` (`23/25`)** | `117,6 s` |
+| `human` (tests autoescritos, EN) | `25/25` *(+5 neg.)* | `100,0 %` (`25/25`) | `100,0 %` (`25/25`) | `56,0 %` (`14/25`) | **`56,0 %` (`14/25`)** | `105,2 s` |
+| `ood` (4 dominios inéditos, *completados*) | `80/89` *(9 `fetch failed`)* | `90,0 %` (`72/80`) | `96,3 %` (`77/80`) | `56,3 %` (`45/80`) | **`55,0 %` (`44/80`)** | `167,6 s` |
+| *`ood` (denominador bruto `/89`)* | `89` | *`80,9 %` (`72/89`)* | *`86,5 %` (`77/89`)* | *`50,6 %` (`45/89`)* | *`49,4 %` (`44/89`)* | *`167,6 s`* |
+
+- **Negativos en `human` (`5`):** `5/5` (`100 %`) sin sobre-disparo, `4/5` (`80 %`) compilan. Traducir `human` a inglés puro subió `tsc` (`92 % → 100 %`) y AST (`96 % → 100 %`), mientras que Vitest se quedó clavado en `56 %`.
+- **`ood` confirma que el techo del `55 %–56 %` en tests autoescritos no es ruido de muestra pequeña:** sobre `80` VOs completados en 4 dominios inéditos (`aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`), `vo-v1` generaliza DDD y TypeScript (`96,3 %` AST, `90,0 %` `tsc`) pero reproduce exactamente el mismo techo de `56,3 %` en Vitest / `55,0 %` All-Green (`9` timeouts `fetch failed` reportados aparte: `0021`, `0027`, `0030`, `0038`, `0043`, `0053`, `0082`, `0086`, `0092`).
 
 ### Paso 2 · Aislar el efecto de TDD sin otro LoRA
 

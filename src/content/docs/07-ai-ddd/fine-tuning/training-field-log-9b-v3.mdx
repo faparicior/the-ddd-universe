@@ -16,7 +16,7 @@ In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log/), we asked the 
 
 That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
 
-> **Lab plan · 2026-12-28 · Step 1 measured (`base 0% → vo-v2 76% → vo-v1 92%` on external contracts).** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
+> **Lab plan · 2026-12-28 · Step 1 complete (`v3-en-v1`: `contract 92%`, `human 56%`, `ood 55.0%` completed / `49.4%` raw).** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
 
 ---
 
@@ -151,6 +151,20 @@ Four findings that reshape the whole roadmap:
 2. **Measured run-to-run noise (`v2-r1` vs. `v2-r2`):** identical **`76%` (`19/25`)**, with only `2` flips (`contract-vo-001` `false → true`, `contract-vo-014` `true → false`) — batching variance on `n=25` is roughly `±1–2` cases (`±4–8 pp`).
 3. **Paired comparison (`vo-v1` vs. `vo-v2-r2`): `5–1` for `vo-v1`:** `vo-v1` won `003`, `005`, `013`, `014`, and `024`, losing only `019`. Likely cause: `vo-v1` (Unsloth Studio) trained **`all-linear` (`102M` params = `1.06%`, including Qwen3.5's 24 hybrid *Gated DeltaNet* layers)**, whereas `vo-v2-thinking` (DDP) only wrapped the 7 classic modules (`58M` = `0.61%`), and `<think>` added `+28 s` latency and drift on mechanical VOs.
 4. **Completed in [Part 2, Entry 02](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/#entry-02--complete-22-matrix-prompting-vs-lora-9b-vs-35b-a3b-2026-12-28):** with `eval-contract.vo.jsonl` standardized to **100% English**, we measured the full **`2×2` Prompting vs. LoRA matrix** (`9B` prompting tops out at `56%` with `~601` tokens vs. `v3-en-v1` LoRA **`92%`** with `~65` tokens — **`9–0` paired**; `35B` base jumps `0% → 88%` in `13.9 s` with `--with-spec-prompt`).
+
+#### Complete 3-suite 100% English baseline (`v3-en-v1` / `vo-v1`)
+
+All three evaluation suites were run separately on `vo-v1` (`--no-thinking`, `~65` system-prompt tokens, `concurrency=16` across `chappie + tars`) and saved to [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-en-v1-{contract,human,ood}.{json,outputs.jsonl}`).
+
+| Suite (separate) | Completed | `tsc` | AST (`VO-000..008`) | Vitest | **All-Green** | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `contract` (fixed external tests) | `25/25` | `100.0%` (`25/25`) | `100.0%` (`25/25`) | `92.0%` (`23/25`) | **`92.0%` (`23/25`)** | `117.6 s` |
+| `human` (self-written tests, EN) | `25/25` *(+5 neg.)* | `100.0%` (`25/25`) | `100.0%` (`25/25`) | `56.0%` (`14/25`) | **`56.0%` (`14/25`)** | `105.2 s` |
+| `ood` (4 unseen domains, *completed*) | `80/89` *(9 `fetch failed`)* | `90.0%` (`72/80`) | `96.3%` (`77/80`) | `56.3%` (`45/80`) | **`55.0%` (`44/80`)** | `167.6 s` |
+| *`ood` (raw `/89` denominator)* | `89` | *`80.9%` (`72/89`)* | *`86.5%` (`77/89`)* | *`50.6%` (`45/89`)* | *`49.4%` (`44/89`)* | *`167.6 s`* |
+
+- **`human` negatives (`5`):** `5/5` (`100%`) no over-trigger, `4/5` (`80%`) compile. Translating `human` to pure English raised `vo-v1` `tsc` (`92% → 100%`) and AST (`96% → 100%`), while Vitest stayed pinned at `56%`.
+- **`ood` confirms the `55%–56%` self-written test ceiling is not small-sample noise:** across `80` completed VOs in 4 unseen domains (`aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`), `vo-v1` generalizes DDD & TypeScript (`96.3%` AST, `90.0%` `tsc`) yet hits the exact same `56.3%` Vitest / `55.0%` All-Green plateau (`9` infra `fetch failed` timeouts reported separately: `0021`, `0027`, `0030`, `0038`, `0043`, `0053`, `0082`, `0086`, `0092`).
 
 ### Step 2 · Isolate TDD before training another LoRA
 
