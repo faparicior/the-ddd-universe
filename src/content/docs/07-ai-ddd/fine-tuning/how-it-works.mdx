@@ -123,7 +123,7 @@ Here is what that looks like on our two real DPO runs — notice how **on-policy
 
 ### What is "working memory" in an LLM? (Not GPU VRAM!)
 
-You will see us hit a **`52%–56%` `vitest` ceiling** across four very different recipes on `Qwen3.5-9B` — even when TypeScript compilation hits **`100%`** and DDD AST rules hit **`96%`**. That ceiling is **not** a shortage of GPU RAM (`Qwen3.5-9B` weights occupy only **`18.1 GiB`** inside a `128 GiB` DGX Spark).
+You will see us hit a **`52%–56%` `vitest` ceiling** across four recipes on `Qwen3.5-9B` in `eval-human` — even when TypeScript compilation hits **`100%`** and DDD AST rules hit **`96%`**. That ceiling is **not** a shortage of GPU RAM (`Qwen3.5-9B` weights occupy only **`18.1 GiB`** inside a `128 GiB` DGX Spark), and — as fixed external contract tests later revealed — it wasn't even a VO-coding ceiling: **`vo-v1` already hits `92%` (`100%` in English, `100%` AST) on external tests**. What overflowed was writing **code plus 20 arithmetic test assertions blind in one shot**.
 
 When people say "memory" about an LLM, they actually mix **three completely different things**. Think of doing mental math without a notepad:
 
@@ -174,7 +174,7 @@ print(f"Full-attn KV/tok (BF16): {full_L * 2 * kvh * hd * 2 / 1024:.0f} KiB ({fu
 
 </details>
 
-Adding more VRAM or running more DPO epochs never widens those `4,096`-number lanes. When a `9B` model writes 150 lines of code *plus* 20 unit tests **in one blind shot**, it occasionally drops one mental thread (`Dimensions` `(300,300,300)` exceeding its own `400 cm` girth rule, or normalizing to lowercase while testing that uppercase throws).
+Adding more VRAM or running more DPO epochs never widens those `4,096`-number lanes. Writing a **single Value Object implementation** fits cleanly inside the `9B`'s `256 KiB` residual state (**`92%` / `100%` EN** on external contracts); what overflows it is juggling **150 lines of code *plus* 20 unit-test assertions blind in one shot** (`Dimensions` `(300,300,300)` exceeding its own `400 cm` girth rule, or normalizing to lowercase while testing that uppercase throws).
 
 Only two things truly expand effective working memory:
 1. **External feedback (an agent tool loop):** running `vitest` and showing the model one concrete failure line (`expected -1 to be +0`) resets the scratchpad onto the exact bug.

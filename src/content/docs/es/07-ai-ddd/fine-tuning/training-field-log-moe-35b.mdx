@@ -16,11 +16,9 @@ reviewNotes: "Diario técnico de la Parte 2 centrado en el Experimento B (escala
 
 Esta es la **Parte 2** de nuestro diario de *fine-tuning* en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**.
 
-En la [Parte 1 (`Qwen3.5-9B`, Entradas 01–11)](/es/07-ai-ddd/fine-tuning/training-field-log/) — ya **cerrada** — completamos **7 experimentos rigurosos** sobre `unsloth/Qwen3.5-9B` (Base, SFT directo, DPO *off-policy*, DPO *on-policy*, desajuste de *thinking*, SFT con `<think>` destilado y autorreparación agéntica en 1 turno). La arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` en `tsc` y `100 %` en AST** sobre los Value Objects completados, mientras que los tests unitarios se estancaron en **`56 %–58 %`** con cualquier receta.
+En la [Parte 1 (`Qwen3.5-9B`, Entradas 01–11)](/es/07-ai-ddd/fine-tuning/training-field-log/) — ya **cerrada** — completamos **7 experimentos** sobre `unsloth/Qwen3.5-9B`. La arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` en `tsc` y `100 %` en AST** en los Value Objects completados, mientras que `eval-human` (código + **tests autoescritos juntos**) se estancó en **`56 %–58 %`**.
 
-El [Interludio · Plan v3 del 9B en lenguaje natural](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) estudia la otra variable del experimento. Aquí conservamos el dataset v2 para poder comparar modelos.
-
-En esta **Parte 2** tratamos *«el cuello de botella es la capacidad del modelo base»* como una **hipótesis fuerte a comprobar con rigor** — no como una verdad cerrada — manteniendo exactamente el **mismo dataset verificado** y dando el salto a **`unsloth/Qwen4-35B-A3B`** (la misma familia que generó el `78 %` del código y el `100 %` de los bloques `<think>` → *Rejection Sampling Fine-Tuning* / autodestilación verificada, mezclada con un `22 %` de `GLM-5.3-Flash`).
+Después, el [Interludio (`9B` v3)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) midió exactamente **los mismos modelos `9B` contra tests externos fijos de contrato (`--suite contract`)**: **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)**, y `vo-v2-thinking` marcó **`76 %`**. Eso redefine la pregunta de la **Parte 2**: en vez de preguntar si el `35B` rompe un techo del `56 %` programando VOs, medimos **cuánto sabe ya `unsloth/Qwen4-35B-A3B` base** frente a su LoRA y si escribe **mejores tests y respuestas más rápidas** (`3B` activos) con el mismo dataset.
 
 ---
 
@@ -35,6 +33,8 @@ En esta **Parte 2** tratamos *«el cuello de botella es la capacidad del modelo 
 | `vo-v2-thinking-repair1` (`+1 repair`, *thinking* ON) | `96 %†` | `96 %†` | **`56 %`** | **`56 %†`** | **`100 %`** | `223,5 s` |
 
 *†Un `fetch failed` puntual en `human-vo-012` en el Turno 1 — sobre los `24` VOs completados, `vo-v2-thinking-repair1` marcó **`100 %` `tsc`, `100 %` AST y `58,3 %` All-Green (`14/24`)**.*
+
+**Listón en contratos externos (`--suite contract`, 25 VOs, revisión inicial `13 ES / 12 EN` — ya estandarizada `100 %` en inglés):** `base` **`0 %`**, `vo-v2-thinking` **`76 %`** (`19/25` tanto en `r1` como en `r2`), **`vo-v1` `92 %` (`23/25`, `100 %` AST, `12/12` EN)**. Desglose completo en el [Interludio](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).
 
 Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-off`, `dpo-on`, `v2-thk`, `v2-rep1`) separa los **muros reales** del **ruido**:
 

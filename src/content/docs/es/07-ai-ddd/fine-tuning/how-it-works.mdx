@@ -123,7 +123,7 @@ Así se ven esos números en nuestras dos pasadas reales de DPO — fíjate en c
 
 ### ¿Qué es la «memoria de trabajo» de un LLM? (¡No es la VRAM!)
 
-Verás que **cuatro recetas muy distintas** sobre `Qwen3.5-9B` chocan contra el mismo **techo de `52 %–56 %` en `vitest`**, aunque la compilación TypeScript llegue al **`100 %`** y el cumplimiento AST DDD esté en el **`96 %`**. Ese límite **no** es falta de memoria en la GPU (los pesos de `Qwen3.5-9B` ocupan solo **`18,1 GiB`** dentro de los `128 GiB` de la DGX Spark).
+Verás que **cuatro recetas** sobre `Qwen3.5-9B` chocan contra el mismo **techo de `52 %–56 %` en `vitest`** dentro de `eval-human`, aunque la compilación TypeScript llegue al **`100 %`** y el AST DDD esté en el **`96 %`**. Ese límite **no** es falta de VRAM (los pesos ocupan solo **`18,1 GiB`** en `128 GiB` de la DGX Spark) y —como demostraron después los tests externos fijos— ni siquiera era un techo programando Value Objects: **`vo-v1` ya marca `92 %` (`100 %` en inglés, `100 %` AST) contra tests externos**. Lo que desbordaba era escribir **código más 20 aserciones de test a ciegas en un solo turno**.
 
 Cuando se habla de «memoria» en un LLM en realidad se mezclan **tres cosas completamente distintas**. Piensa en hacer cálculo mental sin papel ni boli:
 
@@ -174,7 +174,7 @@ print(f"Full-attn KV/tok (BF16): {full_L * 2 * kvh * hd * 2 / 1024:.0f} KiB ({fu
 
 </details>
 
-Añadir más VRAM o lanzar más épocas de DPO nunca ensancha esos carriles de `4.096` números. Cuando un `9B` escribe 150 líneas de código *más* 20 tests unitarios **en un único disparo a ciegas**, de vez en cuando se le cae una bola del aire (`Dimensions` `(300,300,300)` superando su propio tope de perímetro de `400 cm`, o normalizar a minúsculas mientras el test exige que las mayúsculas lancen error).
+Añadir más VRAM o lanzar más épocas de DPO nunca ensancha esos carriles de `4.096` números. Escribir **un Value Object aislado** cabe sobrado en esos `256 KiB` del `9B` (**`92 %` / `100 %` EN** en contratos externos); lo que lo desborda es sostener a la vez **150 líneas de código *más* 20 aserciones de test en un único disparo a ciegas** (`Dimensions` `(300,300,300)` superando su propio tope de `400 cm`, o normalizar a minúsculas mientras el test exige que las mayúsculas lancen error).
 
 Solo dos cosas amplían de verdad esa memoria de trabajo efectiva:
 1. **Feedback externo (bucle de herramienta en un agente):** ejecutar `vitest` y devolverle al modelo una línea concreta del fallo (`expected -1 to be +0`) le devuelve el «papel y boli» sobre el bug exacto.

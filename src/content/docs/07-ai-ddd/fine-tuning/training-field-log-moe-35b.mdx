@@ -16,11 +16,9 @@ reviewNotes: "Part 2 engineering diary tracking Experiment B (scaling from dense
 
 This is **Part 2** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** fine-tuning diary.
 
-In [Part 1 (`Qwen3.5-9B`, Entries 01–11)](/07-ai-ddd/fine-tuning/training-field-log/) — now **closed** — we ran **7 disciplined experiments** on `unsloth/Qwen3.5-9B` (Base, direct SFT, off-policy DPO, on-policy DPO, thinking mismatch, distilled `<think>` SFT, and 1-turn agentic self-repair). DDD architecture and TypeScript types hit **`100%` `tsc` and `100%` AST** on completed Value Objects, while unit tests plateaued at **`56%–58%`** regardless of recipe.
+In [Part 1 (`Qwen3.5-9B`, Entries 01–11)](/07-ai-ddd/fine-tuning/training-field-log/) — now **closed** — we ran **7 experiments** on `unsloth/Qwen3.5-9B`. DDD architecture and TypeScript types hit **`100%` `tsc` and `100%` AST** on completed Value Objects, while `eval-human` (code + **model-written tests together**) plateaued at **`56%–58%`**.
 
-The [Interlude · Natural-language training plan for 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) examines the other variable in this experiment. Here we retain the v2 dataset to compare models.
-
-In **Part 2**, we treat *"the bottleneck is base-model capacity"* as a **strong hypothesis to test rigorously** — not a foregone conclusion — by keeping the **exact same verified dataset** and moving to **`unsloth/Qwen4-35B-A3B`** (the same model family that generated `78%` of our code and `100%` of our `<think>` blocks → *Rejection Sampling Fine-Tuning* / verified self-distillation, mixed with `22%` `GLM-5.3-Flash`).
+Then the [Interlude (`9B` v3 plan)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) measured the **exact same `9B` models against fixed external contract tests (`--suite contract`)**: **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)**, while `vo-v2-thinking` hit **`76%`**. That shifts the question for **Part 2**: instead of asking whether `35B` breaks a `56%` VO coding ceiling, we measure **how much `unsloth/Qwen4-35B-A3B` base already knows** vs. its LoRA and whether it writes **better tests and faster answers** (`3B` active params) on the same dataset.
 
 ---
 
@@ -35,6 +33,8 @@ In **Part 2**, we treat *"the bottleneck is base-model capacity"* as a **strong 
 | `vo-v2-thinking-repair1` (`+1 repair`, thinking ON) | `96%†` | `96%†` | **`56%`** | **`56%†`** | **`100%`** | `223.5 s` |
 
 *†One transient `fetch failed` on `human-vo-012` in Turn 1 — across the `24` completed VOs, `vo-v2-thinking-repair1` scored **`100%` `tsc`, `100%` AST, and `58.3%` All-Green (`14/24`)**.*
+
+**External contract bar (`--suite contract`, 25 VOs, initial `13 ES / 12 EN` revision — now standardized to `100%` English):** `base` **`0%`**, `vo-v2-thinking` **`76%`** (`19/25` in both `r1` and `r2`), **`vo-v1` `92%` (`23/25`, `100%` AST, `12/12` EN)**. Full breakdown in the [Interlude](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).
 
 Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1`, `dpo-off`, `dpo-on`, `v2-thk`, `v2-rep1`) separates **real walls** from **run noise**:
 

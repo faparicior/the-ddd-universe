@@ -18,7 +18,7 @@ import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
 
 Esta es la **Parte 1 (cerrada)** de nuestro diario de laboratorio en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**, recogiendo las Entradas 01–11 de toda la serie **`Qwen3.5-9B`** sobre `02 · Value Objects`. Cada entrada documenta números reales, fallos inesperados, causa raíz y solución aplicada.
 
-> **Serie cerrada en la Entrada 11.** El 56 % mide código y tests generados juntos. Retomamos esa pregunta en el [Interludio · Plan v3 del 9B en lenguaje natural](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).
+> **Serie cerrada en la Entrada 11.** El techo del `56 %` en `eval-human` medía **código y tests autoescritos juntos**. Al medir después contra tests externos fijos de contrato en el [Interludio](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)** — mira la **Posdata** al final de la Entrada 11.
 
 ---
 
@@ -987,7 +987,9 @@ Resultados completos en [`eval-lora-v2-thinking-repair1-human.json`](https://git
   - `human-vo-010` / `011` (`AllergenTags` / `Slug`): punto ciego semántico persistente — siguió normalizando a minúsculas mientras el test exige que las mayúsculas lancen error.
 - **Nota estructural:** `vo-v2-thinking` fue entrenado **100 % en 1 turno** (sin ejemplos multi-turno de *bug-fix*) y la latencia subió a **`223,5 s`** (`+87,3 s` frente a *one-shot*).
 
-> **Conclusión cerrada sobre `Qwen3.5-9B`:** tras **7 experimentos rigurosos**, la arquitectura DDD y el tipado TypeScript están resueltos (**`100 %` `tsc` + `100 %` AST** en los completados), y el techo práctico en tests unitarios ronda **`~56 %–58 %`**. El cuello de botella ya no son los datos ni el alineamiento: **es la capacidad del modelo base**. El siguiente paso es el **Experimento B**: entrenar exactamente el mismo dataset `vo-train-thinking-final.jsonl` en **`unsloth/Qwen3.6-35B-A3B`** (MoE BF16 de `67 GB`, `40` capas, `256` expertos, `8` activos), ya descargado en `chappie`.
+> **Conclusión sobre `Qwen3.5-9B`:** tras **7 experimentos** en `eval-human`, la arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` `tsc` + `100 %` AST** en los VOs completados, mientras que generar **código y tests autoescritos juntos** en un solo turno se estancó en **`56 %–58 %`**.
+>
+> **Posdata (`2026-12-28` — corrigiendo nuestra primera hipótesis):** inicialmente sospechamos que ese techo del `56 %` era falta de capacidad del modelo base `9B`. Al evaluar los mismos modelos contra **tests externos fijos de Vitest (`--suite contract`)** en el [Interludio](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), los datos lo desmintieron: **`vo-v1` marcó `92 %` (`23/25`, `100 %` AST, `12/12` EN)** frente al `0 %` de `base` y el `76 %` de `vo-v2-thinking`. El techo del `56 %` era **autocoherencia con los tests propios**, no capacidad para programar Value Objects.
 
 ---
 

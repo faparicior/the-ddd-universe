@@ -18,7 +18,7 @@ import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
 
 This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab diary, documenting Entries 01–11 across the full **`Qwen3.5-9B`** series on `02 · Value Objects`. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes.
 
-> **Series closed at Entry 11.** The 56% score measures generated code and tests together. We revisit that result in the [Interlude · Natural-language training plan for 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).
+> **Series closed at Entry 11.** The `56%` ceiling on `eval-human` measured **code and model-written tests together**. When later scored against fixed external contract tests in the [Interlude](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)** — see the **Postscript** at the end of Entry 11.
 
 ---
 
@@ -987,7 +987,9 @@ Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/fapa
   - `human-vo-010` / `011` (`AllergenTags` / `Slug`): persistent semantic blind spot — kept normalizing to lowercase while keeping a test asserting uppercase throws.
 - **Structural note:** `vo-v2-thinking` was trained **100% single-turn** (never saw multi-turn bug-fix diffs), and latency rose to **`223.5 s`** (`+87.3 s` vs. one-shot).
 
-> **Series conclusion for `Qwen3.5-9B`:** after **7 disciplined experiments**, DDD architecture and TypeScript types are completely solved (**`100%` `tsc` + `100%` AST** on completed VOs), and the practical unit-test ceiling is **`~56%–58%`**. Data and alignment are no longer the bottleneck — **base-model capacity is**. Next up is **Experiment B**: training the exact same `vo-train-thinking-final.jsonl` dataset on **`unsloth/Qwen3.6-35B-A3B`** (`67 GB` BF16 MoE, `40` layers, `256` experts, `8` active) already cached on `chappie`.
+> **Series conclusion for `Qwen3.5-9B`:** after **7 experiments** on `eval-human`, DDD architecture and TypeScript types hit **`100%` `tsc` + `100%` AST** on completed VOs, while one-shot generation of **code + model-written tests together** plateaued at **`56%–58%`**.
+>
+> **Postscript (`2026-12-28` — correcting our first hypothesis):** we initially suspected that `56%` plateau was a dense `9B` base-model ceiling. Testing the exact same models against **fixed external Vitest contract tests (`--suite contract`)** in the [Interlude](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) disproved that: **`vo-v1` scored `92%` (`23/25`, `100%` AST, `12/12` EN)** vs. `0%` for `base` and `76%` for `vo-v2-thinking`. The `56%` ceiling was **self-written test coherence**, not Value Object coding ability!
 
 ---
 
