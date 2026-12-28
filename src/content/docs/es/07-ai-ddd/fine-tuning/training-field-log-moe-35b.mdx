@@ -4,14 +4,14 @@ description: "Segundo capítulo de nuestro laboratorio en DGX Spark: reutilizamo
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 6
-estMinutes: 7
+estMinutes: 9
 sidebar:
   label: "Diario · Parte 2: MoE 35B-A3B"
   order: 6
 reviewStatus: reviewed
 reviewedAt: 2026-12-28
 questionnaire: na
-reviewNotes: "Diario técnico de la Parte 2 centrado en el Experimento B (escalado desde Qwen3.5-9B denso a Qwen4-35B-A3B MoE, verificación qwen4_moe_text en contenedor y metodología previa al entrenamiento)."
+reviewNotes: "Diario técnico de la Parte 2 centrado en el Experimento B (escalado desde Qwen3.5-9B denso a Qwen4-35B-A3B MoE, verificación qwen4_moe_text en contenedor y Entrada 02 de benchmark base-35b con prompt corto frente a --with-spec-prompt)."
 ---
 
 Esta es la **Parte 2** de nuestro diario de *fine-tuning* en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**.
@@ -82,11 +82,11 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
    - Añadido **`--save-outputs`** (guarda `eval-<label>-<suite>.outputs.jsonl`) y **`--rescore <fichero>`** para poder repuntuar cualquier eval sin re-inferir.
    - Creado **`scripts/dataset-pilot/eval-contract.vo.jsonl`** (`--suite contract`): `25` Value Objects con contrato de API pública explícito y tests externos fijos de Vitest (`./__SUBJECT__`), manteniendo intacto `eval-human.vo.jsonl`.
    - Verificado **`vo-verified.eval_ood.jsonl` (`89` VOs en `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` solapamiento exacto de prompts** con `train` (`1.008`) y `valid` (`53`), `3` nombres genéricos compartidos (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
-2. **Paso 2 — Medir ruido y fijar la línea base del `9B` (en `chappie`):**
-   - Ejecutar **`vo-v2-thinking` 2 veces idénticas** para cuantificar la varianza real del arnés.
+2. **Paso 2 — Medir ruido y fijar la línea base del `9B` (en `chappie`) — 🔄 `--suite contract` HECHO (`eval_ood` pendiente):**
+   - Ejecutado **`vo-v2-thinking` 2 veces idénticas** en `--suite contract` (`76 %` tanto en `r1` como en `r2`, `2` flips).
    - Evaluar `vo-v2-thinking` en **`eval_ood` (`89` VOs)** y reportarlo **por separado** de `eval-human` (nunca mezclado en un `114`).
-3. **Paso 3 — Evaluar `Qwen4-35B-A3B` BASE (sin LoRA) y sincronizar nodos:**
-   - Correr las mismas pruebas (`eval-human`, tests externos y `eval_ood` por separado) sobre **`Qwen4-35B-A3B` base** para separar cuánto pone el modelo base y cuánto el LoRA.
+3. **Paso 3 — Evaluar `Qwen4-35B-A3B` BASE (sin LoRA) y sincronizar nodos — 🔄 `--suite contract` HECHO (Entrada 02; descarga BF16 y sincronización con `tars` a continuación):**
+   - Medido **`qwen-4-35b` base** en `--suite contract` (`100 %` inglés) tanto con el prompt mínimo (`~65` tokens) como con **`--with-spec-prompt`** (`~590` tokens) en la **Entrada 02** de abajo. (`eval-human` y `eval_ood` quedan opcionales antes de entrenar.)
    - Liberar cachés antiguos en `chappie` (`121 GB` libres ahora), descargar `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`) y espejar tanto los **pesos BF16** como **`unsloth/unsloth:latest` (`sha256:7baca82baa30`)** a `tars` (`10.0.0.47`) por **ConnectX-7 200GbE** (`enp1s0f1np1`).
 4. **Paso 4 — Auditar `target_modules` y lanzar doblete Docker DDP:**
    - En `train-ddp.py`, subir `import unsloth` por encima de `trl` e **imprimir todos los módulos entrenables antes del paso 1** — **no** usar `"all-linear"` a ciegas en un MoE multimodal, porque puede tocar **`visual.*`** o el **router/gate** del MoE.
@@ -94,10 +94,36 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 
 ---
 
+## Entrada 02 — Benchmark base de `Qwen4-35B-A3B`: Prompting frente a LoRA (`2026-12-28`)
+
+Servimos `qwen-4-35b` (`kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn`, `--no-thinking`, **sin LoRA**) en `http://chappie:8000/v1` y lo evaluamos contra **`--suite contract` 100 % en inglés** (`25` Value Objects con tests externos fijos de Vitest y `--save-outputs`) en dos modos controlados:
+
+1. **Prompt corto (`base-35b`):** exactamente el mismo *system prompt* mínimo de `259` caracteres (`~65` tokens estimados) usado en toda la Parte 1 y el Interludio.
+2. **Prompt completo de Executable Spec (`base-35b-spec-prompt`):** añadimos el flag **`--with-spec-prompt`** a `scripts/dataset-pilot/eval-model.ts`, inyectando el *Assistant Prompt* de la Executable Spec de `02 · Value Objects` más las reglas de formato de salida (`2.357` caracteres / `~590` tokens estimados — **`9,1×` más grande**).
+
+Artefactos guardados en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-base-35b-contract.{json,outputs.jsonl}` y `eval-base-35b-spec-prompt-contract.{json,outputs.jsonl}`).
+
+| Modelo / Config | System Prompt | Rev. suite | `tsc` | AST (`VO-000..008`) | Vitest (ext.) | **All-Green** | Latencia media |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `base-9b` (`Qwen3.5-9B`) | `~65 tok` | `13 ES / 12 EN` | `40 %` | `0 %` | `8 %` (`2/25`) | **`0 %`** | `129,0 s` |
+| `base-35b` (`qwen-4-35b`, prompt corto) | `~65 tok` | `25 EN` | `60 %` | `0 %` | `60 %` (`15/25`) | **`0 %`** | `40,4 s` |
+| **`base-35b-spec-prompt`** (`qwen-4-35b` + Spec) | **`~590 tok`** | `25 EN` | `92 %` | `92 %` | `88 %` (`22/25`) | **`88 %`** | **`13,9 s`** |
+| `vo-v2-thinking` (`9B` LoRA, `58M`, r1 / r2) | `~65 tok` | `13 ES / 12 EN` | `96 % / 100 %` | `96 % / 100 %` | `76 %` (`19/25`) | `76 %` | `142,9–144,9 s` |
+| **`vo-v1` (`9B` LoRA, `102M` `all-linear`)** 🏆 | **`~65 tok`** | `13 ES / 12 EN` | **`96 %`** | **`100 %`** | **`92 %` (`23/25`)** | **`92 %`** | `116,3 s` |
+
+### Cuatro hallazgos respaldados por los datos
+
+1. **Sin las reglas en el prompt, ni un MoE de 35B pasa de `0 %` AST (`0/25` All-Green):** `54` violaciones `VO-007` (excepciones inline / `Error` genérico), `10` `VO-CLASS`, `7` `VO-000` y `2` `VO-STRICT`. En los `10` fallos de `TS-COMPILE`, **`9` imprimieron un árbol de directorios ASCII** (`src/\n  domain/...`) como primer bloque de código (`error TS2304: Cannot find name 'src'`) y `1` (`contract-vo-001`) imprimió `DomainError.ts` primero. Aun así, en los `15` VOs donde la clase del VO sí salió primero, **`15/15` (`100 %`) compilaron y pasaron todos los tests externos de Vitest**.
+2. **Inyectar la Executable Spec (`--with-spec-prompt`) disparó `base-35b` de `0 % → 88 %` (`22/25`) en `13,9 s` (`8,4×` más rápido que `vo-v1`):** sobre las `23` respuestas que terminaron de generarse, marcó **`23/23` (`100 %`) en `tsc` y `23/23` (`100 %`) en AST**. Dos de los tres fallos (`contract-vo-004`, `rawLen=527` en `2,9 s`; `contract-vo-014`, `rawLen=666` en `3,1 s`) fueron cortes prematuros a mitad de fichero (`TS1005: '}' expected`), y el único fallo real de lógica fue `contract-vo-024` (`WebhookCallbackUrl`, un caso límite de IP privada/`localhost`, pasando tanto `tsc` como AST).
+3. **Comparativa pareada (`vo-v1` vs. `base-35b-spec-prompt`):** **`20` pasan en ambos, `0` fallan en ambos**; `vo-v1` gana `3` (`004`, `014`, `024`) y `base-35b-spec-prompt` gana `2` (`019` `SurveyOptions` y `025` `Fraction`, implementando correctamente el algoritmo de Euclides en `private static gcd` en vez de inventar `Math.gcd`).
+4. **Qué implica Prompting frente a LoRA para el Paso 4:** el *prompting* funciona sorprendentemente bien en una sola estación (`88 %` en `13,9 s`), pero cobra un peaje de **`9,1×` más tokens de *system prompt* en cada turno** (`~590` frente a `~65`) — un impuesto que se multiplica al combinar las estaciones `01`–`10` — y aun así sigue por detrás de `vo-v1` (`92 %`, `100 %` AST). Entrenar un **LoRA BF16 en modo directo sobre `unsloth/Qwen4-35B-A3B`** busca juntar las tres ventajas: **`~96 %–100 %` de acierto, prompt de `~65` tokens y `~14 s` por VO**.
+
+---
+
 ## Próximas entradas
 
-- **Entrada 02 — Eval base de `Qwen4-35B-A3B`, revisión de `target_modules`, doblete DDP y `eval-human` + `eval_ood` (`114` VOs):** curvas reales, aceleración y si la autodestilación en `Qwen4-35B-A3B` rompe los `7` casos `0/5`.
-- **Entrada 03 — Exportación GGUF / MLX y salto a la estación `03 · Entities`:** empaquetar los modelos ganadores para Mac/GPU doméstica y ampliar el pipeline más allá de Value Objects.
+- **Entrada 03 — Auditoría de `target_modules`, doblete DDP de `Qwen4-35B-A3B` y evaluación en `eval-human` + `eval_ood` + `contract`:** curvas reales, aceleración y si un LoRA directo en `35B-A3B` junta `96 %–100 %` con `~65` tokens de prompt y `~14 s` de latencia.
+- **Entrada 04 — Exportación GGUF / MLX y salto a la estación `03 · Entities`:** empaquetar los modelos ganadores para Mac/GPU doméstica y ampliar el pipeline más allá de Value Objects.
 
 ## Guías relacionadas
 

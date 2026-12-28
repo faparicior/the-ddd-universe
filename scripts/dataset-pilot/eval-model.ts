@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import {
 	DEFAULT_VO_SPEC,
 	generateDatasetFilterScript,
+	generateVoAssistantPrompt,
 } from '../../src/utils/valueObjectSpecGenerator';
 import {
 	callChatCompletion,
@@ -69,6 +70,9 @@ interface EvalReport {
 	suite: string;
 	timestamp: string;
 	maxRepairs?: number;
+	systemPromptMode?: 'default' | 'spec' | 'file';
+	systemPromptChars?: number;
+	systemPromptEstTokens?: number;
 	sandboxActive: { tsc: boolean; vitest: boolean };
 	summary: {
 		total: number;
@@ -106,6 +110,8 @@ function parseArgs(): {
 	noThinking: boolean;
 	saveOutputs: boolean;
 	rescorePath?: string;
+	withSpecPrompt: boolean;
+	systemPromptFile?: string;
 	concurrency: number;
 	timeoutMs: number;
 	maxRepairs: number;
@@ -125,6 +131,8 @@ function parseArgs(): {
 	let noThinking = false;
 	let saveOutputs = false;
 	let rescorePath: string | undefined;
+	let withSpecPrompt = false;
+	let systemPromptFile: string | undefined;
 	let concurrency = 4;
 	let timeoutMs = 420_000;
 	let maxRepairs = 0;
@@ -161,6 +169,10 @@ function parseArgs(): {
 			saveOutputs = true;
 		} else if (args[i] === '--rescore' && args[i + 1]) {
 			rescorePath = args[++i];
+		} else if (args[i] === '--with-spec-prompt') {
+			withSpecPrompt = true;
+		} else if (args[i] === '--system-prompt-file' && args[i + 1]) {
+			systemPromptFile = args[++i];
 		} else if (args[i] === '--concurrency' && args[i + 1]) {
 			const parsed = Number(args[++i]);
 			if (!Number.isInteger(parsed) || parsed < 1) {
@@ -188,6 +200,10 @@ function parseArgs(): {
 		}
 	}
 
+	if (withSpecPrompt && systemPromptFile) {
+		throw new Error('Cannot combine --with-spec-prompt and --system-prompt-file.');
+	}
+
 	return {
 		mode,
 		model,
@@ -201,12 +217,24 @@ function parseArgs(): {
 		noThinking,
 		saveOutputs,
 		rescorePath,
+		withSpecPrompt,
+		systemPromptFile,
 		concurrency,
 		timeoutMs,
 		maxRepairs,
 		contextLimit,
 		compareFiles,
 	};
+}
+
+function buildSpecSystemPrompt(): string {
+	const base = generateVoAssistantPrompt(DEFAULT_VO_SPEC, 'en', 'ts').replace(/\n\n## Task\n[\s\S]*$/, '');
+	return `${base}
+
+## Output format
+- Start with \`File: \\\`src/<context>/domain/value-objects/<kebab-case>.ts\\\`\`.
+- Immediately follow with a single \`\`\`ts fenced code block containing ONLY the Value Object class (do NOT print a directory tree or separate exception files before it; import domain exceptions from \`../exceptions/<error-name>-error.ts\` and do NOT declare \`*Error\` classes inline).
+- Only include a second \`\`\`ts block under \`Tests:\` when unit tests are requested.`;
 }
 
 function stripThinking(rawReply: string): string {
@@ -462,6 +490,22 @@ async function main(): Promise<void> {
 		},
 	};
 
+	let systemPromptMode: 'default' | 'spec' | 'file' = 'default';
+	let systemPrompt = cfg.qloraExport.systemPrompt;
+	if (args.systemPromptFile) {
+		const absPromptPath = path.resolve(args.systemPromptFile);
+		if (!fs.existsSync(absPromptPath)) {
+			throw new Error(`--system-prompt-file not found: ${absPromptPath}`);
+		}
+		systemPrompt = fs.readFileSync(absPromptPath, 'utf8').trim();
+		systemPromptMode = 'file';
+	} else if (args.withSpecPrompt) {
+		systemPrompt = buildSpecSystemPrompt();
+		systemPromptMode = 'spec';
+	}
+	const systemPromptChars = systemPrompt.length;
+	const systemPromptEstTokens = Math.ceil(systemPromptChars / 4);
+
 	const sandboxTools: SandboxAvailability = args.skipSandbox
 		? { tscPath: null, vitestPath: null }
 		: detectSandboxTools();
@@ -576,8 +620,9 @@ async function main(): Promise<void> {
 	} else {
 		const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
 		const repairTag = args.maxRepairs > 0 ? `, maxRepairs=${args.maxRepairs}, contextLimit=${args.contextLimit}` : '';
+		const promptTag = systemPromptMode !== 'default' ? `, promptMode=${systemPromptMode} (~${systemPromptEstTokens}tok)` : '';
 		console.log(
-			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
+			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
 		);
 		let cursor = 0;
 		let completed = 0;
@@ -594,7 +639,7 @@ async function main(): Promise<void> {
 						cfg,
 						args.model,
 						[
-							{ role: 'system', content: cfg.qloraExport.systemPrompt },
+							{ role: 'system', content: systemPrompt },
 							{ role: 'user', content: item.prompt },
 						],
 						0.0,
@@ -622,7 +667,7 @@ async function main(): Promise<void> {
 							if (feedbackViolations.length === 0) break;
 
 							const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
-								{ role: 'system', content: cfg.qloraExport.systemPrompt },
+								{ role: 'system', content: systemPrompt },
 								{ role: 'user', content: item.prompt },
 								{ role: 'assistant', content: stripThinking(lastReply) },
 								{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
@@ -743,6 +788,9 @@ async function main(): Promise<void> {
 		suite: args.suite,
 		timestamp: new Date().toISOString(),
 		...(args.maxRepairs > 0 ? { maxRepairs: args.maxRepairs } : {}),
+		systemPromptMode,
+		systemPromptChars,
+		systemPromptEstTokens,
 		sandboxActive: {
 			tsc: Boolean(sandboxTools.tscPath),
 			vitest: Boolean(!args.skipTests && sandboxTools.vitestPath),

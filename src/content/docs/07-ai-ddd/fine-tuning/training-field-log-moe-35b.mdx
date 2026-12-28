@@ -4,14 +4,14 @@ description: "Second chapter of our DGX Spark fine-tuning lab: reusing the verif
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 6
-estMinutes: 7
+estMinutes: 9
 sidebar:
   label: "Field Log — Part 2: MoE 35B-A3B"
   order: 6
 reviewStatus: reviewed
 reviewedAt: 2026-12-28
 questionnaire: na
-reviewNotes: "Part 2 engineering diary tracking Experiment B (scaling from dense Qwen3.5-9B to MoE Qwen4-35B-A3B, verified qwen4_moe_text container check, and rigorous pre-training methodology)."
+reviewNotes: "Part 2 engineering diary tracking Experiment B (scaling from dense Qwen3.5-9B to MoE Qwen4-35B-A3B, verified qwen4_moe_text container check, and Entry 02 base-35b short-prompt vs. --with-spec-prompt benchmark)."
 ---
 
 This is **Part 2** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** fine-tuning diary.
@@ -82,11 +82,11 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
    - Added **`--save-outputs`** (writes `eval-<label>-<suite>.outputs.jsonl`) and **`--rescore <file>`** so every eval can be re-scored later without re-running inference.
    - Created **`scripts/dataset-pilot/eval-contract.vo.jsonl`** (`--suite contract`): `25` Value Objects with explicit public API contracts and fixed external Vitest tests (`./__SUBJECT__`), keeping `eval-human.vo.jsonl` untouched.
    - Verified **`vo-verified.eval_ood.jsonl` (`89` VOs across `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` exact prompt overlap** with `train` (`1,008`) and `valid` (`53`), `3` generic shared class names (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
-2. **Step 2 — Measure noise & lock the `9B` baseline (on `chappie`):**
-   - Run **`vo-v2-thinking` twice identically** to measure true run-to-run variance.
+2. **Step 2 — Measure noise & lock the `9B` baseline (on `chappie`) — 🔄 `--suite contract` DONE (`eval_ood` pending):**
+   - Ran **`vo-v2-thinking` twice identically** on `--suite contract` (`76%` in both `r1` and `r2`, `2` item flips).
    - Evaluate `vo-v2-thinking` on **`eval_ood` (`89` VOs)** and report it **separately** from `eval-human` (never merged into a single `114` score).
-3. **Step 3 — Evaluate `Qwen4-35B-A3B` BASE (zero LoRA) & sync both nodes:**
-   - Run the exact same suites (`eval-human`, fixed external tests, `eval_ood` separately) on **`Qwen4-35B-A3B` base** so we separate base-model skill from LoRA gain.
+3. **Step 3 — Evaluate `Qwen4-35B-A3B` BASE (zero LoRA) & sync both nodes — 🔄 `--suite contract` DONE (Entry 02; BF16 download & `tars` sync next):**
+   - Measured **`qwen-4-35b` base** on the `100%` English `--suite contract` with both the minimal `~65`-token prompt and **`--with-spec-prompt`** (`~590` tokens) in **Entry 02** below. (`eval-human` and `eval_ood` remain optional before training.)
    - Free unused cache on `chappie` (`121 GB` free today), download `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`), and mirror both the **BF16 weights** and **`unsloth/unsloth:latest` (`sha256:7baca82baa30`)** to `tars` (`10.0.0.47`) over **ConnectX-7 200GbE** (`enp1s0f1np1`).
 4. **Step 4 — Audit `target_modules` & run 2-node Docker DDP:**
    - In `train-ddp.py`, move `import unsloth` above `trl` and **print every trainable module name before step 1** — do **not** pass `"all-linear"` blindly on a multimodal MoE, because it can accidentally wrap **`visual.*`** or the **MoE router/gate**.
@@ -94,10 +94,36 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 
 ---
 
+## Entry 02 — `Qwen4-35B-A3B` Base Benchmark: Prompting vs. LoRA (`2026-12-28`)
+
+We served `qwen-4-35b` (`kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn`, `--no-thinking`, **zero LoRA**) on `http://chappie:8000/v1` and ran it against the **`100%` English `--suite contract`** (`25` Value Objects with fixed external Vitest tests and `--save-outputs`) in two controlled modes:
+
+1. **Short prompt (`base-35b`):** the exact same minimal `259`-character (`~65` est. tokens) system prompt used across all Part 1 & Interlude evaluations.
+2. **Full Executable Spec prompt (`base-35b-spec-prompt`):** added the new **`--with-spec-prompt`** flag to `scripts/dataset-pilot/eval-model.ts`, injecting the `02 · Value Objects` Executable Spec Assistant Prompt plus output-format rules (`2,357` chars / `~590` est. tokens — **`9.1×` larger**).
+
+Artifacts saved in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-base-35b-contract.{json,outputs.jsonl}` and `eval-base-35b-spec-prompt-contract.{json,outputs.jsonl}`).
+
+| Model / Config | System Prompt | Suite rev | `tsc` | AST (`VO-000..008`) | Vitest (ext.) | **All-Green** | Avg Latency |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `base-9b` (`Qwen3.5-9B`) | `~65 tok` | `13 ES / 12 EN` | `40%` | `0%` | `8%` (`2/25`) | **`0%`** | `129.0 s` |
+| `base-35b` (`qwen-4-35b`, short prompt) | `~65 tok` | `25 EN` | `60%` | `0%` | `60%` (`15/25`) | **`0%`** | `40.4 s` |
+| **`base-35b-spec-prompt`** (`qwen-4-35b` + Spec) | **`~590 tok`** | `25 EN` | `92%` | `92%` | `88%` (`22/25`) | **`88%`** | **`13.9 s`** |
+| `vo-v2-thinking` (`9B` LoRA, `58M`, r1 / r2) | `~65 tok` | `13 ES / 12 EN` | `96% / 100%` | `96% / 100%` | `76%` (`19/25`) | `76%` | `142.9–144.9 s` |
+| **`vo-v1` (`9B` LoRA, `102M` `all-linear`)** 🏆 | **`~65 tok`** | `13 ES / 12 EN` | **`96%`** | **`100%`** | **`92%` (`23/25`)** | **`92%`** | `116.3 s` |
+
+### Four findings from the data
+
+1. **Without rules in the prompt, even a 35B MoE scores `0%` AST (`0/25` All-Green):** `54` `VO-007` violations (inline exceptions / generic `Error`), `10` `VO-CLASS`, `7` `VO-000`, and `2` `VO-STRICT`. On the `10` `TS-COMPILE` failures, **`9` emitted an ASCII directory tree** (`src/\n  domain/...`) as the first fenced block (`error TS2304: Cannot find name 'src'`) and `1` (`contract-vo-001`) emitted `DomainError.ts` first. Yet on the `15` VOs where the VO class was the first block, **`15/15` (`100%`) compiled and passed every external Vitest test**.
+2. **Injecting the Executable Spec (`--with-spec-prompt`) jumped `base-35b` from `0% → 88%` (`22/25`) in `13.9 s` (`8.4×` faster than `vo-v1`):** on the `23` responses that finished generating, it scored **`23/23` (`100%`) `tsc` and `23/23` (`100%`) AST**. Two of the three misses (`contract-vo-004`, `rawLen=527` in `2.9 s`; `contract-vo-014`, `rawLen=666` in `3.1 s`) were premature mid-file cutoffs (`TS1005: '}' expected`), and the only genuine logic miss was `contract-vo-024` (`WebhookCallbackUrl` private-IP/localhost edge case, which passed both `tsc` and AST).
+3. **Paired comparison (`vo-v1` vs. `base-35b-spec-prompt`):** **`20` both pass, `0` both fail**; `vo-v1` wins `3` (`004`, `014`, `024`), while `base-35b-spec-prompt` wins `2` (`019` `SurveyOptions` and `025` `Fraction` with a proper Euclidean `private static gcd` instead of `Math.gcd`).
+4. **What Prompting vs. LoRA tells us for Step 4:** prompting works remarkably well on a single station (`88%` at `13.9 s`), but costs **`9.1×` more system-prompt tokens on every turn** (`~590` vs. `~65`) — a tax that compounds once stations `01`–`10` are combined — and still trails `vo-v1` (`92%`, `100%` AST). Training a **direct-mode BF16 LoRA on `unsloth/Qwen4-35B-A3B`** aims to combine all three wins: **`~96%–100%` accuracy, `~65`-token prompt, and `~14 s` latency**.
+
+---
+
 ## Upcoming entries
 
-- **Entry 02 — `Qwen4-35B-A3B` base eval, `target_modules` check, 2-node DDP run & `eval-human` + `eval_ood` (`114` VOs):** real training curves, speedup, and whether self-distillation on `Qwen4-35B-A3B` breaks the `7` hard `0/5` VOs.
-- **Entry 03 — GGUF / MLX export & scaling to station `03 · Entities`:** packaging winning models for local Mac/GPU use and expanding the pipeline beyond Value Objects.
+- **Entry 03 — `Qwen4-35B-A3B` `target_modules` audit, 2-node DDP LoRA run & `eval-human` + `eval_ood` + `contract`:** real training curves, speedup, and whether a direct-mode `35B-A3B` LoRA combines `96%–100%` accuracy with `~65`-token prompts and `~14 s` latency.
+- **Entry 04 — GGUF / MLX export & scaling to station `03 · Entities`:** packaging winning models for local Mac/GPU use and expanding the pipeline beyond Value Objects.
 
 ## Related guides
 
