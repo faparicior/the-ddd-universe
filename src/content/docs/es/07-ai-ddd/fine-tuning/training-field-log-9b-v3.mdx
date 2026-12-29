@@ -12,6 +12,8 @@ reviewStatus: in-progress
 questionnaire: na
 ---
 
+import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
+
 En la [Entrada 11 de la Parte 1](/es/07-ai-ddd/fine-tuning/training-field-log/) pedimos al `9B` que corrigiera una URL de *webhook*. Arregló el caso de `127.0.0.1` y construyó una URL de **2.304 caracteres** para probar el límite de **512**. Vitest se puso rojo. ¿Había fallado el Value Object o la preparación del test?
 
 Ese fallo cambia la pregunta que nos llevamos del laboratorio de **DGX Spark**. Si el mismo modelo escribe la solución y el examen, ¿qué mide exactamente nuestro `56 %`?
@@ -220,6 +222,8 @@ Si los contratos pasan pero fallan los tests propios, trabajaremos los datos de 
 
 Este punto de control deja registrados los resultados verificados mientras se entrena **`v3-C`** en DDP (8 familias, `supervise_last_assistant_only: true`) en `chappie` + `tars`.
 
+<DpoLabCharts lang="es" view="v3-curves" />
+
 ### Entrenamientos DDP hasta ahora (`lr=1.0e-4`, 12 módulos LoRA texto + Gated DeltaNet, `0` visión)
 
 | Run | Dataset (`train / valid`) | Pasos (2 épocas) | Duración | `train_loss` | Evolución `eval_loss` |
@@ -230,6 +234,8 @@ Este punto de control deja registrados los resultados verificados mientras se en
 Artefactos guardados en `ddd-training-dataset`: `metrics-v3-a-trainer-state.json` + `eval-v3-a-*` (`5da2388`), shards puristas + `v3-B`/`v3-C` empaquetados (`ecbec7f`) y `metrics-v3-b-trainer-state.json` + `eval-v3-b-*` (`29fb01d`).
 
 ### Evaluación en 4 suites: `v3-en-v1` vs. `v3-A` vs. `v3-B`
+
+<DpoLabCharts lang="es" view="v3-progression" />
 
 Las suites se reportan por separado (nunca fusionadas), indicando denominador bruto y completado cuando hubo errores `fetch failed`:
 

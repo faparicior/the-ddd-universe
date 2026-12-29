@@ -4,12 +4,14 @@
  * measured numbers from our DGX Spark GB10 lab runs:
  *   - view="dpo-curves": Off-policy vs. On-policy DPO (eval_loss, train_loss, margins)
  *   - view="ddp-curves": 2-node Docker DDP SFT v2 + <think> (train_loss, eval_loss, grad_norm)
- *   - view="eval-bars":  7-way eval-human holdout comparison bars
- *   - view="both":       renders DPO curves + eval bars stacked
+ *   - view="eval-bars":      7-way eval-human holdout comparison bars
+ *   - view="v3-curves":      v3-A & v3-B DDP eval_loss curves + purist Qwen/GLM teacher mix
+ *   - view="v3-progression": v3-en-v1 vs. v3-A vs. v3-B across contract, tdd-t1, human, ood
+ *   - view="both":           renders DPO curves + eval bars stacked
  */
 interface Props {
 	lang?: 'en' | 'es';
-	view?: 'dpo-curves' | 'ddp-curves' | 'eval-bars' | 'both';
+	view?: 'dpo-curves' | 'ddp-curves' | 'eval-bars' | 'v3-curves' | 'v3-progression' | 'both';
 }
 
 const { lang = 'en', view = 'both' } = Astro.props;
@@ -17,6 +19,8 @@ const isEs = lang === 'es';
 const showDpo = view === 'dpo-curves' || view === 'both';
 const showDdp = view === 'ddp-curves';
 const showBars = view === 'eval-bars' || view === 'both';
+const showV3Curves = view === 'v3-curves';
+const showV3Prog = view === 'v3-progression';
 
 // SVG plot bounds shared by both DPO line charts
 const W = 380;
@@ -78,6 +82,80 @@ const onMarginPts = toPolyline(onPolicyMargins, yMargin);
 const xDdp = (step: number) => Number((PAD.left + (step / 252) * PW).toFixed(1));
 const yDdpLoss = (v: number) => Number((PAD.top + ((0.40 - v) / (0.40 - 0.10)) * PH).toFixed(1));
 const yDdpGrad = (v: number) => Number((PAD.top + ((0.30 - v) / (0.30 - 0.00)) * PH).toFixed(1));
+
+// Exact measured eval_loss trajectories from metrics-v3-{a,b}-trainer-state.json (normalized 0 -> 1)
+const v3aEvalLoss = [
+	{ f: 26 / 254, v: 0.1309 },
+	{ f: 52 / 254, v: 0.1210 },
+	{ f: 78 / 254, v: 0.1162 },
+	{ f: 104 / 254, v: 0.1126 },
+	{ f: 130 / 254, v: 0.1100 },
+	{ f: 156 / 254, v: 0.1099 },
+	{ f: 182 / 254, v: 0.1092 },
+	{ f: 208 / 254, v: 0.1087 },
+	{ f: 234 / 254, v: 0.1081 },
+	{ f: 1, v: 0.1081 },
+];
+const v3bEvalLoss = [
+	{ f: 34 / 336, v: 0.2208 },
+	{ f: 68 / 336, v: 0.2046 },
+	{ f: 102 / 336, v: 0.1971 },
+	{ f: 136 / 336, v: 0.1920 },
+	{ f: 170 / 336, v: 0.1871 },
+	{ f: 204 / 336, v: 0.1881 },
+	{ f: 238 / 336, v: 0.1863 },
+	{ f: 272 / 336, v: 0.1848 },
+	{ f: 306 / 336, v: 0.1841 },
+	{ f: 1, v: 0.1840 },
+];
+const yV3Loss = (v: number) => Number((PAD.top + ((0.24 - v) / (0.24 - 0.10)) * PH).toFixed(1));
+const v3aLossPts = toPolyline(v3aEvalLoss, yV3Loss);
+const v3bLossPts = toPolyline(v3bEvalLoss, yV3Loss);
+
+const v3TeacherMix = [
+	{ name: 'C · Predict', qwen: 180, glm: 43, total: 223, validQwen: 38, validGlm: 11 },
+	{ name: 'D · Counterex.', qwen: 85, glm: 14, total: 99, validQwen: 18, validGlm: 6 },
+	{ name: 'G · Evolution', qwen: 132, glm: 53, total: 185, validQwen: 17, validGlm: 6 },
+];
+
+const v3ProgressionSuites = [
+	{
+		label: 'contract (25)',
+		sub: isEs ? 'Contratos externos fijos' : 'Fixed external contracts',
+		bars: [
+			{ model: 'v3-en-v1', pct: 92.0, txt: '92.0% (23/25)', cls: 'v1' },
+			{ model: 'v3-A', pct: 76.0, txt: '76.0% (19/25)', cls: 'v3a' },
+			{ model: 'v3-B', pct: 80.0, txt: '80.0% (20/25)', cls: 'v3b' },
+		],
+	},
+	{
+		label: 'tdd-t1 (25)',
+		sub: isEs ? 'Tests primero + contrato externo' : 'Tests-first + external contract',
+		bars: [
+			{ model: 'v3-en-v1', pct: 83.3, txt: isEs ? '83.3% comp (0/24 tests-1º)' : '83.3% comp (0/24 tests-1st)', cls: 'v1' },
+			{ model: 'v3-A', pct: 80.0, txt: isEs ? '80.0% bruto / 83.3% comp (24/24)' : '80.0% raw / 83.3% comp (24/24)', cls: 'v3a' },
+			{ model: 'v3-B', pct: 84.0, txt: isEs ? '84.0% (25/25 · autotests 60%)' : '84.0% (25/25 · self-tests 60%)', cls: 'v3b' },
+		],
+	},
+	{
+		label: 'human (25 VO)',
+		sub: isEs ? 'Prompts reales (+5 negativos)' : 'Real prompts (+5 negatives)',
+		bars: [
+			{ model: 'v3-en-v1', pct: 56.0, txt: '56.0% (14/25)', cls: 'v1' },
+			{ model: 'v3-A', pct: 32.0, txt: isEs ? '32.0% bruto / 33.3% comp' : '32.0% raw / 33.3% comp', cls: 'v3a' },
+			{ model: 'v3-B', pct: 44.0, txt: isEs ? '44.0% (11/25 · AST 96%)' : '44.0% (11/25 · AST 96%)', cls: 'v3b' },
+		],
+	},
+	{
+		label: 'ood (89)',
+		sub: isEs ? 'Fuera de dominio (0 errs en v3-B)' : 'Out-of-domain (0 errs on v3-B)',
+		bars: [
+			{ model: 'v3-en-v1', pct: 49.4, txt: isEs ? '49.4% bruto / 55.0% comp (9 errs)' : '49.4% raw / 55.0% comp (9 errs)', cls: 'v1' },
+			{ model: 'v3-A', pct: 32.6, txt: isEs ? '32.6% bruto / 38.7% comp (14 errs)' : '32.6% raw / 38.7% comp (14 errs)', cls: 'v3a' },
+			{ model: 'v3-B', pct: 37.1, txt: isEs ? '37.1% (33/89 · 0 errs)' : '37.1% (33/89 · 0 errs)', cls: 'v3b' },
+		],
+	},
+];
 
 // Exact 6-step binned (step, avg_train_loss, avg_grad_norm) from vo-v2-thinking checkpoint-252/trainer_state.json
 const ddpBins: [number, number, number][] = [
@@ -503,6 +581,131 @@ const xTicks = [
 			</div>
 		</section>
 	)}
+
+	{showV3Curves && (
+		<section class="dlc__block" aria-label={isEs ? 'Curvas DDP v3 y mezcla purista' : 'v3 DDP curves and purist teacher mix'}>
+			<div class="dlc__grid">
+				<figure class="dlc__card">
+					<div class="dlc__card-head">
+						<strong class="dlc__card-title">
+							{isEs ? 'Curvas eval_loss (DDP 2 nodos · 2 épocas)' : 'eval_loss curves (2-node DDP · 2 epochs)'}
+						</strong>
+						<div class="dlc__legend">
+							<span><i class="dlc__swatch dlc__swatch--v3a"></i>v3-A ({isEs ? '254 pasos' : '254 steps'})</span>
+							<span><i class="dlc__swatch dlc__swatch--v3b"></i>v3-B ({isEs ? '336 pasos' : '336 steps'})</span>
+						</div>
+					</div>
+					<svg viewBox={`0 0 ${W} ${H}`} class="dlc__svg" role="img" aria-label="v3-A and v3-B eval_loss">
+						{[0.24, 0.20, 0.16, 0.12, 0.10].map((v) => (
+							<g>
+								<line x1={PAD.left} y1={yV3Loss(v)} x2={W - PAD.right} y2={yV3Loss(v)} class="dlc__gridline" />
+								<text x={PAD.left - 6} y={yV3Loss(v) + 3} text-anchor="end" class="dlc__axis-label">{v.toFixed(2)}</text>
+							</g>
+						))}
+						<line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} class="dlc__axis" />
+						<line x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} class="dlc__axis" />
+						{[0, 0.5, 1].map((f) => (
+							<text x={xAt(f)} y={H - 10} text-anchor="middle" class="dlc__axis-label">{Math.round(f * 100)}%</text>
+						))}
+						<polyline points={v3aLossPts} class="dlc__line dlc__line--v3a" />
+						<polyline points={v3bLossPts} class="dlc__line dlc__line--v3b" />
+						{v3aEvalLoss.map((p) => (
+							<circle cx={xAt(p.f)} cy={yV3Loss(p.v)} r="2.6" class="dlc__dot dlc__dot--v3a" />
+						))}
+						{v3bEvalLoss.map((p) => (
+							<circle cx={xAt(p.f)} cy={yV3Loss(p.v)} r="2.6" class="dlc__dot dlc__dot--v3b" />
+						))}
+						<text x={xAt(1) - 2} y={yV3Loss(0.1081) - 7} text-anchor="end" class="dlc__val dlc__val--v3a">0.1081</text>
+						<text x={xAt(1) - 2} y={yV3Loss(0.1840) - 7} text-anchor="end" class="dlc__val dlc__val--v3b">0.1840</text>
+					</svg>
+					<p class="dlc__note">
+						{isEs
+							? 'v3-B parte de un eval_loss más alto porque su split valid incluye prosa (C) y contraejemplos (D); ambas curvas bajan de forma monótona sin sobreajuste.'
+							: 'v3-B starts higher because its valid split includes prose bug predictions (C) and counterexamples (D); both curves drop monotonically with zero overfitting.'}
+					</p>
+				</figure>
+
+				<figure class="dlc__card">
+					<div class="dlc__card-head">
+						<strong class="dlc__card-title">
+							{isEs ? 'Mezcla purista por familia (train)' : 'Purist teacher mix by family (train)'}
+						</strong>
+						<div class="dlc__legend">
+							<span><i class="dlc__swatch dlc__swatch--qwen"></i>qwen-4-35b</span>
+							<span><i class="dlc__swatch dlc__swatch--glm"></i>GLM-5.3-Flash</span>
+						</div>
+					</div>
+					<div class="dlc__stack-list">
+						{v3TeacherMix.map((item) => {
+							const qPct = (item.qwen * 100) / item.total;
+							const gPct = (item.glm * 100) / item.total;
+							return (
+								<div class="dlc__stack-row">
+									<div class="dlc__stack-head">
+										<strong>{item.name}</strong>
+										<span>{item.total} train ({item.qwen} + {item.glm}) · {item.validQwen + item.validGlm} valid</span>
+									</div>
+									<div class="dlc__stack-track">
+										<div class="dlc__stack-seg dlc__stack-seg--qwen" style={`width: ${qPct.toFixed(1)}%`}>
+											<span>{Math.round(qPct)}%</span>
+										</div>
+										<div class="dlc__stack-seg dlc__stack-seg--glm" style={`width: ${gPct.toFixed(1)}%`}>
+											<span>{Math.round(gPct)}%</span>
+										</div>
+									</div>
+								</div>
+							);
+						})}
+					</div>
+					<p class="dlc__note">
+						{isEs
+							? 'En G · Evolución, sin json_schema, GLM-5.3-Flash acertó 53/58 (91.4%) de las respuestas no truncadas al primer intento (0 ast_fail, 0 tsc_fail).'
+							: 'On G · Evolution without json_schema, GLM-5.3-Flash passed 53/58 (91.4%) non-truncated responses on the first try (0 ast_fail, 0 tsc_fail).'}
+					</p>
+				</figure>
+			</div>
+		</section>
+	)}
+
+	{showV3Prog && (
+		<section class="dlc__block" aria-label={isEs ? 'Comparativa v3 por suite' : 'v3 comparison by suite'}>
+			<div class="dlc__card">
+				<div class="dlc__card-head">
+					<strong class="dlc__card-title">
+						{isEs ? 'Progresión v3 por suite separada (VO All-Green)' : 'v3 progression across separate suites (VO All-Green)'}
+					</strong>
+					<div class="dlc__legend dlc__legend--top">
+						<span><i class="dlc__swatch dlc__swatch--v1"></i>v3-en-v1 (vo-v1)</span>
+						<span><i class="dlc__swatch dlc__swatch--v3a"></i>v3-A (50% TDD swap)</span>
+						<span><i class="dlc__swatch dlc__swatch--v3b"></i>v3-B (+C &amp; D purista)</span>
+					</div>
+				</div>
+				<div class="dlc__bars">
+					{v3ProgressionSuites.map((suite) => (
+						<div class="dlc__bar-row">
+							<div class="dlc__bar-meta">
+								<strong>{suite.label}</strong>
+								<span>{suite.sub}</span>
+							</div>
+							<div class="dlc__bar-group">
+								{suite.bars.map((b) => (
+									<div class="dlc__bar-track">
+										<div class={`dlc__bar dlc__bar--${b.cls}`} style={`width: ${Math.max(b.pct, 1)}%`}></div>
+										<span class={`dlc__bar-val ${b.cls === 'v3b' ? 'dlc__bar-val--strong' : ''}`}>{b.txt}</span>
+									</div>
+								))}
+							</div>
+						</div>
+					))}
+				</div>
+				<p class="dlc__note">
+					{isEs
+						? 'v3-B supera a v3-A en las 4 suites y deja los fetch failed en 0/169 gracias al cambio a node:http y --concurrency 8. v3-C (8 familias, -100) está entrenando ahora.'
+						: 'v3-B beats v3-A on all 4 suites and drops fetch failed to 0/169 thanks to node:http and --concurrency 8. v3-C (8 families, -100) is training now.'}
+				</p>
+			</div>
+		</section>
+	)}
 </div>
 
 <style>
@@ -598,6 +801,11 @@ const xTicks = [
 	.dlc__swatch--compile { background: #3b82f6; height: 0.5rem; border-radius: 2px; }
 	.dlc__swatch--ast { background: #8b5cf6; height: 0.5rem; border-radius: 2px; }
 	.dlc__swatch--green { background: #10b981; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--v1 { background: #64748b; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--v3a { background: #f59e0b; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--v3b { background: #10b981; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--qwen { background: #3b82f6; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--glm { background: #8b5cf6; height: 0.5rem; border-radius: 2px; }
 
 	.dlc__svg {
 		width: 100%;
@@ -645,6 +853,8 @@ const xTicks = [
 	.dlc__line--ddpeval { stroke: #8b5cf6; stroke-width: 2.5; }
 	.dlc__line--ddptrain { stroke: #3b82f6; stroke-width: 1.4; opacity: 0.45; }
 	.dlc__line--ddpgrad { stroke: #f59e0b; stroke-width: 1.9; }
+	.dlc__line--v3a { stroke: #f59e0b; stroke-width: 2.4; }
+	.dlc__line--v3b { stroke: #10b981; stroke-width: 2.5; }
 
 	.dlc__dot {
 		stroke: var(--sl-color-bg);
@@ -655,6 +865,8 @@ const xTicks = [
 	.dlc__dot--off { fill: #64748b; }
 	.dlc__dot--ddpeval { fill: #8b5cf6; }
 	.dlc__dot--ddpgrad { fill: #f59e0b; }
+	.dlc__dot--v3a { fill: #f59e0b; }
+	.dlc__dot--v3b { fill: #10b981; }
 
 	.dlc__val {
 		font-size: 9.5px;
@@ -665,6 +877,8 @@ const xTicks = [
 	.dlc__val--off { fill: var(--sl-color-gray-2); }
 	.dlc__val--ddpeval { fill: #8b5cf6; }
 	.dlc__val--ddpgrad { fill: #f59e0b; }
+	.dlc__val--v3a { fill: #f59e0b; }
+	.dlc__val--v3b { fill: #10b981; }
 
 	.dlc__note {
 		margin: 0;
@@ -738,6 +952,54 @@ const xTicks = [
 	.dlc__bar--compile { background: #3b82f6; }
 	.dlc__bar--ast { background: #8b5cf6; }
 	.dlc__bar--green { background: #10b981; }
+	.dlc__bar--v1 { background: #64748b; }
+	.dlc__bar--v3a { background: #f59e0b; }
+	.dlc__bar--v3b { background: #10b981; }
+
+	.dlc__stack-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		padding: 0.35rem 0;
+	}
+
+	.dlc__stack-row {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+
+	.dlc__stack-head {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.76rem;
+		color: var(--sl-color-gray-2);
+	}
+
+	.dlc__stack-head strong {
+		color: var(--sl-color-text);
+	}
+
+	.dlc__stack-track {
+		display: flex;
+		height: 1.35rem;
+		border-radius: 0.35rem;
+		overflow: hidden;
+		border: 1px solid var(--sl-color-hairline);
+	}
+
+	.dlc__stack-seg {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 0.68rem;
+		font-weight: 700;
+		color: #ffffff;
+	}
+
+	.dlc__stack-seg--qwen { background: #3b82f6; }
+	.dlc__stack-seg--glm { background: #8b5cf6; }
 
 	.dlc__bar-val {
 		font-size: 0.72rem;

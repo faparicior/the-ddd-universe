@@ -12,6 +12,8 @@ reviewStatus: in-progress
 questionnaire: na
 ---
 
+import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
+
 In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log/), we asked the `9B` to fix a webhook URL case. It fixed `127.0.0.1` and built a **2,304-character** URL to test the **512-character** boundary. Vitest went red. Did the Value Object fail, or did the test build the wrong input?
 
 That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
@@ -220,6 +222,8 @@ If contracts pass but student tests fail, we’ll work on test data. If both fai
 
 This checkpoint records verified numbers captured while the final **`v3-C`** DDP run (all 8 families, `supervise_last_assistant_only: true`) is running on `chappie` + `tars`.
 
+<DpoLabCharts lang="en" view="v3-curves" />
+
 ### DDP runs so far (`lr=1.0e-4`, 12 text + Gated DeltaNet LoRA targets, `0` vision modules)
 
 | Run | Dataset (`train / valid`) | Steps (2 epochs) | Duration | `train_loss` | `eval_loss` trajectory |
@@ -230,6 +234,8 @@ This checkpoint records verified numbers captured while the final **`v3-C`** DDP
 Saved artifacts: `metrics-v3-a-trainer-state.json` + `eval-v3-a-*` (`5da2388`), purist shards + packed `v3-B`/`v3-C` (`ecbec7f`), and `metrics-v3-b-trainer-state.json` + `eval-v3-b-*` (`29fb01d`) pushed to `ddd-training-dataset`.
 
 ### Four-suite evaluation: `v3-en-v1` vs. `v3-A` vs. `v3-B`
+
+<DpoLabCharts lang="en" view="v3-progression" />
 
 Suites are reported separately (never merged), with both raw and completed denominators whenever transport `fetch failed` errors occurred:
 
