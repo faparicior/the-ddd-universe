@@ -72,6 +72,7 @@ function parseArgs(): {
 	baseUrl?: string;
 	model: string;
 	timeoutMs: number;
+	omitEnableThinking: boolean;
 } {
 	const args = process.argv.slice(2);
 	let outDir: string | undefined;
@@ -90,6 +91,7 @@ function parseArgs(): {
 	let baseUrl: string | undefined;
 	let model = 'qwen-4-35b';
 	let timeoutMs = 120_000;
+	let omitEnableThinking = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--out-dir' && args[i + 1]) {
@@ -126,6 +128,8 @@ function parseArgs(): {
 			model = args[++i];
 		} else if (args[i] === '--timeout-ms' && args[i + 1]) {
 			timeoutMs = Number(args[++i]);
+		} else if (args[i] === '--omit-enable-thinking') {
+			omitEnableThinking = true;
 		}
 	}
 	return {
@@ -145,6 +149,7 @@ function parseArgs(): {
 		baseUrl,
 		model,
 		timeoutMs,
+		omitEnableThinking,
 	};
 }
 
@@ -373,7 +378,8 @@ async function generateFamiliesCd(
 	model: string,
 	concurrency: number,
 	timeoutMs: number,
-	append: boolean
+	append: boolean,
+	omitEnableThinking: boolean
 ): Promise<void> {
 	const baseCfg = loadTeacherConfig();
 	const sys = baseCfg.qloraExport.systemPrompt;
@@ -412,8 +418,12 @@ async function generateFamiliesCd(
 						{ role: 'user', content: predUser },
 					],
 					0.2,
-					1024,
-					{ enableThinking: false, timeoutMs, baseUrl: endpoint }
+					omitEnableThinking ? 4096 : 1024,
+					{
+						enableThinking: omitEnableThinking ? undefined : false,
+						timeoutMs,
+						baseUrl: endpoint,
+					}
 				);
 				if (predReply.trim().length >= 60) {
 					const messages: ChatMessage[] = [
@@ -460,8 +470,12 @@ async function generateFamiliesCd(
 						{ role: 'user', content: ctrUser },
 					],
 					0.2,
-					1536,
-					{ enableThinking: false, timeoutMs, baseUrl: endpoint }
+					omitEnableThinking ? 4096 : 1536,
+					{
+						enableThinking: omitEnableThinking ? undefined : false,
+						timeoutMs,
+						baseUrl: endpoint,
+					}
 				);
 				const testCode = extractFirstTsBlock(ctrReply);
 				const refViol = await runSandboxChecksAsync({
@@ -563,8 +577,8 @@ async function main(): Promise<void> {
 		const trainSlice = trainMutants.slice(args.start, args.count !== undefined ? args.start + args.count : undefined);
 		const validSlice = validMutants.slice(args.validStart, args.validCount !== undefined ? args.validStart + args.validCount : undefined);
 		console.log(`→ Stage 2 slices: train[${args.start}..${args.start + trainSlice.length}] (${trainSlice.length}), valid[${args.validStart}..${args.validStart + validSlice.length}] (${validSlice.length})`);
-		await generateFamiliesCd('train', trainSlice, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs, args.append);
-		await generateFamiliesCd('valid', validSlice, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs, args.append);
+		await generateFamiliesCd('train', trainSlice, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs, args.append, args.omitEnableThinking);
+		await generateFamiliesCd('valid', validSlice, outDir, sandboxTools, baseUrls, args.model, args.concurrency, args.timeoutMs, args.append, args.omitEnableThinking);
 	}
 }
 

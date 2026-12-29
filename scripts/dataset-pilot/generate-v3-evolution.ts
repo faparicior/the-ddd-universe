@@ -110,6 +110,7 @@ function parseArgs(): {
 	concurrency: number;
 	timeoutMs: number;
 	maxTokensEst: number;
+	omitEnableThinking: boolean;
 	help: boolean;
 } {
 	const args = process.argv.slice(2);
@@ -124,6 +125,7 @@ function parseArgs(): {
 	let concurrency = 12;
 	let timeoutMs = 150_000;
 	let maxTokensEst = 6500;
+	let omitEnableThinking = false;
 	let help = false;
 
 	for (let i = 0; i < args.length; i++) {
@@ -151,6 +153,8 @@ function parseArgs(): {
 			timeoutMs = Number(args[++i]);
 		} else if (args[i] === '--max-tokens-est' && args[i + 1]) {
 			maxTokensEst = Number(args[++i]);
+		} else if (args[i] === '--omit-enable-thinking') {
+			omitEnableThinking = true;
 		}
 	}
 
@@ -166,6 +170,7 @@ function parseArgs(): {
 		concurrency,
 		timeoutMs,
 		maxTokensEst,
+		omitEnableThinking,
 		help,
 	};
 }
@@ -331,7 +336,8 @@ async function generateSplit(
 	concurrency: number,
 	timeoutMs: number,
 	maxTokensEst: number,
-	append: boolean
+	append: boolean,
+	omitEnableThinking: boolean
 ): Promise<void> {
 	const baseCfg = loadTeacherConfig();
 	const outPath = path.join(outDir, `v3-family-g-evolution.${split}.jsonl`);
@@ -406,9 +412,9 @@ async function generateSplit(
 							{ role: 'user', content: teacherPrompt },
 						],
 						0.4,
-						8192,
+						omitEnableThinking ? 12288 : 8192,
 						{
-							enableThinking: false,
+							enableThinking: omitEnableThinking ? undefined : false,
 							responseFormat: EVOLUTION_JSON_SCHEMA,
 							rejectTruncated: true,
 							timeoutMs,
@@ -433,9 +439,9 @@ async function generateSplit(
 								{ role: 'user', content: teacherPrompt },
 							],
 							0.4,
-							8192,
+							omitEnableThinking ? 12288 : 8192,
 							{
-								enableThinking: false,
+								enableThinking: omitEnableThinking ? undefined : false,
 								rejectTruncated: true,
 								timeoutMs,
 								baseUrl: endpoint,
@@ -643,7 +649,8 @@ async function main(): Promise<void> {
 			args.concurrency,
 			args.timeoutMs,
 			args.maxTokensEst,
-			args.append
+			args.append,
+			args.omitEnableThinking
 		);
 	}
 	if (validSlice.length > 0) {
@@ -658,7 +665,8 @@ async function main(): Promise<void> {
 			args.concurrency,
 			args.timeoutMs,
 			args.maxTokensEst,
-			args.append
+			args.append,
+			args.omitEnableThinking
 		);
 	}
 }
