@@ -216,6 +216,40 @@ If contracts pass but student tests fail, we’ll work on test data. If both fai
 
 ---
 
+## 06 · Execution checkpoint: v3-A and purist v3 shards
+
+This checkpoint records verified numbers captured while the purist `GLM-5.3-Flash` slice for **Family G · Evolution** and the upcoming `v3-B` / `v3-C` runs proceed.
+
+### `v3-A` DDP run (`vo-qwen35-9b-v3-a.yaml`)
+
+- **Setup:** 2-node DGX Spark DDP (`1,016` train / `53` valid), `12` text + Gated DeltaNet LoRA targets (`86,556,672` trainable parameters, `0.91%`, `0` vision modules), `r=32, alpha=64`, `lr=1.0e-4`, `2` epochs (`254` steps).
+- **Duration & convergence:** **`3h 29m 39s`** (`12,579 s`), `train_loss = 0.107`, monotonic `eval_loss` drop across all 10 checkpoints: `0.1309 → 0.1210 → 0.1162 → 0.1126 → 0.1100 → 0.1099 → 0.1092 → 0.1087 → 0.1081 → 0.1081`.
+- **Saved artifacts:** `metrics-v3-a-trainer-state.json` and `eval-v3-a-*` pushed to `ddd-training-dataset` (`5da2388`).
+
+### Four-suite evaluation: `v3-en-v1` vs. `v3-A`
+
+Suites are reported separately (never merged), with both raw and completed denominators whenever transport `fetch failed` errors occurred:
+
+| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (50% TDD swap) | Notes |
+| --- | --- | --- | --- |
+| `contract` (25) | **92.0%** (`23/25`) | **76.0%** (`19/25`) | `96%` tsc, `92%` AST, `80%` vitest, `0` fetch errors |
+| `contract --tdd-mode t1` (25) | `83.3%` completed (`20/24`), **`0/24` tests-first** | **80.0% raw / 83.3% completed** (`20/24`) | `100%` completed tsc & AST, **`24/24` tests-first (100%)**, `1` fetch error, student self-tests `40%` pass / `96%` present |
+| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | **32.0% raw / 33.3% completed** (`8/24`) | `87.5%` completed tsc/AST, `41.7%` vitest, `1` fetch error, **`25/25` code-first** (`0` format bleed), `100%` neg no over-trigger |
+| `ood` (89) | **49.4% raw / 55.0% completed** (`44/80`, `9` fetch errors) | **32.6% raw / 38.7% completed** (`29/75`, `14` fetch errors) | `84.0%` completed tsc, `86.7%` AST, `46.7%` vitest (evaluated at `concurrency=16`) |
+
+**Takeaway so far:** Adding the 50% TDD swap cleanly solved **task switching** (`testsFirst` jumped from **`0/24` → `24/24`** on `T1` while `human` stayed **`25/25` code-first** with zero bleed). However, under the lower `lr=1.0e-4` and 50%-swapped mix, `human` and `ood` All-Green dropped relative to `vo-v1`. Because `14/89` `ood` requests timed out at `concurrency=16`, **`v3-B` and `v3-C` evaluations will run at `--concurrency 8`** while keeping `lr=1.0e-4` fixed for a controlled dataset-mix comparison.
+
+### Purist v3 dataset shards built so far (`75% qwen-4-35b + 25% glm-5.3-flash`)
+
+- **Deterministic shards (`0` train/valid overlap):** `A_gen` (`904/50`), `B_tdd` (`879/50`), `E_existing_tests` (`879/50`), `F_repair` (`364/10`, `superviseLastAssistantOnly: true`), `H_replay` (`112/3`), verified mutant bank (`291` train / `51` valid killed mutants).
+- **`C_predict` (complete, purist 75/25):** **`223` train** (`180` `qwen-4-35b` + `43` `nvidia/GLM-5.3-Flash-FP4-Local`) / **`49` valid** (`38` + `11`).
+- **`D_counterexample` (complete, purist 75/25, sandbox-verified):** **`99` train** (`85` Qwen + `14` GLM) / **`24` valid** (`18` + `6`). Every example passed the reference VO and killed the mutant in Vitest.
+- **`G_evolution` (in progress, 3-gate verified `AST + tsc + vitest`):** **`132` train / `17` valid** from `qwen-4-35b` (`62.9%` / `66.7%` pass after aligning the generator prompt with `VO-007` external exception imports — dropping `ast_fail` from `81 → 11` — and bumping `maxTokens` `4096 → 8192`, dropping truncations from `48 → 2`). The remaining ~25% slice is queued on **`GLM-5.3-Flash`** at `--concurrency 2 --timeout-ms 600000 --omit-enable-thinking`.
+
+> **Operational note (`GLM-5.3-Flash` thinking flag):** Sending `enable_thinking: false` to `nvidia/GLM-5.3-Flash-FP4-Local` bypassed its `reasoning-parser` and leaked raw monologue directly into `message.content`. Adding `--omit-enable-thinking` keeps reasoning cleanly separated from `content`. On `G`, `--concurrency 4` with a `300 s` timeout aborted full VO+test JSON generations (~15 tok/s/req), so we restarted the GLM slice at `--concurrency 2` and `600 s`.
+
+---
+
 ## Related guides
 
 - [Part 1 · The 11 entries from the `9B` pilot](/07-ai-ddd/fine-tuning/training-field-log/)

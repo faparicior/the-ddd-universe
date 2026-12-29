@@ -216,6 +216,40 @@ Si los contratos pasan pero fallan los tests propios, trabajaremos los datos de 
 
 ---
 
+## 06 · Punto de control: v3-A y shards puristas de v3
+
+Este punto de control deja documentados los datos verificados mientras termina la tanda purista de **`GLM-5.3-Flash`** para **Familia G · Evolución** y siguen en cola `v3-B` y `v3-C`.
+
+### Entrenamiento DDP de `v3-A` (`vo-qwen35-9b-v3-a.yaml`)
+
+- **Configuración:** DDP en 2 nodos DGX Spark (`1.016` train / `53` valid), `12` módulos LoRA de texto + Gated DeltaNet (`86.556.672` parámetros entrenables, `0.91%`, `0` módulos de visión), `r=32, alpha=64`, `lr=1.0e-4`, `2` épocas (`254` pasos).
+- **Duración y convergencia:** **`3h 29m 39s`** (`12.579 s`), `train_loss = 0.107`, caída monótona de `eval_loss` en los 10 checkpoints: `0.1309 → 0.1210 → 0.1162 → 0.1126 → 0.1100 → 0.1099 → 0.1092 → 0.1087 → 0.1081 → 0.1081`.
+- **Artefactos guardados:** `metrics-v3-a-trainer-state.json` y `eval-v3-a-*` subidos a `ddd-training-dataset` (`5da2388`).
+
+### Evaluación en 4 suites: `v3-en-v1` vs. `v3-A`
+
+Las suites se reportan por separado (nunca fusionadas), indicando denominador bruto y completado cuando hubo errores `fetch failed`:
+
+| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (50% TDD swap) | Notas |
+| --- | --- | --- | --- |
+| `contract` (25) | **92.0%** (`23/25`) | **76.0%** (`19/25`) | `96%` tsc, `92%` AST, `80%` vitest, `0` `fetch failed` |
+| `contract --tdd-mode t1` (25) | `83.3%` completado (`20/24`), **`0/24` tests primero** | **80.0% bruto / 83.3% completado** (`20/24`) | `100%` tsc y AST completados, **`24/24` tests primero (100%)**, `1` `fetch failed`, autotests `40%` pass / `96%` presentes |
+| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | **32.0% bruto / 33.3% completado** (`8/24`) | `87.5%` tsc/AST completados, `41.7%` vitest, `1` `fetch failed`, **`25/25` código primero** (`0` fuga de formato), `100%` neg sin over-trigger |
+| `ood` (89) | **49.4% bruto / 55.0% completado** (`44/80`, `9` `fetch failed`) | **32.6% bruto / 38.7% completado** (`29/75`, `14` `fetch failed`) | `84.0%` tsc completado, `86.7%` AST, `46.7%` vitest (medido con `concurrency=16`) |
+
+**Conclusión provisional:** El swap TDD al 50% resolvió limpiamente el **cambio de tarea** (`testsFirst` pasó de **`0/24` → `24/24`** en `T1` mientras `human` se mantuvo **`25/25` código primero** sin fuga de formato). Sin embargo, con `lr=1.0e-4` y esa mezcla 50/50, `human` y `ood` cayeron respecto a `vo-v1`. Dado que `14/89` peticiones de `ood` cayeron por `fetch failed` a `concurrency=16`, **en `v3-B` y `v3-C` evaluaremos a `--concurrency 8`** manteniendo `lr=1.0e-4` fijo para aislar el efecto de la mezcla de datos.
+
+### Shards puristas de v3 construidos hasta ahora (`75% qwen-4-35b + 25% glm-5.3-flash`)
+
+- **Shards deterministas (`0` solape train/valid):** `A_gen` (`904/50`), `B_tdd` (`879/50`), `E_existing_tests` (`879/50`), `F_repair` (`364/10`, `superviseLastAssistantOnly: true`), `H_replay` (`112/3`), banco de mutantes verificados (`291` train / `51` valid muertos).
+- **`C_predict` (completo, purista 75/25):** **`223` train** (`180` `qwen-4-35b` + `43` `nvidia/GLM-5.3-Flash-FP4-Local`) / **`49` valid** (`38` + `11`).
+- **`D_counterexample` (completo, purista 75/25, verificado en sandbox):** **`99` train** (`85` Qwen + `14` GLM) / **`24` valid** (`18` + `6`). Cada caso pasa el VO de referencia y mata al mutante en Vitest.
+- **`G_evolution` (en curso, triple puerta `AST + tsc + vitest`):** **`132` train / `17` valid** de `qwen-4-35b` (`62.9%` / `66.7%` pass tras alinear el prompt con la regla `VO-007` de importar excepciones desde `../exceptions/...` — bajando `ast_fail` de `81 → 11` — y subir `maxTokens` `4096 → 8192`, bajando truncados de `48 → 2`). El ~25% restante está en cola con **`GLM-5.3-Flash`** a `--concurrency 2 --timeout-ms 600000 --omit-enable-thinking`.
+
+> **Nota operativa (`enable_thinking` en `GLM-5.3-Flash`):** Enviar `enable_thinking: false` a `nvidia/GLM-5.3-Flash-FP4-Local` desactivaba su `reasoning-parser` y filtraba el monólogo interno en `message.content`. El flag `--omit-enable-thinking` mantiene `reasoning` separado y `content` limpio. En `G`, `--concurrency 4` con timeout de `300 s` cortaba los JSON largos de evolución (~15 tok/s/petición), por lo que relanzamos la tanda de GLM a `--concurrency 2` y `600 s`.
+
+---
+
 ## Guías relacionadas
 
 - [Parte 1 · Las 11 entradas del piloto `9B`](/es/07-ai-ddd/fine-tuning/training-field-log/)
