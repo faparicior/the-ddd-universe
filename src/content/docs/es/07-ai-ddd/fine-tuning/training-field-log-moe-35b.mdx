@@ -127,6 +127,17 @@ Todos los artefactos están en [`ddd-training-dataset/02-value-objects`](https:/
 4. **Por qué LoRA arrasa en el `9B` (`9–0` pareado frente al mejor *prompting* del `9B`):** comparar `v3-en-v1` (`92 %`, `~65` tok) directamente frente a `base-9b-spec-prompt-freeze` (`56 %`, `~601` tok) da **`+36 pp` (`14` pasan en ambos, `2` fallan en ambos `020/025`, `9` victorias para LoRA frente a `0` para *prompting*)** gastando **`9,2×` menos tokens de *system prompt*** en cada turno.
 5. **Qué predice esto para el Paso 4 (LoRA en `Qwen4-35B-A3B`):** inyectar la spec ya disparó a `base-35b` de `0 % → 88 %` (`22/25`) en `13,9 s` — clavando **`23/23` (`100 %`) en `tsc` y `23/23` (`100 %`) en AST** en las respuestas que terminaron de generarse (los 3 fallos fueron dos cortes prematuros en `004`/`014` en `~3 s` y un caso límite de IP privada en `024`). Pareado frente a `base-9b-spec-prompt-freeze`, `base-35b-spec-prompt` gana **`10–2` (`+32 pp`)**. Entrenar un **LoRA BF16 en modo directo sobre `unsloth/Qwen4-35B-A3B`** busca juntar las tres ventajas: **`~96 %–100 %` de acierto, prompt de `~65` tokens y `~14 s` de latencia**.
 
+### Expectativas de entrenamiento MoE y checklist para proteger el enrutador (antes de la Entrada 03)
+
+- **Expectativas de velocidad (inferencia vs. DDP):** pese a ser `2,4×–8×` más rápido decodificando en NVFP4 (`13,9 s` frente a `33,4–117,6 s`), **entrenar LoRA en `35B-A3B` suele tardar parecido o un ~20–40 % más que en `9B`** en DDP de 2 nodos. En cada *batch*, los tokens activan casi todos los `256` expertos, así que los `35B` completos viven en memoria y el *dispatch / scatter-gather* más la sincronización DDP añaden sobrecarga.
+- **Checklist anti-*router collapse* para `train-ddp.py`:**
+  1. **Nunca pasar `"all-linear"` a ciegas** — puede envolver tanto `visual.*` como el router (`*.mlp.gate`).
+  2. **Primera pasada (por defecto):** poner LoRA solo en **atención + Gated DeltaNet + `shared_expert`**, manteniendo **congelados `*.mlp.gate` (router), los expertos enrutados y `visual.*`**.
+  3. **Solo si falta capacidad:** añadir LoRA en los expertos enrutados (`experts.*`) **manteniendo `*.mlp.gate` congelado** con `exclude_modules` y bajando el *learning rate* a **`2e-5–5e-5`**. No descongelar el router en datasets de `< 10k` filas sin `router_aux_loss_coef`.
+  4. **Comprobación obligatoria antes del paso 1:** imprimir la lista de módulos hoja entrenables y confirmar **`0` `mlp.gate`** y **`0` `visual.*`** antes de dejar correr el entrenamiento.
+
+Para la explicación didáctica y la analogía del triaje hospitalario, ver [Cómo funciona el Fine-Tuning — Proteger el enrutador en un MoE](/es/07-ai-ddd/fine-tuning/how-it-works/#por-qué-un-moe-35b-a3b-vuela-en-inferencia-no-tanto-al-entrenar-y-cómo-proteger-el-enrutador).
+
 ---
 
 ## Próximas entradas

@@ -127,6 +127,17 @@ All artifacts are saved in [`ddd-training-dataset/02-value-objects`](https://git
 4. **Why LoRA dominates on `9B` (`9–0` paired over the best `9B` prompting!):** comparing `v3-en-v1` (`92%`, `~65` tok) directly against `base-9b-spec-prompt-freeze` (`56%`, `~601` tok) yields **`+36 pp` (`14` both pass, `2` both fail `020/025`, `9` wins for LoRA vs. `0` for prompting)** while spending **`9.2×` fewer system-prompt tokens** on every turn.
 5. **What this predicts for Step 4 (`Qwen4-35B-A3B` LoRA):** injecting the spec already pushed `base-35b` from `0% → 88%` (`22/25`) in `13.9 s` — scoring **`23/23` (`100%`) `tsc` and `23/23` (`100%`) AST** on completed outputs (the 3 misses were two premature mid-file cutoffs on `004`/`014` in `~3 s` and one `WebhookCallbackUrl` private-IP edge case on `024`). Paired against `base-9b-spec-prompt-freeze`, `base-35b-spec-prompt` wins **`10–2` (`+32 pp`)**. Training a **direct-mode BF16 LoRA on `unsloth/Qwen4-35B-A3B`** aims to combine all three wins: **`~96%–100%` accuracy, `~65`-token prompt, and `~14 s` latency**.
 
+### MoE training expectations & router-protection checklist (before Entry 03)
+
+- **Speed expectations (inference vs. DDP training):** despite `2.4×–8×` faster decode on `qwen-4-35b` NVFP4 (`13.9 s` vs. `33.4–117.6 s`), **LoRA training on `35B-A3B` is typically similar to or ~20–40% slower than `9B`** in 2-node DDP. Across a training batch, tokens hit nearly all `256` experts, so all `35B` parameters live in memory and expert *dispatch / scatter-gather* plus DDP gradient sync add overhead.
+- **Router-protection checklist for `train-ddp.py`:**
+  1. **Never pass `"all-linear"` blindly** — it can wrap both `visual.*` and the MoE router (`*.mlp.gate`).
+  2. **First run (default):** attach LoRA only to **attention + Gated DeltaNet + `shared_expert`**, keeping **`*.mlp.gate` (router), routed experts, and `visual.*` frozen**.
+  3. **Only if underfitting:** extend LoRA to routed experts (`experts.*`) while keeping **`*.mlp.gate` explicitly frozen** via `exclude_modules` and lowering LR to **`2e-5–5e-5`**. Do not unfreeze the router on `< 10k`-row datasets without `router_aux_loss_coef`.
+  4. **Mandatory pre-step-1 assertion:** print all trainable leaf module names and verify **`0` `mlp.gate`** and **`0` `visual.*`** matches before launching the full run.
+
+For the plain-language explanation and hospital-triage analogy, see [How Fine-Tuning Works — Protecting the MoE router](/07-ai-ddd/fine-tuning/how-it-works/#why-moe-models-35b-a3b-fly-at-inference-dont-fly-at-training-and-how-to-protect-the-router).
+
 ---
 
 ## Upcoming entries

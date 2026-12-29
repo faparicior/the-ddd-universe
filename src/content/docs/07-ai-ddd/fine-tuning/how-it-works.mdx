@@ -201,6 +201,25 @@ That distinction is critical in **Family F (Multi-turn Repair)**, where each con
 - **1-turn datasets** (`vo-train-final.jsonl`, `v3-a-train.jsonl`) only have one `assistant` turn, so standard `assistant_only_loss=True` already does the right thing.
 - **Multi-turn repair datasets** (`v3-family-f-repair.{train,valid}.jsonl`) **require** `superviseLastAssistantOnly` in `train-ddp.py` so the model learns how to *read* its own mistakes and *fix* them — never how to generate them on Turn 1.
 
+### Why MoE models (`35B-A3B`) fly at inference, don't fly at training, and how to protect the router
+
+A Mixture-of-Experts (**MoE**) model such as `Qwen4-35B-A3B` stores **`35B` total parameters** split across **`256` specialized experts**, yet only wakes **`~3B` (`8` experts)** per token:
+
+- **At inference (generating code): much faster.** Every token reads only `~3B` active weights — in our lab, `qwen-4-35b` NVFP4 ran `contract` in **`~14 s`** vs. **`~34–118 s`** on dense `9B` BF16.
+- **At training (LoRA fine-tuning): not faster (usually similar or ~20–40% slower than `9B`).** Inside a single training batch, hundreds of different tokens hit **almost all `256` experts at once**. All `35B` weights still have to sit in memory, and routing tokens out and back (*dispatch / scatter-gather*) adds backward-pass and DDP sync overhead.
+
+#### What is *router collapse*? (The hospital triage analogy)
+
+Think of the **router** (`*.mlp.gate`) as the triage desk of a hospital with **`256` specialist doctors** (the *experts*). When you fine-tune on a small dataset (`~2,000–3,000` Value Object examples), retraining the triage desk is risky: it can start sending almost every patient to the **same 2–3 doctors**, leaving the other 250+ idle. The model forgets what it already knew outside your narrow dataset — that is **router collapse**.
+
+| Safety tier | LoRA targets | Router (`mlp.gate`) | When to use |
+| --- | --- | --- | --- |
+| **1 · Safest (default)** | Attention + DeltaNet + `shared_expert` | **❄️ Frozen** | SFT `< 10k` examples (best first run for format, invariants, and DDD style) |
+| **2 · Medium** | Tier 1 + routed experts (`experts.*`) | **❄️ Frozen** (`exclude_modules`) | Only if Tier 1 underfits, using a lower LR (`2e-5`–`5e-5`) |
+| **3 · Risky** | Includes router (`mlp.gate`) | 🔥 Trainable | Large datasets only, with load-balancing auxiliary loss (`router_aux_loss_coef`) |
+
+In practice, just as `train-ddp.py` verifies `0` `visual.*` adapters before step 1, always print the exact trainable module list and confirm **`0` router (`mlp.gate`)** weights are wrapped.
+
 ---
 
 ## Where to go next

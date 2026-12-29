@@ -201,6 +201,25 @@ Esa diferencia es crítica en la **Familia F (Reparación multi-turno)**, donde 
 - En **datasets de 1 solo turno** (`vo-train-final.jsonl`, `v3-a-train.jsonl`) solo hay un mensaje `assistant`, así que `assistant_only_loss=True` ya funciona bien.
 - En **datasets multi-turno de reparación** (`v3-family-f-repair.{train,valid}.jsonl`) es **obligatorio** activar `superviseLastAssistantOnly` en `train-ddp.py` para que el modelo aprenda a *leer* sus propios fallos y *corregirlos* — nunca a fabricarlos en el Turno 1.
 
+### Por qué un MoE (`35B-A3B`) vuela en inferencia, no tanto al entrenar, y cómo proteger el enrutador
+
+Un modelo **MoE** (*Mixture of Experts*) como `Qwen4-35B-A3B` guarda **`35B` parámetros totales** repartidos en **`256` expertos especializados**, pero por cada token solo despierta **`~3B` (`8` expertos)**:
+
+- **En inferencia (generar código): muchísimo más rápido.** Cada token solo lee `~3B` parámetros activos — en nuestro laboratorio, `qwen-4-35b` NVFP4 resolvió `contract` en **`~14 s`** frente a **`~34–118 s`** del `9B` denso en BF16.
+- **En entrenamiento (fine-tuning LoRA): no es más rápido (suele ir parecido o un ~20–40 % más lento que el `9B`).** Dentro de un mismo *batch*, cientos de tokens distintos acaban tocando **casi todos los `256` expertos a la vez**. Los `35B` completos deben vivir en memoria y el reparto/recogida de tokens (*dispatch / scatter-gather*) añade coste en el *backward pass* y en la sincronización DDP.
+
+#### ¿Qué es el *router collapse*? (Analogía de triaje hospitalario)
+
+Imagina el **enrutador (*router*, `*.mlp.gate`)** como la mesa de triaje de un hospital con **`256` especialistas** (los *expertos*). Si reentrenas la mesa de triaje con un dataset pequeño (`~2.000–3.000` ejemplos de Value Objects), puede empezar a mandar a casi todos los pacientes a los **mismos 2–3 médicos**, dejando parados a los otros 250+ y degradando lo que el modelo ya sabía fuera de tu dominio. Eso es el ***router collapse***.
+
+| Nivel de seguridad | Dónde se pone LoRA | Router (`mlp.gate`) | Cuándo usarlo |
+| --- | --- | --- | --- |
+| **1 · Más seguro (por defecto)** | Atención + DeltaNet + `shared_expert` | **❄️ Congelado** | SFT `< 10k` ejemplos (mejor primer intento para formato, invariantes y estilo DDD) |
+| **2 · Intermedio** | Nivel 1 + expertos enrutados (`experts.*`) | **❄️ Congelado** (`exclude_modules`) | Solo si al Nivel 1 le falta capacidad, bajando el *learning rate* (`2e-5`–`5e-5`) |
+| **3 · Arriesgado** | Incluye el router (`mlp.gate`) | 🔥 Entrenable | Solo en datasets grandes y con pérdida auxiliar de balanceo (`router_aux_loss_coef`) |
+
+En la práctica, igual que `train-ddp.py` comprueba `0` adaptadores en `visual.*` antes del paso 1, imprime siempre la lista exacta de módulos entrenables y verifica que **`0` routers (`mlp.gate`)** hayan entrado en el LoRA.
+
 ---
 
 ## A dónde ir ahora
