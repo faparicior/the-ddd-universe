@@ -385,7 +385,7 @@ async function generateSplit(
 				'Requirements for your JSON response:',
 				'1. `evolutionRequest`: concise English developer task (2–4 sentences) describing ONLY the new/changed behavior clearly enough that exact boundary tests are unambiguous.',
 				`2. \`filePath\`: keep exactly \`${cand.filePath}\`.`,
-				'3. `evolvedCode`: complete standalone TypeScript Value Object file (no external dependencies, `private constructor`, `Object.freeze(this)`, `static create(...)`, `equals(...)`, custom `Error` subclass exported from the same file). Must pass strict TypeScript.',
+				'3. `evolvedCode`: complete standalone TypeScript Value Object file (no external dependencies, `private constructor`, `Object.freeze(this)`, `static create(...)`, `equals(...)`). Keep domain exceptions imported via named imports from `\'../exceptions/...\'` (NEVER declare inline `*Error` classes inside the Value Object file; reuse the existing imported domain exception or import a new one from `\'../exceptions/<kebab-name>\'`). Must pass strict TypeScript.',
 				'4. `evolvedTests`: complete Vitest test file (`import { describe, it, expect } from \'vitest\'`) importing the VO from its sibling filename (e.g. `./foo-bar`). Must test BOTH the existing invariants AND the new/changed behavior including exact boundary cases. Never read `new Date()` / `Date.now()` without `vi.useFakeTimers()` + `vi.setSystemTime(...)`.',
 				'5. Return ONLY the JSON object matching the schema. No markdown commentary, no `<think>` tags.',
 			].join('\n');
@@ -406,7 +406,7 @@ async function generateSplit(
 							{ role: 'user', content: teacherPrompt },
 						],
 						0.4,
-						4096,
+						8192,
 						{
 							enableThinking: false,
 							responseFormat: EVOLUTION_JSON_SCHEMA,
@@ -433,7 +433,7 @@ async function generateSplit(
 								{ role: 'user', content: teacherPrompt },
 							],
 							0.4,
-							4096,
+							8192,
 							{
 								enableThinking: false,
 								rejectTruncated: true,
