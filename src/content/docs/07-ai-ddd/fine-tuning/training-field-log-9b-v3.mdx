@@ -216,37 +216,45 @@ If contracts pass but student tests fail, we’ll work on test data. If both fai
 
 ---
 
-## 06 · Execution checkpoint: v3-A and purist v3 shards
+## 06 · Execution checkpoint: v3-A, v3-B and purist v3 shards
 
-This checkpoint records verified numbers captured while the purist `GLM-5.3-Flash` slice for **Family G · Evolution** and the upcoming `v3-B` / `v3-C` runs proceed.
+This checkpoint records verified numbers captured while the final **`v3-C`** DDP run (all 8 families, `supervise_last_assistant_only: true`) is running on `chappie` + `tars`.
 
-### `v3-A` DDP run (`vo-qwen35-9b-v3-a.yaml`)
+### DDP runs so far (`lr=1.0e-4`, 12 text + Gated DeltaNet LoRA targets, `0` vision modules)
 
-- **Setup:** 2-node DGX Spark DDP (`1,016` train / `53` valid), `12` text + Gated DeltaNet LoRA targets (`86,556,672` trainable parameters, `0.91%`, `0` vision modules), `r=32, alpha=64`, `lr=1.0e-4`, `2` epochs (`254` steps).
-- **Duration & convergence:** **`3h 29m 39s`** (`12,579 s`), `train_loss = 0.107`, monotonic `eval_loss` drop across all 10 checkpoints: `0.1309 → 0.1210 → 0.1162 → 0.1126 → 0.1100 → 0.1099 → 0.1092 → 0.1087 → 0.1081 → 0.1081`.
-- **Saved artifacts:** `metrics-v3-a-trainer-state.json` and `eval-v3-a-*` pushed to `ddd-training-dataset` (`5da2388`).
+| Run | Dataset (`train / valid`) | Steps (2 epochs) | Duration | `train_loss` | `eval_loss` trajectory |
+| --- | --- | ---: | --- | ---: | --- |
+| `v3-A` | `1,016 / 53` (`50%` TDD swap) | `254` | **`3h 29m 39s`** | `0.107` | `0.1309 → 0.1081` |
+| `v3-B` | `1,338 / 126` (`v3-A + C + D`) | `336` | **`4h 22m 15s`** | `0.1293` | `0.2208 → 0.1840` |
 
-### Four-suite evaluation: `v3-en-v1` vs. `v3-A`
+Saved artifacts: `metrics-v3-a-trainer-state.json` + `eval-v3-a-*` (`5da2388`), purist shards + packed `v3-B`/`v3-C` (`ecbec7f`), and `metrics-v3-b-trainer-state.json` + `eval-v3-b-*` (`29fb01d`) pushed to `ddd-training-dataset`.
+
+### Four-suite evaluation: `v3-en-v1` vs. `v3-A` vs. `v3-B`
 
 Suites are reported separately (never merged), with both raw and completed denominators whenever transport `fetch failed` errors occurred:
 
-| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (50% TDD swap) | Notes |
-| --- | --- | --- | --- |
-| `contract` (25) | **92.0%** (`23/25`) | **76.0%** (`19/25`) | `96%` tsc, `92%` AST, `80%` vitest, `0` fetch errors |
-| `contract --tdd-mode t1` (25) | `83.3%` completed (`20/24`), **`0/24` tests-first** | **80.0% raw / 83.3% completed** (`20/24`) | `100%` completed tsc & AST, **`24/24` tests-first (100%)**, `1` fetch error, student self-tests `40%` pass / `96%` present |
-| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | **32.0% raw / 33.3% completed** (`8/24`) | `87.5%` completed tsc/AST, `41.7%` vitest, `1` fetch error, **`25/25` code-first** (`0` format bleed), `100%` neg no over-trigger |
-| `ood` (89) | **49.4% raw / 55.0% completed** (`44/80`, `9` fetch errors) | **32.6% raw / 38.7% completed** (`29/75`, `14` fetch errors) | `84.0%` completed tsc, `86.7%` AST, `46.7%` vitest (evaluated at `concurrency=16`) |
+| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (`concurrency=16`) | `v3-B` (`concurrency=8`, `node:http`) | Key `v3-B` details |
+| --- | --- | --- | --- | --- |
+| `contract` (25) | **92.0%** (`23/25`) | `76.0%` (`19/25`) | **80.0%** (`20/25`) | `92%` tsc, `84%` AST, `88%` vitest, `0` fetch errors |
+| `contract --tdd-mode t1` (25) | `83.3%` comp (`20/24`), **`0/24` tests-first** | `80.0%` raw / `83.3%` comp (`20/24`), `24/24` tests-first | **84.0%** (`21/25`) | **`100%` tsc, `100%` AST, `25/25` tests-first**, self-tests **`40% → 60%`**, `0` fetch errors |
+| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | `32.0%` raw / `33.3%` comp (`8/24`) | **44.0%** (`11/25`) | **`96%` AST**, `84%` tsc, **`25/25` code-first**, `100%` neg no over-trigger, `60%` neg compile, `0` fetch errors |
+| `ood` (89) | **49.4% raw / 55.0% comp** (`44/80`, `9` errs) | `32.6%` raw / `38.7%` comp (`29/75`, `14` errs) | **37.1%** (`33/89`, **`0` errs**) | `79.8%` tsc, `79.8%` AST, `46.1%` vitest, **89/89 completed** |
 
-**Takeaway so far:** Adding the 50% TDD swap cleanly solved **task switching** (`testsFirst` jumped from **`0/24` → `24/24`** on `T1` while `human` stayed **`25/25` code-first** with zero bleed). However, under the lower `lr=1.0e-4` and 50%-swapped mix, `human` and `ood` All-Green dropped relative to `vo-v1`. Because `14/89` `ood` requests timed out at `concurrency=16`, **`v3-B` and `v3-C` evaluations will run at `--concurrency 8`** while keeping `lr=1.0e-4` fixed for a controlled dataset-mix comparison.
+**Takeaway so far:** Adding purist **bug prediction (`C`) + counterexample tests (`D`)** lifted `v3-B` over `v3-A` on **every single suite** (`contract +4 pp`, `tdd-t1 +4 pp raw` with student self-tests jumping **`40% → 60%`**, `human +12 pp raw`, `ood +4.5 pp raw` with **`0` fetch errors**). Task switching remained exact (`25/25` tests-first on `T1`, `25/25` code-first on `human`).
 
-### Purist v3 dataset shards built so far (`75% qwen-4-35b + 25% glm-5.3-flash`)
+### Purist v3 dataset shards & packed splits (`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`)
 
-- **Deterministic shards (`0` train/valid overlap):** `A_gen` (`904/50`), `B_tdd` (`879/50`), `E_existing_tests` (`879/50`), `F_repair` (`364/10`, `superviseLastAssistantOnly: true`), `H_replay` (`112/3`), verified mutant bank (`291` train / `51` valid killed mutants).
-- **`C_predict` (complete, purist 75/25):** **`223` train** (`180` `qwen-4-35b` + `43` `nvidia/GLM-5.3-Flash-FP4-Local`) / **`49` valid** (`38` + `11`).
-- **`D_counterexample` (complete, purist 75/25, sandbox-verified):** **`99` train** (`85` Qwen + `14` GLM) / **`24` valid** (`18` + `6`). Every example passed the reference VO and killed the mutant in Vitest.
-- **`G_evolution` (in progress, 3-gate verified `AST + tsc + vitest`):** **`132` train / `17` valid** from `qwen-4-35b` (`62.9%` / `66.7%` pass after aligning the generator prompt with `VO-007` external exception imports — dropping `ast_fail` from `81 → 11` — and bumping `maxTokens` `4096 → 8192`, dropping truncations from `48 → 2`). The remaining ~25% slice is queued on **`GLM-5.3-Flash`** at `--concurrency 2 --timeout-ms 600000 --omit-enable-thinking`.
+- **Deterministic shards (`0` train/valid overlap):** `A_gen` (`904/50`), `B_tdd` (`879/50`), `E_existing_tests` (`879/50`), `F_repair` (`364/0` in packed `v3-C` valid after excluding train-originating prompts, `superviseLastAssistantOnly: true`), `H_replay` (`112/3`), verified mutant bank (`291` train / `51` valid killed mutants).
+- **`C_predict` (complete, purist):** **`223` train** (`180` Qwen + `43` GLM) / **`49` valid** (`38` + `11`).
+- **`D_counterexample` (complete, purist, sandbox-verified):** **`99` train** (`85` Qwen + `14` GLM) / **`24` valid** (`18` + `6`). Every example passed the reference VO and killed the mutant in Vitest.
+- **`G_evolution` (complete, purist, 3-gate verified `AST + tsc + vitest`):** **`185` train** (`132` Qwen + `53` GLM) / **`23` valid** (`17` + `6`). On non-truncated responses, GLM-5.3-Flash hit **`53/58` (`91.4%`)** first-try pass rate (`0` `ast_fail`, `0` `tsc_fail`, `0` `parse_err`).
+- **Packed datasets (`0` train/valid overlap):**
+  - `v3-B`: **`1,338` train / `126` valid** (`avg=2,424 / 2,155 tok`).
+  - `v3-C` (all 8 families): **`2,333` train / `164` valid** (`avg=2,984 / 2,423 tok`): `A 25.7%`, `B 21.4%`, `F 15.6%`, `E 10.7%`, `C 9.6%`, `G 7.9%`, `H 4.8%`, `D 4.2%`.
 
-> **Operational note (`GLM-5.3-Flash` thinking flag):** Sending `enable_thinking: false` to `nvidia/GLM-5.3-Flash-FP4-Local` bypassed its `reasoning-parser` and leaked raw monologue directly into `message.content`. Adding `--omit-enable-thinking` keeps reasoning cleanly separated from `content`. On `G`, `--concurrency 4` with a `300 s` timeout aborted full VO+test JSON generations (~15 tok/s/req), so we restarted the GLM slice at `--concurrency 2` and `600 s`.
+> **Operational findings:**
+> 1. **`node:http` vs. `undici` `300 s` cutoff:** Node's default `fetch()` `headersTimeout: 300_000 ms` killed long non-streaming responses (`GLM` `G` and `v3-A` `ood`). Switching `callChatCompletion` to built-in `node:http`/`node:https` (`4487477`) dropped `fetch failed` to **`0/169`** across all four `v3-B` suites.
+> 2. **`GLM-5.3-Flash` thinking & `json_schema`:** Passing `enable_thinking: false` bypassed GLM's `reasoning-parser` and leaked monologue into `message.content`; adding `--omit-enable-thinking` (`9fe9059`) kept `content` clean. On `G`, strict `response_format: json_schema` caused GLM to loop for `12,288` reasoning tokens; disabling `json_schema` when `--omit-enable-thinking` is set (`e0cac53`) immediately unlocked `91.4%` non-truncated first-try verification.
 
 ---
 
