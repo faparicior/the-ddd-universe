@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import {
 	DEFAULT_VO_SPEC,
@@ -175,6 +177,43 @@ export function detectPromptLeak(prompt: string): string | null {
 	return null;
 }
 
+function postJson(
+	urlStr: string,
+	headers: Record<string, string>,
+	bodyStr: string,
+	timeoutMs: number
+): Promise<{ ok: boolean; status: number; text: string }> {
+	return new Promise((resolve, reject) => {
+		const url = new URL(urlStr);
+		const client = url.protocol === 'https:' ? https : http;
+		const req = client.request(
+			url,
+			{
+				method: 'POST',
+				headers: {
+					...headers,
+					'Content-Length': Buffer.byteLength(bodyStr, 'utf8'),
+				},
+			},
+			(res) => {
+				const chunks: Buffer[] = [];
+				res.on('data', (chunk: Buffer) => chunks.push(chunk));
+				res.on('end', () => {
+					const status = res.statusCode ?? 0;
+					const text = Buffer.concat(chunks).toString('utf8');
+					resolve({ ok: status >= 200 && status < 300, status, text });
+				});
+			}
+		);
+		req.setTimeout(timeoutMs, () => {
+			req.destroy(new Error(`Request timed out after ${timeoutMs}ms`));
+		});
+		req.on('error', reject);
+		req.write(bodyStr);
+		req.end();
+	});
+}
+
 export async function callChatCompletion(
 	cfg: TeacherConfig,
 	model: string,
@@ -193,8 +232,7 @@ export async function callChatCompletion(
 		options?.baseUrl || parseBaseUrls(cfg.provider.baseUrl || process.env.DATASET_BASE_URL || '')[0]
 	).replace(/\/+$/, '');
 	const apiKey = process.env[cfg.provider.apiKeyEnv] || cfg.provider.defaultApiKey;
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? cfg.provider.timeoutMs);
+	const timeoutMs = options?.timeoutMs ?? cfg.provider.timeoutMs;
 
 	const payload: Record<string, unknown> = {
 		model,
@@ -209,63 +247,58 @@ export async function callChatCompletion(
 		payload.response_format = options.responseFormat;
 	}
 
-	try {
-		const res = await fetch(`${baseUrl}/chat/completions`, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${apiKey}`,
-			},
-			body: JSON.stringify(payload),
-			signal: controller.signal,
-		});
+	const res = await postJson(
+		`${baseUrl}/chat/completions`,
+		{
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${apiKey}`,
+		},
+		JSON.stringify(payload),
+		timeoutMs
+	);
 
-		if (!res.ok) {
-			const body = await res.text().catch(() => '');
-			throw new Error(`HTTP ${res.status} from ${baseUrl} (${model}): ${body.slice(0, 300)}`);
-		}
+	if (!res.ok) {
+		throw new Error(`HTTP ${res.status} from ${baseUrl} (${model}): ${res.text.slice(0, 300)}`);
+	}
 
-		const data = (await res.json()) as {
-			choices?: {
-				finish_reason?: string | null;
-				message?: {
-					content?: string | null;
-					reasoning?: string | null;
-					reasoning_content?: string | null;
-				};
-			}[];
-			usage?: {
-				completion_tokens_details?: {
-					reasoning_tokens?: number;
-				};
+	const data = JSON.parse(res.text) as {
+		choices?: {
+			finish_reason?: string | null;
+			message?: {
+				content?: string | null;
+				reasoning?: string | null;
+				reasoning_content?: string | null;
+			};
+		}[];
+		usage?: {
+			completion_tokens_details?: {
+				reasoning_tokens?: number;
 			};
 		};
-		const choice = data.choices?.[0];
-		const finishReason = choice?.finish_reason ?? 'unknown';
-		if (options?.rejectTruncated && finishReason === 'length') {
-			throw new Error(
-				`Response truncated from model ${model} (finish_reason=length, max_tokens=${maxTokens}).`
-			);
-		}
-		const content = choice?.message?.content;
-		if (!content || !content.trim()) {
-			const reasoningTokens = data.usage?.completion_tokens_details?.reasoning_tokens;
-			const reasoningChars = (choice?.message?.reasoning ?? choice?.message?.reasoning_content ?? '').length;
-			const reasoningInfo =
-				reasoningTokens !== undefined
-					? `reasoning_tokens=${reasoningTokens}`
-					: reasoningChars > 0
-						? `reasoning_chars=${reasoningChars}`
-						: 'reasoning=none';
-			throw new Error(
-				`Empty response from model ${model} (finish_reason=${finishReason}, ${reasoningInfo}, max_tokens=${maxTokens}). ` +
-				`Try increasing maxTokens in teacher-config.json or pass --no-thinking.`
-			);
-		}
-		return content.trim();
-	} finally {
-		clearTimeout(timer);
+	};
+	const choice = data.choices?.[0];
+	const finishReason = choice?.finish_reason ?? 'unknown';
+	if (options?.rejectTruncated && finishReason === 'length') {
+		throw new Error(
+			`Response truncated from model ${model} (finish_reason=length, max_tokens=${maxTokens}).`
+		);
 	}
+	const content = choice?.message?.content;
+	if (!content || !content.trim()) {
+		const reasoningTokens = data.usage?.completion_tokens_details?.reasoning_tokens;
+		const reasoningChars = (choice?.message?.reasoning ?? choice?.message?.reasoning_content ?? '').length;
+		const reasoningInfo =
+			reasoningTokens !== undefined
+				? `reasoning_tokens=${reasoningTokens}`
+				: reasoningChars > 0
+					? `reasoning_chars=${reasoningChars}`
+					: 'reasoning=none';
+		throw new Error(
+			`Empty response from model ${model} (finish_reason=${finishReason}, ${reasoningInfo}, max_tokens=${maxTokens}). ` +
+			`Try increasing maxTokens in teacher-config.json or pass --no-thinking.`
+		);
+	}
+	return content.trim();
 }
 
 /** Strip <think>...</think> blocks and outer markdown code fences before parsing JSON. */
