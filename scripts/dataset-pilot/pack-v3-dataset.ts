@@ -151,6 +151,15 @@ function main(): void {
 	};
 
 	const v3cTrainFlat = Object.values(cPartsTrain).flat();
+	// Exclude any F_repair valid row whose Turn-1 prompt originates in train (A/H/F) so valid is strictly leak-free.
+	const trainPromptSet = new Set([
+		...famATrain.map((r) => norm(r.messages.find((m) => m.role === 'user')?.content ?? '')),
+		...famHTrain.map((r) => norm(r.messages.find((m) => m.role === 'user')?.content ?? '')),
+		...v3cTrainFlat.map((r) => norm(r.messages.find((m) => m.role === 'user')?.content ?? '')),
+	]);
+	cPartsValid.F_repair = cPartsValid.F_repair.filter(
+		(r) => !trainPromptSet.has(norm(r.messages.find((m) => m.role === 'user')?.content ?? ''))
+	);
 	const v3cValidFlat = Object.values(cPartsValid).flat();
 	const v3cTrain = shuffle(v3cTrainFlat, args.seed + 200).map((r) => ({ messages: r.messages }));
 	const v3cValid = shuffle(v3cValidFlat, args.seed + 300).map((r) => ({ messages: r.messages }));
