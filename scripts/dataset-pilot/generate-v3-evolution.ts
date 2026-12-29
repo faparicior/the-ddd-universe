@@ -401,13 +401,21 @@ async function generateSplit(
 				let raw: string;
 				try {
 					raw = await callChatCompletion(
-						{ ...baseCfg, provider: { ...baseCfg.provider, baseUrl: endpoint } },
+						{
+							...baseCfg,
+							provider: {
+								...baseCfg.provider,
+								baseUrl: endpoint,
+								structuredOutputs: omitEnableThinking ? false : baseCfg.provider.structuredOutputs,
+							},
+						},
 						model,
 						[
 							{
 								role: 'system',
-								content:
-									'You are a senior TypeScript DDD architect. Output strictly valid JSON matching the requested schema with zero markdown commentary.',
+								content: omitEnableThinking
+									? 'You are a senior TypeScript DDD architect. Output strictly valid JSON with keys evolutionRequest, filePath, evolvedCode, evolvedTests and zero markdown commentary. Keep reasoning brief and concise.'
+									: 'You are a senior TypeScript DDD architect. Output strictly valid JSON matching the requested schema with zero markdown commentary.',
 							},
 							{ role: 'user', content: teacherPrompt },
 						],
@@ -415,7 +423,7 @@ async function generateSplit(
 						omitEnableThinking ? 12288 : 8192,
 						{
 							enableThinking: omitEnableThinking ? undefined : false,
-							responseFormat: EVOLUTION_JSON_SCHEMA,
+							responseFormat: omitEnableThinking ? undefined : EVOLUTION_JSON_SCHEMA,
 							rejectTruncated: true,
 							timeoutMs,
 							baseUrl: endpoint,
