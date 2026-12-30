@@ -82,6 +82,57 @@ function formatVitestFailure(stdout: string, stderr: string, fallbackMsg?: strin
 	return failedSummary || output.slice(-300) || fallbackMsg || 'Vitest unit tests failed';
 }
 
+function validateVitestJsonReport(stdout: string, testsSource: string): string | null {
+	if (!/\bexpect\s*\(/.test(testsSource)) {
+		return 'Test suite contains no expect() assertions';
+	}
+	const rawStdout = stripAnsi(stdout || '').trim();
+	const firstBrace = rawStdout.indexOf('{');
+	const lastBrace = rawStdout.lastIndexOf('}');
+	if (firstBrace === -1 || lastBrace <= firstBrace) {
+		return null;
+	}
+	try {
+		const report = JSON.parse(rawStdout.slice(firstBrace, lastBrace + 1)) as {
+			numTotalTests?: number;
+			numPassedTests?: number;
+			numFailedTests?: number;
+			numPendingTests?: number;
+			numTodoTests?: number;
+			testResults?: {
+				assertionResults?: { status?: string }[];
+			}[];
+		};
+		let total = report.numTotalTests;
+		let passed = report.numPassedTests;
+		let pending = report.numPendingTests ?? 0;
+		let todo = report.numTodoTests ?? 0;
+		if (typeof total !== 'number' || typeof passed !== 'number') {
+			total = 0;
+			passed = 0;
+			pending = 0;
+			todo = 0;
+			for (const suite of report.testResults ?? []) {
+				for (const a of suite.assertionResults ?? []) {
+					total++;
+					if (a.status === 'passed') passed++;
+					else if (a.status === 'pending' || a.status === 'skipped') pending++;
+					else if (a.status === 'todo') todo++;
+				}
+			}
+		}
+		if (total === 0 || passed === 0) {
+			return 'Vitest ran 0 passing tests';
+		}
+		if (pending > 0 || todo > 0) {
+			return 'Test suite contains skipped/pending/todo tests';
+		}
+		return null;
+	} catch {
+		return null;
+	}
+}
+
 export function detectSandboxTools(): SandboxAvailability {
 	const binDir = path.join(SANDBOX_DIR, 'node_modules', '.bin');
 	const tscCandidate = path.join(binDir, process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
@@ -231,12 +282,16 @@ export function runSandboxChecks(params: {
 		// 2) Real Vitest execution (only when tests exist and compilation succeeded)
 		if (runTests && hasTests && tools.vitestPath) {
 			try {
-				execFileSync(tools.vitestPath, ['run', testFullPath, '--reporter=json', '--no-color'], {
+				const vitestStdout = execFileSync(tools.vitestPath, ['run', testFullPath, '--reporter=json', '--no-color'], {
 					cwd: SANDBOX_DIR,
 					env: SANDBOX_ENV,
 					stdio: 'pipe',
 					timeout: timeoutMs,
-				});
+				}).toString();
+				const jsonIssue = validateVitestJsonReport(vitestStdout, tests);
+				if (jsonIssue) {
+					violations.push({ rule: 'UNIT-TEST', message: jsonIssue });
+				}
 			} catch (err: unknown) {
 				const execErr = err as { stdout?: Buffer; stderr?: Buffer; message?: string };
 				violations.push({
@@ -344,12 +399,16 @@ export async function runSandboxChecksAsync(params: {
 
 		if (runTests && hasTests && tools.vitestPath) {
 			try {
-				await execFileAsync(tools.vitestPath, ['run', testFullPath, '--reporter=json', '--no-color'], {
+				const { stdout: vitestStdout } = await execFileAsync(tools.vitestPath, ['run', testFullPath, '--reporter=json', '--no-color'], {
 					cwd: SANDBOX_DIR,
 					env: SANDBOX_ENV,
 					timeout: timeoutMs,
 					maxBuffer: 4 * 1024 * 1024,
 				});
+				const jsonIssue = validateVitestJsonReport(vitestStdout?.toString() ?? '', tests);
+				if (jsonIssue) {
+					violations.push({ rule: 'UNIT-TEST', message: jsonIssue });
+				}
 			} catch (err: unknown) {
 				const execErr = err as { stdout?: string | Buffer; stderr?: string | Buffer; message?: string };
 				violations.push({

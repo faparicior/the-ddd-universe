@@ -296,6 +296,157 @@ Las suites se reportan por separado (nunca fusionadas), indicando denominador br
 
 ---
 
+## 07 · Auditoría de cierre del `9B`: P0–P4, benchmark sellado con mutación y pack `v4`
+
+Tras cerrar `v3-C`, aplicamos una auditoría rigurosa antes de gastar más GPU en el `9B`: corregimos el evaluador para eliminar «verdes sin tests», reprodujimos la base con transporte estable (`node:http`), medimos reparación entre adaptadores sin señales ocultas, construimos un **benchmark sellado de `40` VOs inéditos + `10` negativos + `80` mutantes** y auditamos los **tokens supervisados reales** de `v3-C` con el tokenizador de `Qwen3.5-9B`.
+
+<DpoLabCharts lang="es" view="v3-sealed" />
+
+### 1. Recalificación de `v3` (fix de «verdes sin tests»)
+
+`scripts/dataset-pilot/sandbox-check.ts` (`validateVitestJsonReport`) y `eval-model.ts` (`promptRequestsTests`) ahora rechazan cualquier suite solicitada ausente, vacía, sin `expect()`, con `0` tests ejecutados o con pruebas omitidas/`todo`. Recalificar las `13` salidas guardadas de `v3` (0 GPU) confirmó:
+
+- `v3-en-v1` (`human` 56,0 %, `ood` 49,4 %, `contract` 92,0 %) y `v3-c` (`human` 40,0 %, `ood` 52,8 %, `contract` 64,0 %): **0 cambios en VOs** (todos sus casos sin tests eran prompts que pedían omitirlos).
+- `v3-a` `ood`: 32,6 % → **31,5 %** (-1,1 pp; faltaban tests pedidos en `vo-ts-ood-0098`).
+- `v3-b` `ood`: 37,1 % → **34,8 %** (-2,3 pp; faltaban tests pedidos en `vo-ts-ood-0082` y `vo-ts-ood-0118`).
+- En `human`, `human-neg-004` pasó a fallo por omitir los tests solicitados tanto en `v3-b` como en `v3-c-repair1` (52,0 % VO sin cambios).
+
+### 2. P0, P2/P3 y curva de checkpoints P4 (`0` `EVAL-ERROR` en `269` prompts)
+
+| Experimento | VO % | T1 % | Rep. | `tsc` | AST | Tests % | Neg. (`tsc`) | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P0 · `vo-v1` `contract` | **96,0 %** | — | — | 96,0 % | 100,0 % | 96,0 % | — | 117,5 s |
+| P0 · `vo-v1` `ood` (89/89) | 48,3 % | — | — | 85,4 % | 95,5 % | 49,4 % | — | 175,2 s |
+| P3 · `v1 → v1` `human` | **68,0 %** | 64 % | +1 | 100,0 % | 100,0 % | 68,0 % | **100,0 %** | 162,3 s |
+| P3 · `v1 → v3-C` `human` | **68,0 %** | 60 % | +2 | 100,0 % | 100,0 % | 68,0 % | 80,0 % | 171,6 s |
+| P3 · `v1 → v3-C` `contract` (*no-leak*) | **96,0 %** | 96 % | 0 | 100,0 % | 100,0 % | 96,0 % | — | 167,0 s |
+| P4 · `v3-C` `ckpt-200` `contract` | **72,0 %** | — | — | 92,0 % | **96,0 %** | 72,0 % | — | **35,4 s** |
+| P4 · `v3-C` `ckpt-300` `contract` | **72,0 %** | — | — | 92,0 % | 92,0 % | 76,0 % | — | 118,8 s |
+| P4 · `v3-C` `ckpt-400` `contract` | 60,0 % | — | — | 88,0 % | 84,0 % | 68,0 % | — | 34,1 s |
+| *(ref.)* `v3-C` `ckpt-584` `contract` | 64,0 % | — | — | 88,0 % | 80,0 % | 72,0 % | — | — |
+
+*Nota:* P0 emparejado `n=89` OOD (recalificado): `v1` 43/89 vs. `v3-C` 47/89 (`both=31`, `v1-only=12`, `v3c-only=16`, `neither=30`). En P3 `contract` (*no-leak*), solo fallos visibles activaron reparación (`9` disparadas, `0` rechazadas, `tsc` 96 % → 100 %). En P4, `v3-C` pierde -12 pp en `contract` entre los pasos 300 y 400 (época 2).
+
+### 3. Benchmark sellado (`40` VOs inéditos + `10` negativos + `80` mutantes)
+
+`scripts/dataset-pilot/eval-contract-sealed.vo.jsonl` (`sha256=1c8f2f1c8b97566b7c53a7684082388229d1c2ad4e3fb8391966b706ae4a93f7`) combina **24 VOs familiares** y **16 VOs OOD** en cuatro dominios ausentes de train/valid/eval (`astronomy`, `music-theory`, `horticulture`, `cartography`), más **10 negativos** independientes. Verificación previa: `0` colisiones de clase, **40/40 referencias** en verde (`AST + tsc + vitest`) y **80/80 mutantes** compilados y cazados.
+
+#### Solo código (`Contract@1` y negativos limpios sin `--tdd-mode`)
+
+| Modelo | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO | Neg. (`tsc`) | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`vo-v1`** | **31/40 (77,5 %)** | **17/24** | **14/16** | 100,0 % | 100,0 % | **100,0 %** | 80,0 % | 100,6 s |
+| `vo-v3-b` | 28/40 (70,0 %) | 15/24 | 13/16 | 100,0 % | 95,0 % | **100,0 %** | 80,0 % | 33,6 s |
+| `vo-v3-c` | 23/40 (57,5 %) | 12/24 | 11/16 | 100,0 % | 90,0 % | **100,0 %** | **90,0 %** | **32,3 s** |
+
+*Nota:* emparejado `v1` vs. `v3-C` (`n=40`): `both=23`, `v1-only=8`, `v3c-only=0`, `neither=9`. En `v1` vs. `v3-B`: `both=27`, `v1-only=4`, `v3b-only=1`, `neither=8`.
+
+#### Código + tests (`t0` / `t1` + puntuación contra `80` mutantes)
+
+| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Tests vál. (ref.) | Mutación eff. (cond.) | **Entrega comp.** | T1 fmt | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sealed-t0-v1` | 33/40 (82,5 %) | 18/24 · **15/16** | 100 % · 100 % | 9/40 (22,5 %) | 22,5 % (100,0 %) | 9/40 | 0/40 | 139,9 s |
+| `sealed-t1-v1`* | 30/40 (75,0 %) | 17/24 · 13/16 | 95 % · 95 % | 12/40 (30,0 %) | 28,7 % (95,8 %) | 11/40 | 0/38 | 132,8 s |
+| `sealed-t1-v3-b` | 33/40 (82,5 %) | **20/24** · 13/16 | 100 % · 95 % | 11/40 (27,5 %) | 25,0 % (90,9 %) | 8/40 | **40/40** | 134,3 s |
+| **`sealed-t1-v3-c`** 🏆 | **34/40 (85,0 %)** | **20/24** · 14/16 | **100 %** · 95 % | **17/40 (42,5 %)** | **40,0 % (94,1 %)** | **17/40** | **40/40** | 136,7 s |
+
+*\* `sealed-t1-v1` sufrió `2` timeouts de 600 s (`sealed-vo-021`, `sealed-vo-028`). Los negativos ejecutados bajo `--tdd-mode` se excluyen por un bug ya corregido en `buildTddPrompt` (concatenaba la coletilla de Value Object a los prompts negativos); las métricas limpias de negativos son las de la tabla anterior (100 % sin over-trigger en los tres modelos). Ninguna corrida histórica previa combinó `--tdd-mode` con negativos.*
+
+**Bootstrap pareado estratificado (`10.000` remuestreos, `sealed-t0-v1` vs. `sealed-t1-v3-c`):**
+- `Contract@1`: **+2,5 pp** (IC 95 % [-10,0, +15,0]) — empate técnico.
+- Tests válidos sobre referencia: **+20,0 pp** (IC 95 % **[+5,0, +37,5]**) — estadísticamente significativo.
+- Entrega completa (código + tests válidos + ≥1 mutante cazado): **+20,0 pp** (IC 95 % **[+5,0, +37,5]**) — estadísticamente significativo.
+- Mutación efectiva: **+17,5 pp** (IC 95 % **[+1,3, +35,0]**) — estadísticamente significativo.
+
+> **Hallazgo clave:** `v3-C` **no perdió capacidad de razonamiento — se especializó en TDD**. En solo código baja a 57,5 % porque responde con prisa (32,3 s), pero en modo **`T1` (*tests primero*)** obedece el formato **40/40**, salta a **85,0 % `Contract@1` (+27,5 pp)** y **duplica** las entregas completas válidas frente a `vo-v1` (9/40 → 17/40).
+
+### 4. Auditoría real de tokens supervisados, pack `v4` calibrado y sonda `vo-v1`
+
+Medición exacta con el tokenizador real de `unsloth/Qwen3.5-9B` sobre `v3-c-train.jsonl` (**2.333 filas · 3.915.472 tokens supervisados**, `0` sin mapear):
+
+| Familia | `v3-C` filas | `v3-C` tokens sup. | Media tok/fila | Nuevo `v4` (S1 / S2 / **Total**) | Filas `v4` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `A_gen` | 600 (25,7 %) | 1.301.650 (**33,2 %**) | 2.169 | 55 % / 45 % / **50,0 %** | 895 |
+| `B_tdd` | 500 (21,4 %) | 746.951 (19,1 %) | 1.494 | 25 % / 5 % / **15,0 %** | 402 |
+| `C_pred` | 223 (9,6 %) | 132.003 (3,4 %) | 592 | 8 % / 2 % / **5,0 %** | 328 |
+| `D_ctr` | 99 (4,2 %) | 72.538 (1,9 %) | 733 | 8 % / 2 % / **5,0 %** | 266 |
+| `E_tests` | 250 (10,7 %) | 177.508 (4,5 %) | 710 | 0 % / 10 % / **5,0 %** | 278 |
+| `F_repair` | 364 (15,6 %) | 799.230 (**20,4 %**) | 2.196 | 0 % / 20 % / **10,0 %** | 179 |
+| `G_evol` | 185 (7,9 %) | 504.600 (**12,9 %**) | 2.728 | 0 % / 10 % / **5,0 %** | 72 |
+| `H_replay` | 112 (4,8 %) | 180.992 (4,6 %) | 1.616 | 4 % / 6 % / **5,0 %** | 114 |
+
+*Por qué `v3-C` olvidó el solo-código:* `F_repair` (20,4 %) + `G_evol` (12,9 %) acaparaban **33,3 %** de la pérdida, empatando con todo `A_gen` (33,2 %).
+
+- **Pack `v4` calibrado listo:** `scripts/dataset-pilot/pack-v4-dataset.ts` empaquetó **2.534 filas** (`3.915.791` tokens sup., 0,008 % de desvío respecto a `T`, `164` valid, `0` solape) y `configs-training/vo-qwen35-9b-v4-a.yaml` quedó listo (`save_steps=79`, ~317 pasos, `lr=3e-5`, `--dry-run` OK).
+- **Sonda de reanudación de `vo-v1` en `unsloth/unsloth:latest` (`Unsloth 2026.12.16`):** **`PROBE_OK`**. `train-ddp.py` congela automáticamente visión: **86.556.672 params LoRA entrenables** (los mismos 12 módulos texto + DeltaNet que `v3`) y **15.399.936 params de visión congelados** (216 tensores) — aclarando el `~102M` histórico de `vo-v1`.
+
+### 5. Punto de decisión
+
+1. **Pasar directo a `Qwen4-35B-A3B` ([Parte 2 · Entrada 03](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)):** reutilizando el **pack `v4` calibrado por tokens (50 % `A_gen`)** y el **benchmark sellado `40+10` con `80` mutantes**, frente a un `9B` ya caracterizado (`vo-v1` solo-código 77,5 % + `vo-v3-C` TDD 85,0 % / 17 entregas completas).
+2. **Validación opcional `v4-A` en `9B` (~4 h DDP, 1 solo run):** continuar desde `vo-v1` (visión congelada) con `317` pasos y `save_steps=79` para comprobar si un único adaptador `9B` retiene ≥77,5 % en solo código **y** ≥85,0 % / 17+ entregas completas en `T1`.
+
+---
+
+## 08 · Sustituyendo `GLM-5.3-Flash` por `Mistral 5 Nano` (95B NVFP4) para el 25 % de diversidad (`2026-12-30`)
+
+*Estado: validado en la suite `contract` (`n = 25`); pendiente del smoke test de 10 seeds en Step 2A (`json_schema`) y de la primera ejecución real en la estación 03.*
+
+### 1. Por qué sustituir `glm-5.3-flash` en la cuota del 25 %
+
+En el Run #2 ([Parte 1 · Entrada 05](/es/07-ai-ddd/fine-tuning/training-field-log/)), la **cuota del 25 % con `glm-5.3-flash`** se convirtió en el mayor cuello de botella de la generación sintética:
+
+- **`qwen-4-35b` (75 %, `875` train, 2 nodos):** `~1h 42m` de generación, **`85,7 %`** de acierto final.
+- **`glm-5.3-flash` (25 %, `298` train, cluster de 2 nodos, `concurrency=2`):** **`4h 03m` de generación + `1h 01m` de verificación/pack (`5h 04m` en total)**, **`68,5 %`** de acierto final y **`26 %`** de rescate en *self-repair* sin thinking.
+
+Cambiar de *teacher* **no reduce el tiempo de entrenamiento en Unsloth DDP** (que depende del número de filas y tokens, no de qué modelo los generó). El ahorro real está en la **generación y verificación del dataset**: entre **`3,5 y 4 horas` menos por estación**, es decir, **`~25–32 horas`** a lo largo de las estaciones `03`–`10`.
+
+### 2. Despliegue en DGX Spark (SM121) y benchmark `contract`
+
+Empaquetamos [`sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4`](https://huggingface.co/sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4) (`66,2 GB`, expertos convertidos a NVFP4 desde el checkpoint MXFP4 oficial de Mistral) sobre la imagen custom SM121 `nemochonk-spark:nvfp4` (`49 GB`, basada en [`sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark`](https://github.com/sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark)):
+
+- **1M de contexto en un solo Spark (`tars`):** `72,92 GiB` pesos + non-torch, **`23,91 GiB` KV cache → `4.234.440` tokens (`4,04x` de concurrencia a `1.048.576`)**.
+- **Throughput medido (`concurrency=4`, MTP-1):** **`~85–95` tok/s aceptados** (pico `95,2 tok/s`), **`68 %–78 %`** de aceptación (`1,68–1,78` tokens medios aceptados).
+- **Detalle operativo real:** `launch-cluster.sh` monta `~/.cache/flashinfer` del host sobre `/root/.cache/flashinfer`, ocultando el kernel precompilado `fused_moe_120.so` (`54 MB`) de la imagen y provocando una recompilación JIT de ~20 min. Sembrar `~/.cache/flashinfer/0.7.6.post1` una sola vez por nodo desde la imagen eliminó el problema por completo.
+
+Benchmark en `eval-model.ts` (`--suite contract --with-spec-prompt`, `25` VOs, `concurrency=4`):
+
+| Configuración | Turno 1 | Final (All-Green) | Reparados | Latencia media | Tiempo total (1 Spark) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `mistral-5-nano` (`high`, 6K, 0 rep.) | 24 % | **24 %** (6/25) | 0 | `77,3 s` | `8m 35s` |
+| `mistral-5-nano` (`high`, 16K + 1 rep.) | 68 % | **100 %** (25/25) | 8 | `116,2 s` | `14m 17s` |
+| **`mistral-5-nano` (`low`, 16K + 1 rep.)** | 52 % | **96 %** (24/25) | 11 | **`55,1 s`** | **`6m 41s`** |
+| `qwen-4-35b` baseline (6K, 0 rep.) | **88 %** | **88 %** (22/25) | 0 | `13,9 s` | — |
+
+Qué explicó realmente los fallos:
+- **`mistral-5-nano` a 6K:** `6/25` devolvieron respuesta vacía (`finish_reason=length`, `reasoning_tokens=6143/6144`). De los `13` fallos `TS-COMPILE`, **`11/13` pasaron AST limpiamente** y fallaron **solo** por `TS5097` (poner extensión `.ts` en los `import`).
+- **`mistral-5-nano` a 16K + 1 repair (`high`):** `8/8` errores de compilación del Turno 1 se autorrepararon al primer intento (**`100 %`** en `tsc`, AST y Vitest).
+- **`mistral-5-nano` a 16K + 1 repair (`low`):** redujo el tiempo a **menos de la mitad** (`14m 17s → 6m 41s`) clavando **`24/24`** de los ítems que no entraron en bucle; solo `contract-vo-020` agotó tokens en un bucle de razonamiento (`16.383 / 16.384`).
+- **`qwen-4-35b` baseline (0 repairs):** nunca se quedó corto de tokens — sus `3` fallos fueron `2` despistes de sintaxis `TS1005` (`2,9–3,1 s`) y `1` fallo de lógica en `WebhookCallbackUrl` (`12,6 s`).
+
+### 3. Higiene de destilación: usar `reasoning_effort=low` sin contaminar LoRAs de modo directo
+
+`mistral-5-nano` **rechaza** `chat_template_kwargs.enable_thinking: false` y se controla con el parámetro raíz `reasoning_effort` (`low` / `medium` / `high` / `max`). La duda lógica era: *¿razonar en `low` contamina un dataset pensado para entrenar un student sin `<think>`?*
+
+**No.** Con `--reasoning-parser mistral`, vLLM aísla el pensamiento en `message.reasoning` y `callChatCompletion` en `run-vo-generation.ts` lee **únicamente `message.content`**. Al auditar las `24` salidas de la corrida en `low` confirmamos **`0 / 24` *thinking leaks*** — todas arrancan directamente con ``File: `src/...` ``.
+
+Subir `maxTokens` solo para Mistral (`4.096` en Step 2A, `16.384` en Step 2B) únicamente evita truncar `reasoning + content` durante la generación; como `message.reasoning` se descarta al vuelo, las filas empaquetadas mantienen los mismos `~2,5K` tokens medios (holgados respecto al límite de `8.192` de entrenamiento).
+
+### 4. Balance honesto y estrategia para las estaciones `03`–`10`
+
+| | Impacto |
+| --- | --- |
+| **Qué ganamos** | **Dos Sparks independientes** (`concurrency=4 × 2 = 8` frente a `2` en GLM), estimación de **`~50m–1h 05m`** para la cuota del 25 % (~`3,5–4 h` ahorradas por estación), **`96 %–100 %`** de *yield* con 1 repair y diversidad real de familia (Mistral vs. Qwen). |
+| **Qué pagamos** | **`~115 GB` por nodo** (`49 GB` imagen custom + `66,2 GB` pesos), *seed* inicial de caché FlashInfer por nodo y mantener una segunda imagen fuera de `vllm-node`. |
+| **Tics y límites** | Tendencia a añadir `.ts` en los `import` (`TS5097`), algún bucle puntual de razonamiento (`1/25` en `low`) y techo algo inferior al 320B de GLM en casos límite muy complejos. |
+
+**Checklist antes de la estación 03:**
+1. Añadir la regla explícita de *no usar extensión `.ts` en los `import`* al prompt del *teacher* para recortar casi todos los repairs `TS5097`.
+2. Usar `--reasoning-effort low` (ya soportado en `run-vo-generation.ts` y `eval-model.ts`) con overrides de `maxTokens` por *teacher* (`4096` en Step 2A / `16384` en Step 2B), y validar primero con un **smoke test de 10 seeds en Step 2A (`json_schema`)**.
+3. Replicar `nemochonk-spark:nvfp4` + pesos + caché FlashInfer en `chappie` (`docker save | ssh chappie docker load`).
+4. Conservar **`glm-5.3-flash`** (`165,33 GiB`, `42/42` shards verificados en el disco externo de `chappie`) únicamente como rescate puntual (`--retry-rejected --repair-thinking`) para las filas difíciles.
+
+---
+
 ## Guías relacionadas
 
 - [Parte 1 · Las 11 entradas del piloto `9B`](/es/07-ai-ddd/fine-tuning/training-field-log/)

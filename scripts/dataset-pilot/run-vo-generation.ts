@@ -222,6 +222,7 @@ export async function callChatCompletion(
 	maxTokens: number,
 	options?: {
 		enableThinking?: boolean;
+		reasoningEffort?: string;
 		responseFormat?: Record<string, unknown>;
 		baseUrl?: string;
 		rejectTruncated?: boolean;
@@ -242,6 +243,9 @@ export async function callChatCompletion(
 	};
 	if (options?.enableThinking !== undefined) {
 		payload.chat_template_kwargs = { enable_thinking: options.enableThinking };
+	}
+	if (options?.reasoningEffort) {
+		payload.reasoning_effort = options.reasoningEffort;
 	}
 	if (options?.responseFormat && cfg.provider.structuredOutputs !== false) {
 		payload.response_format = options.responseFormat;

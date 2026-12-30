@@ -56,8 +56,13 @@ interface ItemResult {
 	testPass: boolean;
 	overTriggered: boolean;
 	allGreen: boolean;
+	testsRequested?: boolean;
+	testsPresent?: boolean;
 	turn1AllGreen?: boolean;
 	turn1CompilePass?: boolean;
+	visibleTurn1Pass?: boolean;
+	repairTriggered?: boolean;
+	repairRejected?: boolean;
 	repairsAttempted?: number;
 	repaired?: boolean;
 	studentTestPresent?: boolean;
@@ -68,8 +73,10 @@ interface ItemResult {
 interface EvalReport {
 	label: string;
 	model: string;
+	repairModel?: string;
 	baseUrl: string;
 	suite: string;
+	suiteFile?: string;
 	timestamp: string;
 	maxRepairs?: number;
 	tddMode?: 't0' | 't1' | 't2' | 't3';
@@ -86,6 +93,7 @@ interface EvalReport {
 		voAstRate: number;
 		voTestRate: number;
 		voAllGreenRate: number;
+		voMissingRequestedTestsCount?: number;
 		voTurn1AllGreenRate?: number;
 		voRepairedCount?: number;
 		voStudentTestPresentRate?: number;
@@ -106,10 +114,12 @@ const CONTRACT_EVAL_PATH = path.join(SCRIPT_DIR, 'eval-contract.vo.jsonl');
 function parseArgs(): {
 	mode: 'eval' | 'compare';
 	model: string;
+	repairModel?: string;
 	baseUrl?: string;
 	outDir?: string;
 	label: string;
 	suite: 'human' | 'ood' | 'contract' | 'all';
+	suiteFile?: string;
 	limit?: number;
 	skipSandbox: boolean;
 	skipTests: boolean;
@@ -124,15 +134,19 @@ function parseArgs(): {
 	timeoutMs: number;
 	maxRepairs: number;
 	contextLimit: number;
+	maxTokens?: number;
+	reasoningEffort?: string;
 	compareFiles?: [string, string];
 } {
 	const args = process.argv.slice(2);
 	let mode: 'eval' | 'compare' = 'eval';
 	let model = '';
+	let repairModel: string | undefined;
 	let baseUrl: string | undefined;
 	let outDir: string | undefined;
 	let label = 'model';
 	let suite: 'human' | 'ood' | 'contract' | 'all' = 'human';
+	let suiteFile: string | undefined;
 	let limit: number | undefined;
 	let skipSandbox = false;
 	let skipTests = false;
@@ -147,6 +161,8 @@ function parseArgs(): {
 	let timeoutMs = 420_000;
 	let maxRepairs = 0;
 	let contextLimit = 8192;
+	let maxTokens: number | undefined;
+	let reasoningEffort: string | undefined;
 	let compareFiles: [string, string] | undefined;
 
 	for (let i = 0; i < args.length; i++) {
@@ -155,12 +171,16 @@ function parseArgs(): {
 			compareFiles = [args[++i], args[++i]];
 		} else if (args[i] === '--model' && args[i + 1]) {
 			model = args[++i];
+		} else if (args[i] === '--repair-model' && args[i + 1]) {
+			repairModel = args[++i];
 		} else if (args[i] === '--base-url' && args[i + 1]) {
 			baseUrl = args[++i];
 		} else if (args[i] === '--out-dir' && args[i + 1]) {
 			outDir = args[++i];
 		} else if (args[i] === '--label' && args[i + 1]) {
 			label = args[++i];
+		} else if (args[i] === '--suite-file' && args[i + 1]) {
+			suiteFile = args[++i];
 		} else if (args[i] === '--suite' && args[i + 1]) {
 			const val = args[++i];
 			if (val !== 'human' && val !== 'ood' && val !== 'contract' && val !== 'all') {
@@ -215,6 +235,18 @@ function parseArgs(): {
 				throw new Error(`Invalid --context-limit "${parsed}" (use an integer >= 2048)`);
 			}
 			contextLimit = parsed;
+		} else if (args[i] === '--max-tokens' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isInteger(parsed) || parsed < 256) {
+				throw new Error(`Invalid --max-tokens "${parsed}" (use an integer >= 256)`);
+			}
+			maxTokens = parsed;
+		} else if (args[i] === '--reasoning-effort' && args[i + 1]) {
+			const val = args[++i];
+			if (val !== 'low' && val !== 'medium' && val !== 'high' && val !== 'max') {
+				throw new Error(`Invalid --reasoning-effort "${val}" (use low, medium, high, or max)`);
+			}
+			reasoningEffort = val;
 		}
 	}
 
@@ -225,10 +257,12 @@ function parseArgs(): {
 	return {
 		mode,
 		model,
+		repairModel,
 		baseUrl,
 		outDir,
 		label,
 		suite,
+		suiteFile,
 		limit,
 		skipSandbox,
 		skipTests,
@@ -243,6 +277,8 @@ function parseArgs(): {
 		timeoutMs,
 		maxRepairs,
 		contextLimit,
+		maxTokens,
+		reasoningEffort,
 		compareFiles,
 	};
 }
@@ -369,7 +405,7 @@ function buildTddPrompt(
 	item: EvalItem,
 	tddMode?: 't0' | 't1' | 't2' | 't3'
 ): string {
-	if (!tddMode) return item.prompt;
+	if (!tddMode || item.expectedKind !== 'value_object') return item.prompt;
 	const basePrompt = stripTrailingReturnInstruction(item.prompt);
 	if (tddMode === 't0') {
 		return `${basePrompt}\n\nWrite the TypeScript Value Object implementation FIRST (\`File: \`...\`\` and a \`\`\`ts block), followed by a Vitest unit test suite (\`Tests:\` and a \`\`\`ts block) covering happy path, boundary cases, immutability, and value equality.`;
@@ -462,6 +498,22 @@ function looksLikeVoOverTrigger(code: string): boolean {
 	);
 }
 
+function promptRequestsTests(item: EvalItem, tddMode?: 't0' | 't1' | 't2' | 't3'): boolean {
+	if (tddMode === 't0' || tddMode === 't1' || tddMode === 't2') return true;
+	if (item.externalTests) return false;
+	const p = item.prompt;
+	if (
+		/\b(skip\s+unit\s+tests?|no\s+tests?\s+this\s+time|don'?t\s+(?:worry\s+about|need)\s+tests?|no\s+unit\s+tests?|without\s+tests?|omit\s+tests?|just\s+the\s+(?:implementation|production\s+code)|only\s+the\s+implementation|sin\s+tests?)\b/i.test(
+			p
+		)
+	) {
+		return false;
+	}
+	return /\b(unit\s+tests?|vitest(?:\s+tests?)?|with\s+(?:its\s+)?tests?|plus\s+tests?|and\s+(?:its\s+|comprehensive\s+|corresponding\s+|thorough\s+)?tests?|along\s+with\s+its\s+tests?|couple\s+of\s+unit\s+tests?)\b/i.test(
+		p
+	);
+}
+
 async function loadStandaloneValidator(): Promise<(code: string, filePath?: string) => Violation[]> {
 	fs.mkdirSync(VALIDATOR_CACHE_DIR, { recursive: true });
 	const validatorPath = path.join(VALIDATOR_CACHE_DIR, 'vo-ast-validator.ts');
@@ -474,8 +526,45 @@ async function loadStandaloneValidator(): Promise<(code: string, filePath?: stri
 	return mod.validateValueObjectSource;
 }
 
-function loadEvalItems(suite: 'human' | 'ood' | 'contract' | 'all', outDir: string): EvalItem[] {
+function loadEvalItems(
+	suite: 'human' | 'ood' | 'contract' | 'all',
+	outDir: string,
+	suiteFile?: string
+): EvalItem[] {
 	const items: EvalItem[] = [];
+
+	if (suiteFile) {
+		const absSuiteFile = path.resolve(suiteFile);
+		if (!fs.existsSync(absSuiteFile)) {
+			throw new Error(`--suite-file not found: ${absSuiteFile}`);
+		}
+		const lines = fs
+			.readFileSync(absSuiteFile, 'utf8')
+			.split('\n')
+			.map((l) => l.trim())
+			.filter(Boolean);
+		for (const line of lines) {
+			const row = JSON.parse(line) as {
+				id: string;
+				suite?: 'human' | 'ood' | 'contract';
+				expectedKind: 'value_object' | 'non_vo';
+				language: string;
+				style?: string;
+				prompt: string;
+				externalTests?: string;
+			};
+			items.push({
+				id: row.id,
+				suite: row.suite ?? (row.externalTests ? 'contract' : 'human'),
+				expectedKind: row.expectedKind,
+				language: row.language || 'en',
+				style: row.style || 'contract',
+				prompt: row.prompt,
+				...(row.externalTests ? { externalTests: row.externalTests } : {}),
+			});
+		}
+		return items;
+	}
 
 	if (suite === 'contract') {
 		if (!fs.existsSync(CONTRACT_EVAL_PATH)) {
@@ -632,7 +721,7 @@ async function main(): Promise<void> {
 
 	const outDir = resolveOutDir(args.outDir);
 	const validateAst = await loadStandaloneValidator();
-	let items = loadEvalItems(args.suite, outDir);
+	let items = loadEvalItems(args.suite, outDir, args.suiteFile);
 	if (args.limit) items = items.slice(0, args.limit);
 
 	const resolveEffectiveTests = (item: EvalItem, filePath: string, generatedTests: string): string => {
@@ -649,6 +738,8 @@ async function main(): Promise<void> {
 		generatedTests: string
 	) => {
 		const effectiveTests = resolveEffectiveTests(item, filePath, generatedTests);
+		const testsRequested = promptRequestsTests(item, args.tddMode);
+		const testsPresent = generatedTests.trim().length > 0;
 		const astViolations = item.expectedKind === 'value_object' ? validateAst(code, filePath) : [];
 		const sandboxViolations = args.skipSandbox
 			? []
@@ -661,6 +752,13 @@ async function main(): Promise<void> {
 					runTests: !args.skipTests,
 				});
 
+		if (!args.skipTests && !item.externalTests && testsRequested && !testsPresent) {
+			sandboxViolations.push({
+				rule: 'UNIT-TEST',
+				message: 'Prompt requested unit tests, but no test block was produced.',
+			});
+		}
+
 		const compilePass = !sandboxViolations.some((v) => v.rule === 'TS-COMPILE');
 		const testPass = compilePass && !sandboxViolations.some((v) => v.rule === 'UNIT-TEST');
 		const astPass = astViolations.length === 0;
@@ -670,6 +768,51 @@ async function main(): Promise<void> {
 				? astPass && compilePass && testPass
 				: !overTriggered && compilePass && testPass;
 
+		return {
+			astPass,
+			compilePass,
+			testPass,
+			overTriggered,
+			allGreen,
+			testsRequested,
+			testsPresent,
+			violations: [...astViolations, ...sandboxViolations],
+		};
+	};
+
+	const evaluateVisibleOnly = async (
+		item: EvalItem,
+		filePath: string,
+		code: string,
+		generatedTests: string
+	) => {
+		const testsRequested = promptRequestsTests(item, args.tddMode);
+		const testsPresent = generatedTests.trim().length > 0;
+		const astViolations = item.expectedKind === 'value_object' ? validateAst(code, filePath) : [];
+		const sandboxViolations = args.skipSandbox
+			? []
+			: await runSandboxChecksAsync({
+					seedId: `${item.id}-visible`,
+					filePath,
+					code,
+					tests: generatedTests,
+					tools: sandboxTools,
+					runTests: !args.skipTests,
+				});
+		if (!args.skipTests && testsRequested && !testsPresent) {
+			sandboxViolations.push({
+				rule: 'UNIT-TEST',
+				message: 'Prompt requested unit tests, but no test block was produced.',
+			});
+		}
+		const compilePass = !sandboxViolations.some((v) => v.rule === 'TS-COMPILE');
+		const testPass = compilePass && !sandboxViolations.some((v) => v.rule === 'UNIT-TEST');
+		const astPass = astViolations.length === 0;
+		const overTriggered = item.expectedKind === 'non_vo' && looksLikeVoOverTrigger(code);
+		const allGreen =
+			item.expectedKind === 'value_object'
+				? astPass && compilePass && testPass
+				: !overTriggered && compilePass && testPass;
 		return {
 			astPass,
 			compilePass,
@@ -760,15 +903,21 @@ async function main(): Promise<void> {
 			console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind})`);
 		}
 	} else {
+		const repairModelId = args.repairModel || args.model;
+		const codeGenMaxTokens = args.maxTokens ?? cfg.codeGen.maxTokens;
 		const endpoints = parseBaseUrls(args.baseUrl || cfg.provider.baseUrl);
-		const repairTag = args.maxRepairs > 0 ? `, maxRepairs=${args.maxRepairs}, contextLimit=${args.contextLimit}` : '';
+		const repairTag =
+			args.maxRepairs > 0
+				? `, maxRepairs=${args.maxRepairs}, repairModel=${repairModelId}, contextLimit=${args.contextLimit}`
+				: '';
 		const tddTag = args.tddMode ? `, tddMode=${args.tddMode}` : '';
 		const promptTag =
 			systemPromptMode !== 'default'
 				? `, promptMode=${systemPromptMode} (~${systemPromptEstTokens}tok${args.specObjectFreeze ? ', objectFreeze=true' : ''})`
 				: '';
+		const suiteTag = args.suiteFile ? `file:${path.basename(args.suiteFile)}` : args.suite;
 		console.log(
-			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${args.suite}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${tddTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
+			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${suiteTag}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${tddTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
 		);
 		let cursor = 0;
 		let completed = 0;
@@ -794,9 +943,10 @@ async function main(): Promise<void> {
 								{ role: 'user', content: userPrompt },
 							],
 							0.0,
-							cfg.codeGen.maxTokens,
+							codeGenMaxTokens,
 							{
 								enableThinking: args.noThinking ? false : undefined,
+								reasoningEffort: args.reasoningEffort,
 								timeoutMs: args.timeoutMs,
 								baseUrl: endpoint,
 							}
@@ -814,7 +964,7 @@ async function main(): Promise<void> {
 						];
 						const turn2MaxTokens = computeSafeMaxTokens(
 							turn2Messages,
-							cfg.codeGen.maxTokens,
+							codeGenMaxTokens,
 							args.contextLimit
 						);
 						const turn2Reply = await callChatCompletion(
@@ -825,6 +975,7 @@ async function main(): Promise<void> {
 							turn2MaxTokens,
 							{
 								enableThinking: args.noThinking ? false : undefined,
+								reasoningEffort: args.reasoningEffort,
 								timeoutMs: args.timeoutMs,
 								baseUrl: endpoint,
 							}
@@ -852,9 +1003,10 @@ async function main(): Promise<void> {
 								{ role: 'user', content: userPrompt },
 							],
 							0.0,
-							cfg.codeGen.maxTokens,
+							codeGenMaxTokens,
 							{
 								enableThinking: args.noThinking ? false : undefined,
+								reasoningEffort: args.reasoningEffort,
 								timeoutMs: args.timeoutMs,
 								baseUrl: endpoint,
 							}
@@ -872,52 +1024,142 @@ async function main(): Promise<void> {
 					const turn1AllGreen = current.allGreen;
 					const turn1CompilePass = current.compilePass;
 					let repairsAttempted = 0;
+					let repairTriggered = false;
+					let repairRejected = false;
+					let visibleTurn1Pass: boolean | undefined;
 
-					if (!current.allGreen && args.maxRepairs > 0) {
-						for (let attempt = 1; attempt <= args.maxRepairs; attempt++) {
-							const feedbackViolations: Violation[] =
-								current.violations.length > 0
-									? current.violations
-									: current.overTriggered
-										? [{ rule: 'OVER-TRIGGER', message: 'A plain helper/utility was requested, not a DDD Value Object.' }]
-										: [];
-							if (feedbackViolations.length === 0) break;
-
-							const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
-								{ role: 'system', content: systemPrompt },
-								{ role: 'user', content: userPrompt },
-								{ role: 'assistant', content: stripThinking(lastReply) },
-								{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
-							];
-							const repairMaxTokens = computeSafeMaxTokens(
-								repairMessages,
-								cfg.codeGen.maxTokens,
-								args.contextLimit
+					if (args.maxRepairs > 0) {
+						if (item.externalTests) {
+							// Strict no-leak repair: only visible checks (tsc, AST, student tests) may trigger repair.
+							let visibleCurrent = await evaluateVisibleOnly(
+								item,
+								current.filePath,
+								current.code,
+								current.tests
 							);
+							visibleTurn1Pass = visibleCurrent.allGreen;
+							if (!visibleCurrent.allGreen) {
+								repairTriggered = true;
+								for (let attempt = 1; attempt <= args.maxRepairs; attempt++) {
+									const feedbackViolations: Violation[] =
+										visibleCurrent.violations.length > 0
+											? visibleCurrent.violations
+											: visibleCurrent.overTriggered
+												? [{ rule: 'OVER-TRIGGER', message: 'A plain helper/utility was requested, not a DDD Value Object.' }]
+												: [];
+									if (feedbackViolations.length === 0) break;
 
-							try {
-								const repairedReply = await callChatCompletion(
-									cfg,
-									args.model,
-									repairMessages,
-									0.0,
-									repairMaxTokens,
-									{
-										enableThinking: args.noThinking ? false : undefined,
-										timeoutMs: args.timeoutMs,
-										baseUrl: endpoint,
+									const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
+										{ role: 'system', content: systemPrompt },
+										{ role: 'user', content: userPrompt },
+										{ role: 'assistant', content: stripThinking(lastReply) },
+										{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
+									];
+									const repairMaxTokens = computeSafeMaxTokens(
+										repairMessages,
+										codeGenMaxTokens,
+										args.contextLimit
+									);
+
+									try {
+										const repairedReply = await callChatCompletion(
+											cfg,
+											repairModelId,
+											repairMessages,
+											0.0,
+											repairMaxTokens,
+											{
+												enableThinking: args.noThinking ? false : undefined,
+												reasoningEffort: args.reasoningEffort,
+												timeoutMs: args.timeoutMs,
+												baseUrl: endpoint,
+											}
+										);
+										repairsAttempted = attempt;
+										const repExtracted = extractCodeAndTests(repairedReply, item.id);
+										const repVisible = await evaluateVisibleOnly(
+											item,
+											repExtracted.filePath,
+											repExtracted.code,
+											repExtracted.tests
+										);
+										// Reject if the repair breaks any previously green visible check.
+										const regressedVisible =
+											(visibleCurrent.compilePass && !repVisible.compilePass) ||
+											(visibleCurrent.astPass && !repVisible.astPass) ||
+											(visibleCurrent.testPass && !repVisible.testPass);
+										if (regressedVisible) {
+											repairRejected = true;
+											break;
+										}
+										lastReply = repairedReply;
+										visibleCurrent = repVisible;
+										current = await evaluateExtracted(
+											item,
+											repExtracted.filePath,
+											repExtracted.code,
+											repExtracted.tests
+										).then((ev) => ({ ...ev, ...repExtracted }));
+										if (visibleCurrent.allGreen) break;
+									} catch (repairErr) {
+										console.warn(
+											`  ! ${item.id} repair #${attempt} failed: ${(repairErr as Error).message}`
+										);
+										break;
 									}
-								);
-								repairsAttempted = attempt;
-								lastReply = repairedReply;
-								current = await evaluateReply(item, repairedReply);
-								if (current.allGreen) break;
-							} catch (repairErr) {
-								console.warn(
-									`  ! ${item.id} repair #${attempt} failed: ${(repairErr as Error).message}`
-								);
-								break;
+								}
 							}
+						} else if (!current.allGreen) {
+							repairTriggered = true;
+							visibleTurn1Pass = false;
+							for (let attempt = 1; attempt <= args.maxRepairs; attempt++) {
+								const feedbackViolations: Violation[] =
+									current.violations.length > 0
+										? current.violations
+										: current.overTriggered
+											? [{ rule: 'OVER-TRIGGER', message: 'A plain helper/utility was requested, not a DDD Value Object.' }]
+											: [];
+								if (feedbackViolations.length === 0) break;
+
+								const repairMessages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
+									{ role: 'system', content: systemPrompt },
+									{ role: 'user', content: userPrompt },
+									{ role: 'assistant', content: stripThinking(lastReply) },
+									{ role: 'user', content: formatRepairFeedback(feedbackViolations) },
+								];
+								const repairMaxTokens = computeSafeMaxTokens(
+									repairMessages,
+									codeGenMaxTokens,
+									args.contextLimit
+								);
+
+								try {
+									const repairedReply = await callChatCompletion(
+										cfg,
+										repairModelId,
+										repairMessages,
+										0.0,
+										repairMaxTokens,
+										{
+											enableThinking: args.noThinking ? false : undefined,
+											reasoningEffort: args.reasoningEffort,
+											timeoutMs: args.timeoutMs,
+											baseUrl: endpoint,
+										}
+									);
+									repairsAttempted = attempt;
+									lastReply = repairedReply;
+									current = await evaluateReply(item, repairedReply);
+									if (current.allGreen) break;
+								} catch (repairErr) {
+									console.warn(
+										`  ! ${item.id} repair #${attempt} failed: ${(repairErr as Error).message}`
+									);
+									break;
+								}
+							}
+						} else {
+							visibleTurn1Pass = true;
 						}
 					}
 
@@ -946,8 +1188,18 @@ async function main(): Promise<void> {
 						testPass: current.testPass,
 						overTriggered: current.overTriggered,
 						allGreen: current.allGreen,
+						testsRequested: current.testsRequested,
+						testsPresent: current.testsPresent,
 						...(args.maxRepairs > 0
-							? { turn1AllGreen, turn1CompilePass, repairsAttempted, repaired }
+							? {
+									turn1AllGreen,
+									turn1CompilePass,
+									visibleTurn1Pass,
+									repairTriggered,
+									repairRejected,
+									repairsAttempted,
+									repaired,
+								}
 							: {}),
 						...(studentCheck ?? {}),
 						violations: current.violations,
@@ -1009,11 +1261,16 @@ async function main(): Promise<void> {
 		voResults.length
 	);
 
+	const voMissingRequestedTestsCount = voResults.filter(
+		(r) => r.testsRequested && !r.testsPresent
+	).length;
 	const report: EvalReport = {
 		label: args.label,
 		model: args.model || (args.rescorePath ? `rescore:${path.basename(args.rescorePath)}` : 'unknown'),
+		...(args.maxRepairs > 0 ? { repairModel: args.repairModel || args.model } : {}),
 		baseUrl: args.rescorePath ? 'local-rescore' : cfg.provider.baseUrl,
-		suite: args.suite,
+		suite: args.suiteFile ? path.basename(args.suiteFile) : args.suite,
+		...(args.suiteFile ? { suiteFile: args.suiteFile } : {}),
 		timestamp: new Date().toISOString(),
 		...(args.maxRepairs > 0 ? { maxRepairs: args.maxRepairs } : {}),
 		...(args.tddMode ? { tddMode: args.tddMode } : {}),
@@ -1033,6 +1290,7 @@ async function main(): Promise<void> {
 			voAstRate: pct(voResults.filter((r) => r.astPass).length, voResults.length),
 			voTestRate: pct(voResults.filter((r) => r.testPass).length, voResults.length),
 			voAllGreenRate: pct(voResults.filter((r) => r.allGreen).length, voResults.length),
+			voMissingRequestedTestsCount,
 			...(args.maxRepairs > 0
 				? { voTurn1AllGreenRate, voRepairedCount, negTurn1CompileRate }
 				: {}),

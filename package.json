@@ -30,6 +30,8 @@
     "dataset:vo:v3:mutants": "npx -y tsx scripts/dataset-pilot/generate-v3-mutants.ts",
     "dataset:vo:v3:evolution": "npx -y tsx scripts/dataset-pilot/generate-v3-evolution.ts",
     "dataset:vo:v3:pack": "npx -y tsx scripts/dataset-pilot/pack-v3-dataset.ts",
+    "dataset:vo:v4:pack": "npx -y tsx scripts/dataset-pilot/pack-v4-dataset.ts",
+    "dataset:vo:eval:mutation": "npx -y tsx scripts/dataset-pilot/eval-mutation.ts",
     "dataset:vo:mlx:prepare": "node scripts/dataset-pilot/training/prepare-mlx-data.ts",
     "dataset:vo:eval": "npx -y tsx scripts/dataset-pilot/eval-model.ts"
   },
