@@ -832,31 +832,56 @@ html[lang^='es'] .dddu-coming-soon.no-stamp::after {
 }
 
 /* Tables: prose voice for cells, chrome mono voice for column headers */
-.sl-markdown-content table {
+.sl-markdown-content table:not(:where(.not-content *)) {
+	display: block;
+	overflow-x: auto;
+	max-width: 100%;
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 0.92rem;
-	line-height: 1.55;
+	border-spacing: 0;
+	margin-block: 1.25rem;
+	font-size: 0.875rem;
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
 }
-.sl-markdown-content th {
+.sl-markdown-content th:not(:where(.not-content *)) {
 	font-family: var(--dddu-font-mono);
 	font-size: 0.72rem;
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 	color: var(--dddu-soft);
-	text-align: left;
+	background-color: var(--dddu-surface);
 	vertical-align: bottom;
-	padding: 0.75rem 1rem 0.75rem 0;
-	border-bottom: 1px solid var(--dddu-border);
+	padding: 0.65rem 0.75rem;
+	border-bottom: 1.5px solid var(--dddu-border);
+	white-space: nowrap;
 }
-.sl-markdown-content td {
-	padding: 0.85rem 1rem 0.85rem 0;
+.sl-markdown-content th:not([align]):not([style*='text-align']):not(:where(.not-content *)) {
+	text-align: start;
+}
+.sl-markdown-content td:not(:where(.not-content *)) {
+	padding: 0.6rem 0.75rem;
 	vertical-align: top;
 	border-bottom: 1px solid var(--dddu-border);
 }
-.sl-markdown-content :is(th, td):last-child {
-	padding-right: 0;
+.sl-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)) {
+	padding-inline-start: 0.75rem;
+}
+.sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+	padding-inline-end: 0.75rem;
+}
+.sl-markdown-content tbody tr:hover td:not(:where(.not-content *)) {
+	background-color: color-mix(in srgb, var(--dddu-surface) 75%, transparent);
+	transition: background-color 0.1s ease;
+}
+.sl-markdown-content tbody tr:last-child td:not(:where(.not-content *)) {
+	border-bottom-color: color-mix(in srgb, var(--dddu-border) 80%, transparent);
+}
+.sl-markdown-content td code:not(:where(.not-content *)),
+.sl-markdown-content th code:not(:where(.not-content *)) {
+	font-size: 0.82em;
+	padding: 0.08em 0.32em;
 }
 .sl-markdown-content :is(code, pre, kbd, samp) {
 	font-family: var(--dddu-font-mono);

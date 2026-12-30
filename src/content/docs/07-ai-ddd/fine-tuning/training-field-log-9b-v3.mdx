@@ -140,12 +140,14 @@ npm run dataset:vo:eval -- \
 
 All four runs saved their raw generated code alongside the report in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-baseline-*-contract.{json,outputs.jsonl}`).
 
-| Model (`Qwen3.5-9B`, `contract`, 25 VOs) | Mode | `tsc` | AST | Vitest (ext.) | **All-Green** | ES (`13`) | EN (`12`) | Avg Latency |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`unsloth/Qwen3.5-9B`) | `--no-thinking` | `40%` | `0%` | `8%` | **`0%` (`0/25`)** | `0/13` | `0/12` | `129.0 s` |
-| **`vo-v1` (SFT direct · `102M` `all-linear`)** 🏆 | `--no-thinking` | `96%` | **`100%`** | **`92%`** | **`92%` (`23/25`)** | **`11/13` (`84.6%`)** | **`12/12` (`100%`)** | **`116.3 s`** |
-| `vo-v2-thinking` — run 1 (`58M`) | thinking ON | `96%` | `96%` | `76%` | `76%` (`19/25`) | `8/13` (`61.5%`) | `11/12` (`91.7%`) | `142.9 s` |
-| `vo-v2-thinking` — run 2 (`58M`) | thinking ON | **`100%`** | **`100%`** | `76%` | `76%` (`19/25`) | `9/13` (`69.2%`) | `10/12` (`83.3%`) | `144.9 s` |
+| Model (`Qwen3.5-9B`, `contract`, 25 VOs) | `tsc` | AST | Vitest | **All-Green** | ES · EN | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` *(no thinking)* | 40% | 0% | 8% | **0%** (0/25) | 0/13 · 0/12 | 129.0 s |
+| **`vo-v1`** 🏆 *(direct · 102M)* | 96% | **100%** | **92%** | **92%** (23/25) | **11/13 · 12/12** | **116.3 s** |
+| `vo-v2-thinking` · r1 *(58M)* | 96% | 96% | 76% | 76% (19/25) | 8/13 · 11/12 | 142.9 s |
+| `vo-v2-thinking` · r2 *(58M)* | **100%** | **100%** | 76% | 76% (19/25) | 9/13 · 10/12 | 144.9 s |
+
+*Note:* `base` is `unsloth/Qwen3.5-9B` (`--no-thinking`); `vo-v1` trains `all-linear` in direct mode (`--no-thinking`); both `vo-v2-thinking` runs use thinking ON. ES (13) · EN (12) breakdown: `vo-v1` 84.6% · 100%, `r1` 61.5% · 91.7%, `r2` 69.2% · 83.3%.
 
 Four findings that reshape the whole roadmap:
 
@@ -158,12 +160,14 @@ Four findings that reshape the whole roadmap:
 
 All three evaluation suites were run separately on `vo-v1` (`--no-thinking`, `~65` system-prompt tokens, `concurrency=16` across `chappie + tars`) and saved to [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-en-v1-{contract,human,ood}.{json,outputs.jsonl}`).
 
-| Suite (separate) | Completed | `tsc` | AST (`VO-000..008`) | Vitest | **All-Green** | Avg Latency |
+| Suite (separate) | Comp. | `tsc` | AST | Vitest | **All-Green** | Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `contract` (fixed external tests) | `25/25` | `100.0%` (`25/25`) | `100.0%` (`25/25`) | `92.0%` (`23/25`) | **`92.0%` (`23/25`)** | `117.6 s` |
-| `human` (self-written tests, EN) | `25/25` *(+5 neg.)* | `100.0%` (`25/25`) | `100.0%` (`25/25`) | `56.0%` (`14/25`) | **`56.0%` (`14/25`)** | `105.2 s` |
-| `ood` (4 unseen domains, *completed*) | `80/89` *(9 `fetch failed`)* | `90.0%` (`72/80`) | `96.3%` (`77/80`) | `56.3%` (`45/80`) | **`55.0%` (`44/80`)** | `167.6 s` |
-| *`ood` (raw `/89` denominator)* | `89` | *`80.9%` (`72/89`)* | *`86.5%` (`77/89`)* | *`50.6%` (`45/89`)* | *`49.4%` (`44/89`)* | *`167.6 s`* |
+| `contract` (fixed external tests) | 25/25 | 100.0% | 100.0% | 92.0% | **92.0%** (23/25) | 117.6 s |
+| `human` (self, EN · +5 neg.) | 25/25 | 100.0% | 100.0% | 56.0% | **56.0%** (14/25) | 105.2 s |
+| `ood` (4 unseen domains, *completed*) | 80/89* | 90.0% | 96.3% | 56.3% | **55.0%** (44/80) | 167.6 s |
+| *`ood` (raw /89 denominator)* | 89 | *80.9%* | *86.5%* | *50.6%* | *49.4% (44/89)* | *167.6 s* |
+
+*\* `ood` hit 9 `fetch failed` errors (`0021`, `0027`, `0030`, `0038`, `0043`, `0053`, `0082`, `0086`, `0092`); AST column measures `VO-000..008`.*
 
 - **`human` negatives (`5`):** `5/5` (`100%`) no over-trigger, `4/5` (`80%`) compile. Translating `human` to pure English raised `vo-v1` `tsc` (`92% → 100%`) and AST (`96% → 100%`), while Vitest stayed pinned at `56%`.
 - **`ood` confirms the `55%–56%` self-written test ceiling is not small-sample noise:** across `80` completed VOs in 4 unseen domains (`aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`), `vo-v1` generalizes DDD & TypeScript (`96.3%` AST, `90.0%` `tsc`) yet hits the exact same `56.3%` Vitest / `55.0%` All-Green plateau (`9` infra `fetch failed` timeouts reported separately: `0021`, `0027`, `0030`, `0038`, `0043`, `0053`, `0082`, `0086`, `0092`).
@@ -183,13 +187,15 @@ We’ll build all four modes around the same requirements. Hidden tests will dif
 
 First we upgraded `scripts/dataset-pilot/eval-model.ts` with an order-agnostic code/test extractor, `--tdd-mode <t0|t1|t2|t3>`, and dual evaluation (scoring `code` against hidden external contract tests **and** scoring the student's own generated tests against the student's own code). All four runs are saved in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-tdd-t{0,1,2,3}-contract.{json,outputs.jsonl}`).
 
-| Mode (`vo-v1`, `contract`) | Completed | `tsc` | AST | External (*raw*) | External (*completed*) | Student self-tests | Avg Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v3-en-v1` (ref., no tests asked) | `25/25` | `100%` | `100%` | `92%` (`23/25`) | **`92.0%` (`23/25`)** | — | `117.6 s` |
-| `T0` (code → tests, 1 turn) | `25/25` | `92%` | `100%` | `88%` (`22/25`) | `88.0%` (`22/25`) | `56%` pass (`100%` pres.) | `138.9 s` |
-| `T1` (tests → code, 1 turn) | `24/25` *(003 `fetch`)* | `88%` | `92%` | `80%` (`20/25`) | `83.3%` (`20/24`) | `52%` pass (`96%` pres.) | `143.0 s` |
-| `T2` (2 turns: tests → code) | `24/25` *(003 `fetch`)* | `96%` | `96%` | `88%` (`22/25`) | **`91.7%` (`22/24`)** | `56%` pass (`96%` pres.) | `179.3 s` |
-| `T3` (visible smoke + hidden tests) | `25/25` | `96%` | `96%` | `88%` (`22/25`) | `88.0%` (`22/25`) | — | **`99.9 s`** |
+| Mode (`vo-v1`, `contract`) | Comp. | `tsc` | AST | External | Self-tests | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v3-en-v1` (ref., no tests asked) | 25/25 | 100% | 100% | **92.0%** (23/25) | — | 117.6 s |
+| `T0` (code → tests, 1 turn) | 25/25 | 92% | 100% | 88.0% (22/25) | 56% | 138.9 s |
+| `T1` (tests → code, 1 turn) | 24/25* | 88% | 92% | 83.3% (20/24)* | 52% | 143.0 s |
+| `T2` (2 turns: tests → code) | 24/25* | 96% | 96% | **91.7%** (22/24)* | 56% | 179.3 s |
+| `T3` (visible smoke + hidden tests) | 25/25 | 96% | 96% | 88.0% (22/25) | — | **99.9 s** |
+
+*\* 1 `fetch failed` on `contract-vo-003` — raw `/25` denominator: `T1` 80% (20/25), `T2` 88% (22/25). Student self-test presence: `T0` 100%, `T1` 96%, `T2` 96%.*
 
 Three findings that lock in Step 3 (`v3`):
 
@@ -226,11 +232,11 @@ All three v3 DDP experiments (`v3-A` → `v3-B` → `v3-C`) and the purist `qwen
 
 ### DDP runs (`lr=1.0e-4`, 12 text + Gated DeltaNet LoRA targets, `0` vision modules)
 
-| Run | Dataset (`train / valid`) | Steps (2 epochs) | Duration | `train_loss` | `eval_loss` trajectory |
-| --- | --- | ---: | --- | ---: | --- |
-| `v3-A` | `1,016 / 53` (`50%` TDD swap) | `254` | **`3h 29m 39s`** | `0.107` | `0.1309 → 0.1081` |
-| `v3-B` | `1,338 / 126` (`v3-A + C + D`) | `336` | **`4h 22m 15s`** | `0.1293` | `0.2208 → 0.1840` |
-| `v3-C` | `2,333 / 164` (`8` families, `-100` repair) | `584` | **`8h 14m 58s`** | **`0.1068`** | `0.2390 → 0.2034` |
+| Run | Dataset (train / valid) | Steps (2 epochs) | Duration | `train_loss` | `eval_loss` trajectory |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `v3-A` | 1,016 / 53 (50% TDD swap) | 254 | **3h 29m 39s** | 0.107 | 0.1309 → 0.1081 |
+| `v3-B` | 1,338 / 126 (`v3-A` + C + D) | 336 | **4h 22m 15s** | 0.1293 | 0.2208 → 0.1840 |
+| `v3-C` | 2,333 / 164 (8 families, `-100` repair) | 584 | **8h 14m 58s** | **0.1068** | 0.2390 → 0.2034 |
 
 Saved artifacts in `ddd-training-dataset`: `metrics-v3-a-*` / `eval-v3-a-*` (`5da2388`), purist shards + packed `v3-B`/`v3-C` (`ecbec7f`), `metrics-v3-b-*` / `eval-v3-b-*` (`29fb01d`), and `metrics-v3-c-*` / `eval-v3-c-*` (`f46af39`).
 
@@ -240,23 +246,32 @@ Saved artifacts in `ddd-training-dataset`: `metrics-v3-a-*` / `eval-v3-a-*` (`5d
 
 Suites are reported separately (never merged), with both raw and completed denominators whenever transport `fetch failed` errors occurred:
 
-| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (`concurrency=16`) | `v3-B` (`0` errs) | `v3-C` (`0` errs) | `v3-C` key details |
-| --- | --- | --- | --- | --- | --- |
-| `contract` (25) | **92.0%** (`23/25`) | `76.0%` (`19/25`) | `80.0%` (`20/25`) | `64.0%` (`16/25`) | `88%` tsc, `80%` AST, `72%` vitest |
-| `contract --tdd-mode t1` (25) | `83.3%` comp (`20/24`), **`0/24` tests-1st** | `80.0%` raw / `83.3%` comp (`24/24`) | **84.0%** (`21/25`, **`25/25`**, self `60%`) | `72.0%` (`18/25`) | **`25/25` tests-first**, `88%` tsc, `92%` AST, self-tests `32%` |
-| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | `32.0%` raw / `33.3%` comp (`8/24`) | `44.0%` (`11/25`) | `40.0%` (`10/25`) | **`96%` tsc, `92%` AST**, **`28/28` code-first**, `100%` neg no over-trigger |
-| `human --max-repairs 1` | — | — | — | **52.0%** (`13/25`) | **`+12 pp` (`+3` repaired)**, **`100%` tsc, `96%` AST**, neg compile `40% → 80%` |
-| `ood` (89) | `49.4%` raw / **`55.0%` comp** (`44/80`, `9` errs) | `32.6%` raw / `38.7%` comp (`29/75`, `14` errs) | `37.1%` (`33/89`) | **52.8%** (`47/89`) | **`94.4%` AST, `85.4%` tsc, `56.2%` vitest**, `89/89` completed |
+| Suite | `v3-en-v1` | `v3-A` | `v3-B` | `v3-C` |
+| --- | ---: | ---: | ---: | ---: |
+| `contract` (25) | **92.0%** (23/25) | 76.0% (19/25) | 80.0% (20/25) | 64.0% (16/25) |
+| `contract --tdd-mode t1` (25) | 83.3% (20/24)* | 83.3% (20/24)* | **84.0%** (21/25) | 72.0% (18/25) |
+| `human` (25 VO + 5 neg.) | **56.0%** (14/25) | 33.3% (8/24)* | 44.0% (11/25) | 40.0% (10/25) |
+| `human --max-repairs 1` | — | — | — | **52.0%** (13/25) |
+| `ood` (89) | **55.0%** (44/80)* | 38.7% (29/75)* | 37.1% (33/89) | 52.8% (47/89) |
+
+*\* Raw denominators & transport errors:* 0 `fetch failed` on `v3-B` and `v3-C`; on `v3-en-v1` (`T1`: 0/24 tests-first; `ood`: 49.4% raw with 9 errors) and `v3-A` (`T1`: 80.0% raw, 24/24 tests-first; `human`: 32.0% raw; `ood`: 32.6% raw with 14 errors). On `v3-B` `T1`: 25/25 tests-first and 60% self-tests.
+
+**`v3-C` breakdown by suite:**
+- `contract`: 88% `tsc`, 80% AST, 72% Vitest.
+- `contract --tdd-mode t1`: **25/25 tests-first**, 88% `tsc`, 92% AST, self-tests 32%.
+- `human`: **96% `tsc`, 92% AST**, **28/28 code-first**, 100% neg. no over-trigger.
+- `human --max-repairs 1`: **+12 pp (+3 repaired)**, **100% `tsc`, 96% AST**, neg. compile 40% → 80%.
+- `ood`: **94.4% AST, 85.4% `tsc`, 56.2% Vitest**, 89/89 completed.
 
 ### Paired ID-by-ID comparisons (`0` fetch errors on `v3-B` / `v3-C`)
 
 | Comparison | Both pass | Neither | First only | Second only | Net |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `contract`: `v3-en-v1` → `v3-C` | `16` | `2` | `7` | `0` | **`-7`** |
-| `human`: `v3-en-v1` → `v3-C` | `9` | `10` | `5` | `1` | **`-4`** |
-| `human`: `v3-en-v1` → `v3-C + repair1` | `11` | `9` | `3` | `2` | **`-1`** |
-| `ood` (80 shared completed): `v3-en-v1` → `v3-C` | `32` | `24` | `12` | `12` | **`0`** |
-| `ood` (all 89): `v3-B` → `v3-C` | `27` | `36` | `6` | `20` | **`+14`** |
+| `contract`: `v3-en-v1` → `v3-C` | 16 | 2 | 7 | 0 | **-7** |
+| `human`: `v3-en-v1` → `v3-C` | 9 | 10 | 5 | 1 | **-4** |
+| `human`: `v3-en-v1` → `v3-C + repair1` | 11 | 9 | 3 | 2 | **-1** |
+| `ood` (80 shared completed): `v3-en-v1` → `v3-C` | 32 | 24 | 12 | 12 | **0** |
+| `ood` (all 89): `v3-B` → `v3-C` | 27 | 36 | 6 | 20 | **+14** |
 
 ### What we learned from the `9B` v3 series
 

@@ -140,12 +140,14 @@ npm run dataset:vo:eval -- \
 
 Las cuatro ejecuciones guardaron su código bruto junto al informe en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-baseline-*-contract.{json,outputs.jsonl}`).
 
-| Modelo (`Qwen3.5-9B`, `contract`, 25 VOs) | Modo | `tsc` | AST | Vitest (ext.) | **All-Green** | ES (`13`) | EN (`12`) | Latencia media |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`unsloth/Qwen3.5-9B`) | `--no-thinking` | `40 %` | `0 %` | `8 %` | **`0 %` (`0/25`)** | `0/13` | `0/12` | `129,0 s` |
-| **`vo-v1` (SFT directo · `102M` `all-linear`)** 🏆 | `--no-thinking` | `96 %` | **`100 %`** | **`92 %`** | **`92 %` (`23/25`)** | **`11/13` (`84,6 %`)** | **`12/12` (`100 %`)** | **`116,3 s`** |
-| `vo-v2-thinking` — pasada 1 (`58M`) | *thinking* ON | `96 %` | `96 %` | `76 %` | `76 %` (`19/25`) | `8/13` (`61,5 %`) | `11/12` (`91,7 %`) | `142,9 s` |
-| `vo-v2-thinking` — pasada 2 (`58M`) | *thinking* ON | **`100 %`** | **`100 %`** | `76 %` | `76 %` (`19/25`) | `9/13` (`69,2 %`) | `10/12` (`83,3 %`) | `144,9 s` |
+| Modelo (`Qwen3.5-9B`, `contract`, 25 VOs) | `tsc` | AST | Vitest | **All-Green** | ES · EN | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` *(sin thinking)* | 40 % | 0 % | 8 % | **0 %** (0/25) | 0/13 · 0/12 | 129,0 s |
+| **`vo-v1`** 🏆 *(directo · 102M)* | 96 % | **100 %** | **92 %** | **92 %** (23/25) | **11/13 · 12/12** | **116,3 s** |
+| `vo-v2-thinking` · r1 *(58M)* | 96 % | 96 % | 76 % | 76 % (19/25) | 8/13 · 11/12 | 142,9 s |
+| `vo-v2-thinking` · r2 *(58M)* | **100 %** | **100 %** | 76 % | 76 % (19/25) | 9/13 · 10/12 | 144,9 s |
+
+*Nota:* `base` es `unsloth/Qwen3.5-9B` (`--no-thinking`); `vo-v1` entrena `all-linear` en modo directo (`--no-thinking`); ambas pasadas de `vo-v2-thinking` usan *thinking* ON. Desglose ES (13) · EN (12): `vo-v1` 84,6 % · 100 %, `r1` 61,5 % · 91,7 %, `r2` 69,2 % · 83,3 %.
 
 Cuatro conclusiones que cambian todo el roadmap:
 
@@ -158,12 +160,14 @@ Cuatro conclusiones que cambian todo el roadmap:
 
 Las tres suites de evaluación se ejecutaron por separado sobre `vo-v1` (`--no-thinking`, `~65` tokens de *system prompt*, `concurrency=16` entre `chappie + tars`) y se guardaron en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-en-v1-{contract,human,ood}.{json,outputs.jsonl}`).
 
-| Suite (separada) | Completados | `tsc` | AST (`VO-000..008`) | Vitest | **All-Green** | Latencia media |
+| Suite (separada) | Comp. | `tsc` | AST | Vitest | **All-Green** | Latencia |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `contract` (tests externos fijos) | `25/25` | `100,0 %` (`25/25`) | `100,0 %` (`25/25`) | `92,0 %` (`23/25`) | **`92,0 %` (`23/25`)** | `117,6 s` |
-| `human` (tests autoescritos, EN) | `25/25` *(+5 neg.)* | `100,0 %` (`25/25`) | `100,0 %` (`25/25`) | `56,0 %` (`14/25`) | **`56,0 %` (`14/25`)** | `105,2 s` |
-| `ood` (4 dominios inéditos, *completados*) | `80/89` *(9 `fetch failed`)* | `90,0 %` (`72/80`) | `96,3 %` (`77/80`) | `56,3 %` (`45/80`) | **`55,0 %` (`44/80`)** | `167,6 s` |
-| *`ood` (denominador bruto `/89`)* | `89` | *`80,9 %` (`72/89`)* | *`86,5 %` (`77/89`)* | *`50,6 %` (`45/89`)* | *`49,4 %` (`44/89`)* | *`167,6 s`* |
+| `contract` (tests externos fijos) | 25/25 | 100,0 % | 100,0 % | 92,0 % | **92,0 %** (23/25) | 117,6 s |
+| `human` (auto, EN · +5 neg.) | 25/25 | 100,0 % | 100,0 % | 56,0 % | **56,0 %** (14/25) | 105,2 s |
+| `ood` (4 dominios, *completados*) | 80/89* | 90,0 % | 96,3 % | 56,3 % | **55,0 %** (44/80) | 167,6 s |
+| *`ood` (denominador bruto /89)* | 89 | *80,9 %* | *86,5 %* | *50,6 %* | *49,4 % (44/89)* | *167,6 s* |
+
+*\* `ood` registró 9 `fetch failed` (`0021`, `0027`, `0030`, `0038`, `0043`, `0053`, `0082`, `0086`, `0092`); la columna AST mide `VO-000..008`.*
 
 - **Negativos en `human` (`5`):** `5/5` (`100 %`) sin sobre-disparo, `4/5` (`80 %`) compilan. Traducir `human` a inglés puro subió `tsc` (`92 % → 100 %`) y AST (`96 % → 100 %`), mientras que Vitest se quedó clavado en `56 %`.
 - **`ood` confirma que el techo del `55 %–56 %` en tests autoescritos no es ruido de muestra pequeña:** sobre `80` VOs completados en 4 dominios inéditos (`aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`), `vo-v1` generaliza DDD y TypeScript (`96,3 %` AST, `90,0 %` `tsc`) pero reproduce exactamente el mismo techo de `56,3 %` en Vitest / `55,0 %` All-Green (`9` timeouts `fetch failed` reportados aparte: `0021`, `0027`, `0030`, `0038`, `0043`, `0053`, `0082`, `0086`, `0092`).
@@ -183,13 +187,15 @@ Prepararemos los cuatro modos sobre los mismos requisitos. Los tests ocultos ser
 
 Primero ampliamos `scripts/dataset-pilot/eval-model.ts` con un extractor de código/tests agnóstico al orden, el flag `--tdd-mode <t0|t1|t2|t3>` y evaluación dual (puntuando el `código` contra tests externos ocultos **y** los tests generados por el propio modelo contra su propio código). Las cuatro ejecuciones están guardadas en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-tdd-t{0,1,2,3}-contract.{json,outputs.jsonl}`).
 
-| Modo (`vo-v1`, `contract`) | Completados | `tsc` | AST | Externo (*bruto*) | Externo (*completados*) | Tests propios | Latencia media |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v3-en-v1` (ref., sin pedir tests) | `25/25` | `100 %` | `100 %` | `92 %` (`23/25`) | **`92,0 %` (`23/25`)** | — | `117,6 s` |
-| `T0` (código → tests, 1 turno) | `25/25` | `92 %` | `100 %` | `88 %` (`22/25`) | `88,0 %` (`22/25`) | `56 %` pass (`100 %` pres.) | `138,9 s` |
-| `T1` (tests → código, 1 turno) | `24/25` *(003 `fetch`)* | `88 %` | `92 %` | `80 %` (`20/25`) | `83,3 %` (`20/24`) | `52 %` pass (`96 %` pres.) | `143,0 s` |
-| `T2` (2 turnos: tests → código) | `24/25` *(003 `fetch`)* | `96 %` | `96 %` | `88 %` (`22/25`) | **`91,7 %` (`22/24`)** | `56 %` pass (`96 %` pres.) | `179,3 s` |
-| `T3` (*smoke* visible + ocultos) | `25/25` | `96 %` | `96 %` | `88 %` (`22/25`) | `88,0 %` (`22/25`) | — | **`99,9 s`** |
+| Modo (`vo-v1`, `contract`) | Comp. | `tsc` | AST | Externo | Tests propios | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v3-en-v1` (ref., sin tests) | 25/25 | 100 % | 100 % | **92,0 %** (23/25) | — | 117,6 s |
+| `T0` (código → tests, 1 turno) | 25/25 | 92 % | 100 % | 88,0 % (22/25) | 56 % | 138,9 s |
+| `T1` (tests → código, 1 turno) | 24/25* | 88 % | 92 % | 83,3 % (20/24)* | 52 % | 143,0 s |
+| `T2` (2 turnos: tests → código) | 24/25* | 96 % | 96 % | **91,7 %** (22/24)* | 56 % | 179,3 s |
+| `T3` (*smoke* visible + ocultos) | 25/25 | 96 % | 96 % | 88,0 % (22/25) | — | **99,9 s** |
+
+*\* 1 `fetch failed` en `contract-vo-003` — denominador bruto `/25`: `T1` 80 % (20/25), `T2` 88 % (22/25). Presencia de tests propios: `T0` 100 %, `T1` 96 %, `T2` 96 %.*
 
 Tres conclusiones que justifican al 100 % el Paso 3 (`v3`):
 
@@ -226,11 +232,11 @@ Completados los tres experimentos DDP de la serie v3 (`v3-A` → `v3-B` → `v3-
 
 ### Entrenamientos DDP (`lr=1.0e-4`, 12 módulos LoRA texto + Gated DeltaNet, `0` visión)
 
-| Run | Dataset (`train / valid`) | Pasos (2 épocas) | Duración | `train_loss` | Evolución `eval_loss` |
-| --- | --- | ---: | --- | ---: | --- |
-| `v3-A` | `1.016 / 53` (swap TDD 50%) | `254` | **`3h 29m 39s`** | `0.107` | `0.1309 → 0.1081` |
-| `v3-B` | `1.338 / 126` (`v3-A + C + D`) | `336` | **`4h 22m 15s`** | `0.1293` | `0.2208 → 0.1840` |
-| `v3-C` | `2.333 / 164` (`8` familias, repair `-100`) | `584` | **`8h 14m 58s`** | **`0.1068`** | `0.2390 → 0.2034` |
+| Run | Dataset (train / valid) | Pasos (2 épocas) | Duración | `train_loss` | Evolución `eval_loss` |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `v3-A` | 1.016 / 53 (swap TDD 50 %) | 254 | **3h 29m 39s** | 0,107 | 0,1309 → 0,1081 |
+| `v3-B` | 1.338 / 126 (`v3-A` + C + D) | 336 | **4h 22m 15s** | 0,1293 | 0,2208 → 0,1840 |
+| `v3-C` | 2.333 / 164 (8 familias, repair `-100`) | 584 | **8h 14m 58s** | **0,1068** | 0,2390 → 0,2034 |
 
 Artefactos guardados en `ddd-training-dataset`: `metrics-v3-a-*` / `eval-v3-a-*` (`5da2388`), shards puristas + `v3-B`/`v3-C` empaquetados (`ecbec7f`), `metrics-v3-b-*` / `eval-v3-b-*` (`29fb01d`) y `metrics-v3-c-*` / `eval-v3-c-*` (`f46af39`).
 
@@ -240,23 +246,32 @@ Artefactos guardados en `ddd-training-dataset`: `metrics-v3-a-*` / `eval-v3-a-*`
 
 Las suites se reportan por separado (nunca fusionadas), indicando denominador bruto y completado cuando hubo errores `fetch failed`:
 
-| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (`concurrency=16`) | `v3-B` (`0` errs) | `v3-C` (`0` errs) | Detalles clave de `v3-C` |
-| --- | --- | --- | --- | --- | --- |
-| `contract` (25) | **92.0%** (`23/25`) | `76.0%` (`19/25`) | `80.0%` (`20/25`) | `64.0%` (`16/25`) | `88%` tsc, `80%` AST, `72%` vitest |
-| `contract --tdd-mode t1` (25) | `83.3%` comp (`20/24`), **`0/24` tests-1º** | `80.0%` bruto / `83.3%` comp (`24/24`) | **84.0%** (`21/25`, **`25/25`**, self `60%`) | `72.0%` (`18/25`) | **`25/25` tests primero**, `88%` tsc, `92%` AST, autotests `32%` |
-| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | `32.0%` bruto / `33.3%` comp (`8/24`) | `44.0%` (`11/25`) | `40.0%` (`10/25`) | **`96%` tsc, `92%` AST**, **`28/28` código primero**, `100%` neg sin over-trigger |
-| `human --max-repairs 1` | — | — | — | **52.0%** (`13/25`) | **`+12 pp` (`+3` reparados)**, **`100%` tsc, `96%` AST**, neg compile `40% → 80%` |
-| `ood` (89) | `49.4%` bruto / **`55.0%` comp** (`44/80`, `9` errs) | `32.6%` bruto / `38.7%` comp (`29/75`, `14` errs) | `37.1%` (`33/89`) | **52.8%** (`47/89`) | **`94.4%` AST, `85.4%` tsc, `56.2%` vitest**, `89/89` completados |
+| Suite | `v3-en-v1` | `v3-A` | `v3-B` | `v3-C` |
+| --- | ---: | ---: | ---: | ---: |
+| `contract` (25) | **92,0 %** (23/25) | 76,0 % (19/25) | 80,0 % (20/25) | 64,0 % (16/25) |
+| `contract --tdd-mode t1` (25) | 83,3 % (20/24)* | 83,3 % (20/24)* | **84,0 %** (21/25) | 72,0 % (18/25) |
+| `human` (25 VO + 5 neg.) | **56,0 %** (14/25) | 33,3 % (8/24)* | 44,0 % (11/25) | 40,0 % (10/25) |
+| `human --max-repairs 1` | — | — | — | **52,0 %** (13/25) |
+| `ood` (89) | **55,0 %** (44/80)* | 38,7 % (29/75)* | 37,1 % (33/89) | 52,8 % (47/89) |
+
+*\* Denominadores brutos y errores de transporte:* 0 `fetch failed` en `v3-B` y `v3-C`; en `v3-en-v1` (`T1`: 0/24 tests primero; `ood`: 49,4 % bruto con 9 errores) y en `v3-A` (`T1`: 80,0 % bruto, 24/24 tests primero; `human`: 32,0 % bruto; `ood`: 32,6 % bruto con 14 errores). En `v3-B` `T1`: 25/25 tests primero y 60 % en tests propios.
+
+**Desglose de `v3-C` por suite:**
+- `contract`: 88 % `tsc`, 80 % AST, 72 % Vitest.
+- `contract --tdd-mode t1`: **25/25 tests primero**, 88 % `tsc`, 92 % AST, autotests 32 %.
+- `human`: **96 % `tsc`, 92 % AST**, **28/28 código primero**, 100 % negativos sin sobre-disparo.
+- `human --max-repairs 1`: **+12 pp (+3 reparados)**, **100 % `tsc`, 96 % AST**, compilación de negativos 40 % → 80 %.
+- `ood`: **94,4 % AST, 85,4 % `tsc`, 56,2 % Vitest**, 89/89 completados.
 
 ### Comparativas pareadas ID a ID (`0` `fetch failed` en `v3-B` y `v3-C`)
 
 | Comparación | Pasan ambos | Ninguno | Solo 1º | Solo 2º | Neto |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `contract`: `v3-en-v1` → `v3-C` | `16` | `2` | `7` | `0` | **`-7`** |
-| `human`: `v3-en-v1` → `v3-C` | `9` | `10` | `5` | `1` | **`-4`** |
-| `human`: `v3-en-v1` → `v3-C + repair1` | `11` | `9` | `3` | `2` | **`-1`** |
-| `ood` (80 completados en ambos): `v3-en-v1` → `v3-C` | `32` | `24` | `12` | `12` | **`0`** |
-| `ood` (los 89): `v3-B` → `v3-C` | `27` | `36` | `6` | `20` | **`+14`** |
+| `contract`: `v3-en-v1` → `v3-C` | 16 | 2 | 7 | 0 | **-7** |
+| `human`: `v3-en-v1` → `v3-C` | 9 | 10 | 5 | 1 | **-4** |
+| `human`: `v3-en-v1` → `v3-C + repair1` | 11 | 9 | 3 | 2 | **-1** |
+| `ood` (80 completados en ambos): `v3-en-v1` → `v3-C` | 32 | 24 | 12 | 12 | **0** |
+| `ood` (los 89): `v3-B` → `v3-C` | 27 | 36 | 6 | 20 | **+14** |
 
 ### Qué nos deja la serie v3 en el `9B`
 

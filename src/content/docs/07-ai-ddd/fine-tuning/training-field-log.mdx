@@ -35,11 +35,11 @@ This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab
 Before changing anything, we measured how the clean `qwen-4-35b` split (`n = 899`) actually represented invariants:
 
 | Slice | Count | Observation |
-| --- | :---: | --- |
-| `implicit-no-ddd` prompts (25% target) | `0 / 227` say *"invariant"* | **224 / 227 (98.7%)** still describe concrete business rules/constraints |
-| Other 5 prompt styles | `303 / 672` (**45.1%**) say *"invariant"* | Range: `23%` (`direct-short`) to `63%` (`refactor-from-primitive`) |
-| Generated Value Object code | `825 / 899` (**91.8%**) | Throw domain errors (`735` enforce multiple guards) |
-| Generated Vitest suites | `835 / 877` (**95.2%**) | Include `toThrow` assertions on boundary/invariant failures |
+| --- | ---: | --- |
+| `implicit-no-ddd` prompts (25% target) | 0 / 227 say *"invariant"* | **224 / 227 (98.7%)** still describe concrete business rules/constraints |
+| Other 5 prompt styles | 303 / 672 (**45.1%**) say *"invariant"* | Range: 23% (`direct-short`) to 63% (`refactor-from-primitive`) |
+| Generated Value Object code | 825 / 899 (**91.8%**) | Throw domain errors (735 enforce multiple guards) |
+| Generated Vitest suites | 835 / 877 (**95.2%**) | Include `toThrow` assertions on boundary/invariant failures |
 
 **Conclusion:** the word balance is already ideal. Forcing *"invariant"* into every prompt would hurt generalization when real developers describe business rules in plain language. We only tightened `qloraExport.systemPrompt` in `teacher-config.json` to mention *"self-validating, immutable Value Objects that enforce domain invariants"*.
 
@@ -57,10 +57,10 @@ Inspecting the raw JSONL files revealed a devastating, silent bug in the **25% G
 **Live probe on `chappie:8000` — what actually stops thinking:**
 
 | Request shape sent to `glm-5.3-flash` | `reasoning_tokens` | `finish_reason` | Result |
-| --- | :---: | :---: | --- |
-| `json_schema` **without** `enable_thinking: false` | `400 / 400` | `length` | Everything goes to `reasoning`, `content: null` |
-| `enable_thinking: false` **in free text** *(old Step 2A)* | `0` | `length` | Suppresses `<think>` tags, but GLM still thinks in `content` |
-| **`enable_thinking: false` + `response_format: json_schema` (`{"prompt": string}`)** | **`0`** | **`stop`** | **Clean JSON in 2–9s, zero thinking leak** |
+| --- | ---: | --- | --- |
+| `json_schema` **without** `enable_thinking: false` | 400 / 400 | `length` | Everything goes to `reasoning`, `content: null` |
+| `enable_thinking: false` **in free text** *(old Step 2A)* | 0 | `length` | Suppresses `<think>` tags, but GLM still thinks in `content` |
+| **`enable_thinking: false` + `response_format: json_schema` (`{"prompt": string}`)** | **0** | **`stop`** | **Clean JSON in 2–9s, zero thinking leak** |
 
 **Fix:**
 - Added `PROMPT_RECORD_JSON_SCHEMA` (`{"prompt": string}`) and `rejectTruncated: true` (`finish_reason === 'length'`) to Step 2A in both `run-vo-generation.ts` and `generate-replay-mix.ts`.
@@ -112,15 +112,15 @@ Before launching Run #2, we settled one core DDD rule and ran two 10-seed smoke 
 - **Step 2A vs. Step 2B contradiction (Smoke #1, `2 / 10` seeds):** Prompt-Gen (without seeing AST rules) invented a `Result`-union method (`tryParse()` / `tryCreate()`), clashing directly with Step 2B's `errorHandling: 'domain-error'` contract. That created two equally bad failure modes: in `ScacCode` (`vo-ts-train-0002`), Code-Gen obeyed the user and slipped a `ParseResult` (`{ success: true | false }`) past `VO-007`; in `PlanCode` (`vo-ts-train-0006`), Code-Gen obeyed the contract and silently ignored `tryCreate()`, teaching the student to ignore user requirements.
 - **Negative-prompt echoing ("pink elephant" effect):** writing `"Do not ask for branded types or unique symbols"` in `prompt-gen-template.ts` made the teacher copy *"don't use branded types or unique symbols"* verbatim into a developer prompt (`vo-ts-train-0013`). Rewording it to *"Never mention or ask for..."* and explicitly forbidding `Result`/`Either`/`tryParse`/`tryCreate` requests eliminated both issues immediately.
 
-| Metric (`10` seeds, no self-repair) | Smoke #1 | Smoke #2 |
-| --- | :---: | :---: |
-| **First-pass verified** | `7/10 (70%)` | **`9/10 (90%)`** |
-| **AST violations (`VO-000..008`)** | `0` | **`0`** |
-| **`vitest` failures** | `3` | **`0`** |
-| **`tsc` failures** | `0` | **`1`** (`node:crypto`) |
-| **`Result` / `branded` prompt leaks** | `3/10` | **`0/10`** |
-| **Uniform `src/<ctx>/domain/value-objects/` paths** | `10/10` | **`10/10`** |
-| **Composites with `fromData()` → `create()`** | `2/2` | **`2/2`** |
+| Metric (10 seeds, no self-repair) | Smoke #1 | Smoke #2 |
+| --- | ---: | ---: |
+| **First-pass verified** | 7/10 (70%) | **9/10 (90%)** |
+| **AST violations (`VO-000..008`)** | 0 | **0** |
+| **`vitest` failures** | 3 | **0** |
+| **`tsc` failures** | 0 | **1** (`node:crypto`) |
+| **`Result` / `branded` prompt leaks** | 3/10 | **0/10** |
+| **Uniform `src/<ctx>/domain/value-objects/` paths** | 10/10 | **10/10** |
+| **Composites with `fromData()` → `create()`** | 2/2 | **2/2** |
 
 The single rejection in Smoke #2 (`vo-ts-train-0013`, `PropertyValuation`) imported `randomUUID` from `'node:crypto'`. Keeping the verification sandbox without `@types/node` acts as a natural filter against Node runtime imports leaking into pure domain Value Objects.
 
@@ -152,29 +152,29 @@ Even though the 899 Qwen samples were usable for a quick throwaway test, stackin
 Before running `tsc` + `vitest`, we ran the hardened AST validator (`VO-000..008`) and static checks read-only over all `963` raw Qwen samples (`875` `train` + `88` `eval_ood`):
 
 | Metric | Run #1 (before) | Run #2 (Qwen Pass 1) |
-| --- | :---: | :---: |
-| **Pass AST (`train`)** | — *(AST had blind spots)* | **`731 / 875` (`83.5%`)** · `144` fail (`16.5%`) |
-| **Pass AST (`eval_ood`)** | — | **`75 / 88` (`85.2%`)** · `13` fail (`14.8%`) |
-| **`TS2300` field/getter collision** | `32 / 899` | **`0 / 963`** |
-| **Non-standard `filePath`** | `~380 / 899` | **`0 / 963`** |
-| **Composites with `fromData()`** | `8 / 899` (`0.9%`) | **`182 / 194` (`93.8%`)** |
-| **Multi-field `boolean` VOs** | `29 / 48` (`60.4%`) | **`3 / 52` (`5.8%`)** |
-| **Prompts mentioning `branded types`** | `131 / 899` (`14.6%`) | **`5 / 963` (`0.5%`)** |
-| **`VO-CLASS` rejections** | `27 / 899` | **`1 / 963`** |
-| **`VO-002` wrong factory name** | `64 / 899` | **`6 / 963`** |
-| **`PROMPT-LEAK` / `node:` runtime imports** | — | **`0 / 963`** |
+| --- | ---: | ---: |
+| **Pass AST (`train`)** | — *(AST had blind spots)* | **731 / 875 (83.5%)** · 144 fail (16.5%) |
+| **Pass AST (`eval_ood`)** | — | **75 / 88 (85.2%)** · 13 fail (14.8%) |
+| **`TS2300` field/getter collision** | 32 / 899 | **0 / 963** |
+| **Non-standard `filePath`** | ~380 / 899 | **0 / 963** |
+| **Composites with `fromData()`** | 8 / 899 (0.9%) | **182 / 194 (93.8%)** |
+| **Multi-field `boolean` VOs** | 29 / 48 (60.4%) | **3 / 52 (5.8%)** |
+| **Prompts mentioning `branded types`** | 131 / 899 (14.6%) | **5 / 963 (0.5%)** |
+| **`VO-CLASS` rejections** | 27 / 899 | **1 / 963** |
+| **`VO-002` wrong factory name** | 64 / 899 | **6 / 963** |
+| **`PROMPT-LEAK` / `node:` runtime imports** | — | **0 / 963** |
 
 ### 2. Why the `144` `train` files fail AST (zero false positives)
 
 | Rule | Failing files | Cause |
-| --- | :---: | --- |
-| **`VO-007`** | **`86`** (`9.8%`) | Almost all declared `*Error` classes *inline* inside the VO instead of importing from `../exceptions/` (`134` inline class hits / `319` missing import hits). Only **`6`** generic `Error`/`RangeError` throws across 875 files (down from `139` files in Run #1!). |
-| **`VO-005`** | **`49`** (`5.6%`) | Single-property VOs exposing a custom getter name instead of `get value()` (`48` single-prop + `1` composite without public getters). |
-| **`VO-004`** | **`8`** (`0.9%`) | Missing `readonly` on a property (`17` hits). |
-| **`VO-002`** | **`6`** (`0.7%`) | Missing or non-standard factory name. |
-| **`TS-SYNTAX`** | **`3`** | Minor syntax glitches (numeric separators / punctuation). |
-| **`VO-006`** | **`3`** | Equality / structural comparison issue. |
-| **Other (`VO-CLASS`, `VO-BOUNDARY`, `VO-STRICT`, `VO-001`)** | **`1` each** | Isolated single-file misses. |
+| --- | ---: | --- |
+| **`VO-007`** | **86** (9.8%) | Almost all declared `*Error` classes *inline* inside the VO instead of importing from `../exceptions/` (134 inline class hits / 319 missing import hits). Only **6** generic `Error`/`RangeError` throws across 875 files (down from 139 files in Run #1!). |
+| **`VO-005`** | **49** (5.6%) | Single-property VOs exposing a custom getter name instead of `get value()` (48 single-prop + 1 composite without public getters). |
+| **`VO-004`** | **8** (0.9%) | Missing `readonly` on a property (17 hits). |
+| **`VO-002`** | **6** (0.7%) | Missing or non-standard factory name. |
+| **`TS-SYNTAX`** | **3** | Minor syntax glitches (numeric separators / punctuation). |
+| **`VO-006`** | **3** | Equality / structural comparison issue. |
+| **Other (`VO-CLASS`, `VO-BOUNDARY`, `VO-STRICT`, `VO-001`)** | **1** each | Isolated single-file misses. |
 
 Every dominant failure class (`VO-007` inline `*Error` → `import ... from '../exceptions/'`, `VO-005` → `get value()`, `VO-004` → `readonly`) is deterministic and mechanical—ideal for 1-shot `self-repair` and high-signal `{ chosen, rejected }` preference pairs in `vo-dpo-pairs.*.jsonl`.
 
@@ -191,11 +191,11 @@ Dumping all ~`250` Qwen repairs onto `glm-5.3-flash` (`repair-concurrency=2` on 
 
 Inspecting `vo-rejected.train.jsonl` just 5 minutes into verification (`83` verified / `12` rejected) caught two infrastructure false negatives before they wasted hours of repair calls:
 
-| Rejection bucket (`n = 12`) | Count | Share | Root cause |
-| --- | :---: | :---: | --- |
-| **Barrel-import cascade (`../exceptions` & `../exceptions/`)** | **`6 / 12`** | **`50%`** | `VO-007` checked `fromPath.startsWith('../exceptions/')` (trailing slash required), rejecting idiomatic TypeScript barrel imports (`import { A, B } from '../exceptions'`). Worse, the error message (*`must be imported from "../exceptions/"`*) nudged self-repair into writing `from '../exceptions/'`, which `sandbox-check.ts` failed to stub (`TS2307`) because its regex required a filename after the slash. |
-| **Overly narrow stub constructor (`TS2554`)** | **`2 / 12`** | **`17%`** | `sandbox-check.ts` synthesized `constructor(message?: string)` (0–1 args), rejecting any domain exception constructed with 2+ arguments (`new InvalidFieldBlockError(msg, details)`). |
-| **Genuine model failures (`UNIT-TEST`)** | **`4 / 12`** | **`33%`** | Only 4 were actual Vitest assertion bugs. |
+| Rejection bucket (n = 12) | Count | Share | Root cause |
+| --- | ---: | ---: | --- |
+| **Barrel-import cascade (`../exceptions` & `../exceptions/`)** | **6 / 12** | **50%** | `VO-007` checked `fromPath.startsWith('../exceptions/')` (trailing slash required), rejecting idiomatic TypeScript barrel imports (`import { A, B } from '../exceptions'`). Worse, the error message (*`must be imported from "../exceptions/"`*) nudged self-repair into writing `from '../exceptions/'`, which `sandbox-check.ts` failed to stub (`TS2307`) because its regex required a filename after the slash. |
+| **Overly narrow stub constructor (`TS2554`)** | **2 / 12** | **17%** | `sandbox-check.ts` synthesized `constructor(message?: string)` (0–1 args), rejecting any domain exception constructed with 2+ arguments (`new InvalidFieldBlockError(msg, details)`). |
+| **Genuine model failures (`UNIT-TEST`)** | **4 / 12** | **33%** | Only 4 were actual Vitest assertion bugs. |
 
 **Fixes applied:**
 - `VO-007` (`valueObjectSpecGenerator.ts`) and `ENT-010` (`entityAggregateSpecGenerator.ts`) now accept both `../exceptions/<file>` and barrel `../exceptions` (and show both in the violation message, across CI and Standalone).
@@ -214,11 +214,11 @@ Re-running all `133` `train` rejections with full Vitest output—and scanning t
 
 | Finding | Impact | Fix applied |
 | --- | --- | --- |
-| **1. Unfrozen real clock inside *verified* VOs** | **`136 / 745`** verified VOs called `new Date()` / `Date.now()`, and **`127` did not freeze time in tests** (`vi.useFakeTimers` / `setSystemTime`). Samples like `1002` and `0018` already flipped red simply because the calendar hit Dec 24—and silently taught the student model to couple VOs to the system clock. | Added `REAL-CLOCK` check in `verify-vo-dataset.ts` and explicit `now: Date` injection / `vi.useFakeTimers()` guidance in `run-vo-generation.ts`. |
-| **2. Unpinned host timezone (`TZ`)** | Re-running under `TZ=UTC` flipped `3` rejected samples (`0014`, `0103`, `0411`) to green—verification depended on the machine's local timezone. | Pinned `env: { ...process.env, TZ: 'UTC' }` for all `tsc` and `vitest` calls in `sandbox-check.ts`. |
+| **1. Unfrozen real clock inside *verified* VOs** | **136 / 745** verified VOs called `new Date()` / `Date.now()`, and **127 did not freeze time in tests** (`vi.useFakeTimers` / `setSystemTime`). Samples like `1002` and `0018` already flipped red simply because the calendar hit Dec 24—and silently taught the student model to couple VOs to the system clock. | Added `REAL-CLOCK` check in `verify-vo-dataset.ts` and explicit `now: Date` injection / `vi.useFakeTimers()` guidance in `run-vo-generation.ts`. |
+| **2. Unpinned host timezone (`TZ`)** | Re-running under `TZ=UTC` flipped 3 rejected samples (`0014`, `0103`, `0411`) to green—verification depended on the machine's local timezone. | Pinned `env: { ...process.env, TZ: 'UTC' }` for all `tsc` and `vitest` calls in `sandbox-check.ts`. |
 | **3. Truncated Vitest feedback starving `self-repair`** | The 6-line grep filter frequently sent only a test title or divider (`"2 ⎯⎯⎯⎯"`) without the actual assertion diff. | Switched sandbox Vitest to `--reporter=json`, extracting `fullName` + `failureMessages`. |
 | **4. Mixed original code + repaired violations in `vo-rejected`** | `persistRejected` wrote the original `rec` alongside the failed repair candidate's `recheck` violations (creating impossible diagnostics like line 169 in a 164-line file). | Stored `violations` (initial) and `repairViolations` separately in `verify-vo-dataset.ts`. |
-| **5. Resume blind spots & pack duplicates** | `9` older rejections already passed under the updated verifier, and `3` `seedId`s (`0757`, `0273`, `0883`) were duplicated in `vo-verified` / `vo-qlora`. | Added `--retry-rejected` (re-evaluates rejections while keeping verified rows), guarded `persistVerified`, and added `seedId` deduplication in `pack-qlora-dataset.ts`. |
+| **5. Resume blind spots & pack duplicates** | 9 older rejections already passed under the updated verifier, and 3 `seedId`s (`0757`, `0273`, `0883`) were duplicated in `vo-verified` / `vo-qlora`. | Added `--retry-rejected` (re-evaluates rejections while keeping verified rows), guarded `persistVerified`, and added `seedId` deduplication in `pack-qlora-dataset.ts`. |
 
 > **One-line prompt bonus (`TS2395`/`TS2440`):** also added a rule in `run-vo-generation.ts` forbidding both importing and declaring the same `*Error` class in the same file.
 
@@ -237,12 +237,12 @@ Running `--retry-rejected` with `TZ=UTC` and Vitest `--reporter=json` lifted Qwe
 
 With `glm-5.3-flash` running `enable_thinking: false` + `json_schema` (`concurrency=2` on `chappie`), the thinking leak dropped from **`98.3%` in Run #1 to `0.0%` (`0 / 328`)**, and **`REAL-CLOCK` dropped to `0`**.
 
-| Dimension (both `thinking: false`) | `qwen-4-35b` (`875` train) | `glm-5.3-flash` (`298` train) |
-| --- | :---: | :---: |
-| **AST first-pass adherence (`VO-000..008`)** | `83.5%` | **`97.7%`** *(only `7 / 298` AST failures)* |
-| **Final pass rate (code ↔ Vitest coherence)** | **`85.7%`** (`750 / 875`) | `68.5%` (`204 / 298`; `78 / 94` rejections = Vitest) |
-| **Self-repair rescue rate (no thinking)** | **~`60%`** | `26%` (`33 / 127` train, `1 / 15` `eval_ood`) |
-| **Generation wall-clock time** | **`~1h 42m`** *(75%, 2 nodes)* | `4h 03m` *(25%, 1 endpoint)* + `1h 01m` verify/pack |
+| Dimension (both `thinking: false`) | `qwen-4-35b` (875 train) | `glm-5.3-flash` (298 train) |
+| --- | ---: | ---: |
+| **AST first-pass adherence (`VO-000..008`)** | 83.5% | **97.7%** *(only 7 / 298 AST failures)* |
+| **Final pass rate (code ↔ Vitest coherence)** | **85.7%** (750 / 875) | 68.5% (204 / 298; 78 / 94 rejections = Vitest) |
+| **Self-repair rescue rate (no thinking)** | **~60%** | 26% (33 / 127 train, 1 / 15 `eval_ood`) |
+| **Generation wall-clock time** | **~1h 42m** *(75%, 2 nodes)* | 4h 03m *(25%, 1 endpoint)* + 1h 01m verify/pack |
 
 **Key takeaway for stations `03`–`10`:** `GLM-5.3-Flash` is a *reasoning-first* model—disabling thinking keeps architectural rule adherence stellar (`97.7%`), but weakens mental verification of 20–30 Vitest assertions and self-repair. Keeping `codeGen: thinking=false` while enabling `selfRepair: thinking=true` (or repairing GLM failures with Qwen) captures the best of both worlds.
 
@@ -296,25 +296,25 @@ sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' && free -h
 ![Unsloth Studio completed BF16 LoRA SFT v1 run on Qwen3.5-9B showing smooth training loss, flat gradient norm, cosine LR decay, and monotonically falling eval loss](/img/fine-tuning/sft-v1-qwen35-9b-curves.jpg)
 
 | Metric | Value | Notes |
-| --- | :---: | --- |
+| --- | --- | --- |
 | **Base model & method** | `unsloth/Qwen3.5-9B` · **BF16 LoRA** | Chat/instruct model (never `-Base`); `r=32`, `alpha=64`, `dropout=0`, `all-linear` |
-| **Context / packing / mask** | `8192` · `packing=false` · `assistant_only_loss=true` | `0%` truncation across `4,945,994` total tokens |
-| **Schedule & batching** | `2` epochs (`254` steps) · `batch 2 × grad_accum 4 = 8` | `LR = 2e-4` cosine · `warmup = 13` · `eval_steps = 0.1` · `save_steps = 100` |
-| **Wall-clock time** | **`8h 34m 28s`** | `~15–25 min` on a single H100 (~`0.60–1.50 $`), or ~`4.3h` on 2× Spark DDP |
-| **Training loss (`train_loss`)** | `0.22` → **`0.0714`** *(avg `0.0927`)* | Clean step-down entering epoch 2 (step `127`) |
-| **Evaluation loss (`eval_loss`)** | `0.1162` → **`~0.097`** | Dropped monotonically across all 10 checkpoints — **zero overfitting** |
-| **Gradient norm** | **`0.124`** *(band `0.09–0.17`)* | Flat after warmup; no spikes across 8.5 hours |
-| **Hardware telemetry (`chappie`)** | **`38.5 / 121.63 GiB`** · `96%` GPU · `81–82 °C` · `~91 W` | Saved at `/opt/unsloth-studio/outputs/unsloth_Qwen3.5-9B__project-ddd-vo-qwen35-9b-v1_1798219116` |
+| **Context / packing / mask** | 8,192 · `packing=false` · `assistant_only_loss=true` | 0% truncation across 4,945,994 total tokens |
+| **Schedule & batching** | 2 epochs (254 steps) · batch 2 × grad_accum 4 = 8 | `LR = 2e-4` cosine · warmup 13 · `eval_steps = 0.1` · `save_steps = 100` |
+| **Wall-clock time** | **8h 34m 28s** | ~15–25 min on a single H100 (~0.60–1.50 $), or ~4.3h on 2× Spark DDP |
+| **Training loss (`train_loss`)** | 0.22 → **0.0714** *(avg 0.0927)* | Clean step-down entering epoch 2 (step 127) |
+| **Evaluation loss (`eval_loss`)** | 0.1162 → **~0.097** | Dropped monotonically across all 10 checkpoints — **zero overfitting** |
+| **Gradient norm** | **0.124** *(band 0.09–0.17)* | Flat after warmup; no spikes across 8.5 hours |
+| **Hardware telemetry (`chappie`)** | **38.5 / 121.63 GiB** · 96% GPU · 81–82 °C · ~91 W | Saved at `/opt/unsloth-studio/outputs/unsloth_Qwen3.5-9B__project-ddd-vo-qwen35-9b-v1_1798219116` |
 
 ### 3. Real end-to-end cost (electricity vs. cloud/APIs)
 
-| Phase | Node-hours | Energy (`~130 W` wall) | Local cost (`~0.18 €/kWh`) |
-| --- | :---: | :---: | :---: |
-| Qwen 75% generation + verify (`tars + chappie`) | `~4.1 h` | `0.53 kWh` | `~0.10 €` |
-| GLM 25% generation + verify (`chappie`) | `~5.1 h` | `0.66 kWh` | `~0.12 €` |
-| Smoke tests / earlier runs | `~1.0 h` | `0.13 kWh` | `~0.02 €` |
-| SFT v1 BF16 LoRA training (`chappie`) | `~8.5 h` | `1.11 kWh` | `~0.20 €` |
-| **Total (dataset + training)** | **`~18.7 h`** | **`~2.43 kWh`** | **`~0.44 €`** |
+| Phase | Node-hours | Energy (~130 W wall) | Local cost (~0.18 €/kWh) |
+| --- | ---: | ---: | ---: |
+| Qwen 75% generation + verify (`tars + chappie`) | ~4.1 h | 0.53 kWh | ~0.10 € |
+| GLM 25% generation + verify (`chappie`) | ~5.1 h | 0.66 kWh | ~0.12 € |
+| Smoke tests / earlier runs | ~1.0 h | 0.13 kWh | ~0.02 € |
+| SFT v1 BF16 LoRA training (`chappie`) | ~8.5 h | 1.11 kWh | ~0.20 € |
+| **Total (dataset + training)** | **~18.7 h** | **~2.43 kWh** | **~0.44 €** |
 
 Generating the same verified dataset with frontier APIs + training on an H100 would have cost **~`100–150 €`**.
 
@@ -645,12 +645,12 @@ With SFT v1 finished, we extracted the LoRA adapter from the `unsloth` Docker vo
 
 | Metric | `base` (`unsloth/Qwen3.5-9B`) | `lora-v1` (`vo-v1`) | Delta |
 | --- | ---: | ---: | ---: |
-| VO Compile (`tsc --noEmit`) | `12%` | **`92%`** | **`+80%`** |
-| VO AST Pass (`VO-000..008`) | `0%` | **`96%`** | **`+96%`** |
-| VO Unit Tests (`vitest`) | `4%` | **`56%`** | **`+52%`** |
-| **VO All-Green (Compile + AST + Tests)** | **`0%`** | **`56%`** | **`+56%`** |
-| Negatives: No VO Over-Trigger | `100%` | **`100%`** | `0%` |
-| Negatives: Compile (`tsc`) | `20%` | **`80%`** | **`+60%`** |
+| VO Compile (`tsc --noEmit`) | 12% | **92%** | **+80%** |
+| VO AST Pass (`VO-000..008`) | 0% | **96%** | **+96%** |
+| VO Unit Tests (`vitest`) | 4% | **56%** | **+52%** |
+| **VO All-Green (Compile + AST + Tests)** | **0%** | **56%** | **+56%** |
+| Negatives: No VO Over-Trigger | 100% | **100%** | 0% |
+| Negatives: Compile (`tsc`) | 20% | **80%** | **+60%** |
 
 *(Only `1` Base prompt errored with `fetch failed`; all `30` `lora-v1` prompts completed cleanly.)*
 
@@ -686,10 +686,10 @@ From the outside, the DPO training curves looked like a textbook success:
 
 | Metric | Progression / Final | Meaning |
 | --- | --- | --- |
-| `eval_loss` | `0.6931 → 0.6415 → 0.5709 → 0.5480 → 0.5375` | Monotonic decrease — zero overfitting |
-| `eval_rewards/accuracies` | **`93.8%` (`15 / 16`)** | Ranked the verified code above the rejected draft almost every time |
-| `eval_rewards/margins` | **`+0.3655`** | Healthy, growing separation between *chosen* and *rejected* |
-| `eval_logps/chosen` | `-167.6 → -168.1` (`98.0%` token acc) | Preserved SFT fluency without probability collapse |
+| `eval_loss` | 0.6931 → 0.6415 → 0.5709 → 0.5480 → 0.5375 | Monotonic decrease — zero overfitting |
+| `eval_rewards/accuracies` | **93.8%** (15 / 16) | Ranked the verified code above the rejected draft almost every time |
+| `eval_rewards/margins` | **+0.3655** | Healthy, growing separation between *chosen* and *rejected* |
+| `eval_logps/chosen` | -167.6 → -168.1 (98.0% token acc) | Preserved SFT fluency without probability collapse |
 
 ### 3. Objective 3-way `eval-human` comparison (`Base` vs. `SFT v1` vs. `SFT v1 + DPO`)
 
@@ -697,12 +697,12 @@ We then ran the exact same blind holdout (`eval-human`: 25 VOs + 5 non-VO negati
 
 | Metric | `base` (`Qwen3.5-9B`) | `lora-v1` (`vo-v1`) | `lora-v1-dpo` (`vo-v1-dpo`) |
 | --- | ---: | ---: | ---: |
-| VO Compile (`tsc --noEmit`) | `12%` | **`92%`** | `88%` |
-| VO AST Pass (`VO-000..008`) | `0%` | **`96%`** | **`96%`** |
-| VO Unit Tests (`vitest`) | `4%` | **`56%`** | `52%` |
-| **VO All-Green (Compile + AST + Tests)** | **`0%`** | **`56%`** | `52%` |
-| Negatives: No VO Over-Trigger | `100%` | **`100%`** | **`100%`** |
-| Negatives: Compile (`tsc`) | `20%` | **`80%`** | `60%*` |
+| VO Compile (`tsc --noEmit`) | 12% | **92%** | 88% |
+| VO AST Pass (`VO-000..008`) | 0% | **96%** | **96%** |
+| VO Unit Tests (`vitest`) | 4% | **56%** | 52% |
+| **VO All-Green (Compile + AST + Tests)** | **0%** | **56%** | 52% |
+| Negatives: No VO Over-Trigger | 100% | **100%** | **100%** |
+| Negatives: Compile (`tsc`) | 20% | **80%** | 60%* |
 
 *\*`human-neg-004` failed due to a transient `fetch failed` network error (`EVAL-ERROR`); excluding that network hiccup, Negatives Compile is an **`80%` (`4/5`) tie**.*
 
@@ -733,12 +733,12 @@ Since `10 / 11` remaining VO failures in direct mode were small arithmetic/count
 
 ### 2. 4-way `eval-human` results
 
-| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Avg Latency |
+| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` | — |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **`92%`** | **`96%`** | **`56%`** | **`56%`** | **`80%`** | `99.2 s` |
-| `lora-v1-dpo` (`vo-v1-dpo`, no thinking) | `88%` | `96%` | `52%` | `52%` | `60%*` | `107.1 s` |
-| `lora-v1-dpo-thinking` (**with thinking**) | `84%` | `92%` | `28%` | **`28%`** | `60%` | `159.6 s` |
+| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% | — |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **92%** | **96%** | **56%** | **56%** | **80%** | 99.2 s |
+| `lora-v1-dpo` (`vo-v1-dpo`, no thinking) | 88% | 96% | 52% | 52% | 60%* | 107.1 s |
+| `lora-v1-dpo-thinking` (**with thinking**) | 84% | 92% | 28% | **28%** | 60% | 159.6 s |
 
 *\*One `fetch failed` error on `human-neg-004` in `lora-v1-dpo` without thinking. Negatives stayed at **`100%` no over-trigger** across every run.*
 
@@ -773,10 +773,10 @@ To attack `vo-v1`'s real remaining bottleneck (`56%` Vitest, `92%` compile — *
 
 ### 2. Off-policy vs. On-policy dataset contrast
 
-| DPO dataset | Pairs (train / valid) | Primary failure signal | Est. tokens (`avg / p95 / max`) |
+| DPO dataset | Pairs (train / valid) | Primary failure signal | Est. tokens (avg / p95 / max) |
 | --- | ---: | --- | --- |
-| **Off-policy** (teacher mistakes) | `310 / 16` (`326`) | `VO-007` (`279`), `REAL-CLOCK` (`111`) — rules `vo-v1` already passed | `3,052 / — / 7,126` |
-| **On-policy** (real `vo-v1` failures) | **`119 / 10` (`129`)** | **`UNIT-TEST=92`, `TS-COMPILE=33`** (`VO-007=4`, `VO-005=1`, `TS-SYNTAX=1`) | **`2,964 / 4,667 / 5,176`** (`0` dropped) |
+| **Off-policy** (teacher mistakes) | 310 / 16 (326) | `VO-007` (279), `REAL-CLOCK` (111) — rules `vo-v1` already passed | 3,052 / — / 7,126 |
+| **On-policy** (real `vo-v1` failures) | **119 / 10 (129)** | **`UNIT-TEST=92`, `TS-COMPILE=33`** (`VO-007=4`, `VO-005=1`, `TS-SYNTAX=1`) | **2,964 / 4,667 / 5,176** (0 dropped) |
 
 - **Rollout summary:** `337` prompts checked (`208` passed = **`61.7%`**, `129` real failures captured, `0` dropped for length/duplicates/identity).
 - **Operational note:** `25` long queued requests hit Node/`undici`'s default `300 s` `fetch failed` timeout under `--concurrency 16` and were cleanly skipped without polluting the preference pairs (prefer `--concurrency 12` for future dual-node runs).
@@ -785,12 +785,12 @@ To attack `vo-v1`'s real remaining bottleneck (`56%` Vitest, `92%` compile — *
 
 We ran `2 epochs` (`30` steps, `LR = 5e-6`, `beta = 0.1`, `batch = 1 × grad_accum = 8`, `1.27M` tokens) directly on top of `vo-v1` on `chappie` — **our cleanest DPO curves yet**:
 
-| Metric | Step 10 (`0.67 ep`) | Step 20 (`1.34 ep`) | **Step 30 (final, `2.0 ep`)** | vs. *off-policy* |
+| Metric | Step 10 (0.67 ep) | Step 20 (1.34 ep) | **Step 30 (final, 2.0 ep)** | vs. *off-policy* |
 | --- | ---: | ---: | ---: | ---: |
-| **`eval_loss`** | `0.5347` | `0.4391` | **`0.4371`** | `0.5375` |
-| **`eval_rewards/accuracies`** | `100%` (`10/10`) | `100%` (`10/10`) | **`100%` (`10/10`)** | `93.8%` |
-| **`eval_rewards/margins`** | `+0.360` | `+0.645` | **`+0.651`** | `+0.366` |
-| **`eval_logps/chosen`** | `-145.2` | `-145.9` | **`-146.5`** (`97.7%` acc) | Flat & healthy |
+| **`eval_loss`** | 0.5347 | 0.4391 | **0.4371** | 0.5375 |
+| **`eval_rewards/accuracies`** | 100% (10/10) | 100% (10/10) | **100%** (10/10) | 93.8% |
+| **`eval_rewards/margins`** | +0.360 | +0.645 | **+0.651** | +0.366 |
+| **`eval_logps/chosen`** | -145.2 | -145.9 | **-146.5** (97.7% acc) | Flat & healthy |
 
 - **Why the signal was so much sharper:** at step 1, `logps/rejected` (`-74` to `-92`) was far closer to `0` than `logps/chosen` (`-144` to `-184`). Unlike *off-policy* (where both were nearly equal), **`vo-v1` genuinely rated its own bugs more probable than the verified fix** — giving DPO clear, actionable gradient signal.
 
@@ -808,11 +808,11 @@ We ran the exact same blind holdout (`eval-human`: 25 VOs + 5 non-VO negatives, 
 
 | Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **`92%`** | **`96%`** | **`56%`** | **`56%`** | **`80%`** |
-| `lora-v1-dpo` (*off-policy*, no thinking) | `88%` | `96%` | `52%` | `52%` | `60%*` |
-| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | **`92%`** | **`96%`** | `52%` | `52%` | **`80%`** |
-| `lora-v1-dpo-thinking` (**with thinking**) | `84%` | `92%` | `28%` | `28%` | `60%` |
+| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **92%** | **96%** | **56%** | **56%** | **80%** |
+| `lora-v1-dpo` (*off-policy*, no thinking) | 88% | 96% | 52% | 52% | 60%* |
+| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | **92%** | **96%** | 52% | 52% | **80%** |
+| `lora-v1-dpo-thinking` (**with thinking**) | 84% | 92% | 28% | 28% | 60% |
 
 *\*One transient `fetch failed` error on `human-neg-004`. Negatives held **`100%` no over-trigger** across all 5 runs.*
 
@@ -855,10 +855,10 @@ Our first 10-sample smoke test rejected 7 rows strictly on too-tight initial cap
 
 Full dual-node run (`qwen-4-35b` on `chappie + tars`, `--concurrency 12`, **`~22 min`**):
 
-| Split | Output file | Verified rows | `<think>` VO (`avg / max`) | `<think>` non-VO (`avg / max`) | Total est. tokens (`avg / max`) |
-| --- | --- | :---: | :---: | :---: | :---: |
-| **`train`** | `vo-train-thinking-final.jsonl` | **`1,008 / 1,016` (`99.2%`)** | `492 / 599` | `146 / 180` | `2,998 / 7,690` (`< 8192`) |
-| **`valid`** | `vo-valid-thinking-final.jsonl` | **`53 / 53` (`100%`)** | `484 / 587` | `145 / 180` | `3,012 / 5,375` (`< 8192`) |
+| Split | Output file | Verified rows | `<think>` VO (avg / max) | `<think>` non-VO (avg / max) | Total est. tokens (avg / max) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| **`train`** | `vo-train-thinking-final.jsonl` | **1,008 / 1,016 (99.2%)** | 492 / 599 | 146 / 180 | 2,998 / 7,690 (< 8,192) |
+| **`valid`** | `vo-valid-thinking-final.jsonl` | **53 / 53 (100%)** | 484 / 587 | 145 / 180 | 3,012 / 5,375 (< 8,192) |
 
 - **`train` balance:** `903` VOs + `105` non-VO replay helpers (`10.4%`), identical to `vo-v1`, with `0` bytes changed in verified code/tests.
 - **The `8` rejected rows (`0.78%`) stayed out cleanly:** `1` VO retrospective leak (`#269`: *"in the provided"*), `5` multi-function non-VO helpers (`184–238` tokens), and `2` non-VO helpers missing the primary exported symbol.
@@ -895,12 +895,12 @@ Training `vo-v2-thinking` from scratch on top of **`unsloth/Qwen3.5-9B`** (BF16 
 
 | Metric | Result | Reading |
 | --- | --- | --- |
-| **Steps / Epochs** | `252 / 252` (`2.0` epochs) | `1,008` train / `53` valid rows (`5,723,176` tokens total) |
-| **Wall-clock duration** | ~**`6h 55m`** (`15:47 → 22:48`) | ~`1.6×` faster than single-node (`~11h` est. for `5.72M` tokens) |
-| **`train_loss` (6-step bins)** | `0.3484` → **`0.1344`** | Clean step-down across the Epoch 1→2 boundary (`step 126`) |
-| **`eval_loss` (10 points)** | `0.2199` → **`0.1778`** | Monotonic drop all the way to step `252` — **zero overfitting** |
-| **`eval_mean_token_accuracy`** | `93.52%` → **`94.56%`** | Solid convergence across `<think>` + TS code + tests |
-| **`grad_norm`** | `0.2148` → **`0.1512`** | Calm, flat gradient norm (`0.11–0.17`), zero spikes |
+| **Steps / Epochs** | 252 / 252 (2.0 epochs) | 1,008 train / 53 valid rows (5,723,176 tokens total) |
+| **Wall-clock duration** | ~**6h 55m** (15:47 → 22:48) | ~1.6× faster than single-node (~11h est. for 5.72M tokens) |
+| **`train_loss` (6-step bins)** | 0.3484 → **0.1344** | Clean step-down across the Epoch 1→2 boundary (step 126) |
+| **`eval_loss` (10 points)** | 0.2199 → **0.1778** | Monotonic drop all the way to step 252 — **zero overfitting** |
+| **`eval_mean_token_accuracy`** | 93.52% → **94.56%** | Solid convergence across `<think>` + TS code + tests |
+| **`grad_norm`** | 0.2148 → **0.1512** | Calm, flat gradient norm (0.11–0.17), zero spikes |
 
 Adapter saved cleanly at `/home/fernando/ai/unsloth/vo-v2-thinking/lora_adapter/` (`223 MB`, `adapter_model.safetensors`, alongside `checkpoint-100`, `checkpoint-200`, and `checkpoint-252`).
 
@@ -912,14 +912,14 @@ Adapter saved cleanly at `/home/fernando/ai/unsloth/vo-v2-thinking/lora_adapter/
 
 Respecting strict train/serve parity, we evaluated `vo-v2-thinking` **with thinking enabled** (omitting `--no-thinking`, `--concurrency 8`, `--timeout-ms 600000`). Full raw results: [`eval-lora-v2-thinking-human.json`](https://github.com/faparicior/ddd-training-dataset/blob/main/02-value-objects/eval-lora-v2-thinking-human.json).
 
-| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Avg Latency |
+| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` | — |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | `92%` | **`96%`** | **`56%`** | **`56%`** | `80%` | **`99.2 s`** |
-| `lora-v1-dpo` (*off-policy*, no thinking) | `88%` | **`96%`** | `52%` | `52%` | `60%*` | `107.1 s` |
-| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | `92%` | **`96%`** | `52%` | `52%` | `80%` | `106.1 s` |
-| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | `84%` | `92%` | `28%` | `28%` | `60%` | `159.6 s` |
-| **`lora-v2-thinking` (`vo-v2-thinking`, thinking ON)** | **`100%`** | **`96%`** | `52%` | `52%` | **`100%`** | `136.2 s` |
+| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% | — |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | 92% | **96%** | **56%** | **56%** | 80% | **99.2 s** |
+| `lora-v1-dpo` (*off-policy*, no thinking) | 88% | **96%** | 52% | 52% | 60%* | 107.1 s |
+| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | 92% | **96%** | 52% | 52% | 80% | 106.1 s |
+| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | 84% | 92% | 28% | 28% | 60% | 159.6 s |
+| **`lora-v2-thinking` (`vo-v2-thinking`, thinking ON)** | **100%** | **96%** | 52% | 52% | **100%** | 136.2 s |
 
 *\*One transient `fetch failed` error on `human-neg-004` in `lora-v1-dpo`. Negatives held **`100%` no over-trigger** across all 6 runs.*
 
@@ -963,15 +963,15 @@ To test whether a `9B` model breaks past `56%` once given "pen and paper" (real 
 
 Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/faparicior/ddd-training-dataset/blob/main/02-value-objects/eval-lora-v2-thinking-repair1-human.json).
 
-| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Avg Latency |
+| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | `12%` | `0%` | `4%` | **`0%`** | `20%` | — |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | `92%` | **`96%`** | **`56%`** | **`56%`** | `80%` | **`99.2 s`** |
-| `lora-v1-dpo` (*off-policy*, no thinking) | `88%` | **`96%`** | `52%` | `52%` | `60%*` | `107.1 s` |
-| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | `92%` | **`96%`** | `52%` | `52%` | `80%` | `106.1 s` |
-| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | `84%` | `92%` | `28%` | `28%` | `60%` | `159.6 s` |
-| `lora-v2-thinking` (*one-shot*, thinking ON) | **`100%`** | **`96%`** | `52%` | `52%` | **`100%`** | `136.2 s` |
-| **`lora-v2-thinking-repair1` (`+1 repair`, thinking ON)** | `96%†` | `96%†` | **`56%`** | **`56%†`** | **`100%`** | `223.5 s` |
+| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% | — |
+| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | 92% | **96%** | **56%** | **56%** | 80% | **99.2 s** |
+| `lora-v1-dpo` (*off-policy*, no thinking) | 88% | **96%** | 52% | 52% | 60%* | 107.1 s |
+| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | 92% | **96%** | 52% | 52% | 80% | 106.1 s |
+| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | 84% | 92% | 28% | 28% | 60% | 159.6 s |
+| `lora-v2-thinking` (*one-shot*, thinking ON) | **100%** | **96%** | 52% | 52% | **100%** | 136.2 s |
+| **`lora-v2-thinking-repair1` (+1 repair, thinking ON)** | 96%† | 96%† | **56%** | **56%†** | **100%** | 223.5 s |
 
 *\*One transient `fetch failed` on `human-neg-004` in `lora-v1-dpo`. †One transient `fetch failed` on `human-vo-012` in Turn 1 — on the **`24` completed VOs**, `vo-v2-thinking-repair1` scored **`100%` `tsc` (`24/24`), `100%` AST (`24/24`), and `58.3%` All-Green (`14/24`)**! Negatives held **`100%` no over-trigger** across all 7 runs and jumped to **`60%` All-Green (`3/5`, `+2` repaired: `human-neg-003`, `005`)**.*
 

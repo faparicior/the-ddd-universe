@@ -26,11 +26,11 @@ Después, el [Interludio (`9B` v3)](/es/07-ai-ddd/fine-tuning/training-field-log
 
 ### 1. Listón a batir (y la matriz real `25 VO × 5 LoRAs válidos`)
 
-| Ejecución `Qwen3.5-9B` (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latencia media |
+| Ejecución `Qwen3.5-9B` (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latencia |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `vo-v1` (SFT directo, sin *thinking*) 🏆 | `92 %` | `96 %` | **`56 %`** | **`56 %`** | `80 %` | **`99,2 s`** |
-| `vo-v2-thinking` (*one-shot*, *thinking* ON) | **`100 %`** | `96 %` | `52 %` | `52 %` | **`100 %`** | `136,2 s` |
-| `vo-v2-thinking-repair1` (`+1 repair`, *thinking* ON) | `96 %†` | `96 %†` | **`56 %`** | **`56 %†`** | **`100 %`** | `223,5 s` |
+| `vo-v1` (SFT directo, sin *thinking*) 🏆 | 92 % | 96 % | **56 %** | **56 %** | 80 % | **99,2 s** |
+| `vo-v2-thinking` (*one-shot*, *thinking* ON) | **100 %** | 96 % | 52 % | 52 % | **100 %** | 136,2 s |
+| `vo-v2-thinking-repair1` (+1 *repair*, *thinking* ON) | 96 %† | 96 %† | **56 %** | **56 %†** | **100 %** | 223,5 s |
 
 *†Un `fetch failed` puntual en `human-vo-012` en el Turno 1 — sobre los `24` VOs completados, `vo-v2-thinking-repair1` marcó **`100 %` `tsc`, `100 %` AST y `58,3 %` All-Green (`14/24`)**.*
 
@@ -44,15 +44,15 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 
 #### Clasificación de causa raíz de los `7` VOs que fallan siempre (`0/5`)
 
-| VO (`0/5`) | Fallos observados en los 5 runs válidos del `9B` | Causa principal |
+| VO (0/5) | Fallos observados en los 5 runs válidos del 9B | Causa principal |
 | --- | --- | --- |
-| `003` (`Iban`) | 4× el test «demasiado corto» pasó un IBAN válido (`≥ 11` chars); 1× fallo de normalización | **Test (4) / Código (1)** |
+| `003` (`Iban`) | 4× el test «demasiado corto» pasó un IBAN válido (≥ 11 chars); 1× fallo de normalización | **Test (4) / Código (1)** |
 | `010` (`AllergenTags`) | El test metió `"Nuts-123"` / `"tag-0"` contra su propia regex sin dígitos, o mayúsculas tras normalizar | **Test / autocoherencia** |
 | `011` (`Slug`) | El código normaliza `trim().toLowerCase()` (como pide el prompt) y el test espera error en mayúsculas/espacios | **Test (5/5)** |
-| `012` (`Dimensions`) | 4/4× el test pasó `(300, 300, 300)` esperando válido cuando `300 + 2×(300+300) = 1500 > 400` | **Test (4/4)** |
-| `019` (`SurveyOption`) | `v1`/`dpo`: bug en `hasOption()` con mayúsculas/espacios; `v2`: confundió 1 opción con lista de `2–10` (prompt sin nombre de clase) | **Código + prompt** |
-| `024` (`WebhookCallbackUrl`) | 3× el test intentó fabricar `512` chars y generó `528`, `4.608` o `2.304`; 2× guarda `127.0.0.1` | **Test (3) / Código (2)** |
-| `025` (`Fraction`) | `v1`/`dpo`: inventó `Math.gcd` (no existe en TS); `v2`: lo corrigió pero falló signo negativo / numerador `0` | **Código (5/5)** |
+| `012` (`Dimensions`) | 4/4× el test pasó `(300, 300, 300)` esperando válido cuando 300 + 2×(300+300) = 1500 > 400 | **Test (4/4)** |
+| `019` (`SurveyOption`) | `v1`/`dpo`: bug en `hasOption()` con mayúsculas/espacios; `v2`: confundió 1 opción con lista de 2–10 (prompt sin nombre de clase) | **Código + prompt** |
+| `024` (`WebhookCallbackUrl`) | 3× el test intentó fabricar 512 chars y generó 528, 4.608 o 2.304; 2× guarda `127.0.0.1` | **Test (3) / Código (2)** |
+| `025` (`Fraction`) | `v1`/`dpo`: inventó `Math.gcd` (no existe en TS); `v2`: lo corrigió pero falló signo negativo / numerador 0 | **Código (5/5)** |
 
 > **Hallazgo metodológico crítico:** en **5 de los 7** VOs `0/5`, la implementación solía estar bien y lo que fallaba era el **test escrito por el propio modelo**. Como `eval-model.ts` pide al modelo evaluado escribir código y tests a la vez, el techo del `56 %` medía **autocoherencia**, no corrección funcional real. Además, los `eval-*.json` históricos no guardan el código generado, así que repuntuar con tests externos requiere añadir primero `--save-outputs`.
 
@@ -61,10 +61,10 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 | Propiedad (`config.json`) | `unsloth/Qwen3.5-9B` (Parte 1) | `unsloth/Qwen4-35B-A3B` (objetivo) | `unsloth/Qwen3.6-35B-A3B` (fallback) |
 | --- | --- | --- | --- |
 | **Arquitectura** | Denso (`qwen3_5_text`) | MoE (`qwen4_moe_text`) | MoE (`qwen3_5_moe_text`) |
-| **Parámetros totales / activos** | `9,47B` / `9,47B` | **`35B` / `3B` activos** | **`35B` / `3B` activos** |
-| **Pesos BF16 en `chappie`** | `18,1 GiB` (en ambos nodos) | **`~67–70 GB` BF16 por descargar** *(solo está el `NVFP4` de `33 GB` para vLLM)* | **`67 GB` BF16 ya en caché** (`26` shards) |
-| **`hidden_size` / Capas (`Full / Lineales`)** | `4.096` / `32` (`8 / 24`) | `2.048` / `40` (`10 / 30`) | `2.048` / `40` (`10 / 30`) |
-| **Expertos** | Denso `12.288` | **`256` expertos** (`8` activos, `512` c/u) | **`256` expertos** (`8` activos, `512` c/u) |
+| **Parámetros totales / activos** | 9,47B / 9,47B | **35B / 3B activos** | **35B / 3B activos** |
+| **Pesos BF16 en `chappie`** | 18,1 GiB (en ambos nodos) | **~67–70 GB BF16 por descargar** *(solo está el `NVFP4` de 33 GB para vLLM)* | **67 GB BF16 ya en caché** (26 shards) |
+| **`hidden_size` / Capas (Full / Lineales)** | 4.096 / 32 (8 / 24) | 2.048 / 40 (10 / 30) | 2.048 / 40 (10 / 30) |
+| **Expertos** | Denso 12.288 | **256 expertos** (8 activos, 512 c/u) | **256 expertos** (8 activos, 512 c/u) |
 | **Soporte en `unsloth/unsloth:latest`** | ✅ Soportado | **✅ Soportado (`transformers 5.27.1`)** | ✅ Soportado de fábrica |
 
 > **Estado verificado del clúster (`chappie` + `tars`):** ambos nodos ya ejecutan la misma imagen **`unsloth/unsloth:latest` (`sha256:47f5f32acb87`, `Unsloth 2026.12.16`, `transformers 5.27.1`)**, donde **`qwen4_moe_text` ya es `True` en `CONFIG_MAPPING`** junto con `qwen4`, `qwen4_text`, `qwen4_vision`, `qwen4_moe`, `qwen4_moe_vision` y `qwen4_exp*`. Unsloth también declara soporte explícito para `qwen4_moe` (`vision.py`, `nf4_hybrid.py`, `_transformers_minimum.py >= 5.26.0`). `train-ddp.py` ya tiene `import unsloth` por encima de `trl`, comprobación de `0` módulos `visual.*` y soporte **`-100` `supervise_last_assistant_only`**. Cuando vuelvan a encenderse los nodos solo queda añadir la aserción de **`0` `mlp.gate`** (router), liberar cachés antiguos en `chappie` (`121 GB` libres previamente) y descargar/espejar los `~67–70 GB` BF16 de `unsloth/Qwen4-35B-A3B`.
@@ -105,18 +105,18 @@ Ejecutamos la **matriz completa `2×2` de Prompting frente a LoRA** contra **`--
 
 Todos los artefactos están en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-base-35b-contract.*`, `eval-base-35b-spec-prompt-contract.*`, `eval-v3-en-v1-contract.*`, `eval-base-9b-spec-prompt-contract.*` y `eval-base-9b-spec-prompt-freeze-contract.*`).
 
-| Modelo / Config | System Prompt | Rev. suite | `tsc` | AST (`VO-000..008`) | Vitest (ext.) | **All-Green** | Latencia media |
+| Modelo / Config | Prompt | Suite | `tsc` | AST | Vitest | **All-Green** | Latencia |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `base-9b` (`Qwen3.5-9B`, corto) | `~65 tok` | `13 ES / 12 EN` | `40 %` | `0 %` | `8 %` (`2/25`) | **`0 %`** | `129,0 s` |
-| `base-9b-spec-prompt` (sin `objectFreeze`) | `~590 tok` | `25 EN` | `84 %` | `96 %` | `0 %` (`0/25`)* | **`0 %`** | `33,4 s` |
-| `base-9b-spec-prompt-freeze` (`+freeze`) | `~601 tok` | `25 EN` | `80 %` | **`100 %`** | `56 %` (`14/25`) | **`56 %`** | `34,0 s` |
-| `vo-v2-thinking` (`9B` LoRA, `58M`, r1 / r2) | `~65 tok` | `13 ES / 12 EN` | `96 % / 100 %` | `96 % / 100 %` | `76 %` (`19/25`) | `76 %` | `142,9–144,9 s` |
-| `vo-v1` (`9B` LoRA, `102M`, rev. bilingüe) | `~65 tok` | `13 ES / 12 EN` | `96 %` | **`100 %`** | **`92 %` (`23/25`)** | **`92 %`** | `116,3 s` |
-| **`v3-en-v1` (`9B` LoRA, `102M`, EN puro)** 🏆 | **`~65 tok`** | **`25 EN`** | **`100 %`** | **`100 %`** | **`92 %` (`23/25`)** | **`92 %`** | `117,6 s` |
-| `base-35b` (`qwen-4-35b`, corto) | `~65 tok` | `25 EN` | `60 %` | `0 %` | `60 %` (`15/25`) | **`0 %`** | `40,4 s` |
-| **`base-35b-spec-prompt`** (`35B` + Spec) | **`~590 tok`** | **`25 EN`** | `92 %` | `92 %` | `88 %` (`22/25`) | **`88 %`** | **`13,9 s`** |
+| `base-9b` (`Qwen3.5-9B`, corto) | ~65 tok | 13 ES / 12 EN | 40 % | 0 % | 8 % (2/25) | **0 %** | 129,0 s |
+| `base-9b-spec-prompt` (sin `objectFreeze`) | ~590 tok | 25 EN | 84 % | 96 % | 0 % (0/25)* | **0 %** | 33,4 s |
+| `base-9b-spec-prompt-freeze` (+freeze) | ~601 tok | 25 EN | 80 % | **100 %** | 56 % (14/25) | **56 %** | 34,0 s |
+| `vo-v2-thinking` (9B LoRA, 58M, r1 / r2) | ~65 tok | 13 ES / 12 EN | 96 / 100 % | 96 / 100 % | 76 % (19/25) | 76 % | 142,9–144,9 s |
+| `vo-v1` (9B LoRA, 102M, rev. bilingüe) | ~65 tok | 13 ES / 12 EN | 96 % | **100 %** | **92 %** (23/25) | **92 %** | 116,3 s |
+| **`v3-en-v1` (9B LoRA, 102M, EN puro)** 🏆 | **~65 tok** | **25 EN** | **100 %** | **100 %** | **92 %** (23/25) | **92 %** | 117,6 s |
+| `base-35b` (`qwen-4-35b`, corto) | ~65 tok | 25 EN | 60 % | 0 % | 60 % (15/25) | **0 %** | 40,4 s |
+| **`base-35b-spec-prompt`** (35B + Spec) | **~590 tok** | **25 EN** | 92 % | 92 % | 88 % (22/25) | **88 %** | **13,9 s** |
 
-*\*`19/21` fallos de Vitest fueron únicamente por faltar `Object.freeze(this)` porque `DEFAULT_VO_SPEC.objectFreeze` vale `false` (ver hallazgo 3).*
+*\*19/21 fallos de Vitest (tests externos) fueron únicamente por faltar `Object.freeze(this)` porque `DEFAULT_VO_SPEC.objectFreeze` vale `false` (ver hallazgo 3); la columna AST mide `VO-000..008`.*
 
 > **Nota de latencia (precisión + parámetros activos + longitud de salida):** la brecha de `13,9 s` frente a `117,6 s` **no** es solo mérito del MoE. Al decodificar en DGX Spark (GB10, limitado por ancho de banda de memoria), se multiplican tres factores: (1) **precisión** — `qwen-4-35b` se sirvió en **NVFP4 + atención FP8** (`~0,5 B/parám.`), mientras que todas las ejecuciones de `Qwen3.5-9B` iban en **BF16** (`2 B/parám.`); (2) **parámetros activos** — `3B` activos (`~1,5–2 GB` leídos por token en NVFP4) frente a `9,47B` densos (`~19 GB` leídos por token en BF16, alrededor de `~10×` menos tráfico de memoria); y (3) **longitud de salida** — la comparativa más limpia de generación pura de VO (sin tests no pedidos) es **`base-9b-spec-prompt` (`33,4–34,0 s` en BF16) frente a `base-35b-spec-prompt` (`13,9 s` en NVFP4 — `2,4×` más rápido)**, mientras que `v3-en-v1` (`117,6 s`) también generó la suite completa de Vitest. Para una comparativa justa en producción conviene cuantizar ambos a 4 bits (GGUF / MLX / NVFP4), donde el `9B` también acelera `~3,5–4×` y el `35B-A3B` sigue siendo `~2–3×` más rápido.
 
