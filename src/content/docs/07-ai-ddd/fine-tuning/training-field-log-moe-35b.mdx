@@ -67,30 +67,31 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 | **Experts** | Dense `12,288` | **`256` experts** (`8` active, `512` each) | **`256` experts** (`8` active, `512` each) |
 | **Current `unsloth/unsloth:latest` support** | ✅ Supported | **✅ Supported (`transformers 5.27.1`)** | ✅ Supported out of the box |
 
-> **Verified container update on `chappie`:** pulling the latest `unsloth/unsloth:latest` upgraded from `sha256:87c59c9f5010` (`2026-11-15`, `transformers 5.17.0`, `qwen4_moe_text = False`) to **`sha256:7baca82baa30`** (`2026-12-26`, **`transformers 5.27.1`**), where **`qwen4_moe_text` is `True` in `CONFIG_MAPPING`** along with `qwen4`, `qwen4_text`, `qwen4_vision`, `qwen4_moe`, `qwen4_moe_vision`, and `qwen4_exp*`. Unsloth itself explicitly supports `qwen4_moe` (`vision.py`, `nf4_hybrid.py`, `_transformers_minimum.py >= 5.26.0`). **`chappie` currently has `121 GB` free** — free old caches before downloading `~67–70 GB` BF16 weights, and mirror the updated Docker image to `tars` over ConnectX-7 before running 2-node DDP.
+> **Verified cluster state (`chappie` + `tars`):** both nodes already run the exact same **`unsloth/unsloth:latest` (`sha256:47f5f32acb87`, `Unsloth 2026.12.16`, `transformers 5.27.1`)**, where **`qwen4_moe_text` is `True` in `CONFIG_MAPPING`** along with `qwen4`, `qwen4_text`, `qwen4_vision`, `qwen4_moe`, `qwen4_moe_vision`, and `qwen4_exp*`. Unsloth explicitly supports `qwen4_moe` (`vision.py`, `nf4_hybrid.py`, `_transformers_minimum.py >= 5.26.0`). `train-ddp.py` already moves `import unsloth` above `trl`, verifies `0` `visual.*` adapters, and supports **`-100` `supervise_last_assistant_only`**. When the nodes come back online, all that remains is adding the **`0` `mlp.gate`** router assertion, freeing old caches on `chappie` (`121 GB` free previously), and downloading/mirroring the `~67–70 GB` BF16 weights of `unsloth/Qwen4-35B-A3B`.
 
-### 3. Exact dataset reused (zero new data cost)
+### 3. Exact dataset reused (updated after the 9B v3 series — zero new data cost)
 
-- **`vo-train-thinking-final.jsonl`:** `1,008` verified rows (`903` Value Objects + `105` non-VO replay helpers, `10.4%`, max `< 8,192` tokens), `100%` verified against `AST + tsc + vitest` (`Qwen 78% + GLM 22%` with deterministic prospective `<think>` blocks).
-- **`vo-valid-thinking-final.jsonl`:** `53` verified holdout rows.
-- **`vo-verified.eval_ood.jsonl`:** `89` held-out VOs across 4 unseen domains for larger-sample evaluation (`25 + 89 = 114` VOs).
+- **`v3-c-train.jsonl` (direct mode, `enable_thinking: false`):** **`2,333` verified rows** across all 8 families (`A_gen 25.7%`, `B_tdd 21.4%`, `F_repair 15.6%` with `-100` masking, `E_tests 10.7%`, `C_pred 9.6%`, `G_evol 7.9%`, `H_replay 4.8%`, `D_ctr 4.2%`, `avg=2,984 tok`), built with purist **`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`** teachers (`C`, `D`, and `G`) and `0` overlap. *(Optional ablation: test a less-diluted mix with `A_gen ~40%` if needed; see [Interlude: 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).)*
+- **`v3-c-valid.jsonl`:** **`164` verified holdout rows** (`avg=2,423 tok`, `0` overlap; train-originating `F_repair` prompts excluded).
+- **Separate evaluation suites:** `eval-contract.vo.jsonl` (`25` fixed external contracts), `eval-human.vo.jsonl` (`25` VOs + `5` negatives), and `vo-verified.eval_ood.jsonl` (`89` unseen VOs across 4 domains).
 - All live in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects).
 
 ### 4. Exact 4-step execution plan (handoff for next session)
 
 1. **Step 1 — Fix the measuring stick (`eval-model.ts`) — ✅ DONE:**
-   - Added **`--save-outputs`** (writes `eval-<label>-<suite>.outputs.jsonl`) and **`--rescore <file>`** so every eval can be re-scored later without re-running inference.
+   - Added **`--save-outputs`**, **`--rescore <file>`**, **`--tdd-mode <t0|t1|t2|t3>`**, and built-in `node:http`/`node:https` requests (`0/368` `fetch failed` across `v3-B` + `v3-C` evals).
    - Created **`scripts/dataset-pilot/eval-contract.vo.jsonl`** (`--suite contract`): `25` Value Objects with explicit public API contracts and fixed external Vitest tests (`./__SUBJECT__`), keeping `eval-human.vo.jsonl` untouched.
-   - Verified **`vo-verified.eval_ood.jsonl` (`89` VOs across `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` exact prompt overlap** with `train` (`1,008`) and `valid` (`53`), `3` generic shared class names (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
-2. **Step 2 — Measure noise & lock the `9B` baseline (on `chappie`) — 🔄 `--suite contract` DONE (`eval_ood` pending):**
-   - Ran **`vo-v2-thinking` twice identically** on `--suite contract` (`76%` in both `r1` and `r2`, `2` item flips).
-   - Evaluate `vo-v2-thinking` on **`eval_ood` (`89` VOs)** and report it **separately** from `eval-human` (never merged into a single `114` score).
-3. **Step 3 — Evaluate `Qwen4-35B-A3B` BASE (zero LoRA) & sync both nodes — 🔄 `--suite contract` DONE (Entry 02; BF16 download & `tars` sync next):**
-   - Measured **`qwen-4-35b` base** on the `100%` English `--suite contract` with both the minimal `~65`-token prompt and **`--with-spec-prompt`** (`~590` tokens) in **Entry 02** below. (`eval-human` and `eval_ood` remain optional before training.)
-   - Free unused cache on `chappie` (`121 GB` free today), download `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`), and mirror both the **BF16 weights** and **`unsloth/unsloth:latest` (`sha256:7baca82baa30`)** to `tars` (`10.0.0.47`) over **ConnectX-7 200GbE** (`enp1s0f1np1`).
-4. **Step 4 — Audit `target_modules` & run 2-node Docker DDP:**
-   - In `train-ddp.py`, move `import unsloth` above `trl` and **print every trainable module name before step 1** — do **not** pass `"all-linear"` blindly on a multimodal MoE, because it can accidentally wrap **`visual.*`** or the **MoE router/gate**.
-   - Stop any running `vllm` containers, launch `6-train-ddp.sh --docker` on `vo-train-thinking-final.jsonl` (`enable_thinking: true`), then serve the adapter in vLLM and compare **paired wins/losses** (ID by ID) against `Qwen4-35B-A3B` base and `vo-v2-thinking` across **`eval-human`**, **external tests**, and **`eval_ood`** separately.
+   - Verified **`vo-verified.eval_ood.jsonl` (`89` VOs across `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` exact prompt overlap** with `train` and `valid`, `3` generic shared class names (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
+2. **Step 2 — Lock the `9B` baselines (separate suites) — ✅ DONE:**
+   - We now measure Entry 03 against our two real `9B` ceilings (never merged into a single score):
+     - **`v3-en-v1` (`vo-v1`, specialized single-task):** **`92.0%`** `contract` (`23/25`), **`56.0%`** `human` (`14/25`), `49.4%` raw / `55.0%` comp `ood` (`44/80`, `9` errs), **`0/24` tests-first** on `T1`.
+     - **`v3-C` (8 families, `-100` repair):** `64.0%` `contract` (`16/25`), **`25/25` tests-first** on `T1`, `40.0%` `human` → **`52.0%` with `repair1`** (`100%` `tsc`), and **`52.8%` `ood`** (`47/89`, `94.4%` AST, `0` errs).
+3. **Step 3 — Evaluate `Qwen4-35B-A3B` BASE (zero LoRA) & sync BF16 weights — 🔄 `--suite contract` DONE (Entry 02; BF16 download & `tars` sync next):**
+   - Measured **`qwen-4-35b` base** on the `100%` English `--suite contract` with both the minimal `~65`-token prompt (`0%`) and **`--with-spec-prompt`** (`88%` in `13.9 s`) in **Entry 02** below.
+   - Once the nodes are powered on: free unused cache on `chappie`, download `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`), and mirror the BF16 weights to `tars` (`10.0.0.47`) over **ConnectX-7 200GbE** (`enp1s0f1np1`). *(The `unsloth/unsloth:latest` `47f5f32acb87` image is already identical on both nodes.)*
+4. **Step 4 — Add `0 mlp.gate` assertion & run 2-node Docker DDP on `v3-C`:**
+   - Extend the existing `train-ddp.py` module audit (`0 visual.*` already implemented) to also assert **`0` `mlp.gate` (MoE router)** targets, keeping attention + DeltaNet + `shared_expert` active in Tier 1.
+   - Launch `train-ddp --docker` in **direct mode (`enable_thinking: false`, `supervise_last_assistant_only: true`)** on **`v3-c-train.jsonl` (`2,333` rows)**, then evaluate paired wins/losses (ID by ID) against `base-35b-spec-prompt`, **`v3-en-v1`**, and **`v3-C`** across `contract`, `tdd-t1`, `human`, `human --max-repairs 1`, and `ood` separately (at `--concurrency 8`).
 
 ---
 
@@ -137,6 +138,14 @@ All artifacts are saved in [`ddd-training-dataset/02-value-objects`](https://git
   4. **Mandatory pre-step-1 assertion:** print all trainable leaf module names and verify **`0` `mlp.gate`** and **`0` `visual.*`** matches before launching the full run.
 
 For the plain-language explanation and hospital-triage analogy, see [How Fine-Tuning Works — Protecting the MoE router](/07-ai-ddd/fine-tuning/how-it-works/#why-moe-models-35b-a3b-fly-at-inference-dont-fly-at-training-and-how-to-protect-the-router).
+
+### Sizing for the full 10-station DDD suite (`01`–`10`)
+
+- **Measured LoRA adapter sizes:** our `Qwen3.5-9B` (`r=32`, 12 text + DeltaNet targets) adapters weigh **`331 MB`** (`adapter_model.safetensors`, `350 MB` folder; `~165 MB` at `r=16`). On `Qwen4-35B-A3B` (`r=32`, Tier 1: attention + DeltaNet + `shared_expert`, router & routed experts frozen), each adapter weighs roughly **`~250–450 MB`**.
+- **Single `9B` vs. 10 station LoRAs vs. single `35B-A3B`:**
+  - A **single monolithic `9B`** already showed task interference inside one station (`v3-en-v1` **`92%`** → `v3-C` **`64%`** on `contract` when `A_gen` dropped from `~90%` to `25.7%`).
+  - **10 per-station `9B` LoRAs** share one base model in VRAM and take **`~1.7–3.3 GB` total on disk** (`r=16` / `r=32`), viable if you want to swap adapters per request, but operationally heavier.
+  - A **single `Qwen4-35B-A3B` LoRA** trained on **`~1,000–1,500` verified examples per station** (**`~10,000–15,000` total** + `~10%` general replay, without over-diluting direct generation) is the practical sweet spot for local DDD work on a 24–32 GB Mac (4-bit GGUF/MLX) or DGX Spark when paired with a `tsc` / `vitest` / AST loop. *(Our bottleneck in `v3-C` was task dilution + lower LR on `9B`, not dataset size.)*
 
 ---
 

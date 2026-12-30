@@ -67,30 +67,31 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 | **Expertos** | Denso `12.288` | **`256` expertos** (`8` activos, `512` c/u) | **`256` expertos** (`8` activos, `512` c/u) |
 | **Soporte en `unsloth/unsloth:latest`** | ✅ Soportado | **✅ Soportado (`transformers 5.27.1`)** | ✅ Soportado de fábrica |
 
-> **Actualización verificada en `chappie`:** tras hacer `docker pull unsloth/unsloth:latest`, pasamos de `sha256:87c59c9f5010` (`2026-11-15`, `transformers 5.17.0`, `qwen4_moe_text = False`) a **`sha256:7baca82baa30`** (`2026-12-26`, **`transformers 5.27.1`**), donde **`qwen4_moe_text` ya es `True` en `CONFIG_MAPPING`** junto con `qwen4`, `qwen4_text`, `qwen4_vision`, `qwen4_moe`, `qwen4_moe_vision` y `qwen4_exp*`. Unsloth también declara soporte explícito para `qwen4_moe` (`vision.py`, `nf4_hybrid.py`, `_transformers_minimum.py >= 5.26.0`). **En `chappie` quedan `121 GB` libres** — conviene limpiar cachés antiguos antes de descargar los `~67–70 GB` BF16 y espejar la nueva imagen Docker a `tars` por ConnectX-7 antes de lanzar el DDP.
+> **Estado verificado del clúster (`chappie` + `tars`):** ambos nodos ya ejecutan la misma imagen **`unsloth/unsloth:latest` (`sha256:47f5f32acb87`, `Unsloth 2026.12.16`, `transformers 5.27.1`)**, donde **`qwen4_moe_text` ya es `True` en `CONFIG_MAPPING`** junto con `qwen4`, `qwen4_text`, `qwen4_vision`, `qwen4_moe`, `qwen4_moe_vision` y `qwen4_exp*`. Unsloth también declara soporte explícito para `qwen4_moe` (`vision.py`, `nf4_hybrid.py`, `_transformers_minimum.py >= 5.26.0`). `train-ddp.py` ya tiene `import unsloth` por encima de `trl`, comprobación de `0` módulos `visual.*` y soporte **`-100` `supervise_last_assistant_only`**. Cuando vuelvan a encenderse los nodos solo queda añadir la aserción de **`0` `mlp.gate`** (router), liberar cachés antiguos en `chappie` (`121 GB` libres previamente) y descargar/espejar los `~67–70 GB` BF16 de `unsloth/Qwen4-35B-A3B`.
 
-### 3. Dataset exacto reutilizado (coste 0 en datos)
+### 3. Dataset exacto reutilizado (actualizado tras la serie 9B v3 — coste 0 en datos)
 
-- **`vo-train-thinking-final.jsonl`:** `1.008` filas verificadas (`903` Value Objects + `105` utilidades de *replay*, `10,4 %`, máximo `< 8.192` tokens), todas validadas al 100 % con `AST + tsc + vitest` (`Qwen 78 % + GLM 22 %` con bloques `<think>` prospectivos deterministas).
-- **`vo-valid-thinking-final.jsonl`:** `53` filas verificadas de evaluación.
-- **`vo-verified.eval_ood.jsonl`:** `89` VOs *holdout* en 4 dominios inéditos para ampliar la muestra estadística (`25 + 89 = 114` VOs).
+- **`v3-c-train.jsonl` (modo directo, `enable_thinking: false`):** **`2.333` filas verificadas** repartidas en las 8 familias (`A_gen 25,7 %`, `B_tdd 21,4 %`, `F_repair 15,6 %` con máscara `-100`, `E_tests 10,7 %`, `C_pred 9,6 %`, `G_evol 7,9 %`, `H_replay 4,8 %`, `D_ctr 4,2 %`, `avg=2.984 tok`), generadas con mezcla purista **`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`** (`C`, `D` y `G`) y `0` solape. *(Ablación opcional: probar una mezcla menos diluida con `A_gen ~40 %` si hace falta; ver [Interludio: 9B v3](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).)*
+- **`v3-c-valid.jsonl`:** **`164` filas verificadas de evaluación** (`avg=2.423 tok`, `0` solape; excluidas las filas de `F_repair` cuyo turno 1 procedía de `train`).
+- **Suites de evaluación separadas:** `eval-contract.vo.jsonl` (`25` contratos externos fijos), `eval-human.vo.jsonl` (`25` VOs + `5` negativos) y `vo-verified.eval_ood.jsonl` (`89` VOs *holdout* en 4 dominios inéditos).
 - Todos están en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects).
 
 ### 4. Plan exacto de ejecución en 4 pasos (traspaso para la próxima sesión)
 
 1. **Paso 1 — Arreglar la vara de medir (`eval-model.ts`) — ✅ HECHO:**
-   - Añadido **`--save-outputs`** (guarda `eval-<label>-<suite>.outputs.jsonl`) y **`--rescore <fichero>`** para poder repuntuar cualquier eval sin re-inferir.
+   - Añadidos **`--save-outputs`**, **`--rescore <fichero>`**, **`--tdd-mode <t0|t1|t2|t3>`** y peticiones nativas `node:http`/`node:https` (`0/368` `fetch failed` en las evaluaciones de `v3-B` + `v3-C`).
    - Creado **`scripts/dataset-pilot/eval-contract.vo.jsonl`** (`--suite contract`): `25` Value Objects con contrato de API pública explícito y tests externos fijos de Vitest (`./__SUBJECT__`), manteniendo intacto `eval-human.vo.jsonl`.
-   - Verificado **`vo-verified.eval_ood.jsonl` (`89` VOs en `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` solapamiento exacto de prompts** con `train` (`1.008`) y `valid` (`53`), `3` nombres genéricos compartidos (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
-2. **Paso 2 — Medir ruido y fijar la línea base del `9B` (en `chappie`) — 🔄 `--suite contract` HECHO (`eval_ood` pendiente):**
-   - Ejecutado **`vo-v2-thinking` 2 veces idénticas** en `--suite contract` (`76 %` tanto en `r1` como en `r2`, `2` flips).
-   - Evaluar `vo-v2-thinking` en **`eval_ood` (`89` VOs)** y reportarlo **por separado** de `eval-human` (nunca mezclado en un `114`).
-3. **Paso 3 — Evaluar `Qwen4-35B-A3B` BASE (sin LoRA) y sincronizar nodos — 🔄 `--suite contract` HECHO (Entrada 02; descarga BF16 y sincronización con `tars` a continuación):**
-   - Medido **`qwen-4-35b` base** en `--suite contract` (`100 %` inglés) tanto con el prompt mínimo (`~65` tokens) como con **`--with-spec-prompt`** (`~590` tokens) en la **Entrada 02** de abajo. (`eval-human` y `eval_ood` quedan opcionales antes de entrenar.)
-   - Liberar cachés antiguos en `chappie` (`121 GB` libres ahora), descargar `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`) y espejar tanto los **pesos BF16** como **`unsloth/unsloth:latest` (`sha256:7baca82baa30`)** a `tars` (`10.0.0.47`) por **ConnectX-7 200GbE** (`enp1s0f1np1`).
-4. **Paso 4 — Auditar `target_modules` y lanzar doblete Docker DDP:**
-   - En `train-ddp.py`, subir `import unsloth` por encima de `trl` e **imprimir todos los módulos entrenables antes del paso 1** — **no** usar `"all-linear"` a ciegas en un MoE multimodal, porque puede tocar **`visual.*`** o el **router/gate** del MoE.
-   - Parar cualquier contenedor `vllm` activo, lanzar `6-train-ddp.sh --docker` con `vo-train-thinking-final.jsonl` (`enable_thinking: true`), servir el adaptador en vLLM y evaluar con **comparación pareada** (ganados/perdidos ID a ID frente a `Qwen4-35B-A3B` base y `vo-v2-thinking`, reportando `eval-human`, tests externos y `eval_ood` por separado).
+   - Verificado **`vo-verified.eval_ood.jsonl` (`89` VOs en `aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`)**: **`0` solapamiento exacto de prompts** con `train` y `valid`, `3` nombres genéricos compartidos (`GeoCoordinates`, `GeoFence`, `SeatAssignment`).
+2. **Paso 2 — Fijar las líneas base del `9B` (suites separadas) — ✅ HECHO:**
+   - Mediremos la Entrada 03 frente a nuestros dos techos reales del `9B` (nunca mezclados en una sola cifra):
+     - **`v3-en-v1` (`vo-v1`, mono-tarea especializado):** **`92,0 %`** `contract` (`23/25`), **`56,0 %`** `human` (`14/25`), `49,4 %` bruto / `55,0 %` comp `ood` (`44/80`, `9` errs), **`0/24` tests primero** en `T1`.
+     - **`v3-C` (8 familias, reparación `-100`):** `64,0 %` `contract` (`16/25`), **`25/25` tests primero** en `T1`, `40,0 %` `human` → **`52,0 %` con `repair1`** (`100 %` `tsc`) y **`52,8 %` `ood`** (`47/89`, `94,4 %` AST, `0` errs).
+3. **Paso 3 — Evaluar `Qwen4-35B-A3B` BASE (sin LoRA) y sincronizar pesos BF16 — 🔄 `--suite contract` HECHO (Entrada 02; descarga BF16 y sincronización con `tars` pendientes):**
+   - Medido **`qwen-4-35b` base** en `--suite contract` (`100 %` inglés) con el prompt mínimo de `~65` tokens (`0 %`) y con **`--with-spec-prompt`** (`88 %` en `13,9 s`) en la **Entrada 02** de abajo.
+   - Cuando vuelvan a encenderse los nodos: liberar cachés antiguos en `chappie`, descargar `unsloth/Qwen4-35B-A3B` BF16 (`~67–70 GB`) y espejar los pesos BF16 a `tars` (`10.0.0.47`) por **ConnectX-7 200GbE** (`enp1s0f1np1`). *(La imagen `unsloth/unsloth:latest` `47f5f32acb87` ya es idéntica en ambos nodos.)*
+4. **Paso 4 — Añadir aserción `0 mlp.gate` y lanzar doblete Docker DDP con `v3-C`:**
+   - Ampliar la auditoría actual de `train-ddp.py` (`0 visual.*` ya implementado) para comprobar también **`0` `mlp.gate` (router del MoE)**, manteniendo activos atención + DeltaNet + `shared_expert` en Nivel 1.
+   - Lanzar `train-ddp --docker` en **modo directo (`enable_thinking: false`, `supervise_last_assistant_only: true`)** sobre **`v3-c-train.jsonl` (`2.333` filas)** y evaluar con **comparación pareada** (ID a ID) frente a `base-35b-spec-prompt`, **`v3-en-v1`** y **`v3-C`** en `contract`, `tdd-t1`, `human`, `human --max-repairs 1` y `ood` por separado (a `--concurrency 8`).
 
 ---
 
@@ -137,6 +138,14 @@ Todos los artefactos están en [`ddd-training-dataset/02-value-objects`](https:/
   4. **Comprobación obligatoria antes del paso 1:** imprimir la lista de módulos hoja entrenables y confirmar **`0` `mlp.gate`** y **`0` `visual.*`** antes de dejar correr el entrenamiento.
 
 Para la explicación didáctica y la analogía del triaje hospitalario, ver [Cómo funciona el Fine-Tuning — Proteger el enrutador en un MoE](/es/07-ai-ddd/fine-tuning/how-it-works/#por-qué-un-moe-35b-a3b-vuela-en-inferencia-no-tanto-al-entrenar-y-cómo-proteger-el-enrutador).
+
+### Dimensionamiento para las 10 estaciones DDD (`01`–`10`)
+
+- **Peso real medido por adaptador LoRA:** nuestros adaptadores de `Qwen3.5-9B` (`r=32`, 12 módulos texto + DeltaNet) pesan **`331 MB`** (`adapter_model.safetensors`, `350 MB` la carpeta; `~165 MB` a `r=16`). En `Qwen4-35B-A3B` (`r=32`, Nivel 1: atención + DeltaNet + `shared_expert`, router y expertos congelados), cada adaptador pesará **`~250–450 MB`**.
+- **`9B` monolítico vs. 10 LoRAs vs. un único `35B-A3B`:**
+  - Un **único `9B` monolítico** ya sufrió interferencia dentro de una sola estación (`v3-en-v1` **`92 %`** → `v3-C` **`64 %`** en `contract` al bajar `A_gen` del `~90 %` al `25,7 %`).
+  - **10 LoRAs de `9B` (uno por estación)** comparten un mismo modelo base en VRAM y ocupan **`~1,7–3,3 GB` en disco** (`r=16` / `r=32`), viable cargando bajo demanda, aunque más engorroso de operar.
+  - Un **único LoRA de `Qwen4-35B-A3B`** entrenado con **`~1.000–1.500` ejemplos verificados por estación** (**`~10.000–15.000` en total** + `~10 %` de *replay* general, sin diluir en exceso la generación directa) es el punto dulce para trabajar en local en un Mac de 24–32 GB (GGUF/MLX 4-bit) o DGX Spark acompañado de un bucle `tsc` / `vitest` / AST. *(El cuello de botella en `v3-C` fue la dilución de tareas y el LR más bajo en el `9B`, no el tamaño del dataset.)*
 
 ---
 
