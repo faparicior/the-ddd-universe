@@ -218,35 +218,52 @@ If contracts pass but student tests fail, we’ll work on test data. If both fai
 
 ---
 
-## 06 · Execution checkpoint: v3-A, v3-B and purist v3 shards
+## 06 · Full v3 results: `v3-A`, `v3-B`, `v3-C` and purist shards
 
-This checkpoint records verified numbers captured while the final **`v3-C`** DDP run (all 8 families, `supervise_last_assistant_only: true`) is running on `chappie` + `tars`.
+All three v3 DDP experiments (`v3-A` → `v3-B` → `v3-C`) and the purist `qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local` shards (`C`, `D`, and `G`) are complete.
 
 <DpoLabCharts lang="en" view="v3-curves" />
 
-### DDP runs so far (`lr=1.0e-4`, 12 text + Gated DeltaNet LoRA targets, `0` vision modules)
+### DDP runs (`lr=1.0e-4`, 12 text + Gated DeltaNet LoRA targets, `0` vision modules)
 
 | Run | Dataset (`train / valid`) | Steps (2 epochs) | Duration | `train_loss` | `eval_loss` trajectory |
 | --- | --- | ---: | --- | ---: | --- |
 | `v3-A` | `1,016 / 53` (`50%` TDD swap) | `254` | **`3h 29m 39s`** | `0.107` | `0.1309 → 0.1081` |
 | `v3-B` | `1,338 / 126` (`v3-A + C + D`) | `336` | **`4h 22m 15s`** | `0.1293` | `0.2208 → 0.1840` |
+| `v3-C` | `2,333 / 164` (`8` families, `-100` repair) | `584` | **`8h 14m 58s`** | **`0.1068`** | `0.2390 → 0.2034` |
 
-Saved artifacts: `metrics-v3-a-trainer-state.json` + `eval-v3-a-*` (`5da2388`), purist shards + packed `v3-B`/`v3-C` (`ecbec7f`), and `metrics-v3-b-trainer-state.json` + `eval-v3-b-*` (`29fb01d`) pushed to `ddd-training-dataset`.
+Saved artifacts in `ddd-training-dataset`: `metrics-v3-a-*` / `eval-v3-a-*` (`5da2388`), purist shards + packed `v3-B`/`v3-C` (`ecbec7f`), `metrics-v3-b-*` / `eval-v3-b-*` (`29fb01d`), and `metrics-v3-c-*` / `eval-v3-c-*` (`f46af39`).
 
-### Four-suite evaluation: `v3-en-v1` vs. `v3-A` vs. `v3-B`
+### Suite-by-suite evaluation: `v3-en-v1` vs. `v3-A` vs. `v3-B` vs. `v3-C`
 
 <DpoLabCharts lang="en" view="v3-progression" />
 
 Suites are reported separately (never merged), with both raw and completed denominators whenever transport `fetch failed` errors occurred:
 
-| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (`concurrency=16`) | `v3-B` (`concurrency=8`, `node:http`) | Key `v3-B` details |
-| --- | --- | --- | --- | --- |
-| `contract` (25) | **92.0%** (`23/25`) | `76.0%` (`19/25`) | **80.0%** (`20/25`) | `92%` tsc, `84%` AST, `88%` vitest, `0` fetch errors |
-| `contract --tdd-mode t1` (25) | `83.3%` comp (`20/24`), **`0/24` tests-first** | `80.0%` raw / `83.3%` comp (`20/24`), `24/24` tests-first | **84.0%** (`21/25`) | **`100%` tsc, `100%` AST, `25/25` tests-first**, self-tests **`40% → 60%`**, `0` fetch errors |
-| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | `32.0%` raw / `33.3%` comp (`8/24`) | **44.0%** (`11/25`) | **`96%` AST**, `84%` tsc, **`25/25` code-first**, `100%` neg no over-trigger, `60%` neg compile, `0` fetch errors |
-| `ood` (89) | **49.4% raw / 55.0% comp** (`44/80`, `9` errs) | `32.6%` raw / `38.7%` comp (`29/75`, `14` errs) | **37.1%** (`33/89`, **`0` errs**) | `79.8%` tsc, `79.8%` AST, `46.1%` vitest, **89/89 completed** |
+| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (`concurrency=16`) | `v3-B` (`0` errs) | `v3-C` (`0` errs) | `v3-C` key details |
+| --- | --- | --- | --- | --- | --- |
+| `contract` (25) | **92.0%** (`23/25`) | `76.0%` (`19/25`) | `80.0%` (`20/25`) | `64.0%` (`16/25`) | `88%` tsc, `80%` AST, `72%` vitest |
+| `contract --tdd-mode t1` (25) | `83.3%` comp (`20/24`), **`0/24` tests-1st** | `80.0%` raw / `83.3%` comp (`24/24`) | **84.0%** (`21/25`, **`25/25`**, self `60%`) | `72.0%` (`18/25`) | **`25/25` tests-first**, `88%` tsc, `92%` AST, self-tests `32%` |
+| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | `32.0%` raw / `33.3%` comp (`8/24`) | `44.0%` (`11/25`) | `40.0%` (`10/25`) | **`96%` tsc, `92%` AST**, **`28/28` code-first**, `100%` neg no over-trigger |
+| `human --max-repairs 1` | — | — | — | **52.0%** (`13/25`) | **`+12 pp` (`+3` repaired)**, **`100%` tsc, `96%` AST**, neg compile `40% → 80%` |
+| `ood` (89) | `49.4%` raw / **`55.0%` comp** (`44/80`, `9` errs) | `32.6%` raw / `38.7%` comp (`29/75`, `14` errs) | `37.1%` (`33/89`) | **52.8%** (`47/89`) | **`94.4%` AST, `85.4%` tsc, `56.2%` vitest**, `89/89` completed |
 
-**Takeaway so far:** Adding purist **bug prediction (`C`) + counterexample tests (`D`)** lifted `v3-B` over `v3-A` on **every single suite** (`contract +4 pp`, `tdd-t1 +4 pp raw` with student self-tests jumping **`40% → 60%`**, `human +12 pp raw`, `ood +4.5 pp raw` with **`0` fetch errors**). Task switching remained exact (`25/25` tests-first on `T1`, `25/25` code-first on `human`).
+### Paired ID-by-ID comparisons (`0` fetch errors on `v3-B` / `v3-C`)
+
+| Comparison | Both pass | Neither | First only | Second only | Net |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `contract`: `v3-en-v1` → `v3-C` | `16` | `2` | `7` | `0` | **`-7`** |
+| `human`: `v3-en-v1` → `v3-C` | `9` | `10` | `5` | `1` | **`-4`** |
+| `human`: `v3-en-v1` → `v3-C + repair1` | `11` | `9` | `3` | `2` | **`-1`** |
+| `ood` (80 shared completed): `v3-en-v1` → `v3-C` | `32` | `24` | `12` | `12` | **`0`** |
+| `ood` (all 89): `v3-B` → `v3-C` | `27` | `36` | `6` | `20` | **`+14`** |
+
+### What we learned from the `9B` v3 series
+
+1. **Task switching is solved (`0/24 → 25/25`).** Every v3 checkpoint (`v3-A`, `v3-B`, `v3-C`) emitted **tests first on `T1` (`100%`)** while keeping **`human` `100%` code-first** (`0` format bleed).
+2. **`-100` masked self-repair works (`40% → 52%`, `100%` `tsc`).** Supervising only the final turn in **Family F** produced `+3` repaired VOs (`+12 pp`), pushed `tsc` to **`100%`**, and doubled negative-helper compilation (`40% → 80%`).
+3. **Generalization vs. specialization trade-off on a `9B` adapter:** adding all 8 families (`v3-C`) boosted `ood` sharply over `v3-B` (**`+14` net, `94.4%` AST, `47/89` raw** — matching `v3-en-v1` `32`–`32` paired on the `80` completed items). Yet diluting `A_gen` from `~90%` (`v3-en-v1`) down to `25.7%` (`600/2,333`) cost single-shot `contract` accuracy (`92% → 64%`, `-7` paired).
+4. **Honest next step:** before expanding to `03 · Entities`, the highest-leverage experiment is running **Entry 03 on `Qwen4-35B-A3B`** (router frozen, `0` `mlp.gate` and `0` `visual.*` targets) to see whether a `35B-A3B` MoE holds both **specialized `contract` precision (`92%+`)** and **8-family `ood` + `repair1` capability** without the `9B` capacity squeeze.
 
 ### Purist v3 dataset shards & packed splits (`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`)
 
@@ -259,7 +276,7 @@ Suites are reported separately (never merged), with both raw and completed denom
   - `v3-C` (all 8 families): **`2,333` train / `164` valid** (`avg=2,984 / 2,423 tok`): `A 25.7%`, `B 21.4%`, `F 15.6%`, `E 10.7%`, `C 9.6%`, `G 7.9%`, `H 4.8%`, `D 4.2%`.
 
 > **Operational findings:**
-> 1. **`node:http` vs. `undici` `300 s` cutoff:** Node's default `fetch()` `headersTimeout: 300_000 ms` killed long non-streaming responses (`GLM` `G` and `v3-A` `ood`). Switching `callChatCompletion` to built-in `node:http`/`node:https` (`4487477`) dropped `fetch failed` to **`0/169`** across all four `v3-B` suites.
+> 1. **`node:http` vs. `undici` `300 s` cutoff:** Node's default `fetch()` `headersTimeout: 300_000 ms` killed long non-streaming responses (`GLM` `G` and `v3-A` `ood`). Switching `callChatCompletion` to built-in `node:http`/`node:https` (`4487477`) dropped `fetch failed` to **`0/368`** across all nine `v3-B` + `v3-C` evaluation runs.
 > 2. **`GLM-5.3-Flash` thinking & `json_schema`:** Passing `enable_thinking: false` bypassed GLM's `reasoning-parser` and leaked monologue into `message.content`; adding `--omit-enable-thinking` (`9fe9059`) kept `content` clean. On `G`, strict `response_format: json_schema` caused GLM to loop for `12,288` reasoning tokens; disabling `json_schema` when `--omit-enable-thinking` is set (`e0cac53`) immediately unlocked `91.4%` non-truncated first-try verification.
 
 ---

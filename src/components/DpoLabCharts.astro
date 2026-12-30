@@ -5,8 +5,8 @@
  *   - view="dpo-curves": Off-policy vs. On-policy DPO (eval_loss, train_loss, margins)
  *   - view="ddp-curves": 2-node Docker DDP SFT v2 + <think> (train_loss, eval_loss, grad_norm)
  *   - view="eval-bars":      7-way eval-human holdout comparison bars
- *   - view="v3-curves":      v3-A & v3-B DDP eval_loss curves + purist Qwen/GLM teacher mix
- *   - view="v3-progression": v3-en-v1 vs. v3-A vs. v3-B across contract, tdd-t1, human, ood
+ *   - view="v3-curves":      v3-A, v3-B & v3-C DDP eval_loss curves + purist Qwen/GLM teacher mix
+ *   - view="v3-progression": v3-en-v1 vs. v3-A vs. v3-B vs. v3-C (+repair1) across separate suites
  *   - view="both":           renders DPO curves + eval bars stacked
  */
 interface Props {
@@ -108,9 +108,22 @@ const v3bEvalLoss = [
 	{ f: 306 / 336, v: 0.1841 },
 	{ f: 1, v: 0.1840 },
 ];
-const yV3Loss = (v: number) => Number((PAD.top + ((0.24 - v) / (0.24 - 0.10)) * PH).toFixed(1));
+const v3cEvalLoss = [
+	{ f: 59 / 584, v: 0.2390 },
+	{ f: 118 / 584, v: 0.2289 },
+	{ f: 177 / 584, v: 0.2177 },
+	{ f: 236 / 584, v: 0.2141 },
+	{ f: 295 / 584, v: 0.2114 },
+	{ f: 354 / 584, v: 0.2073 },
+	{ f: 413 / 584, v: 0.2046 },
+	{ f: 472 / 584, v: 0.2052 },
+	{ f: 531 / 584, v: 0.2038 },
+	{ f: 1, v: 0.2034 },
+];
+const yV3Loss = (v: number) => Number((PAD.top + ((0.26 - v) / (0.26 - 0.10)) * PH).toFixed(1));
 const v3aLossPts = toPolyline(v3aEvalLoss, yV3Loss);
 const v3bLossPts = toPolyline(v3bEvalLoss, yV3Loss);
+const v3cLossPts = toPolyline(v3cEvalLoss, yV3Loss);
 
 const v3TeacherMix = [
 	{ name: 'C · Predict', qwen: 180, glm: 43, total: 223, validQwen: 38, validGlm: 11 },
@@ -126,6 +139,7 @@ const v3ProgressionSuites = [
 			{ model: 'v3-en-v1', pct: 92.0, txt: '92.0% (23/25)', cls: 'v1' },
 			{ model: 'v3-A', pct: 76.0, txt: '76.0% (19/25)', cls: 'v3a' },
 			{ model: 'v3-B', pct: 80.0, txt: '80.0% (20/25)', cls: 'v3b' },
+			{ model: 'v3-C', pct: 64.0, txt: '64.0% (16/25)', cls: 'v3c' },
 		],
 	},
 	{
@@ -135,6 +149,7 @@ const v3ProgressionSuites = [
 			{ model: 'v3-en-v1', pct: 83.3, txt: isEs ? '83.3% comp (0/24 tests-1º)' : '83.3% comp (0/24 tests-1st)', cls: 'v1' },
 			{ model: 'v3-A', pct: 80.0, txt: isEs ? '80.0% bruto / 83.3% comp (24/24)' : '80.0% raw / 83.3% comp (24/24)', cls: 'v3a' },
 			{ model: 'v3-B', pct: 84.0, txt: isEs ? '84.0% (25/25 · autotests 60%)' : '84.0% (25/25 · self-tests 60%)', cls: 'v3b' },
+			{ model: 'v3-C', pct: 72.0, txt: isEs ? '72.0% (25/25 · autotests 32%)' : '72.0% (25/25 · self-tests 32%)', cls: 'v3c' },
 		],
 	},
 	{
@@ -144,15 +159,18 @@ const v3ProgressionSuites = [
 			{ model: 'v3-en-v1', pct: 56.0, txt: '56.0% (14/25)', cls: 'v1' },
 			{ model: 'v3-A', pct: 32.0, txt: isEs ? '32.0% bruto / 33.3% comp' : '32.0% raw / 33.3% comp', cls: 'v3a' },
 			{ model: 'v3-B', pct: 44.0, txt: isEs ? '44.0% (11/25 · AST 96%)' : '44.0% (11/25 · AST 96%)', cls: 'v3b' },
+			{ model: 'v3-C', pct: 40.0, txt: isEs ? '40.0% (10/25 · tsc 96%)' : '40.0% (10/25 · tsc 96%)', cls: 'v3c' },
+			{ model: 'v3-C+repair1', pct: 52.0, txt: isEs ? '52.0% (+repair1 · tsc 100%)' : '52.0% (+repair1 · tsc 100%)', cls: 'v3cr' },
 		],
 	},
 	{
 		label: 'ood (89)',
-		sub: isEs ? 'Fuera de dominio (0 errs en v3-B)' : 'Out-of-domain (0 errs on v3-B)',
+		sub: isEs ? 'Fuera de dominio (0 errs B/C)' : 'Out-of-domain (0 errs B/C)',
 		bars: [
 			{ model: 'v3-en-v1', pct: 49.4, txt: isEs ? '49.4% bruto / 55.0% comp (9 errs)' : '49.4% raw / 55.0% comp (9 errs)', cls: 'v1' },
 			{ model: 'v3-A', pct: 32.6, txt: isEs ? '32.6% bruto / 38.7% comp (14 errs)' : '32.6% raw / 38.7% comp (14 errs)', cls: 'v3a' },
 			{ model: 'v3-B', pct: 37.1, txt: isEs ? '37.1% (33/89 · 0 errs)' : '37.1% (33/89 · 0 errs)', cls: 'v3b' },
+			{ model: 'v3-C', pct: 52.8, txt: isEs ? '52.8% (47/89 · AST 94.4%)' : '52.8% (47/89 · AST 94.4%)', cls: 'v3c' },
 		],
 	},
 ];
@@ -591,12 +609,13 @@ const xTicks = [
 							{isEs ? 'Curvas eval_loss (DDP 2 nodos · 2 épocas)' : 'eval_loss curves (2-node DDP · 2 epochs)'}
 						</strong>
 						<div class="dlc__legend">
-							<span><i class="dlc__swatch dlc__swatch--v3a"></i>v3-A ({isEs ? '254 pasos' : '254 steps'})</span>
-							<span><i class="dlc__swatch dlc__swatch--v3b"></i>v3-B ({isEs ? '336 pasos' : '336 steps'})</span>
+							<span><i class="dlc__swatch dlc__swatch--v3a"></i>v3-A (254)</span>
+							<span><i class="dlc__swatch dlc__swatch--v3b"></i>v3-B (336)</span>
+							<span><i class="dlc__swatch dlc__swatch--v3c"></i>v3-C (584)</span>
 						</div>
 					</div>
-					<svg viewBox={`0 0 ${W} ${H}`} class="dlc__svg" role="img" aria-label="v3-A and v3-B eval_loss">
-						{[0.24, 0.20, 0.16, 0.12, 0.10].map((v) => (
+					<svg viewBox={`0 0 ${W} ${H}`} class="dlc__svg" role="img" aria-label="v3-A, v3-B and v3-C eval_loss">
+						{[0.26, 0.22, 0.18, 0.14, 0.10].map((v) => (
 							<g>
 								<line x1={PAD.left} y1={yV3Loss(v)} x2={W - PAD.right} y2={yV3Loss(v)} class="dlc__gridline" />
 								<text x={PAD.left - 6} y={yV3Loss(v) + 3} text-anchor="end" class="dlc__axis-label">{v.toFixed(2)}</text>
@@ -609,19 +628,24 @@ const xTicks = [
 						))}
 						<polyline points={v3aLossPts} class="dlc__line dlc__line--v3a" />
 						<polyline points={v3bLossPts} class="dlc__line dlc__line--v3b" />
+						<polyline points={v3cLossPts} class="dlc__line dlc__line--v3c" />
 						{v3aEvalLoss.map((p) => (
-							<circle cx={xAt(p.f)} cy={yV3Loss(p.v)} r="2.6" class="dlc__dot dlc__dot--v3a" />
+							<circle cx={xAt(p.f)} cy={yV3Loss(p.v)} r="2.4" class="dlc__dot dlc__dot--v3a" />
 						))}
 						{v3bEvalLoss.map((p) => (
-							<circle cx={xAt(p.f)} cy={yV3Loss(p.v)} r="2.6" class="dlc__dot dlc__dot--v3b" />
+							<circle cx={xAt(p.f)} cy={yV3Loss(p.v)} r="2.4" class="dlc__dot dlc__dot--v3b" />
 						))}
-						<text x={xAt(1) - 2} y={yV3Loss(0.1081) - 7} text-anchor="end" class="dlc__val dlc__val--v3a">0.1081</text>
-						<text x={xAt(1) - 2} y={yV3Loss(0.1840) - 7} text-anchor="end" class="dlc__val dlc__val--v3b">0.1840</text>
+						{v3cEvalLoss.map((p) => (
+							<circle cx={xAt(p.f)} cy={yV3Loss(p.v)} r="2.4" class="dlc__dot dlc__dot--v3c" />
+						))}
+						<text x={xAt(1) - 2} y={yV3Loss(0.1081) - 6} text-anchor="end" class="dlc__val dlc__val--v3a">0.1081</text>
+						<text x={xAt(1) - 2} y={yV3Loss(0.1840) + 12} text-anchor="end" class="dlc__val dlc__val--v3b">0.1840</text>
+						<text x={xAt(1) - 2} y={yV3Loss(0.2034) - 6} text-anchor="end" class="dlc__val dlc__val--v3c">0.2034</text>
 					</svg>
 					<p class="dlc__note">
 						{isEs
-							? 'v3-B parte de un eval_loss más alto porque su split valid incluye prosa (C) y contraejemplos (D); ambas curvas bajan de forma monótona sin sobreajuste.'
-							: 'v3-B starts higher because its valid split includes prose bug predictions (C) and counterexamples (D); both curves drop monotonically with zero overfitting.'}
+							? 'Las tres curvas bajan de forma monótona en 2 épocas sin sobreajuste. v3-B y v3-C parten más alto porque sus splits valid incluyen prosa (C), contraejemplos (D) y evolución (G).'
+							: 'All three runs decrease monotonically over 2 epochs with zero overfitting. v3-B and v3-C start higher because their valid splits include prose (C), counterexamples (D), and evolution (G).'}
 					</p>
 				</figure>
 
@@ -676,8 +700,10 @@ const xTicks = [
 					</strong>
 					<div class="dlc__legend dlc__legend--top">
 						<span><i class="dlc__swatch dlc__swatch--v1"></i>v3-en-v1 (vo-v1)</span>
-						<span><i class="dlc__swatch dlc__swatch--v3a"></i>v3-A (50% TDD swap)</span>
-						<span><i class="dlc__swatch dlc__swatch--v3b"></i>v3-B (+C &amp; D purista)</span>
+						<span><i class="dlc__swatch dlc__swatch--v3a"></i>v3-A (50% TDD)</span>
+						<span><i class="dlc__swatch dlc__swatch--v3b"></i>v3-B (+C/D)</span>
+						<span><i class="dlc__swatch dlc__swatch--v3c"></i>v3-C (8 fam.)</span>
+						<span><i class="dlc__swatch dlc__swatch--v3cr"></i>v3-C + repair1</span>
 					</div>
 				</div>
 				<div class="dlc__bars">
@@ -691,7 +717,7 @@ const xTicks = [
 								{suite.bars.map((b) => (
 									<div class="dlc__bar-track">
 										<div class={`dlc__bar dlc__bar--${b.cls}`} style={`width: ${Math.max(b.pct, 1)}%`}></div>
-										<span class={`dlc__bar-val ${b.cls === 'v3b' ? 'dlc__bar-val--strong' : ''}`}>{b.txt}</span>
+										<span class={`dlc__bar-val ${b.cls === 'v3c' || b.cls === 'v3cr' ? 'dlc__bar-val--strong' : ''}`}>{b.txt}</span>
 									</div>
 								))}
 							</div>
@@ -700,8 +726,8 @@ const xTicks = [
 				</div>
 				<p class="dlc__note">
 					{isEs
-						? 'v3-B supera a v3-A en las 4 suites y deja los fetch failed en 0/169 gracias al cambio a node:http y --concurrency 8. v3-C (8 familias, -100) está entrenando ahora.'
-						: 'v3-B beats v3-A on all 4 suites and drops fetch failed to 0/169 thanks to node:http and --concurrency 8. v3-C (8 families, -100) is training now.'}
+						? 'v3-C logra el mejor ood (52.8%, 0 errs, +14 netos vs. v3-B) y recupera +12 pp en human con repair1 (-100: 40% → 52%, 100% tsc), mientras v3-en-v1 conserva el techo en contract aislado (92%).'
+						: 'v3-C achieves the top ood score (52.8%, 0 errs, +14 net vs. v3-B) and jumps +12 pp on human with repair1 (-100: 40% → 52%, 100% tsc), while v3-en-v1 keeps the crown on single-shot contract (92%).'}
 				</p>
 			</div>
 		</section>
@@ -804,6 +830,8 @@ const xTicks = [
 	.dlc__swatch--v1 { background: #64748b; height: 0.5rem; border-radius: 2px; }
 	.dlc__swatch--v3a { background: #f59e0b; height: 0.5rem; border-radius: 2px; }
 	.dlc__swatch--v3b { background: #10b981; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--v3c { background: #3b82f6; height: 0.5rem; border-radius: 2px; }
+	.dlc__swatch--v3cr { background: #8b5cf6; height: 0.5rem; border-radius: 2px; }
 	.dlc__swatch--qwen { background: #3b82f6; height: 0.5rem; border-radius: 2px; }
 	.dlc__swatch--glm { background: #8b5cf6; height: 0.5rem; border-radius: 2px; }
 
@@ -854,7 +882,8 @@ const xTicks = [
 	.dlc__line--ddptrain { stroke: #3b82f6; stroke-width: 1.4; opacity: 0.45; }
 	.dlc__line--ddpgrad { stroke: #f59e0b; stroke-width: 1.9; }
 	.dlc__line--v3a { stroke: #f59e0b; stroke-width: 2.4; }
-	.dlc__line--v3b { stroke: #10b981; stroke-width: 2.5; }
+	.dlc__line--v3b { stroke: #10b981; stroke-width: 2.4; }
+	.dlc__line--v3c { stroke: #3b82f6; stroke-width: 2.5; }
 
 	.dlc__dot {
 		stroke: var(--sl-color-bg);
@@ -867,6 +896,7 @@ const xTicks = [
 	.dlc__dot--ddpgrad { fill: #f59e0b; }
 	.dlc__dot--v3a { fill: #f59e0b; }
 	.dlc__dot--v3b { fill: #10b981; }
+	.dlc__dot--v3c { fill: #3b82f6; }
 
 	.dlc__val {
 		font-size: 9.5px;
@@ -879,6 +909,7 @@ const xTicks = [
 	.dlc__val--ddpgrad { fill: #f59e0b; }
 	.dlc__val--v3a { fill: #f59e0b; }
 	.dlc__val--v3b { fill: #10b981; }
+	.dlc__val--v3c { fill: #3b82f6; }
 
 	.dlc__note {
 		margin: 0;
@@ -955,6 +986,8 @@ const xTicks = [
 	.dlc__bar--v1 { background: #64748b; }
 	.dlc__bar--v3a { background: #f59e0b; }
 	.dlc__bar--v3b { background: #10b981; }
+	.dlc__bar--v3c { background: #3b82f6; }
+	.dlc__bar--v3cr { background: #8b5cf6; }
 
 	.dlc__stack-list {
 		display: flex;

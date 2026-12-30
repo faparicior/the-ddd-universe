@@ -218,35 +218,52 @@ Si los contratos pasan pero fallan los tests propios, trabajaremos los datos de 
 
 ---
 
-## 06 · Punto de control: v3-A, v3-B y shards puristas de v3
+## 06 · Resultados completos de v3: `v3-A`, `v3-B`, `v3-C` y shards puristas
 
-Este punto de control deja registrados los resultados verificados mientras se entrena **`v3-C`** en DDP (8 familias, `supervise_last_assistant_only: true`) en `chappie` + `tars`.
+Completados los tres experimentos DDP de la serie v3 (`v3-A` → `v3-B` → `v3-C`) y los shards puristas `qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local` (`C`, `D` y `G`).
 
 <DpoLabCharts lang="es" view="v3-curves" />
 
-### Entrenamientos DDP hasta ahora (`lr=1.0e-4`, 12 módulos LoRA texto + Gated DeltaNet, `0` visión)
+### Entrenamientos DDP (`lr=1.0e-4`, 12 módulos LoRA texto + Gated DeltaNet, `0` visión)
 
 | Run | Dataset (`train / valid`) | Pasos (2 épocas) | Duración | `train_loss` | Evolución `eval_loss` |
 | --- | --- | ---: | --- | ---: | --- |
 | `v3-A` | `1.016 / 53` (swap TDD 50%) | `254` | **`3h 29m 39s`** | `0.107` | `0.1309 → 0.1081` |
 | `v3-B` | `1.338 / 126` (`v3-A + C + D`) | `336` | **`4h 22m 15s`** | `0.1293` | `0.2208 → 0.1840` |
+| `v3-C` | `2.333 / 164` (`8` familias, repair `-100`) | `584` | **`8h 14m 58s`** | **`0.1068`** | `0.2390 → 0.2034` |
 
-Artefactos guardados en `ddd-training-dataset`: `metrics-v3-a-trainer-state.json` + `eval-v3-a-*` (`5da2388`), shards puristas + `v3-B`/`v3-C` empaquetados (`ecbec7f`) y `metrics-v3-b-trainer-state.json` + `eval-v3-b-*` (`29fb01d`).
+Artefactos guardados en `ddd-training-dataset`: `metrics-v3-a-*` / `eval-v3-a-*` (`5da2388`), shards puristas + `v3-B`/`v3-C` empaquetados (`ecbec7f`), `metrics-v3-b-*` / `eval-v3-b-*` (`29fb01d`) y `metrics-v3-c-*` / `eval-v3-c-*` (`f46af39`).
 
-### Evaluación en 4 suites: `v3-en-v1` vs. `v3-A` vs. `v3-B`
+### Evaluación por suite separada: `v3-en-v1` vs. `v3-A` vs. `v3-B` vs. `v3-C`
 
 <DpoLabCharts lang="es" view="v3-progression" />
 
 Las suites se reportan por separado (nunca fusionadas), indicando denominador bruto y completado cuando hubo errores `fetch failed`:
 
-| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (`concurrency=16`) | `v3-B` (`concurrency=8`, `node:http`) | Detalles clave de `v3-B` |
-| --- | --- | --- | --- | --- |
-| `contract` (25) | **92.0%** (`23/25`) | `76.0%` (`19/25`) | **80.0%** (`20/25`) | `92%` tsc, `84%` AST, `88%` vitest, `0` `fetch failed` |
-| `contract --tdd-mode t1` (25) | `83.3%` comp (`20/24`), **`0/24` tests primero** | `80.0%` bruto / `83.3%` comp (`20/24`), `24/24` tests primero | **84.0%** (`21/25`) | **`100%` tsc, `100%` AST, `25/25` tests primero**, autotests **`40% → 60%`**, `0` `fetch failed` |
-| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | `32.0%` bruto / `33.3%` comp (`8/24`) | **44.0%** (`11/25`) | **`96%` AST**, `84%` tsc, **`25/25` código primero**, `100%` neg sin over-trigger, `60%` neg compile, `0` `fetch failed` |
-| `ood` (89) | **49.4% bruto / 55.0% comp** (`44/80`, `9` errs) | `32.6%` bruto / `38.7%` comp (`29/75`, `14` errs) | **37.1%** (`33/89`, **`0` errs**) | `79.8%` tsc, `79.8%` AST, `46.1%` vitest, **89/89 completados** |
+| Suite | `v3-en-v1` (`vo-v1`, 100% EN) | `v3-A` (`concurrency=16`) | `v3-B` (`0` errs) | `v3-C` (`0` errs) | Detalles clave de `v3-C` |
+| --- | --- | --- | --- | --- | --- |
+| `contract` (25) | **92.0%** (`23/25`) | `76.0%` (`19/25`) | `80.0%` (`20/25`) | `64.0%` (`16/25`) | `88%` tsc, `80%` AST, `72%` vitest |
+| `contract --tdd-mode t1` (25) | `83.3%` comp (`20/24`), **`0/24` tests-1º** | `80.0%` bruto / `83.3%` comp (`24/24`) | **84.0%** (`21/25`, **`25/25`**, self `60%`) | `72.0%` (`18/25`) | **`25/25` tests primero**, `88%` tsc, `92%` AST, autotests `32%` |
+| `human` (25 VO + 5 neg) | **56.0%** (`14/25`) | `32.0%` bruto / `33.3%` comp (`8/24`) | `44.0%` (`11/25`) | `40.0%` (`10/25`) | **`96%` tsc, `92%` AST**, **`28/28` código primero**, `100%` neg sin over-trigger |
+| `human --max-repairs 1` | — | — | — | **52.0%** (`13/25`) | **`+12 pp` (`+3` reparados)**, **`100%` tsc, `96%` AST**, neg compile `40% → 80%` |
+| `ood` (89) | `49.4%` bruto / **`55.0%` comp** (`44/80`, `9` errs) | `32.6%` bruto / `38.7%` comp (`29/75`, `14` errs) | `37.1%` (`33/89`) | **52.8%** (`47/89`) | **`94.4%` AST, `85.4%` tsc, `56.2%` vitest**, `89/89` completados |
 
-**Lectura hasta ahora:** Añadir **predicción de bugs (`C`) + contraejemplos (`D`)** puristas hizo subir a `v3-B` frente a `v3-A` en **las 4 suites** (`contract +4 pp`, `tdd-t1 +4 pp` con los autotests propios subiendo de **`40% → 60%`**, `human +12 pp`, `ood +4.5 pp` y **`0` `fetch failed`**). El cambio de tarea siguió perfecto (`25/25` tests primero en `T1`, `25/25` código primero en `human`).
+### Comparativas pareadas ID a ID (`0` `fetch failed` en `v3-B` y `v3-C`)
+
+| Comparación | Pasan ambos | Ninguno | Solo 1º | Solo 2º | Neto |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `contract`: `v3-en-v1` → `v3-C` | `16` | `2` | `7` | `0` | **`-7`** |
+| `human`: `v3-en-v1` → `v3-C` | `9` | `10` | `5` | `1` | **`-4`** |
+| `human`: `v3-en-v1` → `v3-C + repair1` | `11` | `9` | `3` | `2` | **`-1`** |
+| `ood` (80 completados en ambos): `v3-en-v1` → `v3-C` | `32` | `24` | `12` | `12` | **`0`** |
+| `ood` (los 89): `v3-B` → `v3-C` | `27` | `36` | `6` | `20` | **`+14`** |
+
+### Qué nos deja la serie v3 en el `9B`
+
+1. **Cambio de tarea resuelto (`0/24 → 25/25`).** Los tres checkpoints v3 (`v3-A`, `v3-B`, `v3-C`) emitieron **tests primero en `T1` (`100%`)** manteniendo **`human` `100%` código primero** (`0` fuga de formato).
+2. **La reparación enmascarada con `-100` funciona (`40% → 52%`, `100%` `tsc`).** Supervisar solo el último turno en **Familia F** recuperó `+3` VOs (`+12 pp`), subió `tsc` al **`100%`** y duplicó la compilación en negativos (`40% → 80%`).
+3. **Compromiso generalización vs. especialización en un adaptador `9B`:** mezclar las 8 familias (`v3-C`) disparó `ood` frente a `v3-B` (**`+14` netos, `94.4%` AST, `47/89` bruto** — empate `32`–`32` pareado frente a `v3-en-v1` en los `80` completados). Pero diluir `A_gen` del `~90%` (`v3-en-v1`) al `25.7%` (`600/2.333`) restó precisión en `contract` aislado (`92% → 64%`, `-7` pareado).
+4. **Siguiente paso honesto:** antes de pasar a `03 · Entities`, la prueba de mayor valor es la **Entrada 03 en `Qwen4-35B-A3B`** (router congelado, `0` `mlp.gate` y `0` `visual.*`) para comprobar si el MoE `35B-A3B` retiene a la vez **`92%+` en `contract`** y las capacidades **`ood` + `repair1` de las 8 familias** sin el cuello de botella de capacidad del `9B`.
 
 ### Shards puristas de v3 y splits empaquetados (`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`)
 
@@ -259,7 +276,7 @@ Las suites se reportan por separado (nunca fusionadas), indicando denominador br
   - `v3-C` (8 familias): **`2.333` train / `164` valid** (`avg=2.984 / 2.423 tok`): `A 25.7%`, `B 21.4%`, `F 15.6%`, `E 10.7%`, `C 9.6%`, `G 7.9%`, `H 4.8%`, `D 4.2%`.
 
 > **Hallazgos operativos:**
-> 1. **`node:http` frente al corte de `300 s` de `undici`:** el `headersTimeout: 300_000 ms` por defecto de `fetch()` en Node cortaba las respuestas largas no-streaming (`GLM` `G` y `v3-A` `ood`). Pasar `callChatCompletion` a `node:http`/`node:https` (`4487477`) dejó los `fetch failed` en **`0/169`** en las cuatro suites de `v3-B`.
+> 1. **`node:http` frente al corte de `300 s` de `undici`:** el `headersTimeout: 300_000 ms` por defecto de `fetch()` en Node cortaba las respuestas largas no-streaming (`GLM` `G` y `v3-A` `ood`). Pasar `callChatCompletion` a `node:http`/`node:https` (`4487477`) dejó los `fetch failed` en **`0/368`** en las nueve evaluaciones de `v3-B` + `v3-C`.
 > 2. **Thinking y `json_schema` en `GLM-5.3-Flash`:** `enable_thinking: false` desactivaba el `reasoning-parser` y filtraba el monólogo en `message.content`; `--omit-enable-thinking` (`9fe9059`) mantuvo `content` limpio. En `G`, `response_format: json_schema` hacía que GLM entrara en bucle durante `12.288` tokens de razonamiento; desactivar `json_schema` con `--omit-enable-thinking` (`e0cac53`) desbloqueó el `91.4%` de acierto al primer intento.
 
 ---
