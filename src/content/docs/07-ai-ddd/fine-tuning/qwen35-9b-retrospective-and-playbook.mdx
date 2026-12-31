@@ -1,0 +1,139 @@
+---
+title: "Qwen3.5-9B Retrospective: From 0% to 87.5%, Optimal Playbook from Scratch & Next Paths"
+description: "Visual, plain-language synthesis of the entire Qwen3.5-9B journey on 02 · Value Objects: what we measured, what we improvised, the rigorous RLVR vs. SFT distinction, the 5-step recipe from scratch, and the 4 concrete options going forward."
+level: middle
+module: "07-ai-ddd/fine-tuning"
+order: 8
+estMinutes: 10
+sidebar:
+  label: "9B Retrospective & Playbook"
+  order: 8
+reviewStatus: reviewed
+reviewedAt: 2026-12-31
+questionnaire: na
+reviewNotes: "Synthesis document after closing Block 1 (Phases 0–4) of the Qwen3.5-9B series, featuring bilingual zero-JS SVG charts (real journey vs. optimal recipe & sealed Pareto map)."
+---
+
+import NineBRetrospectiveCharts from '../../../../components/NineBRetrospectiveCharts.astro';
+
+**Status:** Published (Block 1 complete · Phases 0–4) · **Date:** 2026-12-31
+
+If you don't want to read all 20+ lab diary entries, this page puts the entire **`Qwen3.5-9B`** arc on `02 · Value Objects` into **one readable synthesis**: **what worked, where we took detours or improvised, how we would build it cleanly from day one**, and **what concrete options we have next**.
+
+---
+
+## 1. Plain-language summary (4 headlines)
+
+We started with a stock `Qwen3.5-9B` scoring **`0%`** on our Value Object contracts. Today, with both GPUs idle after closing Block 1:
+
+1. **Merging our two `9B` models (zero training) broke the "short blanket":**
+   - Before, you had to pick between the **code-only** specialist (`v4-a-rlvr-r1`: `85.0%` code-only, weak tests) and the **TDD** specialist (`vo-v3-c`: `85.0%` with tests, weak code-only at `57.5%`).
+   - Averaging their weights in BF16 (`linear50` and `ties50`, **0 hours of training**) yielded **one `9B` checkpoint strong at both**: **`82.5%`** code-only (`32.1 s`, fastest ever) **and `85.0%–87.5%`** on `T1` (new `9B` record).
+2. **Generating 4 attempts in parallel and filtering with compiler + self-tests (`Best-of-4`) shines… when tests exist:**
+   - On **code-only**, VOs barely move because `r1` already compiles at `100%` on the first try (without tests, the verifier can't spot semantic bugs). On **negatives**, it rescued both compile errors → **`10/10 (100%)`**.
+   - On **TDD (`T1`)**, running 4 candidates in parallel (actually *faster* than 1 try: **`132.8 s`** vs. `136.7 s`) lifted valid tests **`17 → 22/40 (55.0%)`**, real mutant kills **`40.0% → 51.2%`**, and complete deliveries **`18/40 (45.0%)`**.
+3. **The dataset is now spotless for future runs (`v4-clean`):**
+   - We stripped the **`22` rows** where we had accidentally embedded commented-out exceptions inside the Value Object code block (the root cause of the `src/exceptions/` tic), added **`200` verified terse contract prompts**, and balanced the mix (**`2,633` train / `164` valid, `0` leaks, `0` overlap**).
+4. **Light RLVR is now proven in both directions:**
+   - On `v4-A` (strong code-only) it lifted code-only **`77.5% → 85.0%`** without moving `T1`.
+   - On `v3-C` (strong `T1`) it lifted valid tests **`17 → 19/40`** and effective mutation **`40.0% → 45.0%`** (`94.7%` cond.), without moving code-only (**`23/40`, `0` flips**).
+
+---
+
+## 2. The real journey vs. the optimal recipe
+
+Real research is rarely a straight line. This diagram compares **the path we actually walked** (including detours, surprise findings, and where we stand today) against **the straight-line recipe we would run from scratch today**:
+
+<NineBRetrospectiveCharts lang="en" view="journey" />
+
+### What we planned, improvised, and fixed
+
+| Moment | What it looked like | What auditing actually revealed | How we fixed it |
+| --- | --- | --- | --- |
+| **`eval-human` (`56%`)** | "The `9B` hit its ceiling" | The model was grading its own exam (mismatches between its code and its own tests) | Built `contract` and the sealed **`40`-VO + `80`-mutant** benchmark (`vo-v1` hit `92%` on `contract`) |
+| **`vo-v2-thinking`** | "`<think>` doesn't beat direct SFT" | Trained only **`7` modules (`58M`)**, omitting the **24 *Gated DeltaNet* layers** (`12` mods, `86.5M`) | Flagged as confounded; `v3`/`v4` always trained all `12` text + DeltaNet modules |
+| **`src/exceptions/` tic** | "The model keeps inventing an exception file" | **`22` rows in `train`** had **commented-out exception classes inside the ` ```ts ` fence** (incl. line 0 of `vo-ts-train-0979`) | Hardened `verify-vo-dataset.ts` (`EXC-FILE-BLOCK`) and cleaned all `17` shards into `clean-shards/` (`0` residuals) |
+| **Terse contracts (`50×`)** | "Prompt crutches prevented unlearning" | On prose `train` prompts it fired `1/400 (0.25%)` vs. **`5/40 (12.5%)`** on terse `sealed` contracts (**`0/2,534`** in `train`) | Generated **`200` clean terse contracts** (`100` code-only + `100` `T1`) derived strictly from `train` |
+| **`v4-A` Stage 2** | "A `9B` can't fit code and TDD together" | `SequentialSampler` dropped `B_tdd` to **`5%` (`69` rows)** at the end (`200` total `T1` rows), overwriting `T1` | Packed **`v4-clean`** uniformly shuffled (**`40% A_gen` + `25% B_tdd`**) with no Stage-2 starvation |
+| **RLVR R1 & R1B** | "RLVR hurt `T1`" | R1 truncated **`44%`** of `T1` at `2,048` tok with `rChosen = 0.50`; R1B added crutches hiding the tic | Raised to `max_tokens = 4096`, `rChosen ≥ 0.80`, `0` crutches, and 50% terse / 50% prose |
+| **`T1` negatives** | "All `non_vo` items failed on `ties50`" | Cosmetic 1-line bug in `promptRequestsTests()` (demanded tests on `non_vo` even though no `T1` suffix was sent) | Fixed in `eval-model.ts`; never affected `VO`, negative restraint, or mutation metrics |
+
+---
+
+## 3. Where we stand today: the sealed Pareto map
+
+Every dot below is a **measured checkpoint** evaluated on the exact same blind exam (`eval-contract-sealed.vo.jsonl`: `40` unseen VOs + `10` negatives + `80` mutants):
+
+<NineBRetrospectiveCharts lang="en" view="pareto" />
+
+**Three takeaways:**
+1. **No single SFT or RLVR run entered the green zone (`≥ 80%` on both axes).** Specialists hugged one edge (`v4-a-rlvr-r1` bottom-right, `vo-v3-c` top-left).
+2. **Both BF16 merges (`linear50` & `ties50`) walked straight into the green zone with `0` training:** `linear50` is the best all-rounder (`82.5%` CO in `32.1 s` + `85.0%` `T1`, **`15/16` OOD**, `12/40` complete) and `ties50` holds the **all-time `9B` `T1` record (`35/40 = 87.5%`)**.
+3. **The `9B`'s knowledge ceiling is far above `85%`:** taking the union of `v4-a-rlvr-r1` (code-only) and `vo-v3-c` (`T1`), the **oracle solves `38/40 (95.0%)`**. Only `MacAddress` (`007`) and `UtmZone` (`040`) failed both.
+
+---
+
+## 4. The rigorous nuance: light RLVR amplifies, SFT builds the foundation
+
+It is worth stating our RLVR finding accurately — without overclaiming:
+
+- **Overstated (wrong):** *"RLVR can never teach a weak skill."*
+  - Literature such as *DeepSeek-R1-Zero* proves massive online RL with thousands of steps and large groups (`G = 16–64`) can induce new capabilities when `pass@k > 0`.
+- **What our data actually proves (light RLVR: `1` round, `G = 4`, `~50–75` on-policy DPO pairs):**
+  - On-policy DPO needs **in-group variance (`std > 0`)**: at least one good rollout (`≥ 0.80–0.90`) and one bad one.
+  - When `vo-v3-c` ran `75` code-only prompts, most came back **`[0.50, 0.50, 0.50, 0.50]` (`std = 0.00 → skip`)**, yielding only **`16` useful pairs** (vs. `37` on `T1`), and fallback *rescue* was capped at `25%` (`13` pairs) and prioritized for `T1`.
+  - Conclusion: **at light compute (`1` round, `G=4`), RLVR works as an amplifier of strong skills, not a teacher of weak ones.**
+
+> **Practical rule:** use **SFT** (cheap and direct) to raise any weak skill, and save **light RLVR (`G=4`)** to sharpen the final stretch where the model already succeeds often.
+
+---
+
+## 5. The optimal recipe if starting from scratch today
+
+If we restarted `Qwen3.5-9B` from day 1 knowing everything we know now, we would follow these **5 straight steps** (`~8–9 hrs` total GPU across 2× DGX Spark, instead of `>30 hrs` of exploration):
+
+1. **Clean dataset on day 1 (zero debt):**
+   - `75%` `Qwen4-35B` + `25%` `Mistral 5 Nano` (`low`), 100% English.
+   - Strict verifier from day 1: `AST + tsc + vitest` (`TZ=UTC`) + `REAL-CLOCK` + **`EXC-FILE-BLOCK`** (blocking commented-out exceptions and extra files).
+   - Realistic mix upfront: **~`15–20%` terse structured contracts** alongside prose (tickets, refactors, `implicit-no-ddd`) and `10–15%` negatives (`non_vo`).
+   - Sealed holdout (`40` VOs + `10` negatives + `80` mutants) locked before any training.
+2. **Two BF16 LoRA SFT specialists (`r=32`, `12` text + DeltaNet modules, `0` vision, no `<think>`):**
+   - **Specialist A (Fast code):** `A_gen` + terse code-only contracts + `H_replay` (`~2.5 hrs` DDP).
+   - **Specialist B (TDD `T1` + repair):** `B_tdd` (`T1`) + terse `T1` contracts + `C/D/E/F/G`, **uniformly shuffled** (no Stage-2 starvation; `~3.5 hrs` DDP).
+3. **One short light-RLVR round per specialist *on its strong skill only* (`~1.5 hrs` each):**
+   - Specialist A on **code-only** (`max_tokens=4096`, `0` crutches, 50% terse / 50% prose).
+   - Specialist B on **`T1` + mutants** (`max_tokens=4096`, `0` crutches, 50% terse / 50% prose).
+4. **BF16 weight merge (`Linear 50/50` + `TIES-Merge`, `~15 min`, `0` training):**
+   - Merge `(A + RLVR)` and `(B + RLVR)` in BF16 weight space for one all-round `9B` — or serve both LoRAs concurrently via **Multi-LoRA in vLLM** (`+360 MB` RAM) and route by whether tests are requested.
+5. **Smart inference in production:**
+   - **Code-only:** fast `Best-of-1` (`~32 s`) + 1 repair turn only if `tsc`/AST fails.
+   - **With tests (`T1`):** parallel **`Best-of-4`** ranking strictly by `AST + tsc +` self-tests (same wall time via batching, `+11 pp` mutant kills).
+
+---
+
+## 6. Concrete options to keep improving from here
+
+We already have audited **`v4-clean-train.jsonl`** (`2,633` rows, `0` leaks, `200` terse contracts) and both DGX Sparks idle. Four clean options:
+
+| Option | What we run | GPU cost | Question answered / expected outcome |
+| --- | --- | ---: | --- |
+| **Path 1** *(Phase 5)* | Single SFT on **`v4-clean`** with uniformly shuffled `LoRA r=32` (`40% A_gen + 25% B_tdd`) | `~5 h` DDP | Does fixing the 22 leaks + terse contracts + `B_tdd` starvation hit **`0/40` `src/exc`**, `~82–85%` CO, and `~13–17/40` complete in one adapter? |
+| **Path 2** *(Phase 6)* | **`v4-clean`** with **Full Fine-Tuning BF16** (or `LoRA r=128`) | `~6–8 h` DDP | Definitive Biderman et al. test: was the remaining ceiling **`r=32` rank** or **`9B` capacity**? |
+| **Path 3** *(Clean recipe on `9B`)* | Two clean SFT specialists on `v4-clean` + **BF16 merge** (+ targeted RLVR) | `~6 h` DDP (+ `3 h` if RLVR) | Replays the optimal recipe with zero task interference; expected **`0/40` `src/exc`**, `~84–86%` CO, `~87%+` `T1` |
+| **Path 4** *(Jump to Part 4)* | Carry **`v4-clean`** + full playbook straight to **`Qwen4-35B-A3B`** | `~1` MoE SFT run | Tests whether **4× total capacity** (`3B` active) fits everything in one model and breaks `88–95%` at `Best-of-1` |
+
+### Realistic expectation
+
+- On **`9B` at `Best-of-1`**, **`0/40` `src/exceptions/`**, **`~82–86%` code-only**, and **`~85–88%` `T1` with `15–19/40` complete deliveries** is realistic.
+- Pushing **`~88% → 95%+`** on the gnarliest edge cases (`MacAddress`, `UtmZone`) won't come from more `9B` SFT alone: the real levers are **`Best-of-4` with self-tests** or **scaling to `35B-A3B`**.
+
+---
+
+## Related guides
+
+- [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — first 11 experiments through `vo-v1`, DPO, and `<think>`.
+- [Field Log · Part 2: `Qwen3.5-9B` (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 families + TDD, `v4` pack, sealed 80-mutant benchmark, and `Mistral 5 Nano`.
+- [Field Log · Part 3: `Qwen3.5-9B` (`RLVR`, Closed)](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — Rounds 1, 1B, and no-crutch 1C (`1,500` rollouts).
+- [Field Log · Part 3B: `Qwen3.5-9B` (Forensic Audit & Stress-Test)](/07-ai-ddd/fine-tuning/training-field-log-03b-9b-audit-and-stress-test/) — full Block 1 (Phases 0–4) lab data and tables.
+- [Field Log · Part 4: Scaling to MoE (`Qwen4-35B-A3B`, paused)](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — baseline `2×2` Prompting vs. LoRA matrix and next capacity jump.
+- [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — full 4-phase architecture.

@@ -1,0 +1,139 @@
+---
+title: "Retrospectiva Qwen3.5-9B: del 0 % al 87,5 %, receta óptima desde cero y próximos pasos"
+description: "Síntesis visual y en lenguaje claro de todo lo recorrido con Qwen3.5-9B en 02 · Value Objects: qué medimos, qué improvisamos, el matiz riguroso sobre RLVR vs. SFT, la receta perfecta en 5 pasos si empezáramos de cero y las 4 opciones para afinar aún más."
+level: middle
+module: "07-ai-ddd/fine-tuning"
+order: 8
+estMinutes: 10
+sidebar:
+  label: "Retrospectiva 9B y Receta Óptima"
+  order: 8
+reviewStatus: reviewed
+reviewedAt: 2026-12-31
+questionnaire: na
+reviewNotes: "Documento de síntesis tras cerrar el Bloque 1 (Fases 0–4) de la serie Qwen3.5-9B, con gráficos SVG bilingües (camino real vs. receta óptima y mapa de Pareto sellado)."
+---
+
+import NineBRetrospectiveCharts from '../../../../../components/NineBRetrospectiveCharts.astro';
+
+**Estado:** Publicado (cierre del Bloque 1 · Fases 0–4) · **Fecha:** 2026-12-31
+
+Si no quieres leer las más de 20 entradas técnicas del diario, esta página resume **en una sola lectura** todo lo que hemos aprendido entrenando **`Qwen3.5-9B`** sobre `02 · Value Objects`: **qué funcionó, en qué nos equivocamos o improvisamos, cómo lo haríamos hoy partiendo de cero** y **qué opciones reales tenemos para seguir afinando**.
+
+---
+
+## 1. Resumen en lenguaje sencillo (4 titulares)
+
+Partimos de un `Qwen3.5-9B` «recién salido de la caja» que sacaba **`0 %`** en nuestros contratos de Value Objects. Hoy, con las GPUs apagadas tras cerrar el Bloque 1:
+
+1. **Mezclar nuestros dos modelos `9B` (sin entrenar nada) rompió la «manta corta»:**
+   - Antes había que elegir entre el bueno en **solo código** (`v4-a-rlvr-r1`: `85,0 %` solo código, flojo en tests) o el bueno en **TDD** (`vo-v3-c`: `85,0 %` con tests, flojo en solo código `57,5 %`).
+   - Al fusionar sus pesos en BF16 (`linear50` y `ties50`, **0 horas de entrenamiento**), salió **un único `9B` bueno en ambas cosas**: **`82,5 %`** en solo código (`32,1 s`, el más rápido hasta ahora) **y `85,0 %–87,5 %`** en `T1` (nuevo récord del `9B`).
+2. **Pedir 4 intentos en paralelo y filtrar con compilador + sus propios tests (`Best-of-4`) funciona de maravilla… cuando hay tests:**
+   - En **solo código**, apenas cambia nada en VOs porque `r1` ya compila al `100 %` a la primera (sin tests, el verificador no ve bugs lógicos). En los **negativos**, rescató los 2 fallos de compilación → **`10/10 (100 %)`**.
+   - En **TDD (`T1`)**, lanzar 4 candidatos en paralelo (tardando incluso *menos* que 1 intento: **`132,8 s`** vs. `136,7 s`) disparó los tests válidos **`17 → 22/40 (55,0 %)`**, los bugs reales cazados **`40,0 % → 51,2 %`** y las entregas completas **`18/40 (45,0 %)`**.
+3. **Dejamos el dataset limpio y listo para el futuro (`v4-clean`):**
+   - Quitamos las **`22` filas** donde nosotros mismos habíamos colado excepciones comentadas dentro del bloque de código (el origen del tic `src/exceptions/`), añadimos **`200` contratos cortos verificados** y equilibramos la mezcla (**`2.633` train / `164` valid, `0` fugas, `0` solape**).
+4. **RLVR ligero quedó caracterizado en las dos direcciones:**
+   - Sobre `v4-A` (fuerte en solo código) subió solo código **`77,5 % → 85,0 %`** sin mover `T1`.
+   - Sobre `v3-C` (fuerte en `T1`) subió tests válidos **`17 → 19/40`** y mutación efectiva **`40,0 % → 45,0 %`** (`94,7 %` cond.), sin mover solo código (**`23/40`, `0` cambios**).
+
+---
+
+## 2. El camino recorrido frente a la receta perfecta
+
+Cuando investigas de verdad, el camino real nunca es una línea recta. Este gráfico compara **lo que realmente ocurrió** (incluidos los desvíos, los hallazgos sorpresa y el punto exacto donde estamos hoy) frente a **la receta directa que seguiríamos si empezáramos desde cero**:
+
+<NineBRetrospectiveCharts lang="es" view="journey" />
+
+### Qué planeamos, qué improvisamos y cómo lo corregimos
+
+| Momento | Qué parecía pasar | Qué descubrimos al auditar | Cómo lo resolvimos |
+| --- | --- | --- | --- |
+| **`eval-human` (`56 %`)** | «El `9B` no da más de sí» | El modelo se corregía su propio examen (incoherencia entre su código y sus tests) | Creamos `contract` y el benchmark sellado con **`40` VOs inéditos + `80` mutantes** (`vo-v1` subió a `92 %` en `contract`) |
+| **`vo-v2-thinking`** | «`<think>` no supera al SFT directo» | Entrenó solo **`7` módulos (`58M`)**, dejando fuera las **24 capas *Gated DeltaNet*** (`12` mód., `86,5M`) | Comparativa marcada como confundida; en `v3`/`v4` se entrenaron siempre los `12` módulos texto + DeltaNet |
+| **Tic `src/exceptions/`** | «El modelo se inventa el archivo de excepción» | Había **`22` filas en `train`** con excepciones **comentadas dentro del ` ```ts `** (incl. línea 0 de `vo-ts-train-0979`) | Endurecimos `verify-vo-dataset.ts` (`EXC-FILE-BLOCK`) y limpiamos los `17` shards en `clean-shards/` (`0` residuales) |
+| **Contratos cortos (`50×`)** | «La muleta del prompt impedía desaprender» | En prosa `train` el tic saltaba `1/400 (0,25 %)` frente a **`5/40 (12,5 %)`** en contratos cortos `sealed` (**`0/2.534`** en `train`) | Generamos **`200` contratos cortos limpios** (`100` solo código + `100` `T1`) derivados exclusivamente de `train` |
+| **`v4-A` Etapa 2** | «En `9B` no caben código y TDD juntos» | `SequentialSampler` bajó `B_tdd` al **`5 %` (`69` filas)** al final (`200` filas `T1` totales), sobrescribiendo `T1` | Empaquetamos **`v4-clean`** mezclado homogéneo (**`40 % A_gen` + `25 % B_tdd`**) sin currículo que ahogue `T1` |
+| **RLVR R1 y R1B** | «RLVR empeoró `T1`» | R1 truncó el **`44 %`** de `T1` a `2.048` tok y usó `rChosen = 0,50`; R1B metió muletas que ocultaban el fallo | Subimos a `max_tokens = 4096`, `rChosen ≥ 0,80`, `0` muletas y `50 %` contrato corto / `50 %` prosa |
+| **Negativos en `T1`** | «Fallan todos los `non_vo` en `ties50`» | Bug cosmético de 1 línea en `promptRequestsTests()` (pedía tests a los `non_vo` aunque no se les enviaba sufijo `T1`) | Corregido en `eval-model.ts`; nunca afectó a métricas `VO`, negativos ni mutantes |
+
+---
+
+## 3. Dónde estamos hoy: el mapa de Pareto sellado
+
+En este gráfico cada punto es un checkpoint **real y medido** sobre el mismo examen ciego (`eval-contract-sealed.vo.jsonl`: `40` VOs nunca vistos + `10` negativos + `80` mutantes):
+
+<NineBRetrospectiveCharts lang="es" view="pareto" />
+
+**Tres lecturas clave:**
+1. **Ningún SFT ni RLVR individual entró en la zona verde (`≥ 80 %` en ambos ejes).** Los especialistas se quedaban pegados a un lado (`v4-a-rlvr-r1` arriba a la derecha abajo, `vo-v3-c` arriba a la izquierda).
+2. **Los merges BF16 (`linear50` y `ties50`) entraron solos con `0` pasos de entrenamiento:** `linear50` ofrece el mejor equilibrio todo-terreno (`82,5 %` CO en `32,1 s` + `85,0 %` `T1`, **`15/16` OOD**, `12/40` completas) y `ties50` logra el **récord absoluto `9B` en `T1` (`35/40 = 87,5 %`)**.
+3. **El techo de conocimiento del `9B` es mucho más alto que `85 %`:** cruzando los aciertos de `v4-a-rlvr-r1` (solo código) y `vo-v3-c` (`T1`), el **oráculo combinado resuelve `38/40 (95,0 %)`**. Solo `MacAddress` (`007`) y `UtmZone` (`040`) fallaron en los dos.
+
+---
+
+## 4. El matiz riguroso: RLVR ligero amplifica, SFT construye la base
+
+Conviene formular nuestra conclusión sobre RLVR con precisión científica —sin exagerar:
+
+- **Formulación incorrecta:** *«RLVR nunca puede enseñar una habilidad débil.»*
+  - En la literatura (p. ej., *DeepSeek-R1-Zero*), el RL online masivo con miles de pasos y grupos grandes (`G = 16–64`) sí puede hacer emerger capacidades nuevas cuando `pass@k > 0`.
+- **Lo que realmente demuestran nuestros datos (RLVR ligero: `1` ronda, `G = 4`, ~`50–75` pares DPO *on-policy*):**
+  - Para que DPO *on-policy* aprenda de un prompt hace falta **varianza dentro del grupo (`std > 0`)**: al menos un intento bueno (`≥ 0,80–0,90`) y otro malo.
+  - Cuando `vo-v3-c` generó los `75` prompts de solo código, la mayoría salieron **`[0,50, 0,50, 0,50, 0,50]` (`std = 0,00 → skip`)**: apenas salieron **`16` pares útiles** (frente a `37` en `T1`), y el *rescue* estaba limitado al `25 %` (`13` pares) y priorizado en `T1`.
+  - Resultado: **con RLVR ligero, el refuerzo actúa como amplificador de lo que el modelo ya hace bien, no como profesor de lo que todavía falla.**
+
+> **Regla práctica de presupuesto:** usa **SFT** (barato y directo) para levantar cualquier punto débil, y reserva **RLVR ligero (`G=4`)** para pulir el último tramo donde el modelo ya acierta con frecuencia.
+
+---
+
+## 5. La receta perfecta si empezáramos de cero hoy
+
+Si tuviéramos que volver a entrenar `Qwen3.5-9B` desde el día 1 con todo lo aprendido, seguiríamos exactamente estos **5 pasos en línea recta** (~`8–9 h` totales de GPU en 2× DGX Spark, frente a las >`30 h` de exploración real):
+
+1. **Dataset limpio desde el minuto uno (cero deuda):**
+   - `75 %` `Qwen4-35B` + `25 %` `Mistral 5 Nano` (`low`), 100 % en inglés.
+   - Verificador estricto desde el día 1: `AST + tsc + vitest` (`TZ=UTC`) + `REAL-CLOCK` + **`EXC-FILE-BLOCK`** (bloqueando excepciones comentadas y ficheros extra).
+   - Mezcla realista de entrada: **~`15–20 %` de contratos cortos estructurados** junto a prosa normal (tickets, refactors, `implicit-no-ddd`) y `10–15 %` de negativos (`non_vo`).
+   - Examen sellado intocable (`40` VOs + `10` negativos + `80` mutantes) guardado bajo llave antes de entrenar.
+2. **Dos especialistas SFT BF16 LoRA (`r=32`, `12` módulos texto + DeltaNet, `0` visión, sin `<think>`):**
+   - **Especialista A (Código rápido):** `A_gen` + contratos cortos solo código + `H_replay` (~`2,5 h` DDP).
+   - **Especialista B (TDD `T1` + reparación):** `B_tdd` (`T1`) + contratos cortos `T1` + `C/D/E/F/G`, **mezclado homogéneo** (nunca un currículo que ahogue `B_tdd` al final; ~`3,5 h` DDP).
+3. **Una ronda corta de RLVR ligero a cada especialista *solo en su fuerte* (`~1,5 h` c/u):**
+   - Especialista A en **solo código** (`max_tokens=4096`, `0` muletas, 50 % contrato corto / 50 % prosa).
+   - Especialista B en **`T1` + mutantes** (`max_tokens=4096`, `0` muletas, 50 % contrato corto / 50 % prosa).
+4. **Fusión BF16 (`Linear 50/50` + `TIES-Merge`, `~15 min`, `0` entrenamiento):**
+   - Combinar `(A + RLVR)` y `(B + RLVR)` en espacio de pesos BF16 para obtener un único `9B` todo-terreno — o servir ambos LoRAs a la vez con **Multi-LoRA en vLLM** (`+360 MB` RAM) y enrutar según si el usuario pide tests.
+5. **Inferencia inteligente en producción:**
+   - **Solo código:** `Best-of-1` rápido (~`32 s`) + 1 turno de reparación solo si falla `tsc`/AST.
+   - **Con tests (`T1`):** **`Best-of-4` en paralelo** seleccionando con `AST + tsc +` sus propios tests (mismo tiempo real gracias al *batching* y un salto de `+11 pp` en bugs cazados).
+
+---
+
+## 6. Opciones para seguir afinando desde aquí
+
+Ahora mismo ya tenemos **`v4-clean-train.jsonl`** auditado (`2.633` filas, `0` fugas, `200` contratos cortos) y dos DGX Spark libres. Estas son las **4 opciones concretas**:
+
+| Opción | Qué hacemos | Coste GPU | Qué pregunta responde / qué esperar |
+| --- | --- | ---: | --- |
+| **Camino 1** *(Fase 5)* | SFT único **`v4-clean`** con `LoRA r=32` mezclado homogéneo (`40 % A_gen + 25 % B_tdd`) | `~5 h` DDP | ¿Basta limpiar las 22 filas + contratos cortos + no ahogar `B_tdd` para llegar a **`0/40` `src/exc`**, `~82–85 %` CO y `~13–17/40` completas en un solo adaptador? |
+| **Camino 2** *(Fase 6)* | **`v4-clean`** con ***Full Fine-Tuning* BF16** (o `LoRA r=128`) | `~6–8 h` DDP | Prueba definitiva de Biderman et al.: ¿el techo restante era el **rango `r=32`** o el **tamaño `9B`**? |
+| **Camino 3** *(Receta óptima en `9B`)* | Dos especialistas SFT limpios sobre `v4-clean` + **fusión BF16** (+ RLVR dirigido) | `~6 h` DDP (+ `3 h` si añadimos RLVR) | Reproduce la receta perfecta sin interferencia entre tareas; esperamos **`0/40` `src/exc`**, `~84–86 %` CO y `~87 %+` `T1` |
+| **Camino 4** *(Salto a Parte 4)* | Llevar **`v4-clean`** + todo el playbook directamente a **`Qwen4-35B-A3B`** | `~1` tanda SFT MoE | Comprobar si con **4× más capacidad** (`3B` activos) cabe todo junto en un único modelo y se rompe el techo del `88–95 %` en `Best-of-1` |
+
+### Expectativa realista (sin humo)
+
+- En **`9B` con `Best-of-1`**, es realista aspirar a **`0/40` `src/exceptions/`**, **`~82–86 %` solo código** y **`~85–88 %` `T1` con `15–19/40` entregas completas**.
+- Pasar del **`~88 %` al `95 %+`** en los casos más retorcidos (`MacAddress`, `UtmZone`) ya no depende de más SFT sobre `9B`: las palancas reales son **`Best-of-4` con tests** en inferencia o **escalar al `35B-A3B`**.
+
+---
+
+## Guías relacionadas
+
+- [Diario · Parte 1: `Qwen3.5-9B` (SFT v1, DPO y `<think>`)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — los 11 primeros experimentos hasta `vo-v1`, DPO y `<think>`.
+- [Diario · Parte 2: `Qwen3.5-9B` (Serie v3/v4, TDD y Mutantes)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 familias + TDD, pack `v4`, benchmark sellado con 80 mutantes y `Mistral 5 Nano`.
+- [Diario · Parte 3: `Qwen3.5-9B` (`RLVR`, Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — Rondas 1, 1B y 1C sin muleta (`1.500` rollouts).
+- [Diario · Parte 3B: `Qwen3.5-9B` (Auditoría forense y pruebas de límite)](/es/07-ai-ddd/fine-tuning/training-field-log-03b-9b-audit-and-stress-test/) — detalle completo de los resultados del Bloque 1 (Fases 0–4).
+- [Diario · Parte 4: Escalado a MoE (`Qwen4-35B-A3B`, en pausa)](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — matriz baseline `2×2` Prompting frente a LoRA y siguiente salto de capacidad.
+- [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura completa de 4 fases.

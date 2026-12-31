@@ -1,0 +1,825 @@
+---
+/**
+ * NineBRetrospectiveCharts — zero-JS, theme-aware bilingual SVG diagrams for the
+ * Qwen3.5-9B Retrospective & Optimal Playbook:
+ *   - view="journey": Real path taken (measured + detours/improvisations + "You are here")
+ *                     vs. Optimal 5-step recipe if starting from scratch today.
+ *   - view="pareto":  2D sealed benchmark map (Code-Only vs. T1 Contract@1, 40 VOs + 80 mutants)
+ *                     plus Best-of-4 & Oracle Union callout bars.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	view?: 'journey' | 'pareto';
+}
+
+const { lang = 'en', view = 'journey' } = Astro.props;
+const isEs = lang === 'es';
+
+// Pareto scatter plot bounds (exact verified sealed benchmark numbers)
+const PW = 700;
+const PH = 310;
+const PAD = { top: 24, right: 32, bottom: 48, left: 56 };
+const IW = PW - PAD.left - PAD.right;
+const IH = PH - PAD.top - PAD.bottom;
+
+const X_MIN = 50;
+const X_MAX = 90;
+const Y_MIN = 55;
+const Y_MAX = 92;
+
+const xP = (val: number) => Number((PAD.left + ((val - X_MIN) / (X_MAX - X_MIN)) * IW).toFixed(1));
+const yP = (val: number) => Number((PAD.top + ((Y_MAX - val) / (Y_MAX - Y_MIN)) * IH).toFixed(1));
+
+const xTicks = [50, 60, 70, 80, 90];
+const yTicks = [55, 65, 75, 85];
+
+interface Point {
+	id: string;
+	label: string;
+	sub: string;
+	x: number;
+	y: number;
+	r: number;
+	color: string;
+	dx: number;
+	dy: number;
+	anchor: 'start' | 'end' | 'middle';
+	highlight?: boolean;
+}
+
+const points: Point[] = [
+	{
+		id: 'v3c',
+		label: 'vo-v3-c',
+		sub: isEs ? '17/40 comp. · 40% mut.' : '17/40 comp. · 40% mut.',
+		x: 57.5,
+		y: 85.0,
+		r: 7.5,
+		color: '#3b82f6',
+		dx: 12,
+		dy: -4,
+		anchor: 'start',
+	},
+	{
+		id: 'v3c-rlvr',
+		label: 'vo-v3-c-rlvr-r1',
+		sub: isEs ? '19/40 vál. · 45% mut.' : '19/40 valid · 45% mut.',
+		x: 57.5,
+		y: 80.0,
+		r: 7,
+		color: '#6366f1',
+		dx: 12,
+		dy: 8,
+		anchor: 'start',
+	},
+	{
+		id: 'v1',
+		label: 'vo-v1',
+		sub: isEs ? '11/40 comp. · 100,6 s' : '11/40 comp. · 100.6s',
+		x: 77.5,
+		y: 75.0,
+		r: 6.5,
+		color: '#64748b',
+		dx: -11,
+		dy: -6,
+		anchor: 'end',
+	},
+	{
+		id: 'v4a',
+		label: 'v4-a-final',
+		sub: isEs ? '7/40 comp. · 34,1 s' : '7/40 comp. · 34.1s',
+		x: 77.5,
+		y: 70.0,
+		r: 6.5,
+		color: '#f59e0b',
+		dx: -11,
+		dy: 8,
+		anchor: 'end',
+	},
+	{
+		id: 'r1',
+		label: 'v4-a-rlvr-r1',
+		sub: isEs ? '7/40 comp. · récord CO' : '7/40 comp. · CO champ',
+		x: 85.0,
+		y: 60.0,
+		r: 7.5,
+		color: '#f97316',
+		dx: -12,
+		dy: -2,
+		anchor: 'end',
+	},
+	{
+		id: 'linear50',
+		label: 'linear50 (merge)',
+		sub: isEs ? '12/40 comp. · 32,1 s · 15/16 OOD' : '12/40 comp. · 32.1s · 15/16 OOD',
+		x: 82.5,
+		y: 85.0,
+		r: 8.5,
+		color: '#10b981',
+		dx: -13,
+		dy: 16,
+		anchor: 'end',
+		highlight: true,
+	},
+	{
+		id: 'ties50',
+		label: 'ties50 (merge)',
+		sub: isEs ? '11/40 comp. · récord T1' : '11/40 comp. · T1 record',
+		x: 82.5,
+		y: 87.5,
+		r: 8.5,
+		color: '#059669',
+		dx: -13,
+		dy: -8,
+		anchor: 'end',
+		highlight: true,
+	},
+];
+
+// Journey Track A: Real path taken (measured + detours + where we are now)
+const realSteps = isEs
+	? [
+			{
+				badge: 'BASE',
+				title: 'Qwen3.5-9B',
+				m1: '0 % contract',
+				m2: '0 % AST · 0 % vitest',
+				note: 'Sin reglas DDD',
+				kind: 'measured',
+			},
+			{
+				badge: 'SFT v1',
+				title: 'vo-v1 (LoRA)',
+				m1: '92 % contract · 100 % AST',
+				m2: '56 % human (trampa)',
+				note: 'Auto-tests ≠ código',
+				kind: 'measured',
+			},
+			{
+				badge: 'DESVÍO',
+				title: 'DPO + <think>',
+				m1: '52 % human (sin mejora)',
+				m2: 'Solo 7 mód. (58M)',
+				note: 'Faltaban capas DeltaNet',
+				kind: 'detour',
+			},
+			{
+				badge: 'v3-C',
+				title: '8 familias + TDD',
+				m1: '85 % T1 · 17/40 comp.',
+				m2: '57,5 % solo código',
+				note: 'Manta corta hacia TDD',
+				kind: 'measured',
+			},
+			{
+				badge: 'v4-A',
+				title: 'Calibrado tokens',
+				m1: '77,5 % solo cód. · 34 s',
+				m2: '70 % T1 · 7/40 comp.',
+				note: 'Etapa 2 ahogó B_tdd',
+				kind: 'detour',
+			},
+			{
+				badge: 'RLVR R1–1C',
+				title: 'Refuerzo s/ v4-A',
+				m1: '85 % CO (récord)',
+				m2: 'T1 clavado 9–10/40',
+				note: 'Hallazgo: 50× contr. cortos',
+				kind: 'detour',
+			},
+			{
+				badge: 'ESTAMOS AQUÍ',
+				title: 'Auditoría + Bloque 1',
+				m1: 'Merge: 82,5 % / 87,5 %',
+				m2: 'Bo4: 51,2 % mut. · v4-clean',
+				note: '22 filas limpias · GPUs off',
+				kind: 'current',
+			},
+		]
+	: [
+			{
+				badge: 'BASE',
+				title: 'Qwen3.5-9B',
+				m1: '0% contract',
+				m2: '0% AST · 0% vitest',
+				note: 'Zero DDD rules',
+				kind: 'measured',
+			},
+			{
+				badge: 'SFT v1',
+				title: 'vo-v1 (LoRA)',
+				m1: '92% contract · 100% AST',
+				m2: '56% human (trap)',
+				note: 'Self-tests ≠ code skill',
+				kind: 'measured',
+			},
+			{
+				badge: 'DETOUR',
+				title: 'DPO + <think>',
+				m1: '52% human (flat)',
+				m2: 'Only 7 mods (58M)',
+				note: 'Missed DeltaNet layers',
+				kind: 'detour',
+			},
+			{
+				badge: 'v3-C',
+				title: '8 families + TDD',
+				m1: '85% T1 · 17/40 comp.',
+				m2: '57.5% code-only',
+				note: 'Short blanket → TDD',
+				kind: 'measured',
+			},
+			{
+				badge: 'v4-A',
+				title: 'Token-calibrated',
+				m1: '77.5% CO · 34s',
+				m2: '70% T1 · 7/40 comp.',
+				note: 'Stage 2 starved B_tdd',
+				kind: 'detour',
+			},
+			{
+				badge: 'RLVR R1–1C',
+				title: 'RL on v4-A',
+				m1: '85% CO (record)',
+				m2: 'T1 stuck at 9–10/40',
+				note: '50× terse-contract trigger',
+				kind: 'detour',
+			},
+			{
+				badge: 'YOU ARE HERE',
+				title: 'Audit + Block 1',
+				m1: 'Merge: 82.5% / 87.5%',
+				m2: 'Bo4: 51.2% mut. · v4-clean',
+				note: '22 rows fixed · GPUs off',
+				kind: 'current',
+			},
+		];
+
+// Journey Track B: Ideal 5-step recipe if starting from scratch today
+const idealSteps = isEs
+	? [
+			{
+				num: '1',
+				title: 'Dataset limpio día 1',
+				detail: 'Qwen4-35B + Mistral 5 Nano (low) · 0 fugas EXC · +200 contratos cortos · examen sellado.',
+			},
+			{
+				num: '2',
+				title: 'Dos especialistas SFT',
+				detail: 'BF16 LoRA r=32, 12 mód. (DeltaNet), 0 visión: (A) Solo código + (B) TDD T1.',
+			},
+			{
+				num: '3',
+				title: 'RLVR ligero dirigido',
+				detail: '1 ronda, G=4, 4.096 tok, 0 muletas — cada especialista solo en su punto fuerte.',
+			},
+			{
+				num: '4',
+				title: 'Fusión BF16 / Multi-LoRA',
+				detail: 'Linear 50/50 o TIES (0 entreno), o ambos LoRAs en vLLM (+360 MB RAM).',
+			},
+			{
+				num: '5',
+				title: 'Inferencia inteligente',
+				detail: 'Solo código: Best-of-1 (32 s) · TDD T1: Best-of-4 con tests propios (51%+ mut.).',
+			},
+		]
+	: [
+			{
+				num: '1',
+				title: 'Clean dataset day 1',
+				detail: 'Qwen4-35B + Mistral 5 Nano (low) · 0 EXC leaks · +200 terse contracts · sealed exam.',
+			},
+			{
+				num: '2',
+				title: 'Two SFT specialists',
+				detail: 'BF16 LoRA r=32, 12 mods (DeltaNet), 0 vision: (A) Code-only + (B) TDD T1.',
+			},
+			{
+				num: '3',
+				title: 'Targeted light RLVR',
+				detail: '1 round, G=4, 4,096 tok, 0 crutches — each specialist on its strong skill only.',
+			},
+			{
+				num: '4',
+				title: 'BF16 Merge / Multi-LoRA',
+				detail: 'Linear 50/50 or TIES (0 training), or dual LoRAs in vLLM (+360 MB RAM).',
+			},
+			{
+				num: '5',
+				title: 'Smart inference',
+				detail: 'Code-only: Best-of-1 (32s) · TDD T1: Best-of-4 with self-tests (51%+ mut.).',
+			},
+		];
+---
+
+{view === 'journey' && (
+	<div class="nrc">
+		<div class="nrc__panel">
+			<div class="nrc__head">
+				<div>
+					<h4 class="nrc__title">
+						{isEs
+							? 'A. Camino real recorrido (con desvíos, hallazgos y punto actual)'
+							: 'A. Real path taken (detours, discoveries & current checkpoint)'}
+					</h4>
+					<p class="nrc__sub">
+						{isEs
+							? 'Cada descubrimiento cambió la hipótesis siguiente. Hoy cerramos el Bloque 1 con las GPUs apagadas.'
+							: 'Every discovery reshaped the next hypothesis. Block 1 is now closed with both GPUs idle.'}
+					</p>
+				</div>
+				<div class="nrc__legend">
+					<span class="nrc__leg"><i class="nrc__dot nrc__dot--measured"></i>{isEs ? 'Hito medido' : 'Measured milestone'}</span>
+					<span class="nrc__leg"><i class="nrc__dot nrc__dot--detour"></i>{isEs ? 'Desvío / hallazgo' : 'Detour / pivot'}</span>
+					<span class="nrc__leg"><i class="nrc__dot nrc__dot--current"></i>{isEs ? 'Punto actual' : 'Current state'}</span>
+				</div>
+			</div>
+
+			<div class="nrc__track">
+				{realSteps.map((s, idx) => (
+					<>
+						<div class={`nrc__card nrc__card--${s.kind}`}>
+							<span class={`nrc__badge nrc__badge--${s.kind}`}>{s.badge}</span>
+							<strong class="nrc__card-title">{s.title}</strong>
+							<span class="nrc__metric">{s.m1}</span>
+							<span class="nrc__metric nrc__metric--muted">{s.m2}</span>
+							<span class="nrc__note">{s.note}</span>
+						</div>
+						{idx < realSteps.length - 1 && (
+							<span class="nrc__arrow" aria-hidden="true">→</span>
+						)}
+					</>
+				))}
+			</div>
+		</div>
+
+		<div class="nrc__panel nrc__panel--ideal">
+			<div class="nrc__head">
+				<div>
+					<h4 class="nrc__title">
+						{isEs
+							? 'B. Receta óptima si empezáramos desde cero hoy (línea recta, cero desvíos)'
+							: 'B. Optimal recipe if starting from scratch today (straight line, zero detours)'}
+					</h4>
+					<p class="nrc__sub">
+						{isEs
+							? 'Ahorra ~20+ h de ruido y elimina de raíz las fugas de src/exceptions/ y la interferencia entre tareas (~8 h totales de GPU).'
+							: 'Saves ~20+ hrs of noise and eliminates src/exceptions/ leaks & task interference at the root (~8 hrs total GPU).'}
+					</p>
+				</div>
+			</div>
+
+			<div class="nrc__ideal-grid">
+				{idealSteps.map((s, idx) => (
+					<>
+						<div class="nrc__ideal-card">
+							<span class="nrc__step-num">{s.num}</span>
+							<strong class="nrc__card-title">{s.title}</strong>
+							<p class="nrc__ideal-detail">{s.detail}</p>
+						</div>
+						{idx < idealSteps.length - 1 && (
+							<span class="nrc__arrow nrc__arrow--ideal" aria-hidden="true">→</span>
+						)}
+					</>
+				))}
+			</div>
+		</div>
+	</div>
+)}
+
+{view === 'pareto' && (
+	<div class="nrc">
+		<div class="nrc__panel">
+			<div class="nrc__head">
+				<div>
+					<h4 class="nrc__title">
+						{isEs
+							? 'Mapa de Pareto sellado (40 VOs inéditos + 80 mutantes)'
+							: 'Sealed Pareto Map (40 unseen VOs + 80 mutants)'}
+					</h4>
+					<p class="nrc__sub">
+						{isEs
+							? 'Eje X: Solo código (Contract@1) · Eje Y: TDD T1 (Contract@1). Los merges BF16 entran solos en la zona verde.'
+							: 'X-axis: Code-only (Contract@1) · Y-axis: TDD T1 (Contract@1). BF16 merges break into the green zone alone.'}
+					</p>
+				</div>
+				<div class="nrc__legend">
+					<span class="nrc__leg"><i class="nrc__dot nrc__dot--current"></i>{isEs ? 'Fusión BF16 (0 entreno)' : 'BF16 merge (0 training)'}</span>
+					<span class="nrc__leg"><i class="nrc__dot nrc__dot--detour"></i>{isEs ? 'Especialista solo cód.' : 'Code-only specialist'}</span>
+					<span class="nrc__leg"><i class="nrc__dot nrc__dot--measured"></i>{isEs ? 'Especialista TDD' : 'TDD specialist'}</span>
+				</div>
+			</div>
+
+			<svg
+				class="nrc__svg"
+				viewBox={`0 0 ${PW} ${PH}`}
+				role="img"
+				aria-label={isEs
+					? 'Gráfico de dispersión comparando solo código y TDD T1 en el benchmark sellado'
+					: 'Scatter plot comparing code-only and TDD T1 on the sealed benchmark'}
+			>
+				{/* Pareto breakthrough zone: X >= 80, Y >= 80 */}
+				<rect
+					x={xP(80)}
+					y={yP(Y_MAX)}
+					width={xP(X_MAX) - xP(80)}
+					height={yP(80) - yP(Y_MAX)}
+					rx="6"
+					fill="rgba(16, 185, 129, 0.10)"
+					stroke="rgba(16, 185, 129, 0.45)"
+					stroke-dasharray="4 3"
+				/>
+				<text
+					x={xP(85)}
+					y={yP(90.4)}
+					text-anchor="middle"
+					font-size="9.5"
+					font-weight="700"
+					fill="#059669"
+				>
+					{isEs ? 'ZONA ≥ 80 % AMBOS' : '≥ 80% BOTH ZONE'}
+				</text>
+
+				{/* Grid lines */}
+				{xTicks.map((t) => (
+					<>
+						<line
+							x1={xP(t)}
+							y1={PAD.top}
+							x2={xP(t)}
+							y2={PAD.top + IH}
+							stroke="var(--sl-color-hairline)"
+							stroke-width="1"
+						/>
+						<text
+							x={xP(t)}
+							y={PAD.top + IH + 16}
+							text-anchor="middle"
+							font-size="10.5"
+							fill="var(--sl-color-gray-3)"
+						>
+							{t}%
+						</text>
+					</>
+				))}
+				{yTicks.map((t) => (
+					<>
+						<line
+							x1={PAD.left}
+							y1={yP(t)}
+							x2={PAD.left + IW}
+							y2={yP(t)}
+							stroke="var(--sl-color-hairline)"
+							stroke-width="1"
+						/>
+						<text
+							x={PAD.left - 8}
+							y={yP(t) + 3.5}
+							text-anchor="end"
+							font-size="10.5"
+							fill="var(--sl-color-gray-3)"
+						>
+							{t}%
+						</text>
+					</>
+				))}
+
+				{/* Axes labels */}
+				<text
+					x={PAD.left + IW / 2}
+					y={PH - 10}
+					text-anchor="middle"
+					font-size="11.5"
+					font-weight="600"
+					fill="var(--sl-color-text)"
+				>
+					{isEs ? 'Solo código — Contract@1 (40 VOs)' : 'Code-only — Contract@1 (40 VOs)'}
+				</text>
+				<text
+					x={16}
+					y={PAD.top + IH / 2}
+					text-anchor="middle"
+					font-size="11.5"
+					font-weight="600"
+					fill="var(--sl-color-text)"
+					transform={`rotate(-90 16 ${PAD.top + IH / 2})`}
+				>
+					{isEs ? 'TDD T1 — Contract@1 (40 VOs)' : 'TDD T1 — Contract@1 (40 VOs)'}
+				</text>
+
+				{/* Dashed arrow showing merge combination from r1 & v3-c into linear50/ties50 */}
+				<line
+					x1={xP(57.5)}
+					y1={yP(85.0)}
+					x2={xP(82.5)}
+					y2={yP(85.0)}
+					stroke="rgba(16, 185, 129, 0.4)"
+					stroke-width="1.5"
+					stroke-dasharray="4 4"
+				/>
+				<line
+					x1={xP(85.0)}
+					y1={yP(60.0)}
+					x2={xP(82.5)}
+					y2={yP(85.0)}
+					stroke="rgba(16, 185, 129, 0.4)"
+					stroke-width="1.5"
+					stroke-dasharray="4 4"
+				/>
+
+				{/* Points */}
+				{points.map((pt) => (
+					<g>
+						{pt.highlight && (
+							<circle
+								cx={xP(pt.x)}
+								cy={yP(pt.y)}
+								r={pt.r + 4.5}
+								fill="rgba(16, 185, 129, 0.16)"
+								stroke="rgba(16, 185, 129, 0.55)"
+								stroke-width="1"
+							/>
+						)}
+						<circle
+							cx={xP(pt.x)}
+							cy={yP(pt.y)}
+							r={pt.r}
+							fill={pt.color}
+							stroke="#ffffff"
+							stroke-width="1.5"
+						/>
+						<text
+							x={xP(pt.x) + pt.dx}
+							y={yP(pt.y) + pt.dy}
+							text-anchor={pt.anchor}
+							font-size={pt.highlight ? '11' : '10.5'}
+							font-weight={pt.highlight ? '700' : '600'}
+							fill="var(--sl-color-text)"
+						>
+							{pt.label} ({pt.x}%, {pt.y}%)
+						</text>
+						<text
+							x={xP(pt.x) + pt.dx}
+							y={yP(pt.y) + pt.dy + 12}
+							text-anchor={pt.anchor}
+							font-size="9.5"
+							fill="var(--sl-color-gray-3)"
+						>
+							{pt.sub}
+						</text>
+					</g>
+				))}
+			</svg>
+
+			<div class="nrc__callouts">
+				<div class="nrc__callout nrc__callout--emerald">
+					<strong>{isEs ? 'Récord en inferencia: Best-of-4 T1 (vo-v3-c)' : 'Inference record: Best-of-4 T1 (vo-v3-c)'}</strong>
+					<span>
+						{isEs
+							? 'Tests válidos 17 → 22/40 (55,0 %) · Mutación eff. 40,0 % → 51,2 % · Entregas comp. 18/40 (45,0 %) · 100 % tsc/AST · 132,8 s.'
+							: 'Valid tests 17 → 22/40 (55.0%) · Eff. mutation 40.0% → 51.2% · Complete del. 18/40 (45.0%) · 100% tsc/AST · 132.8s.'}
+					</span>
+				</div>
+				<div class="nrc__callout">
+					<strong>{isEs ? 'Oráculo combinado (r1 CO ∪ v3-C T1)' : 'Oracle union (r1 CO ∪ v3-C T1)'}</strong>
+					<span>
+						{isEs
+							? '38/40 (95,0 %) resueltos entre ambos. Solo MacAddress (007) y UtmZone (040) fallaron en los dos.'
+							: '38/40 (95.0%) solved across both. Only MacAddress (007) and UtmZone (040) failed both.'}
+					</span>
+				</div>
+			</div>
+		</div>
+	</div>
+)}
+
+<style>
+	.nrc {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		margin: 1.25rem 0;
+	}
+
+	.nrc__panel {
+		background: var(--sl-color-bg-nav);
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 0.75rem;
+		padding: 1rem 1.1rem;
+	}
+
+	.nrc__panel--ideal {
+		border-color: rgba(16, 185, 129, 0.38);
+		background: linear-gradient(180deg, rgba(16, 185, 129, 0.05), transparent 60%), var(--sl-color-bg-nav);
+	}
+
+	.nrc__head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 0.6rem;
+		margin-bottom: 0.85rem;
+	}
+
+	.nrc__title {
+		margin: 0;
+		font-size: 0.95rem;
+		font-weight: 700;
+		color: var(--sl-color-text);
+	}
+
+	.nrc__sub {
+		margin: 0.2rem 0 0;
+		font-size: 0.78rem;
+		color: var(--sl-color-gray-3);
+		line-height: 1.35;
+	}
+
+	.nrc__legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.65rem;
+		font-size: 0.72rem;
+		color: var(--sl-color-gray-2);
+	}
+
+	.nrc__leg {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+	}
+
+	.nrc__dot {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 999px;
+	}
+
+	.nrc__dot--measured { background: #3b82f6; }
+	.nrc__dot--detour { background: #f59e0b; }
+	.nrc__dot--current { background: #10b981; }
+
+	.nrc__track {
+		display: flex;
+		align-items: stretch;
+		gap: 0.32rem;
+		overflow-x: auto;
+		padding-bottom: 0.35rem;
+	}
+
+	.nrc__card {
+		flex: 1 0 118px;
+		display: flex;
+		flex-direction: column;
+		gap: 0.18rem;
+		padding: 0.58rem 0.6rem;
+		border-radius: 0.55rem;
+		border: 1px solid var(--sl-color-hairline);
+		background: var(--sl-color-bg);
+	}
+
+	.nrc__card--detour {
+		border-style: dashed;
+		border-color: rgba(245, 158, 11, 0.55);
+	}
+
+	.nrc__card--current {
+		border-color: #10b981;
+		background: rgba(16, 185, 129, 0.08);
+		box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25);
+	}
+
+	.nrc__badge {
+		align-self: flex-start;
+		font-size: 0.62rem;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		padding: 0.1rem 0.36rem;
+		border-radius: 0.28rem;
+		text-transform: uppercase;
+		color: #fff;
+		margin-bottom: 0.15rem;
+	}
+
+	.nrc__badge--measured { background: #3b82f6; }
+	.nrc__badge--detour { background: #d97706; }
+	.nrc__badge--current { background: #059669; }
+
+	.nrc__card-title {
+		font-size: 0.78rem;
+		line-height: 1.25;
+		color: var(--sl-color-text);
+	}
+
+	.nrc__metric {
+		font-size: 0.69rem;
+		font-weight: 600;
+		line-height: 1.28;
+		color: var(--sl-color-gray-2);
+	}
+
+	.nrc__metric--muted {
+		font-weight: 400;
+		color: var(--sl-color-gray-3);
+	}
+
+	.nrc__note {
+		margin-top: auto;
+		padding-top: 0.25rem;
+		font-size: 0.66rem;
+		font-style: italic;
+		color: var(--sl-color-gray-3);
+		line-height: 1.25;
+	}
+
+	.nrc__arrow {
+		align-self: center;
+		font-size: 0.9rem;
+		font-weight: 700;
+		color: var(--sl-color-gray-3);
+		flex: 0 0 auto;
+	}
+
+	.nrc__arrow--ideal {
+		color: #10b981;
+	}
+
+	.nrc__ideal-grid {
+		display: flex;
+		align-items: stretch;
+		gap: 0.4rem;
+		overflow-x: auto;
+		padding-bottom: 0.25rem;
+	}
+
+	.nrc__ideal-card {
+		flex: 1 0 142px;
+		display: flex;
+		flex-direction: column;
+		gap: 0.22rem;
+		padding: 0.65rem 0.7rem;
+		border-radius: 0.55rem;
+		border: 1px solid rgba(16, 185, 129, 0.35);
+		background: var(--sl-color-bg);
+	}
+
+	.nrc__step-num {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		border-radius: 999px;
+		background: #059669;
+		color: #fff;
+		font-size: 0.72rem;
+		font-weight: 700;
+		margin-bottom: 0.12rem;
+	}
+
+	.nrc__ideal-detail {
+		margin: 0;
+		font-size: 0.71rem;
+		line-height: 1.35;
+		color: var(--sl-color-gray-2);
+	}
+
+	.nrc__svg {
+		width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	.nrc__callouts {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 0.65rem;
+		margin-top: 0.8rem;
+	}
+
+	.nrc__callout {
+		display: flex;
+		flex-direction: column;
+		gap: 0.18rem;
+		padding: 0.6rem 0.75rem;
+		border-radius: 0.5rem;
+		border: 1px solid var(--sl-color-hairline);
+		background: var(--sl-color-bg);
+		font-size: 0.74rem;
+		line-height: 1.35;
+		color: var(--sl-color-gray-2);
+	}
+
+	.nrc__callout strong {
+		color: var(--sl-color-text);
+		font-size: 0.78rem;
+	}
+
+	.nrc__callout--emerald {
+		border-color: rgba(16, 185, 129, 0.42);
+		background: rgba(16, 185, 129, 0.08);
+	}
+</style>

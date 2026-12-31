@@ -18,7 +18,7 @@ The [Executable Specs Studio](/07-ai-ddd/executable-specs/) gives you two artifa
 
 > **New to fine-tuning?** Start with [How Fine-Tuning Works (From Scratch)](/07-ai-ddd/fine-tuning/how-it-works/) for a plain-language walkthrough of every step, term, and design decision before diving into commands.
 >
-> **Quick summary of the `Qwen3.5-9B` arc (`0% → 85%`, `95%` oracle union):** before jumping to `Qwen4-35B-A3B`, read [Part 3B: Forensic Audit & Stress-Test](/07-ai-ddd/fine-tuning/training-field-log-03b-9b-audit-and-stress-test/) covering the 5 hidden flaws we uncovered (including 22 leaked `src/exceptions/` SFT rows) and the live scoreboard of the 5 `9B` strategies.
+> **Quick summary of the `Qwen3.5-9B` arc (`0% → 87.5%`, `95%` oracle union):** read the [**9B Retrospective & Optimal Playbook**](/07-ai-ddd/fine-tuning/qwen35-9b-retrospective-and-playbook/) (visual charts comparing real journey vs. ideal recipe, BF16 merges, `Best-of-4`, and next options) or the detailed lab log in [Part 3B](/07-ai-ddd/fine-tuning/training-field-log-03b-9b-audit-and-stress-test/).
 
 ## Why a 4-phase pipeline instead of one big prompt
 
@@ -110,6 +110,7 @@ Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compa
 - [Field Log · Part 2: `Qwen3.5-9B` (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — closed SFT arc with 8 task families + TDD, token-calibrated `v4` pack, sealed 80-mutant benchmark, and `Mistral 5 Nano`.
 - [Field Log · Part 3: `Qwen3.5-9B` (`RLVR`, Closed)](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — Rounds 1, 1B & no-crutch 1C (`1,500` rollouts): **all-time `9B` code-only record (`80–85%`, `013` fixed `4/4`)** plus the `50×` terse-contract `src/exceptions/` discovery.
 - [Field Log · Part 3B: `Qwen3.5-9B` (Forensic Audit & Stress-Test)](/07-ai-ddd/fine-tuning/training-field-log-03b-9b-audit-and-stress-test/) — **executive summary of Parts 1–3**, the **5 hidden flaws** (`22` leaked `src/exceptions/` SFT rows, `0` terse contracts, Stage 2 starvation, `95%` oracle union), and live scoreboard of the 5 `9B` strategies.
+- [**`Qwen3.5-9B` Retrospective & Optimal Playbook**](/07-ai-ddd/fine-tuning/qwen35-9b-retrospective-and-playbook/) — visual synthesis comparing the real journey vs. the 5-step recipe from scratch, sealed Pareto map (`linear50`/`ties50`), rigorous RLVR vs. SFT nuance, and 4 next paths.
 - [Field Log · Part 4: Scaling to MoE (`Qwen4-35B-A3B`, paused)](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — baseline `2×2` Prompting vs. LoRA matrix and cluster readiness; LoRA training pending.
 - [02 · Value Objects (Executable Spec)](/07-ai-ddd/executable-specs/02-value-objects/) — configure the exact AST rules and Dataset Prompt used by this pilot.
 - [Executable Specs Studio](/07-ai-ddd/executable-specs/) — all 10 stations (`01`–`10`) with TS/PHP/Kotlin parity.
