@@ -1,14 +1,15 @@
 ---
-title: "Diario de Entrenamiento — Interludio: plan v3 para Qwen3.5-9B"
-description: "Cómo mediremos por separado el código, los tests y la reparación con 3.000 ejemplos en lenguaje natural antes de comparar el 9B con el MoE de 35B."
+title: "Diario de Entrenamiento — Parte 1B: Qwen3.5-9B v3/v4 y Cierre (Cerrado)"
+description: "Evolución del 9B hacia v3 (8 familias + TDD) y v4 (calibrado por tokens), benchmark sellado con 80 mutantes, cambio de teacher a Mistral 5 Nano y cierre definitivo de la serie 9B."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 5
-estMinutes: 8
+estMinutes: 12
 sidebar:
-  label: "Diario · Interludio: 9B v3"
+  label: "Diario · Parte 1B: 9B v3/v4"
   order: 5
-reviewStatus: in-progress
+reviewStatus: reviewed
+reviewedAt: 2026-12-31
 questionnaire: na
 ---
 
@@ -18,7 +19,7 @@ En la [Entrada 11 de la Parte 1](/es/07-ai-ddd/fine-tuning/training-field-log/) 
 
 Ese fallo cambia la pregunta que nos llevamos del laboratorio de **DGX Spark**. Si el mismo modelo escribe la solución y el examen, ¿qué mide exactamente nuestro `56 %`?
 
-> **Plan de laboratorio · 2026-12-28 · Pasos 1 y 2 completados (`v3-en-v1`: `contract 92 %`, `human 56 %`, `ood 55,0 %` completados; `T0–T3` probó que el SFT de una sola tarea bloquea el formato).** En v3 mantenemos `Qwen3.5-9B` y cambiamos las tareas de aprendizaje en `02 · Value Objects`. En la [Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) mantenemos el dataset v2 y cambiamos el modelo. Así podremos estudiar cada decisión por separado.
+> **Serie `9B` cerrada (`2026-12-31`).** Este post empezó como un plan para medir por separado código, tests y reparación en `Qwen3.5-9B` y terminó cerrando todo el ciclo `v3` + `v4` (`8` familias de tareas, benchmark sellado de `40` VOs + `80` mutantes, cambio de *teacher* a `Mistral 5 Nano` y frontera de Pareto del `9B`). Ve directo a la [**Sección 09**](#09--resultados-de-v4-a-9b-y-cierre-definitivo-de-la-serie-9b-2026-12-31) para el resumen final y la guía sobre qué modelo `9B` elegir.
 
 ---
 
@@ -525,6 +526,22 @@ Ejecutamos la validación completa **`v4-A`** en **2 nodos DGX Spark (`chappie` 
 1. **`v4-A` demostró que el olvido de solo código estaba causado por el peso en tokens:** recalibrar a `50 % A_gen` (`1` época, `lr=3e-5`, visión congelada) recuperó **`+20,0 pp` en `contract` final (`64 % → 84 %`)**, **`+20,0 pp` en solo código sellado (`57,5 % → 77,5 %`, empatando a `vo-v1` en `34,1 s`)**, **`100 %` AST en todos los cortes**, y **el mejor `human + repair1` histórico (`68,0 %`, `100 %` `tsc`/AST/negativos)** en un único adaptador.
 2. **La frontera de Pareto del `9B` queda fijada:** ceder peso de `B/F/G` para proteger `A_gen` penalizó la calidad de los tests en `T1` (`17/40 → 7–8/40` entregas completas, **-22,5 / -25,0 pp** significativos frente a `v3-C`). En `Qwen3.5-9B`, **ningún único adaptador** logra a la vez el techo de solo código/reparación (`v4-a-final`: `77,5 %` sellado, `68 %` human) **y** el techo TDD con mutantes (`v3-C`: `85,0 %` `T1`, `17/40` entregas completas).
 3. **Decisión:** **cerramos definitivamente los experimentos en `9B`**. La siguiente iteración pasa directamente a **`Qwen4-35B-A3B`** ([Parte 2 · Entrada 03](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)) reutilizando el **pack calibrado `v4`**, el **benchmark sellado `40+10` con `80` mutantes**, la regla explícita de **no emitir `src/exceptions/` ni extensiones `.ts` en el bloque del VO**, y **`Mistral 5 Nano` (`low`)** para la cuota del 25 % al escalar a `03 · Entities`.
+
+### 6. En pocas palabras: qué modelo `9B` elegir y dónde está su límite
+
+Imagina que estás entrenando a un **programador junior con buena memoria pero escritorio pequeño** (eso es un modelo `9B`: rápido, ligero, cabe en una sola máquina doméstica, pero con espacio mental limitado). En esta serie intentamos que aprendiera **tres habilidades a la vez**: código limpio y rápido cuando no pides tests, TDD (*tests primero*) que cace bugs reales y autorreparación en 1 vuelta.
+
+Lo que demostró `v4-A` es el efecto de la **«manta corta»**:
+
+- En **`v3-C`** tiramos de la manta hacia los **tests, la reparación y la evolución**: se volvió muy bueno en TDD (`85 %` `T1`, **`17/40`** entregas completas con tests útiles), pero destapó el código directo sin tests (**`57,5 %`**).
+- En **`v4-A`** tiramos de la manta hacia el **código limpio (`50 % A_gen`)**: recuperó el **máximo en solo código (`77,5 %`)**, **3× más rápido (`34 s`)**, **`100 %` AST** en todos los cortes y empató el mejor **`human + repair1` (`68 %`)**, pero destapó los tests TDD (`7–8/40` entregas completas).
+
+| Si quieres… | Qué modelo `9B` usar | Por qué |
+| --- | --- | --- |
+| **Programar en el día a día** (código rápido sin tests de sobra y reparar fallos en 1 vuelta) | **`v4-a-final`** | Equilibrado y rápido (`34 s`): `100 %` reglas DDD, `77,5 %` sellado sin tests y `68 %` en prompts humanos con 1 reparación. |
+| **Generar código + tests sólidos** (modo TDD que de verdad detecta bugs) | **`vo-v3-c`** | Imbatible en TDD dentro del `9B`: `85 %` en `T1` y más del doble de entregas completas válidas (`17/40` vs. `7/40`). |
+
+**Los tres límites reales de un `9B`:** (1) no le caben las dos «personalidades» al máximo en un único adaptador pequeño; (2) en reglas de negocio compuestas o tests estrictos sin ver la referencia toca techo en torno al `70–85 %`; (3) pequeños tics de formato (como anteponer `src/exceptions/` en 5/40 casos `T1`). La siguiente prueba con **`Qwen4-35B-A3B`** responde a una sola pregunta: **con una manta más grande, ¿cabe todo junto en un único modelo?**
 
 ---
 

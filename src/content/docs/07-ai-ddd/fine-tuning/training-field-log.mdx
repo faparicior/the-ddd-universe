@@ -18,7 +18,7 @@ import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
 
 This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab diary, documenting Entries 01–11 across the full **`Qwen3.5-9B`** series on `02 · Value Objects`. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes.
 
-> **Series closed at Entry 11.** The `56%` ceiling on `eval-human` measured **code and model-written tests together**. When later scored against fixed external contract tests in the [Interlude](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)** — see the **Postscript** at the end of Entry 11.
+> **Series closed at Entry 11.** The `56%` ceiling on `eval-human` measured **code and model-written tests together**. When later scored against fixed external contract tests in [Part 1B (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)** — see the **Postscript** at the end of Entry 11.
 
 ---
 
@@ -989,13 +989,21 @@ Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/fapa
 
 > **Series conclusion for `Qwen3.5-9B`:** after **7 experiments** on `eval-human`, DDD architecture and TypeScript types hit **`100%` `tsc` + `100%` AST** on completed VOs, while one-shot generation of **code + model-written tests together** plateaued at **`56%–58%`**.
 >
-> **Postscript (`2026-12-28` — correcting our first hypothesis):** we initially suspected that `56%` plateau was a dense `9B` base-model ceiling. Testing the exact same models against **fixed external Vitest contract tests (`--suite contract`)** in the [Interlude](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) disproved that: **`vo-v1` scored `92%` (`23/25`, `100%` AST, `12/12` EN)** vs. `0%` for `base` and `76%` for `vo-v2-thinking`. The `56%` ceiling was **self-written test coherence**, not Value Object coding ability!
+> **Postscript (`2026-12-28` — correcting our first hypothesis):** we initially suspected that `56%` plateau was a dense `9B` base-model ceiling. Testing the exact same models against **fixed external Vitest contract tests (`--suite contract`)** in [Part 1B (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) disproved that: **`vo-v1` scored `92%` (`23/25`, `100%` AST, `12/12` EN)** vs. `0%` for `base` and `76%` for `vo-v2-thinking`. The `56%` ceiling was **self-written test coherence**, not Value Object coding ability!
+
+### In plain words: what Part 1 taught us
+
+If you are just getting started and want the takeaway from these 11 entries without the jargon:
+
+- **Simple supervised training worked right away.** Out of the box, `Qwen3.5-9B` scored **`0%`** against our DDD rules. With a clean dataset and plain SFT (**`vo-v1`**), it hit **`100%`** structural compliance and **`92%`** on fixed external contract tests.
+- **Fancy add-ons did not beat the baseline.** We tried off-policy and on-policy DPO, long `<think>` reasoning traces, and brute-force retries without repair training. None beat **`vo-v1`** cleanly, and all made the model slower and more complex.
+- **The trap we caught just in time:** the **`56%`** ceiling on `eval-human` looked like a coding limit — until we realized **the student was grading its own exam**. Most failures came from mismatches between the model's code and its own tests. That realization led directly to [**Part 1B (`9B` v3/v4)**](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), where we separated code, tests, and repair and finally closed out the `9B`.
 
 ---
 
-## Between Part 1 and Part 2
+## Next step in the `9B` series
 
-[Interlude · Natural-language training plan for 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — how we plan to separate implementation, test and repair quality before comparing models.
+[Part 1B · Qwen3.5-9B v3/v4 & final closure](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — how we separated implementation, tests, and repair, built a sealed 80-mutant benchmark, and mapped the real limit of `9B` before moving to `35B`.
 
 ## Related guides
 

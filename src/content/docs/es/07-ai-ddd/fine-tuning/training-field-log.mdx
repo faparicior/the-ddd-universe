@@ -18,7 +18,7 @@ import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
 
 Esta es la **Parte 1 (cerrada)** de nuestro diario de laboratorio en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**, recogiendo las Entradas 01–11 de toda la serie **`Qwen3.5-9B`** sobre `02 · Value Objects`. Cada entrada documenta números reales, fallos inesperados, causa raíz y solución aplicada.
 
-> **Serie cerrada en la Entrada 11.** El techo del `56 %` en `eval-human` medía **código y tests autoescritos juntos**. Al medir después contra tests externos fijos de contrato en el [Interludio](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)** — mira la **Posdata** al final de la Entrada 11.
+> **Serie cerrada en la Entrada 11.** El techo del `56 %` en `eval-human` medía **código y tests autoescritos juntos**. Al medir después contra tests externos fijos de contrato en la [Parte 1B (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)** — mira la **Posdata** al final de la Entrada 11.
 
 ---
 
@@ -989,13 +989,21 @@ Resultados completos en [`eval-lora-v2-thinking-repair1-human.json`](https://git
 
 > **Conclusión sobre `Qwen3.5-9B`:** tras **7 experimentos** en `eval-human`, la arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` `tsc` + `100 %` AST** en los VOs completados, mientras que generar **código y tests autoescritos juntos** en un solo turno se estancó en **`56 %–58 %`**.
 >
-> **Posdata (`2026-12-28` — corrigiendo nuestra primera hipótesis):** inicialmente sospechamos que ese techo del `56 %` era falta de capacidad del modelo base `9B`. Al evaluar los mismos modelos contra **tests externos fijos de Vitest (`--suite contract`)** en el [Interludio](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), los datos lo desmintieron: **`vo-v1` marcó `92 %` (`23/25`, `100 %` AST, `12/12` EN)** frente al `0 %` de `base` y el `76 %` de `vo-v2-thinking`. El techo del `56 %` era **autocoherencia con los tests propios**, no capacidad para programar Value Objects.
+> **Posdata (`2026-12-28` — corrigiendo nuestra primera hipótesis):** inicialmente sospechamos que ese techo del `56 %` era falta de capacidad del modelo base `9B`. Al evaluar los mismos modelos contra **tests externos fijos de Vitest (`--suite contract`)** en la [Parte 1B (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), los datos lo desmintieron: **`vo-v1` marcó `92 %` (`23/25`, `100 %` AST, `12/12` EN)** frente al `0 %` de `base` y el `76 %` de `vo-v2-thinking`. El techo del `56 %` era **autocoherencia con los tests propios**, no capacidad para programar Value Objects.
+
+### En pocas palabras: qué nos dejó la Parte 1
+
+Si estás empezando y quieres quedarte solo con la idea clave de estas 11 entradas:
+
+- **El entrenamiento simple funcionó a la primera.** Un `Qwen3.5-9B` «recién salido de la caja» sacaba **`0 %`** en nuestras reglas DDD. Con un entrenamiento supervisado directo y un dataset limpio (**`vo-v1`**), aprendió al **`100 %`** la estructura y llegó al **`92 %`** en tests externos fijos de contrato.
+- **Los «extras» sofisticados no ganaron al básico.** Probamos DPO (*off-policy* y *on-policy*), razonamiento largo con `<think>` y reintentos a fuerza bruta sin enseñar a reparar diffs. Ninguno superó claramente a **`vo-v1`**, y todos añadieron tiempo de respuesta y complejidad.
+- **La trampa que descubrimos a tiempo:** el famoso techo del **`56 %`** en `eval-human` parecía decir que el modelo no daba más de sí… hasta que nos dimos cuenta de que **el alumno se estaba corrigiendo su propio examen**. Sus fallos eran sobre todo incoherencias entre su código y sus propios tests. Esa pista abrió la [**Parte 1B (`9B` v3/v4)**](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), donde separamos código, tests y reparación y cerramos definitivamente el `9B`.
 
 ---
 
-## Entre la Parte 1 y la Parte 2
+## Siguiente paso en la serie `9B`
 
-[Interludio · Plan v3 del 9B en lenguaje natural](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — cómo separar la calidad de la implementación, los tests y la reparación antes de comparar modelos.
+[Parte 1B · Qwen3.5-9B v3/v4 y cierre definitivo](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — cómo separamos implementación, tests y reparación, construimos un benchmark sellado con 80 mutantes y trazamos el límite real del `9B` antes de saltar al `35B`.
 
 ## Guías relacionadas
 

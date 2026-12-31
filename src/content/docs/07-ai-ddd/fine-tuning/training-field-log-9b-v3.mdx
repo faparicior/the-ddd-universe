@@ -1,14 +1,15 @@
 ---
-title: "Training Field Log — Interlude: the Qwen3.5-9B v3 training plan"
-description: "How we plan to measure code, tests and repair separately with 3,000 natural-language examples before comparing the 9B with the 35B MoE."
+title: "Training Field Log — Part 1B: Qwen3.5-9B v3/v4 & Closure (Closed)"
+description: "Evolving the 9B model through v3 (8 task families + TDD) and v4 (token-calibrated), sealed 80-mutant benchmark, Mistral 5 Nano teacher swap, and final closure of the 9B series."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 5
-estMinutes: 8
+estMinutes: 12
 sidebar:
-  label: "Field Log — Interlude: 9B v3"
+  label: "Field Log — Part 1B: 9B v3/v4"
   order: 5
-reviewStatus: in-progress
+reviewStatus: reviewed
+reviewedAt: 2026-12-31
 questionnaire: na
 ---
 
@@ -18,7 +19,7 @@ In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log/), we asked the 
 
 That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
 
-> **Lab plan · 2026-12-28 · Steps 1 & 2 complete (`v3-en-v1`: `contract 92%`, `human 56%`, `ood 55.0%` completed; `T0–T3` proved single-task SFT locks format).** In v3 we keep `Qwen3.5-9B` and change the training tasks for `02 · Value Objects`. In [Part 2](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) we keep the v2 dataset and change the model. That lets us study each decision separately.
+> **`9B` series closed (`2026-12-31`).** This entry started as a plan to measure code, tests, and repair separately on `Qwen3.5-9B`, and grew into the complete `v3` + `v4` arc (`8` task families, sealed `40`-VO / `80`-mutant benchmark, `Mistral 5 Nano` teacher swap, and the `9B` Pareto frontier). Jump straight to [**Section 09**](#09--v4-a-9b-results-and-final-closure-of-the-9b-series-2026-12-31) for the final verdict and a plain-language guide on which `9B` model to choose.
 
 ---
 
@@ -525,6 +526,22 @@ We ran the full **`v4-A`** validation on **2 DGX Spark nodes (`chappie` + `tars`
 1. **`v4-A` proved that code-only forgetting was caused by token weighting:** recalibrating to `50% A_gen` (`1` epoch, `lr=3e-5`, vision frozen) recovered **`+20.0 pp` on final `contract` (`64% → 84%`)**, **`+20.0 pp` on sealed code-only (`57.5% → 77.5%`, tying `vo-v1` in `34.1 s`)**, **`100%` AST at every checkpoint**, and **tied the all-time best `human + repair1` (`68.0%`, `100%` `tsc`/AST/negatives)** in a single adapter.
 2. **The `9B` Pareto frontier is now mapped:** shifting `B/F/G` budget back to `A_gen` traded away `T1` test quality (`17/40 → 7–8/40` complete deliveries, **-22.5 / -25.0 pp** statistically significant vs. `v3-C`). On `Qwen3.5-9B`, **no single LoRA adapter** simultaneously hits the code-only/repair ceiling (`v4-a-final`: `77.5%` sealed, `68%` human) **and** the TDD mutation ceiling (`v3-C`: `85.0%` `T1`, `17/40` complete deliveries).
 3. **Decision:** **we are closing the `9B` experiments permanently**. Next up is **`Qwen4-35B-A3B`** ([Part 2 · Entry 03](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)) reusing the **token-calibrated `v4` pack**, the **sealed `40+10` benchmark with `80` mutants**, explicit prompt rules forbidding **preceding `src/exceptions/` blocks and `.ts` import extensions**, and **`Mistral 5 Nano` (`low`)** for the 25% diversity slice as we expand to `03 · Entities`.
+
+### 6. In plain words: which `9B` model to pick and where its limit is
+
+Picture training a **junior developer with a good memory but a small desk** (that's a `9B` model: fast, light, fits on one local box, yet limited mental bandwidth). We tried teaching it **three skills at once**: fast clean code when tests aren't requested, TDD (*tests-first*) that catches real bugs, and 1-turn self-repair.
+
+What `v4-A` proved is the **short-blanket effect**:
+
+- In **`v3-C`** we pulled the blanket toward **tests, repair, and evolution**: it became strong at TDD (`85%` `T1`, **`17/40`** complete deliveries with valid bug-catching tests), but left direct code-only exposed (**`57.5%`**).
+- In **`v4-A`** we pulled the blanket back toward **clean code (`50% A_gen`)**: it recovered the **code-only peak (`77.5%`)**, **3× faster (`34 s`)**, **`100%` AST** at every checkpoint, and tied our best **`human + repair1` (`68%`)**, while exposing TDD tests (`7–8/40` complete deliveries).
+
+| If you want… | Pick this `9B` model | Why |
+| --- | --- | --- |
+| **Everyday coding** (fast code without unrequested tests, plus 1-turn bug fixes) | **`v4-a-final`** | Balanced and fast (`34 s`): `100%` DDD rules, `77.5%` sealed code-only, and `68%` on real human prompts with 1 repair. |
+| **Code + solid tests** (TDD mode that actually catches bugs) | **`vo-v3-c`** | Unbeaten at TDD on `9B`: `85%` on `T1` and more than double the valid complete deliveries (`17/40` vs. `7/40`). |
+
+**The three real limits of a `9B`:** (1) one small adapter cannot hold both "personalities" at peak strength; (2) compound business rules and strict blind tests plateau around `70–85%`; (3) minor formatting quirks (such as emitting `src/exceptions/` first on 5/40 `T1` cases). Our next experiment on **`Qwen4-35B-A3B`** answers one simple question: **with a bigger blanket, does everything finally fit inside a single model?**
 
 ---
 
