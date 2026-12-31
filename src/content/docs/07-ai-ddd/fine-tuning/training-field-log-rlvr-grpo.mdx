@@ -1,0 +1,99 @@
+---
+title: "Training Field Log — Part 3: RL with Verifiable Rewards (RLVR / GRPO)"
+description: "Moving from imitating examples (SFT) to learning from real exercises scored by our deterministic sandbox (AST + tsc + Vitest + mutants) with a 100-step GRPO pilot on DGX Spark."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 7
+estMinutes: 9
+sidebar:
+  label: "Field Log — Part 3: RL with Verifiers"
+  order: 7
+reviewStatus: in-progress
+questionnaire: na
+---
+
+In [Part 1B (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) we reached a crisp conclusion: **we don't need more SFT rows — SFT has already done its job.** `Qwen3.5-9B` nails **`100%` DDD structure**, yet remains caught in the "short blanket" trade-off between clean code-only (`v4-a-final`) and bug-catching TDD tests (`vo-v3-c`).
+
+This new chapter opens a different path: **Reinforcement Learning with Verifiable Rewards (RLVR / GRPO)**.
+
+> **In a simple metaphor:**
+> - **SFT** (`vo-v1`, `v3-C`, `v4-A`) is **copying the teacher's notes**: great for locking in format and DDD rules (`0% → 100%` AST).
+> - **DPO** is **picking between two pre-written answers** (one good, one bad) without trying anything new on its own.
+> - **RL with verifiers (RLVR / GRPO)** is **practicing on real exams graded automatically by software**: the model attempts `4` different solutions, our sandbox (`AST + tsc + Vitest + mutants`) assigns an objective score, and the model reinforces its own wins.
+
+---
+
+## 01 · Why open this chapter now
+
+1. **The `9B` Pareto frontier is already mapped:** on `eval-contract-sealed.vo.jsonl` (`40` unseen VOs + `80` mutants), **`v4-a-final`** leads on code-only (`77.5%`, `34 s`) and `human + repair1` (`68%`), while **`vo-v3-c`** leads on TDD (`85.0%` `T1`, `17/40` complete deliveries vs. `7/40` for `v4-a-final`).
+2. **Backed by the literature:** as Chu et al. (2025) show in [*SFT Memorizes, RL Generalizes*](https://arxiv.org/abs/2501.17161), stacking more SFT rows hits diminishing returns compared with training against an objective verifier that rewards logic and edge cases.
+3. **We already built the hardest part:** reliable verifiers are usually the main blocker for RLVR. Ours are already battle-tested and anti-cheat hardened:
+   - **`sandbox-check.ts`** (AST rules `VO-000..008`, `tsc --noEmit`, and Vitest rejecting empty or `expect()`-less suites).
+   - **`eval-mutation.ts`** (real mutant scoring against the reference implementation).
+   - **Training mutant bank:** **`291` verified mutants** in `02-value-objects/v3-mutants.train.jsonl` with **zero overlap** against `sealed`, `contract`, and `human`.
+
+---
+
+## 02 · Designing the verifiable reward (`0.0 → 1.0`)
+
+Instead of subjective opinions or an LLM-as-a-judge, we use a decomposed, **100% deterministic** reward:
+
+| Component | Weight | Exact check |
+| --- | ---: | --- |
+| **Format & ordering** | **`+0.10`** | Follows the requested mode (`Tests:` before `File:` in `T1`; code-only when tests aren't requested) and **never** emits `File: src/exceptions/...` before the Value Object. |
+| **Compilation (`tsc`)** | **`+0.20`** | Clean strict TypeScript `tsc --noEmit` (no `.ts` import extensions). |
+| **DDD architecture (AST)** | **`+0.20`** | Passes `VO-000..008` in the `02 · Value Objects` verifier. |
+| **Contract (`vitest`)** | **`+0.30`** | Passes the real reference tests (`originalCode` / train contract). |
+| **Student tests + mutants** | **`+0.20`** | *(On test/TDD prompts)* student tests pass on the reference VO **and** kill the exercise's verified mutants. |
+
+**Anti-reward-hacking guards:**
+- Any empty, skipped (`skip`/`todo`), or `expect()`-less suite scores **`0`** on the test component.
+- Zero prompts from `sealed`, `contract`, or `human` ever enter the RLVR pool.
+- Prompts where the model scores **`4/4`** or **`0/4`** carry zero gradient variance, so we prioritize the **sweet spot** (`1/4` to `3/4` pass rate).
+
+---
+
+## 03 · Design and timing of the 100-step GRPO pilot
+
+We start with a **short, falsifiable pilot** before deciding whether to scale RLVR to `Qwen4-35B-A3B` or additional stations:
+
+- **Starting checkpoint:** **`vo-v4a-final`** (`77.5%` code-only in `34 s`, `100%` AST, `68%` `human + repair1`, yet only `7/40` complete deliveries under `T1`). The exact question: *can RLVR lift `T1` and mutant killing without sacrificing code-only?*
+- **Prompt pool (pure `train`):** subset of `02 · Value Objects` backed by the `291` verified mutants in `v3-mutants.train.jsonl`, mixing `T1` and code-only prompts to anchor both modes.
+- **Initial hyperparameters:** `G = 4` rollouts per prompt, `max_completion_length = 2048`, `100` optimizer steps, gentle KL penalty toward `vo-v4a-final`, `Unsloth GRPOTrainer` + `fast_inference` (colocated vLLM), and a parallel Node sandbox scorer.
+
+### Realistic DGX Spark timing estimate (GB10 · 128 GB)
+
+| Phase | With `fast_inference` (colocated vLLM) | Fallback without vLLM (PyTorch `generate`) |
+| --- | ---: | ---: |
+| Script setup + `5`-step smoke test | `~30–45 min` | `~30–45 min` |
+| **`100` GRPO steps** (`G=4`, ~2K tok/reply) | **`~1h 40m – 2h 30m`** (`60–90 s/step`)* | `~4h – 6h` (`2.5–3.5 min/step`) |
+| Final eval (`sealed` + `80` mutants + `human`) | `~25–30 min` | `~25–30 min` |
+| **Total pilot runtime** | **`~2h 35m – 3h 45m`** | **`~5h – 7h`** |
+
+*\*Per-step estimate with vLLM on 1 Spark (`chappie`): `30–45 s` generating `4` rollouts + `5–8 s` running `AST + tsc + vitest` in parallel on CPU + `25–35 s` GRPO backward pass.*
+
+### Pilot success criteria (`eval-contract-sealed.vo.jsonl`, `40+10` + `80` mutants)
+
+| Metric | Baseline (`v4-a-final`) | Minimum bar to validate RLVR |
+| --- | ---: | ---: |
+| Code-only (`Contract@1`) | `31/40 (77.5%)` | **`≥ 30/40 (75.0%)`** (no real regression) |
+| Code-only AST | `100.0%` | **`100.0%`** |
+| `src/exceptions/` header errors in `T1` | `5/40` | **`0/40`** |
+| Complete `T1` delivery (valid tests + mutants) | `7/40 (17.5%)` | **`≥ 14/40 (35.0%)`** *(+7 net cases)* |
+
+---
+
+## 04 · Real risks & stop rules
+
+1. **Reward hacking:** if average reward climbs while `tsc`/`AST` or `sealed` mutant kills stall, stop and inspect raw rollouts.
+2. **Zero-variance steps:** if over `50%` of batches are `0/4` or `4/4`, rebalance prompt difficulty (or raise `G` from `4` to `6`–`8`).
+3. **Diversity collapse / KL drift:** if outputs turn rigid or code-only drops below `72.5%`, lower `learning_rate` or increase the KL `beta` penalty.
+
+---
+
+## Related guides
+
+- [Field Log — Part 1: `Qwen3.5-9B` (Closed)](/07-ai-ddd/fine-tuning/training-field-log/) — first 11 experiments covering `vo-v1`, DPO, and `<think>`.
+- [Field Log — Part 1B: `Qwen3.5-9B` v3/v4 & Closure (Closed)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — `9B` Pareto frontier, sealed 80-mutant benchmark, and literature backing.
+- [Field Log — Part 2: Scaling to MoE (`Qwen4-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — capacity scaling experiment with the calibrated `v4` pack.
+- [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — full 4-phase architecture.

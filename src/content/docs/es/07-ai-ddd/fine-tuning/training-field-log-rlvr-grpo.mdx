@@ -1,0 +1,99 @@
+---
+title: "Diario de Entrenamiento — Parte 3: RL con Verificador (RLVR / GRPO)"
+description: "Cómo pasar de imitar ejemplos (SFT) a aprender resolviendo ejercicios reales puntuados por nuestro sandbox determinista (AST + tsc + Vitest + mutantes) con un piloto GRPO de 100 pasos en DGX Spark."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 7
+estMinutes: 9
+sidebar:
+  label: "Diario · Parte 3: RL con Verificador"
+  order: 7
+reviewStatus: in-progress
+questionnaire: na
+---
+
+En la [Parte 1B (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) llegamos a una conclusión muy clara: **no es que nos falten más filas SFT, es que el SFT ya hizo su trabajo.** El modelo `Qwen3.5-9B` clava el **`100 %` de la estructura DDD**, pero se queda atrapado en la «manta corta» entre código limpio (`v4-a-final`) y tests TDD capaces de cazar bugs (`vo-v3-c`).
+
+Este nuevo capítulo abre una vía distinta: **Aprendizaje por Refuerzo con Recompensas Verificables (RLVR / GRPO)**.
+
+> **En una metáfora sencilla:**
+> - **SFT** (`vo-v1`, `v3-C`, `v4-A`) es **copiar los apuntes del profesor**: genial para aprender el formato y las reglas DDD (`0 % → 100 %` AST).
+> - **DPO** es **elegir entre dos respuestas ya escritas** (una buena y una mala) sin volver a probar nada por sí mismo.
+> - **RL con verificador (RLVR / GRPO)** es **practicar resolviendo exámenes reales donde un programa corrige cada intento**: el modelo prueba `4` soluciones distintas, nuestro *sandbox* (`AST + tsc + Vitest + mutantes`) les pone una nota objetiva y el modelo refuerza sus propios aciertos.
+
+---
+
+## 01 · Por qué abrir este capítulo ahora
+
+1. **La frontera de Pareto del `9B` ya está medida:** en `eval-contract-sealed.vo.jsonl` (`40` VOs inéditos + `80` mutantes), **`v4-a-final`** domina en solo código (`77,5 %`, `34 s`) y `human + repair1` (`68 %`), mientras **`vo-v3-c`** domina en TDD (`85,0 %` `T1`, `17/40` entregas completas vs. `7/40` de `v4-a-final`).
+2. **Lo respalda la literatura:** como muestran Chu et al. (2025) en [*SFT Memorizes, RL Generalizes*](https://arxiv.org/abs/2501.17161), seguir apilando filas SFT da rendimientos decrecientes frente a entrenar con un verificador objetivo que premie acertar la lógica y los casos límite.
+3. **Ya tenemos el ingrediente más caro:** construir un buen verificador suele ser lo más difícil del RLVR. Nosotros ya lo tenemos probado y libre de trampas:
+   - **`sandbox-check.ts`** (reglas AST `VO-000..008`, `tsc --noEmit` y Vitest con el fix que rechaza suites vacías o sin `expect()`).
+   - **`eval-mutation.ts`** (puntuación real de mutantes contra el código de referencia).
+   - **Banco de mutantes de `train`:** **`291` mutantes verificados** en `02-value-objects/v3-mutants.train.jsonl` con **cero solape** respecto a `sealed`, `contract` y `human`.
+
+---
+
+## 02 · Diseño de la recompensa verificable (`0,0 → 1,0`)
+
+En lugar de puntuar con opiniones subjetivas o con otro LLM juez, usamos una recompensa descompuesta y **100 % determinista**:
+
+| Componente | Peso | Qué comprueba exactamente |
+| --- | ---: | --- |
+| **Formato y orden** | **`+0,10`** | Respeta el modo pedido (`Tests:` antes de `File:` en `T1`; solo código cuando no se piden tests) y **no** antepone `File: src/exceptions/...` antes del Value Object. |
+| **Compilación (`tsc`)** | **`+0,20`** | `tsc --noEmit` limpio en TypeScript estricto (sin extensiones `.ts` en `import`). |
+| **Arquitectura DDD (AST)** | **`+0,20`** | Pasa las reglas `VO-000..008` del verificador de `02 · Value Objects`. |
+| **Contrato (`vitest`)** | **`+0,30`** | Pasa los tests de referencia reales (`originalCode` / contrato externo de `train`). |
+| **Tests propios + mutantes** | **`+0,20`** | *(En prompts con tests/TDD)* sus tests pasan en el VO correcto **y** matan los mutantes verificados del ejercicio. |
+
+**Defensas contra *reward hacking* (atajos):**
+- Cualquier suite vacía, omitida (`skip`/`todo`) o sin `expect()` reales puntúa **`0`** en el bloque de tests.
+- Nunca se incluyen ejercicios de `sealed`, `contract` ni `human` en el pool de entrenamiento RLVR.
+- Si el modelo acierta **`4/4`** o falla **`4/4`** en un ejercicio, no hay gradiente útil (varianza cero): priorizamos ejercicios en la **zona dulce** donde acierta parte de las veces (`1/4` a `3/4`).
+
+---
+
+## 03 · Diseño y tiempos del piloto GRPO de 100 pasos
+
+Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR a `Qwen4-35B-A3B` o al resto de estaciones:
+
+- **Checkpoint de partida:** **`vo-v4a-final`** (`77,5 %` solo código en `34 s`, `100 %` AST, `68 %` `human + repair1`, pero solo `7/40` entregas completas en `T1`). La pregunta exacta es: *¿puede RLVR levantar `T1` y la caza de mutantes sin destapar el solo código?*
+- **Pool de prompts (`train` puro):** subconjunto de `02 · Value Objects` respaldado por los `291` mutantes de `v3-mutants.train.jsonl`, mezclando prompts `T1` y prompts de solo código para anclar ambos formatos.
+- **Hiperparámetros iniciales:** `G = 4` respuestas (*rollouts*) por prompt, `max_completion_length = 2048`, `100` pasos de optimizador, KL suave hacia `vo-v4a-final`, `Unsloth GRPOTrainer` + `fast_inference` (vLLM integrado) y puntuador paralelo en Node.
+
+### Estimación realista de tiempos (DGX Spark GB10 · 128 GB)
+
+| Fase | Con `fast_inference` (vLLM integrado) | Fallback sin vLLM (`generate` PyTorch) |
+| --- | ---: | ---: |
+| Preparación de script + *smoke test* de `5` pasos | `~30–45 min` | `~30–45 min` |
+| **`100` pasos GRPO** (`G=4`, ~2K tok/salida) | **`~1h 40m – 2h 30m`** (`60–90 s/paso`)* | `~4h – 6h` (`2,5–3,5 min/paso`) |
+| Evaluación final (`sealed` + `80` mutantes + `human`) | `~25–30 min` | `~25–30 min` |
+| **Total del piloto** | **`~2h 35m – 3h 45m`** | **`~5h – 7h`** |
+
+*\*Desglose aproximado por paso con vLLM en 1 Spark (`chappie`): `30–45 s` generando los `4` rollouts + `5–8 s` corriendo `AST + tsc + vitest` en paralelo en CPU + `25–35 s` del paso backward GRPO.*
+
+### Criterios de éxito del piloto (`eval-contract-sealed.vo.jsonl`, `40+10` + `80` mutantes)
+
+| Métrica | Punto de partida (`v4-a-final`) | Objetivo mínimo para validar RLVR |
+| --- | ---: | ---: |
+| Solo código (`Contract@1`) | `31/40 (77,5 %)` | **`≥ 30/40 (75,0 %)`** (sin regresión real) |
+| AST en solo código | `100,0 %` | **`100,0 %`** |
+| Fallos de cabecera `src/exceptions/` en `T1` | `5/40` | **`0/40`** |
+| Entrega completa `T1` (tests válidos + mutantes) | `7/40 (17,5 %)` | **`≥ 14/40 (35,0 %)`** *(+7 casos netos)* |
+
+---
+
+## 04 · Riesgos reales y reglas de parada
+
+1. **Atajos de recompensa (*reward hacking*):** si la recompensa media sube pero `tsc`/`AST` o la caza real de mutantes en `sealed` no mejoran, paramos y auditamos los *rollouts*.
+2. **Pasos de varianza cero:** si más del `50 %` de los batches salen `0/4` o `4/4`, ajustamos dificultad del pool (o subimos `G` de `4` a `6`–`8`).
+3. **Colapso de diversidad / deriva KL:** si el modelo empieza a repetir plantillas rígidas o cae en solo código (`< 72,5 %`), reducimos `learning_rate` o subimos el peso `beta` de la penalización KL.
+
+---
+
+## Guías relacionadas
+
+- [Diario · Parte 1: `Qwen3.5-9B` (Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log/) — los 11 primeros experimentos hasta `vo-v1`, DPO y `<think>`.
+- [Diario · Parte 1B: `Qwen3.5-9B` v3/v4 y Cierre (Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — frontera de Pareto del `9B`, benchmark sellado con 80 mutantes y respaldo en la literatura.
+- [Diario · Parte 2: Escalado a MoE (`Qwen4-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — prueba de capacidad con el pack `v4` calibrado.
+- [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura completa de 4 fases.
