@@ -129,6 +129,37 @@ Ahora mismo ya tenemos **`v4-clean-train.jsonl`** auditado (`2.633` filas, `0` f
 
 ---
 
+## 7. ¿Caben las 10 estaciones DDD en `Qwen3.5-9B`? Rango `r`, fusión de 10 LoRAs vs. Multi-LoRA
+
+Al ver que subir el rango `r` añade capacidad y que fusionar `2` adaptadores funcionó tan bien (`linear50` y `ties50`), surgen dos preguntas naturales: *¿bastaría subir `r` para meter las 10 estaciones?* y *¿podemos fusionar `10–20` LoRAs de estación en uno solo?*
+
+### Dos cuellos de botella distintos en `9B`
+
+1. **Interferencia de formato entre estaciones (sí mejora subiendo `r` o con FFT):** más rango (`r=64/128`) o *Full Fine-Tuning* reduce el choque entre convenciones distintas cuando un único modelo intenta recordar varias tareas a la vez.
+2. **Techo de razonamiento multi-archivo (`hidden_size = 4096`, `32` capas):** esto **no** se arregla subiendo `r` ni haciendo FFT.
+   - Las estaciones de **un solo archivo o contrato acotado** (`02 · Value Objects`, `04 · Domain Services`, `07 · Specifications`, `09 · DTOs`) encajan bien en `Qwen3.5-9B`.
+   - Las estaciones **multi-archivo con invariantes cruzadas** (`03 · Aggregates`, `05 · Use Cases`, `06 · Domain Events`, `08 · Persistence`) topan con el límite de profundidad de razonamiento del `9B`.
+
+### Por qué fusionar `2` LoRAs funciona y fusionar `10–20` colapsa
+
+- **Misma estación, `2` especialistas (`02 · VO` solo código + `T1`):** comparten exactamente la misma capa hexagonal y las mismas reglas de pureza → `linear50`/`ties50` se refuerzan sin entrenamiento extra.
+- **Fusión estática de `10–20` LoRAs entre estaciones distintas:** falla por tres motivos físicos:
+  1. **Dilución `1/10–1/20`:** promediar tantas tareas apaga la señal nítida de cada estación.
+  2. **Conflictos de signo en `TIES`:** a partir de ~`3–5` tareas distintas, el voto por signo empieza a cancelarse entre capas.
+  3. **Reglas hexagonales contradictorias:** `02 · VO` prohíbe mutabilidad e imports de ORM/DB; `03 · Entities` exige identidad mutable; `08 · Persistence` exige mappers y ORM.
+
+### La arquitectura que sí escala a las 10 estaciones
+
+| Enfoque | Qué carga en memoria | Interferencia entre estaciones | Cuándo usarlo |
+| --- | --- | --- | --- |
+| **Opción A · Multi-LoRA dinámico en vLLM** *(recomendada)* | `1` base + hasta `10` LoRAs (`~180 MB` c/u ≈ `+1,8 GB` UMA) | **`0 %`** (se enruta por petición) | Producción: permite además fusionar `2` especialistas (`código + TDD`) *dentro* de cada estación |
+| **Opción B · 3 adaptadores por capa** | `1` base + `3` LoRAs (Dominio puro `02+03+04+06+07`, Aplicación `01+05+09`, Infra `08+10`) | Baja (agrupa reglas compatibles) | Si se busca un enrutado más simple sin elegir por estación |
+| **Fusión estática de `10–20` LoRAs** | `1` modelo fusionado | **Alta** (dilución + signos opuestos) | Descartada para producción |
+
+> **Conclusión práctica para el roadmap:** usar **`Qwen3.5-9B` + Multi-LoRA** para las estaciones acotadas de un archivo, y reservar **`Qwen4-35B-A3B` (+ Multi-LoRA)** para las estaciones multi-archivo (`03`, `05`, `06`, `08`).
+
+---
+
 ## Guías relacionadas
 
 - [Diario · Parte 1: `Qwen3.5-9B` (SFT v1, DPO y `<think>`)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — los 11 primeros experimentos hasta `vo-v1`, DPO y `<think>`.

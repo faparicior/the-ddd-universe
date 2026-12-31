@@ -129,6 +129,37 @@ We already have audited **`v4-clean-train.jsonl`** (`2,633` rows, `0` leaks, `20
 
 ---
 
+## 7. Can All 10 DDD Stations Fit in `Qwen3.5-9B`? Rank `r`, Merging 10 LoRAs vs. Multi-LoRA
+
+Once we saw that raising rank `r` adds capacity and merging `2` adapters worked so well (`linear50` and `ties50`), two natural questions came up: *would a higher `r` fit all 10 stations into `9B`?* and *can we statically merge `10–20` station LoRAs into one model?*
+
+### Two separate bottlenecks on `9B`
+
+1. **Format / cross-station interference (addressed by higher `r` or FFT):** raising rank (`r=64/128`) or running *Full Fine-Tuning* relieves interference between conventions when one model tries to hold multiple tasks at once.
+2. **Multi-file reasoning depth ceiling (`hidden_size = 4096`, `32` layers):** this is **not** fixed by higher `r` or FFT.
+   - **Single-file / bounded-contract stations** (`02 · Value Objects`, `04 · Domain Services`, `07 · Specifications`, `09 · DTOs`) fit comfortably in `Qwen3.5-9B`.
+   - **Multi-file stations with cross-cutting invariants** (`03 · Aggregates`, `05 · Use Cases`, `06 · Domain Events`, `08 · Persistence`) hit the `9B` reasoning ceiling.
+
+### Why merging `2` LoRAs worked, but merging `10–20` collapses
+
+- **Same station, `2` specialists (`02 · VO` code-only + `T1`):** share the same hexagonal layer and purity rules → `linear50`/`ties50` complement each other with zero extra training.
+- **Static merge of `10–20` LoRAs across stations:** degrades for three concrete reasons:
+  1. **`1/10–1/20` dilution:** averaging that many tasks washes out each station's sharp signal.
+  2. **`TIES` sign conflicts:** past `~3–5` distinct tasks, sign voting starts cancelling out across layers.
+  3. **Contradictory hexagonal rules:** `02 · VO` forbids mutability and ORM/DB imports; `03 · Entities` requires mutable identity; `08 · Persistence` requires ORM adapters and mappers.
+
+### The architecture that actually scales to 10 stations
+
+| Approach | Extra memory | Cross-station interference | When to use |
+| --- | --- | --- | --- |
+| **Option A · Dynamic Multi-LoRA in vLLM** *(recommended)* | `1` base + up to `10` LoRAs (`~180 MB` each ≈ `+1.8 GB` UMA) | **`0%`** (routed per request) | Production: also lets you BF16-merge `2` specialists (`code + TDD`) *inside* each individual station |
+| **Option B · 3 layer-grouped adapters** | `1` base + `3` LoRAs (Pure Domain `02+03+04+06+07`, Application `01+05+09`, Infra `08+10`) | Low (groups compatible rules) | Simpler routing without per-station dispatch |
+| **Static merge of `10–20` LoRAs** | `1` merged model | **High** (dilution + opposing signs) | Not viable for production |
+
+> **Practical roadmap takeaway:** use **`Qwen3.5-9B` + Multi-LoRA** for single-file stations, and **`Qwen4-35B-A3B` (+ Multi-LoRA)** for multi-file stations (`03`, `05`, `06`, `08`).
+
+---
+
 ## Related guides
 
 - [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — first 11 experiments through `vo-v1`, DPO, and `<think>`.
