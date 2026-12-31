@@ -543,6 +543,12 @@ What `v4-A` proved is the **short-blanket effect**:
 
 **The three real limits of a `9B`:** (1) one small adapter cannot hold both "personalities" at peak strength; (2) compound business rules and strict blind tests plateau around `70–85%`; (3) minor formatting quirks (such as emitting `src/exceptions/` first on 5/40 `T1` cases). Our next experiment on **`Qwen4-35B-A3B`** answers one simple question: **with a bigger blanket, does everything finally fit inside a single model?**
 
+> **Literature backing (why piling on more SFT data does not break this ceiling):**
+> - **Biderman et al. (TMLR 2024) — [*LoRA Learns Less and Forgets Less*](https://arxiv.org/abs/2405.09673):** shows on code and math that LoRA constrains updates to a low-rank subspace (`10–100×` smaller than full fine-tuning), explaining both our **`100%` AST** retention (less forgetting) and the ceiling when packing several demanding skills into one adapter.
+> - **Dong et al. (ACL 2024) — [*How Abilities in Large Language Models are Affected by Supervised Fine-tuning Data Composition*](https://arxiv.org/abs/2310.05492):** finds that formatting saturates quickly (~`1,000` samples, matching `vo-v1`), mixing more data across distinct skills triggers **performance conflicts**, and a dual-stage curriculum mitigates forgetting.
+> - **Tian et al. (NeurIPS 2024) — [*HydraLoRA: An Asymmetric LoRA Architecture for Efficient Fine-Tuning*](https://arxiv.org/abs/2404.19245):** documents destructive task interference inside a monolithic multi-task LoRA (our "short blanket" between `v3-C` and `v4-A`) compared with specialized branches.
+> - **Chu et al. (2025) — [*SFT Memorizes, RL Generalizes*](https://arxiv.org/abs/2501.17161):** concludes that SFT excels at locking in structure, whereas breaking through on generalization comes from **greater base capacity** or **RL with verifiable rewards** (`AST + tsc + vitest + mutants`).
+
 ---
 
 ## Related guides

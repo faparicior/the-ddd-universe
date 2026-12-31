@@ -543,6 +543,12 @@ Lo que demostró `v4-A` es el efecto de la **«manta corta»**:
 
 **Los tres límites reales de un `9B`:** (1) no le caben las dos «personalidades» al máximo en un único adaptador pequeño; (2) en reglas de negocio compuestas o tests estrictos sin ver la referencia toca techo en torno al `70–85 %`; (3) pequeños tics de formato (como anteponer `src/exceptions/` en 5/40 casos `T1`). La siguiente prueba con **`Qwen4-35B-A3B`** responde a una sola pregunta: **con una manta más grande, ¿cabe todo junto en un único modelo?**
 
+> **Respaldo en la literatura (por qué añadir más datos SFT no rompe este techo):**
+> - **Biderman et al. (TMLR 2024) — [*LoRA Learns Less and Forgets Less*](https://arxiv.org/abs/2405.09673):** demuestra en código y matemáticas que LoRA restringe las actualizaciones a un subespacio de bajo rango (`10–100×` menor que *full fine-tuning*), lo que explica a la vez nuestro **`100 %` AST** (olvida menos) y su límite para absorber varias tareas exigentes a la vez.
+> - **Dong et al. (ACL 2024) — [*How Abilities in Large Language Models are Affected by Supervised Fine-tuning Data Composition*](https://arxiv.org/abs/2310.05492):** muestra que el formato satura rápido (~`1.000` ejemplos, como `vo-v1`), que mezclar más datos de habilidades distintas dispara **conflictos de rendimiento** y que un currículo en dos etapas mitiga el olvido.
+> - **Tian et al. (NeurIPS 2024) — [*HydraLoRA: An Asymmetric LoRA Architecture for Efficient Fine-Tuning*](https://arxiv.org/abs/2404.19245):** documenta la interferencia destructiva en un LoRA monolítico multitarea (nuestra «manta corta» entre `v3-C` y `v4-A`) frente a separar especialidades.
+> - **Chu et al. (2025) — [*SFT Memorizes, RL Generalizes*](https://arxiv.org/abs/2501.17161):** concluye que el SFT destaca fijando estructura, mientras que el salto en generalización viene de **más capacidad base** o de **RL con verificador** (`AST + tsc + vitest + mutantes`).
+
 ---
 
 ## Guías relacionadas
