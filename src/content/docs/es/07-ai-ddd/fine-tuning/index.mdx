@@ -17,6 +17,8 @@ reviewNotes: "Página viva de resumen y roadmap para generación de datasets sin
 El [Estudio de Specs Ejecutables](/es/07-ai-ddd/executable-specs/) genera dos artefactos por cada estación DDD (`01`–`10`): un **Prompt Dataset** y un **Validador AST Standalone**. Este laboratorio conecta ambos en un pipeline reproducible para generar datasets sintéticos verificados y entrenar modelos pequeños con **QLoRA** especializados en tus convenciones exactas de DDD.
 
 > **¿Empezando con fine-tuning?** Lee primero [Cómo funciona el Fine-Tuning (desde cero)](/es/07-ai-ddd/fine-tuning/how-it-works/) para ver en lenguaje llano cada paso, término y decisión antes de entrar en los comandos.
+>
+> **Resumen rápido de la serie `Qwen3.5-9B` (`0 % → 85 %`, oráculo `95 %`):** antes de saltar a `Qwen4-35B-A3B`, lee la [Parte 3B: Auditoría forense y pruebas de límite](/es/07-ai-ddd/fine-tuning/training-field-log-03b-9b-audit-and-stress-test/) con los 5 fallos ocultos que encontramos (incluidas 22 filas contaminadas con `src/exceptions/`) y el marcador vivo de las 5 estrategias.
 
 ## Por qué un pipeline en 4 fases en lugar de un solo prompt
 
@@ -107,6 +109,7 @@ Configurada en `scripts/dataset-pilot/teacher-config.json` (protocolo estándar 
 - [Diario · Parte 1: `Qwen3.5-9B` (SFT v1, DPO y `<think>`)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — diario cerrado de 11 entradas con el piloto de dataset, SFT, DPO *off/on-policy*, destilación `<think>` y `repair1` sobre `Qwen3.5-9B`.
 - [Diario · Parte 2: `Qwen3.5-9B` (Serie v3/v4, TDD y Mutantes)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — ciclo SFT cerrado con 8 familias + TDD, pack `v4` calibrado por tokens, benchmark sellado con 80 mutantes y `Mistral 5 Nano`.
 - [Diario · Parte 3: `Qwen3.5-9B` (`RLVR`, Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — Rondas 1, 1B y 1C sin muleta (`1.500` rollouts): **récord `9B` solo código (`80–85 %`, `013` arreglado `4/4`)** y hallazgo clave (`src/exceptions/` salta `50×` más en contratos cortos que en prosa `train`).
+- [Diario · Parte 3B: `Qwen3.5-9B` (Auditoría forense y pruebas de límite)](/es/07-ai-ddd/fine-tuning/training-field-log-03b-9b-audit-and-stress-test/) — **resumen ejecutivo de las Partes 1–3**, los **5 fallos ocultos** (`22` filas `src/exceptions/` en SFT, `0` contratos cortos, Etapa 2, oráculo `95 %`) y marcador vivo de las 5 estrategias en `9B`.
 - [Diario · Parte 4: Escalado a MoE (`Qwen4-35B-A3B`, en pausa)](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — matriz baseline `2×2` Prompting frente a LoRA y estado del clúster; entrenamiento LoRA pendiente.
 - [02 · Value Objects (Spec Ejecutable)](/es/07-ai-ddd/executable-specs/02-value-objects/) — configura las reglas AST y el Prompt Dataset que consume este piloto.
 - [Estudio de Specs Ejecutables](/es/07-ai-ddd/executable-specs/) — las 10 estaciones (`01`–`10`) con paridad TS/PHP/Kotlin.

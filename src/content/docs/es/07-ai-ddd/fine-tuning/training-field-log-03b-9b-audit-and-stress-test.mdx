@@ -1,0 +1,116 @@
+---
+title: "Diario de Entrenamiento — Parte 3B: Qwen3.5-9B (Auditoría forense y pruebas de límite)"
+description: "Resumen ejecutivo de las Partes 1–3, auditoría forense de 5 fallos ocultos en dataset/currículo (incluidas 22 filas con src/exceptions/ en SFT), checklist de prevención para 35B y marcador vivo de las 5 estrategias de estrés sobre Qwen3.5-9B."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 7
+estMinutes: 11
+sidebar:
+  label: "Diario · Parte 3B: 9B Auditoría y Límite"
+  order: 7
+reviewStatus: in-progress
+reviewedAt: 2026-12-31
+questionnaire: na
+reviewNotes: "Documento vivo (Parte 3B): resumen ejecutivo, auditoría forense de dataset/currículo y ejecución de las estrategias #1–#3 + higiene v4-clean sobre Qwen3.5-9B antes de decidir el bloque largo (Fases 5–6)."
+---
+
+**Estado:** En curso (Bloque 1: Fases 0–4) · **Fecha de inicio:** 2026-12-31
+
+Antes de saltar a `Qwen4-35B-A3B` hicimos una auditoría en frío de los dos primeros diarios, de los ficheros JSONL reales y de los fallos en `eval-contract-sealed.vo.jsonl`. Este post reúne **todo lo conseguido hasta ahora**, **los 5 huecos y errores reales que encontramos** (incluido por qué el tic de `src/exceptions/` lo introdujimos nosotros sin querer en el SFT), **cómo evitarlo a futuro** y el **marcador vivo de las 5 estrategias para exprimir el `9B`**.
+
+---
+
+## 1. Resumen ejecutivo (Partes 1–3): qué hemos conseguido
+
+Partimos de un `Qwen3.5-9B` base que sacaba **`0 %`** en nuestros contratos de Value Objects. Tras cerrar SFT v1, DPO, `<think>`, v3/v4 y 3 rondas de RLVR:
+
+1. **Dos campeones `9B` reales en examen sellado ciego (`40` VOs inéditos + `10` negativos + `80` mutantes):**
+   - **Solo código / rápido — `v4-a-rlvr-r1`:** **`34/40 (85,0 %)`**, `100 %` `tsc`, `100 %` AST, `0/40` tests no pedidos, `100 %` sin sobre-disparo en negativos y **`33,3 s`** (3× más rápido que `vo-v1`).
+   - **TDD / tests que cazan bugs — `vo-v3-c`:** **`34/40 (85,0 %)`** en `T1`, **`17/40` entregas completas**, **`40,0 %`** de mutación efectiva y **`0/40`** fallos `src/exceptions/`.
+2. **Fábrica completa de entrenamiento y evaluación reutilizable:**
+   - Verificación determinista (`AST + tsc + vitest` + **`80` mutantes** + negativos + *bootstrap* estratificado).
+   - Pipeline en **2× DGX Spark (`chappie` + `tars`)** por ConnectX-7 (`200 GbE`) tanto para DDP como para rollouts RLVR paralelos.
+3. **Lo que aún no conseguimos con un solo adaptador `9B`:** juntar **`85 %` en solo código** *y* **`17/40` entregas completas en `T1`** en un único checkpoint (el efecto «manta corta»).
+
+---
+
+## 2. Auditoría forense: 5 hallazgos reales que no habíamos visto
+
+Al ejecutar un script de inspección sobre `vo-train-final.jsonl`, `v3-c-train.jsonl`, `v4-a-train.jsonl`, `v4-manifest.json` y los informes de `sealed`, aparecieron **cinco hechos concretos**:
+
+### 1. Contaminación oculta de `File: src/.../exceptions/...` dentro del propio SFT (`22` filas)
+
+El modelo **no se inventó el tic de emitir bloques `src/exceptions/`**: se lo enseñamos nosotros sin darnos cuenta.
+
+| Dataset | Filas con bloque secundario `File: src/.../exceptions/...` | ¿Es el 1º fichero? |
+| --- | ---: | ---: |
+| `vo-train-final.jsonl` (`1.016`) | **`12` filas** | `0` |
+| `v3-c-train.jsonl` (`2.333`) | **`22` filas** | `0` |
+| `v4-a-train.jsonl` (`2.534`) | **`22` filas** | `0` |
+
+Por shard base: `v3-family-a-gen` (`12/904`), `v3-family-b-tdd` (`12/879`), `v3-family-e-existing-tests` (`12/879`) y `v3-family-f-repair` (`0` en último turno, `1` en turno intermedio). Ejemplos reales: `positive-weight-kg.ts` + `invalid-weight-error.ts`, `lead-time-days.ts` + `invalid-lead-time-days-error.ts`, `seat-accessibility.ts` + 2 ficheros de excepción, `rate-plan-code.ts` + `invalid-rate-plan-code-error.ts`.
+
+**Por qué se colaron:** nuestro verificador solo extraía y validaba el **primer bloque `File:`**, así que los bloques secundarios de excepción pasaron en silencio al entrenamiento.
+
+### 2. Punto ciego de estilo de prompt (`0 / 2.534` contratos cortos)
+
+En todo `v4-a-train.jsonl`:
+- **`0 / 2.534`** prompts tienen el formato corto y estructurado de contrato (`Implement the immutable TypeScript Value Object...`) usado en `sealed`.
+- Solo **`40 / 2.534` (`1,6 %`)** piden explícitamente *«solo código / sin tests»* (el resto de respuestas sin tests vienen de `C_pred`, `D_ctr` y `E_tests`).
+
+Juntado con la Ronda 1C de la [Parte 3](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) —donde el tic apareció **`1/400 (0,25 %)`** en prosa `train` frente a **`5/40 (12,5 %, 50×)`** en contratos cortos de `sealed`—, queda claro que el disparo del tic era una mezcla de **semillas contaminadas + cambio de formato de prompt**.
+
+### 3. La Etapa 2 de `v4-A` mató de hambre a `B_tdd` (`200` filas `T1`)
+
+En `v4-manifest.json`, ejecutado en orden estricto con `SequentialSampler`:
+- `B_tdd` cayó del **`25 %`** en Etapa 1 a solo **`5 %` (`69` filas)** en Etapa 2.
+- Además, la mitad de `B_tdd` (`439/879`) es **`T2`** (2 turnos) y la otra mitad (`440/879`) es **`T1`**: en todo `v4-a-train.jsonl` solo entraron **`200` filas `T1` (`7,9 %`)**, casi todas al principio, sobrescritas por la Etapa 2.
+- `v4-b-train.jsonl` (la versión **mezclada**, sin currículo secuencial) se empaquetó y **nunca llegó a entrenarse**.
+
+### 4. Variable confundida en `vo-v2-thinking` (Parte 1)
+
+`vo-v2-thinking` entrenó únicamente **`7` módulos clásicos (`58M` parámetros)**, dejando fuera las **24 capas híbridas *Gated DeltaNet*** que sí entrenaron `vo-v1`, `v3` y `v4` (**`12` módulos, `86,5M` parámetros**). Por tanto, nunca llegamos a probar `<think>` en igualdad de arquitectura.
+
+### 5. El oráculo combinado ya está en **`38/40 (95,0 %)`**
+
+Si cruzamos los aciertos en `sealed` de **`v4-a-rlvr-r1`** (solo código, `34/40`) y **`vo-v3-c`** (`T1`, `34/40`), **entre ambos resuelven `38 / 40` (`95,0 %`)**. Solo **`2` ejercicios** (`sealed-vo-007` `MacAddress` y `sealed-vo-040` `UtmZone`) fallaron en los dos.
+
+> **Lectura práctica:** el conocimiento para rozar el **`95 %`** en Value Objects inéditos **ya está dentro de `Qwen3.5-9B`**. La brecha entre `85 %` y `95 %` (y la «manta corta» entre solo código y TDD) no es solo tamaño de modelo: también es **higiene del dataset, mezcla de entrenamiento y estrategia de inferencia**.
+
+---
+
+## 3. Checklist de prevención (para `v4-clean` y `Qwen4-35B-A3B`)
+
+Reglas obligatorias antes de entrenar cualquier futuro modelo (incluidas las estaciones `03`–`10`):
+
+1. **Bloquear ficheros extra de excepción en el verificador:** rechazar en `verify-vo-dataset.ts` cualquier respuesta del *assistant* que emita `File: src/.../exceptions/...` o múltiples bloques `File:` no-test.
+2. **Incluir contratos cortos en `train` (sin muletas):** ~150–200 ejemplos derivados exclusivamente de semillas de `train` (`0` solape con `valid`/`sealed`), mitad solo código y mitad `T1`.
+3. **No matar de hambre a `B_tdd` en la recta final:** mantener `B_tdd` / `T1` mezclado de forma homogénea (`SequentialSampler=False`, `~22–25 %`) si queremos un único adaptador multitarea.
+4. **Verificar siempre paridad de módulos LoRA:** confirmar `12` módulos texto + *Gated DeltaNet* y `0` módulos `visual.*` antes de comparar runs.
+5. **Medir el oráculo (`∪`) y separar suites:** nunca mezclar `contract`, `human`, `ood` y `sealed`.
+
+---
+
+## 4. Hoja de ruta y marcador vivo — Las 5 estrategias en `Qwen3.5-9B`
+
+| Fase | Estrategia | Qué comprueba | Estado | Resultado clave |
+| :---: | --- | --- | :---: | --- |
+| **0** | Post de auditoría (este documento) | Consolidar Partes 1–3, hallazgos y checklist | **Hecho** | Publicado EN/ES |
+| **1** | **#1 Fusión de pesos BF16** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | ¿Un *merge* gratis (0 entreno) rompe la «manta corta»? | Pendiente | — |
+| **2** | **#3 *Test-Time Compute*** (`Best-of-4` *no-leak* + Multi-LoRA en vLLM) | ¿Cuánto sube el `9B` con verificador local en inferencia (0 entreno)? | Pendiente | — |
+| **3** | **Higiene `v4-clean`** (`0` `exceptions/`, `+200` contratos cortos, mezclado) | Eliminar bugs raíz y preparar dataset limpio para `9B` y `35B` | Pendiente | — |
+| **4** | **#2 RLVR sobre `vo-v3-c`** (sin muleta, 50 % contratos cortos) | ¿Amplifica RLVR a `v3-C` (`17/40` `T1`) recuperando solo código? | Pendiente | — |
+| **5** | **#4 SFT `v4-clean` `LoRA r=32`** mezclado *(Bloque 2)* | ¿Era la «manta corta» culpa del currículo Etapa 2 + las 22 filas? | En espera (revisión) | — |
+| **6** | **#5 *Full Fine-Tuning* (o `LoRA r=128`)** *(Bloque 2)* | ¿El techo era `LoRA r=32` (Biderman et al.) o el tamaño `9B`? | En espera (revisión) | — |
+
+*(Al cerrar la Fase 4 revisaremos resultados completos antes de decidir si lanzamos las ~12 h del Bloque 2.)*
+
+---
+
+## Guías relacionadas
+
+- [Diario · Parte 1: `Qwen3.5-9B` (SFT v1, DPO y `<think>`)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — las 11 entradas iniciales hasta `vo-v1`, DPO y `<think>`.
+- [Diario · Parte 2: `Qwen3.5-9B` (Serie v3/v4, TDD y Mutantes)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 familias + TDD, pack `v4`, benchmark sellado con 80 mutantes y `Mistral 5 Nano`.
+- [Diario · Parte 3: `Qwen3.5-9B` (`RLVR`, Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — Rondas 1, 1B y 1C sin muleta (`1.500` rollouts).
+- [Diario · Parte 4: Escalado a MoE (`Qwen4-35B-A3B`, en pausa)](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — matriz baseline `2×2` Prompting frente a LoRA y siguiente salto de capacidad.
+- [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura completa de 4 fases.

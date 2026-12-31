@@ -1,0 +1,116 @@
+---
+title: "Training Field Log — Part 3B: Qwen3.5-9B (Forensic Audit & Stress-Test)"
+description: "Executive summary of Parts 1–3, forensic audit of 5 hidden dataset/curriculum flaws (including 22 leaked src/exceptions/ rows in SFT), prevention checklist for 35B, and live scoreboard of the 5 9B stress-test strategies."
+level: advanced
+module: "07-ai-ddd/fine-tuning"
+order: 7
+estMinutes: 11
+sidebar:
+  label: "Field Log · Part 3B: 9B Audit & Stress-Test"
+  order: 7
+reviewStatus: in-progress
+reviewedAt: 2026-12-31
+questionnaire: na
+reviewNotes: "Living document (Part 3B): executive summary, forensic dataset/curriculum audit, and execution of strategies #1–#3 + v4-clean hygiene on Qwen3.5-9B before reviewing Block 2 (Phases 5–6)."
+---
+
+**Status:** In progress (Block 1: Phases 0–4) · **Started:** 2026-12-31
+
+Before jumping to `Qwen4-35B-A3B`, we ran a cold forensic audit across the first two field logs, the actual JSONL training datasets, and the failure records in `eval-contract-sealed.vo.jsonl`. This post captures **everything achieved so far**, **the 5 real gaps and bugs we uncovered** (including why we accidentally taught the `src/exceptions/` tic ourselves inside SFT), **how to prevent them going forward**, and the **live scoreboard for the 5 `9B` stress-test strategies**.
+
+---
+
+## 1. Executive summary (Parts 1–3): what we actually achieved
+
+We started from a stock `Qwen3.5-9B` scoring **`0%`** on our Value Object contracts. After SFT v1, DPO, `<think>`, v3/v4, and 3 RLVR rounds:
+
+1. **Two strong, specialized `9B` champions on an unseen sealed exam (`40` novel VOs + `10` negatives + `80` mutants):**
+   - **Code-only / fast — `v4-a-rlvr-r1`:** **`34/40 (85.0%)`**, `100%` `tsc`, `100%` AST, `0/40` unsolicited tests, `100%` negative restraint, and **`33.3 s`** latency (3× faster than `vo-v1`).
+   - **TDD / mutant-killing tests — `vo-v3-c`:** **`34/40 (85.0%)`** on `T1`, **`17/40` complete deliveries**, **`40.0%`** effective mutation score, and **`0/40`** `src/exceptions/` failures.
+2. **A reusable training & evaluation factory:**
+   - Deterministic verification (`AST + tsc + vitest` + **`80` mutants** + negatives + stratified bootstrap).
+   - **2× DGX Spark (`chappie` + `tars`)** ConnectX-7 (`200 GbE`) pipeline for both DDP SFT and parallel RLVR rollouts.
+3. **What a single `9B` adapter has not achieved yet:** combining **`85%` code-only** *and* **`17/40` complete `T1` deliveries** inside one checkpoint (the "short blanket" trade-off).
+
+---
+
+## 2. Forensic audit: 5 real findings we had missed
+
+Running an inspection script directly over `vo-train-final.jsonl`, `v3-c-train.jsonl`, `v4-a-train.jsonl`, `v4-manifest.json`, and the `sealed` eval JSONs surfaced **five concrete facts**:
+
+### 1. Hidden `File: src/.../exceptions/...` contamination inside SFT itself (`22` rows)
+
+The model **did not invent the `src/exceptions/` tic**: we accidentally taught it to the model.
+
+| Dataset | Rows containing secondary `File: src/.../exceptions/...` block | Is it the 1st file? |
+| --- | ---: | ---: |
+| `vo-train-final.jsonl` (`1,016`) | **`12` rows** | `0` |
+| `v3-c-train.jsonl` (`2,333`) | **`22` rows** | `0` |
+| `v4-a-train.jsonl` (`2,534`) | **`22` rows** | `0` |
+
+By source shard: `v3-family-a-gen` (`12/904`), `v3-family-b-tdd` (`12/879`), `v3-family-e-existing-tests` (`12/879`), and `v3-family-f-repair` (`0` last-turn, `1` intermediate turn). Concrete examples: `positive-weight-kg.ts` + `invalid-weight-error.ts`, `lead-time-days.ts` + `invalid-lead-time-days-error.ts`, `seat-accessibility.ts` + 2 exception files, and `rate-plan-code.ts` + `invalid-rate-plan-code-error.ts`.
+
+**Why they slipped through:** our verifier only extracted and checked the **first `File:` block**, letting secondary exception files pass silently into SFT.
+
+### 2. Prompt-style blind spot (`0 / 2,534` terse contracts)
+
+Across all of `v4-a-train.jsonl`:
+- **`0 / 2,534`** prompts use `sealed`'s terse structured contract style (`Implement the immutable TypeScript Value Object...`).
+- Only **`40 / 2,534` (`1.6%`)** explicitly ask for "code-only / no tests" (most test-free assistant turns come from `C_pred`, `D_ctr`, and `E_tests`).
+
+Combined with Round 1C in [Part 3](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — where the tic fired **`1/400 (0.25%)`** on familiar prose `train` prompts versus **`5/40 (12.5%, 50×)`** on terse `sealed` contracts — the trigger was clearly **contaminated source rows + prompt-format shift**.
+
+### 3. `v4-A` Stage 2 starved `B_tdd` (`200` `T1` rows total)
+
+In `v4-manifest.json`, run sequentially under `SequentialSampler`:
+- `B_tdd` dropped from **`25%`** in Stage 1 to just **`5%` (`69` rows)** in Stage 2.
+- Moreover, half of `B_tdd` (`439/879`) is 2-turn **`T2`** and half (`440/879`) is **`T1`**: only **`200` `T1` rows (`7.9%`)** entered `v4-a-train.jsonl`, mostly early on, before Stage 2 overwrote them.
+- `v4-b-train.jsonl` (the **shuffled** version, no sequential curriculum) was packed and **never trained**.
+
+### 4. Confounded `<think>` comparison in Part 1
+
+`vo-v2-thinking` trained only **`7` classic modules (`58M` params)**, omitting the **24 hybrid *Gated DeltaNet* layers** that `vo-v1`, `v3`, and `v4` trained (**`12` modules, `86.5M` params**). We never measured `<think>` with matched module coverage.
+
+### 5. Oracle union already reaches **`38/40 (95.0%)`**
+
+Crossing `sealed` passes from **`v4-a-rlvr-r1`** (code-only, `34/40`) and **`vo-v3-c`** (`T1`, `34/40`), **together they solve `38 / 40` (`95.0%`)**. Only **`2` exercises** (`sealed-vo-007` `MacAddress` and `sealed-vo-040` `UtmZone`) failed both.
+
+> **Practical takeaway:** the knowledge for **`~95%`** on unseen Value Objects **already lives inside `Qwen3.5-9B`**. The gap between `85%` and `95%` (and the short blanket between code-only and TDD) is not only model size — it is also **dataset hygiene, training mix, and inference strategy**.
+
+---
+
+## 3. Prevention checklist (for `v4-clean` and `Qwen4-35B-A3B`)
+
+Mandatory rules before training any future model (including stations `03`–`10`):
+
+1. **Block extra exception file blocks in the verifier:** reject in `verify-vo-dataset.ts` any assistant output emitting `File: src/.../exceptions/...` or multiple non-test `File:` blocks.
+2. **Include terse contract prompts inside `train` (no crutches):** ~150–200 examples derived strictly from `train` seeds (`0` overlap with `valid`/`sealed`), half code-only and half `T1`.
+3. **Never starve `B_tdd` at the end of training:** keep `B_tdd` / `T1` uniformly shuffled (`SequentialSampler=False`, `~22–25%`) when targeting a single multi-task adapter.
+4. **Verify LoRA module parity:** confirm `12` text + *Gated DeltaNet* modules and `0` `visual.*` modules before comparing runs.
+5. **Track oracle union (`∪`) and keep suites separate:** never merge `contract`, `human`, `ood`, and `sealed`.
+
+---
+
+## 4. Roadmap & live scoreboard — 5 `Qwen3.5-9B` stress-test strategies
+
+| Phase | Strategy | What it tests | Status | Key result |
+| :---: | --- | --- | :---: | --- |
+| **0** | Audit post (this page) | Consolidate Parts 1–3, forensic findings & checklist | **Done** | Published EN/ES |
+| **1** | **#1 BF16 weight merge** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | Does a zero-training merge break the short blanket? | Pending | — |
+| **2** | **#3 Test-Time Compute** (no-leak `Best-of-4` + Multi-LoRA in vLLM) | How high does `9B` climb with a local verifier at inference (0 training)? | Pending | — |
+| **3** | **Dataset hygiene `v4-clean`** (`0` `exceptions/`, `+200` terse contracts, shuffled) | Fix root-cause bugs and prepare a clean dataset for `9B` & `35B` | Pending | — |
+| **4** | **#2 RLVR on `vo-v3-c`** (no crutch, 50% terse contracts) | Does RLVR amplify `v3-C` (`17/40` `T1`) while recovering code-only? | Pending | — |
+| **5** | **#4 SFT `v4-clean` `LoRA r=32`** shuffled *(Block 2)* | Was the short blanket caused by Stage-2 starvation + the 22 leaked rows? | On hold (review) | — |
+| **6** | **#5 Full Fine-Tuning (or `LoRA r=128`)** *(Block 2)* | Was the ceiling `LoRA r=32` (Biderman et al.) or `9B` size itself? | On hold (review) | — |
+
+*(After Phase 4 we will review all numbers together before deciding whether to run the ~12 h Block 2.)*
+
+---
+
+## Related guides
+
+- [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — first 11 entries through `vo-v1`, DPO, and `<think>`.
+- [Field Log · Part 2: `Qwen3.5-9B` (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 families + TDD, `v4` pack, sealed 80-mutant benchmark, and `Mistral 5 Nano`.
+- [Field Log · Part 3: `Qwen3.5-9B` (`RLVR`, Closed)](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — Rounds 1, 1B, and no-crutch 1C (`1,500` rollouts).
+- [Field Log · Part 4: Scaling to MoE (`Qwen4-35B-A3B`, paused)](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — baseline `2×2` Prompting vs. LoRA matrix and next capacity scaling step.
+- [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — full 4-phase architecture.
