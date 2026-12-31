@@ -72,6 +72,7 @@ interface DpoPair {
 	rChosen: number;
 	rRejected: number;
 	offPolicy: boolean;
+	rejectedError?: string;
 }
 
 function getArg(name: string, fallback: string): string {
@@ -127,10 +128,26 @@ function httpPostJson<T>(
 	});
 }
 
-function selectStratifiedPrompts(all: PromptRow[], limit: number): PromptRow[] {
-	if (limit <= 0 || limit >= all.length) return all;
+function selectStratifiedPrompts(
+	all: PromptRow[],
+	limit: number,
+	t1CountOverride?: number,
+	coCountOverride?: number
+): PromptRow[] {
 	const t1 = all.filter((r) => r.mode === 't1');
 	const co = all.filter((r) => r.mode === 'code_only');
+	if (t1CountOverride !== undefined || coCountOverride !== undefined) {
+		const targetT1 = Math.min(t1.length, t1CountOverride ?? 0);
+		const targetCo = Math.min(co.length, coCountOverride ?? 0);
+		const out: PromptRow[] = [];
+		const maxLen = Math.max(targetT1, targetCo);
+		for (let i = 0; i < maxLen; i++) {
+			if (i < targetT1) out.push(t1[i]);
+			if (i < targetCo) out.push(co[i]);
+		}
+		return out;
+	}
+	if (limit <= 0 || limit >= all.length) return all;
 	// Preserve 2:1 t1:code_only ratio
 	const targetT1 = Math.min(t1.length, Math.round((limit * 2) / 3));
 	const targetCo = Math.min(co.length, limit - targetT1);
@@ -193,6 +210,10 @@ async function main(): Promise<void> {
 	const outDir = path.resolve(getArg('--out-dir', '../train-datasets-ddd/02-value-objects'));
 	const promptsPath = path.resolve(getArg('--prompts', path.join(outDir, 'rlvr-vo-train-prompts.jsonl')));
 	const limit = Number(getArg('--limit', '100'));
+	const t1Arg = getArg('--t1-count', '');
+	const coArg = getArg('--co-count', '');
+	const t1CountOverride = t1Arg ? Number(t1Arg) : undefined;
+	const coCountOverride = coArg ? Number(coArg) : undefined;
 	const n = Math.max(2, Number(getArg('--n', '4')));
 	const temperature = Number(getArg('--temperature', '0.8'));
 	const maxTokens = Number(getArg('--max-tokens', '4096'));
@@ -214,7 +235,7 @@ async function main(): Promise<void> {
 		.split('\n')
 		.filter(Boolean)
 		.map((l) => JSON.parse(l) as PromptRow);
-	const prompts = selectStratifiedPrompts(allPrompts, limit);
+	const prompts = selectStratifiedPrompts(allPrompts, limit, t1CountOverride, coCountOverride);
 	const refMap = loadRefMap(outDir);
 
 	const t1Count = prompts.filter((p) => p.mode === 't1').length;
@@ -318,8 +339,9 @@ async function main(): Promise<void> {
 						rChosen: rBest,
 						rRejected: rMin,
 						offPolicy: false,
+						rejectedError: details[worstIdx]?.error,
 					});
-					pairTag = `PAIR(${rBest.toFixed(2)}>${rMin.toFixed(2)})`;
+					pairTag = `PAIR(${rBest.toFixed(2)}>${rMin.toFixed(2)}${details[worstIdx]?.error === 'exceptions_header_first' ? ':EXC' : ''})`;
 				} else if (p.mode === 't1' && (!chosenOk || rBest < minT1Chosen)) {
 					const ref = refMap.get(p.sourceIndex);
 					if (ref && completions[worstIdx]) {
@@ -333,8 +355,9 @@ async function main(): Promise<void> {
 							rChosen: 1.0,
 							rRejected: rMin,
 							offPolicy: true,
+							rejectedError: details[worstIdx]?.error,
 						});
-						pairTag = `RESCUE-CAND(max=${rBest.toFixed(2)})`;
+						pairTag = `RESCUE-CAND(max=${rBest.toFixed(2)}${details[worstIdx]?.error === 'exceptions_header_first' ? ':EXC' : ''})`;
 					}
 				}
 
@@ -361,9 +384,17 @@ async function main(): Promise<void> {
 	}
 	await Promise.all(workers);
 
-	// Cap off-policy rescue at <= 25% of total pairs
-	const maxRescue = Math.floor(onPolicyPairs.length / 3);
-	const rescuePairs = rescueCandidates.slice(0, maxRescue);
+	// Prioritize rescue candidates targeting `exceptions_header_first` first; allow up to <= 35% rescue if excFirst candidates exist
+	const sortedRescue = [...rescueCandidates].sort((a, b) => {
+		const ae = a.rejectedError === 'exceptions_header_first' ? 0 : 1;
+		const be = b.rejectedError === 'exceptions_header_first' ? 0 : 1;
+		return ae - be;
+	});
+	const hasExcRescue = sortedRescue.some((p) => p.rejectedError === 'exceptions_header_first');
+	const maxRescue = hasExcRescue
+		? Math.floor((onPolicyPairs.length * 35) / 65)
+		: Math.floor(onPolicyPairs.length / 3);
+	const rescuePairs = sortedRescue.slice(0, maxRescue);
 	const allPairs = [...onPolicyPairs, ...rescuePairs];
 
 	const rolloutsPath = path.join(outDir, `rlvr-${roundTag}-rollouts.jsonl`);
@@ -385,6 +416,8 @@ async function main(): Promise<void> {
 	const t1MutRate = t1Rolls.length
 		? (100 * t1Rolls.filter((r) => r.detail.mutantsKilled > 0).length) / t1Rolls.length
 		: 0;
+	const t1ExcFirstRollouts = t1Rolls.filter((r) => r.detail.error === 'exceptions_header_first').length;
+	const pairsWithExcFirstRejected = allPairs.filter((p) => p.rejectedError === 'exceptions_header_first').length;
 	const elapsed = (Date.now() - tStart) / 1000;
 
 	const summary = {
@@ -403,6 +436,8 @@ async function main(): Promise<void> {
 		truncRate: Number(truncRate.toFixed(1)),
 		t1TruncRate: Number(t1TruncRate.toFixed(1)),
 		t1MutKillAnyRate: Number(t1MutRate.toFixed(1)),
+		t1ExcFirstRollouts,
+		pairsWithExcFirstRejected,
 		onPolicyPairs: onPolicyPairs.length,
 		rescuePairs: rescuePairs.length,
 		totalPairs: allPairs.length,

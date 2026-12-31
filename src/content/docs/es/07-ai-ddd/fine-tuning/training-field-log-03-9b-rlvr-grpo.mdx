@@ -11,10 +11,10 @@ sidebar:
 reviewStatus: reviewed
 reviewedAt: 2026-12-31
 questionnaire: na
-reviewNotes: "Parte 3 cerrada del diario de laboratorio (Ronda 1 + Ronda 1B limpia de RLVR iterativo sobre Qwen3.5-9B vo-v4a-final, Entradas 01–03)."
+reviewNotes: "Parte 3 cerrada del diario de laboratorio (Rondas 1, 1B y 1C sin muleta de RLVR iterativo sobre Qwen3.5-9B vo-v4a-final, Entradas 01–04)."
 ---
 
-**Estado:** Cerrado · **Fechas:** 2026-12-31 · **Entradas:** 03
+**Estado:** Cerrado · **Fechas:** 2026-12-31 · **Entradas:** 04
 
 En la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) llegamos a una conclusión muy clara: **no es que nos falten más filas SFT, es que el SFT ya hizo su trabajo.** El modelo `Qwen3.5-9B` clava el **`100 %` de la estructura DDD**, pero se queda atrapado en la «manta corta» entre código limpio (`v4-a-final`) y tests TDD capaces de cazar bugs (`vo-v3-c`).
 
@@ -224,6 +224,39 @@ Los corregimos todos y repetimos la prueba limpia sobre **`vo-v4-a-merged`** con
 1. **En solo código, RLVR es reproduciblemente positivo y sin regresiones:** incluso en dos ejecuciones independientes con prompts y épocas distintas, subió `v4-a-final` de **`77,5 %` (`31/40`)** a **`82,5 %` (`r1b`, `+2/0`)** y **`85,0 %` (`r1`, `+3/0`)**, arreglando sistemáticamente **`sealed-vo-012` y `sealed-vo-013`** con **`100 %` `tsc` / `100 %` AST / `33,3 s`**.
 2. **En `T1`, el límite no era la limpieza del test — es la política base de `v4-a-final`:** incluso con `600` rollouts limpios y `train_loss = 0,599`, **`r1b-ep1` solo rascó `+1` test válido (`9 → 10/40`)** y `2` épocas sobreajustaron `T1` (`70 % → 60 %`). **Por qué no desapareció `src/exceptions/` (`5/40 → 6/40`):** al añadir la frase explícita *«Do not emit a separate `src/exceptions/` block»* en `train`, casi ningún rollout `T1` lo cometió (`fmt = 93,8 %`), así que DPO **no tuvo ejemplos negativos de ese tic** para corregirlo cuando el prompt de `sealed` no incluye esa frase.
 3. **Lección general que nos llevamos a `Qwen4-35B-A3B`:** **RLVR / DPO con verificador *amplifica* habilidades que el checkpoint ya posee con frecuencia (`code_only`: `77,5 % → 85,0 %`), pero no fabrica de cero una habilidad debilitada (`T1` de `v4-a-final`) ni castiga un tic que el prompt de entrenamiento suprime.** Para el siguiente capítulo, **`Qwen4-35B-A3B`** ([Parte 4](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)) es la prueba decisiva.
+
+---
+
+## Entrada 04 — 2026-12-31 · Ronda 1C sin muleta: por qué fallaba `src/exceptions/` (`50×` más en contratos cortos)
+
+Para probar la hipótesis de la muleta, creamos **`rlvr-vo-train-prompts-v3-nocrutch.jsonl`** quitando la ruta `File:`, la línea `import ... from '../exceptions/...'` y el aviso *«Do not emit a separate `src/exceptions/` file block»* — dejando el sufijo **idéntico** al de `sealed`. Lanzamos **`100` `T1` + `25` solo código × `G = 4` = `500` rollouts** (`max_tokens = 4096`) en **`chappie` + `tars`** (`0` errores, `31m 53s`).
+
+### 1. El hallazgo sorpresa: el disparador real era el estilo de prompt (`1/400` vs. `5/40`)
+
+Incluso **sin ninguna muleta en el prompt**, en la prosa familiar de `train` el modelo **solo emitió `File: src/exceptions/...` `1` vez de `400` rollouts `T1` (`0,25 %`)** — frente a **`5/40` (`12,5 %`, ¡`50×` más frecuente!)** en los contratos cortos y estructurados de `sealed` (`Implement the immutable TypeScript Value Object...`).
+
+- **Métricas de los `500` rollouts (`1B` vs. `1C`):** `meanReward` `0,582 → 0,526`, `fmt` `93,8 % → 88,4 %`, `tsc` `84,8 % → 80,4 %`, `AST` `93,2 % → 89,0 %`, `refVitest` `28,5 % → 23,4 %`, truncamiento `T1` `8,5 % → 12,5 %`, `T1` mata ≥1 mutante `18,0 % → 11,3 %`.
+- **Pares DPO (`48` limpios):** `36` *on-policy* + `12` rescate (`43` `T1` + `5` solo código), con **`1` solo par `:EXC`** (`rlvr-t1-84`).
+- **DPO (`chappie`, `1` época, `12/12` pasos, `23m 59s`):** `train_loss = 0,6895`, márgenes hasta `+0,057`.
+
+### 2. Comparativa final A/B de las cuatro corridas RLVR en `sealed` (`40+10` + `80` mutantes)
+
+| Checkpoint | Solo código (`40`) | Vs. `v4-a-final` | `T1 Contract@1` | Tests vál. | Mut. eff. | **Entrega comp.** | `src/exc` 1º |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` *(base)* | 31/40 (77,5 %) | *(ref.)* | 28/40 (70,0 %) | 9/40 | 20,0 % | 7/40 | `5/40` |
+| **`v4-a-rlvr-r1`** (7 pasos) 🏆 | **34/40 (85,0 %)** | **`+3 / 0`** (`008,012,013`) | 24/40 (60,0 %) | 9/40 | 20,0 % | 7/40 | `6/40` |
+| `v4-a-rlvr-r1b-ep1` (20 pasos, muleta) | 31/40 (77,5 %) | `+1 / -1` (`+013,-034`) | 27/40 (67,5 %) | **10/40** | **22,5 %** | 7/40 | `6/40` |
+| **`v4-a-rlvr-r1b`** (40 pasos, muleta) | **33/40 (82,5 %)** | **`+2 / 0`** (`012,013`) | 24/40 (60,0 %) | 9/40 | 20,0 % | 6/40 | `6/40` |
+| `v4-a-rlvr-r1c` (12 pasos, **sin muleta**) | **32/40 (80,0 %)** | **`+2 / -1`** (`+012,+013,-034`) | 21/40 (52,5 %) | 9/40 | 20,0 % | 7/40 | **`5/40`** |
+| *`vo-v3-c` (ref. TDD)* | *23/40 (57,5 %)* | *`0 / -8`* | ***34/40 (85,0 %)*** | ***17/40*** | ***40,0 %*** | ***17/40*** | *`0/40`* |
+
+*Bootstrap pareado (`10.000`) de `r1c`:* frente a `v4-a-final`, `T1 Contract@1 -17,5 pp [-30,0, -7,5]` y entrega completa `0,0 pp [-7,5, +7,5]`; frente a `r1b-ep1`, `Contract@1 -15,0 pp [-27,5, -5,0]`. En solo código, **`0/40` tests no pedidos**, **`100 %` `tsc` / `100 %` AST / `33,5 s`**.
+
+### 3. Reglas limpias que nos llevamos a `Qwen4-35B-A3B`
+
+1. **Incluir contratos cortos en `train`:** `src/exceptions/` casi nunca aparece en prosa familiar (`1/400`), pero se dispara **`50×` más** en contratos cortos (`5/40`). Para erradicar ese tic de raíz en el `35B`, el dataset SFT/RLVR debe incluir prompts cortos con formato de contrato.
+2. **Prompts de rollout sin muletas, *y* con distribución coincidente:** quitar la muleta solo funciona si el estilo de prompt de `train` reproduce el estilo de evaluación donde aparece el fallo.
+3. **RLVR amplifica, no inventa:** en las **4 de 4 corridas** mejoró o igualó solo código (`+0` a **`+7,5 pp`**, arreglando **`sealed-vo-013` en 4/4** y **`sealed-vo-012` en 3/4**), mientras los tests `T1` de `v4-a-final` permanecieron clavados en `9–10/40`.
 
 ---
 

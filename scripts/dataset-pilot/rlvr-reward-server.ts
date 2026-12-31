@@ -115,15 +115,24 @@ function hasModifier(node: TS.Node, kind: TS.SyntaxKind): boolean {
 	return Boolean(mods?.some((m) => m.kind === kind));
 }
 
-function extractPublicApiContract(originalCode: string, filePath: string): string {
+function extractPublicApiContract(originalCode: string, filePath: string, noCrutch = false): string {
 	const sf = ts.createSourceFile(filePath, originalCode, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-	const lines: string[] = [`- File: \`${filePath}\``];
+	const lines: string[] = noCrutch ? [] : [`- File: \`${filePath}\``];
 
 	for (const stmt of sf.statements) {
 		if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
 			const spec = stmt.moduleSpecifier.text;
 			if (/exceptions\//i.test(spec)) {
-				lines.push(`- Import exception: \`${stmt.getText(sf).trim()}\``);
+				if (noCrutch) {
+					const named = stmt.importClause?.namedBindings;
+					if (named && ts.isNamedImports(named)) {
+						for (const el of named.elements) {
+							lines.push(`- Domain error: \`${el.name.text}\``);
+						}
+					}
+				} else {
+					lines.push(`- Import exception: \`${stmt.getText(sf).trim()}\``);
+				}
 			}
 			continue;
 		}
@@ -169,9 +178,21 @@ function extractPublicApiContract(originalCode: string, filePath: string): strin
 	return lines.join('\n');
 }
 
-function buildRlvrUserPrompt(entry: VoBankEntry, mode: 't1' | 'code_only'): string {
+function buildRlvrUserPrompt(entry: VoBankEntry, mode: 't1' | 'code_only', noCrutch = false): string {
 	const cleaned = stripTrailingReturnInstruction(entry.userPrompt);
-	const apiContract = extractPublicApiContract(entry.originalCode, entry.filePath);
+	const apiContract = extractPublicApiContract(entry.originalCode, entry.filePath, noCrutch);
+	if (noCrutch) {
+		if (mode === 't1') {
+			return (
+				`${cleaned}\n\nRequired public API:\n${apiContract}\n\n` +
+				`Use TDD order in a single response: write the Vitest unit test suite FIRST (\`Tests:\` and a \`\`\`ts block) covering happy path, boundary cases, immutability, and value equality, and THEN write the TypeScript Value Object implementation (\`File: \`...\`\` and a \`\`\`ts block).`
+			);
+		}
+		return (
+			`${cleaned}\n\nRequired public API:\n${apiContract}\n\n` +
+			`Return \`File: \`...\`\` and the TypeScript implementation. Do not include unit tests.`
+		);
+	}
 	if (mode === 't1') {
 		return (
 			`${cleaned}\n\nRequired public API:\n${apiContract}\n\n` +
@@ -222,7 +243,12 @@ function loadMutantBank(outDir: string): { bank: Map<number, VoBankEntry>; mutan
 	return { bank, mutantCount };
 }
 
-function buildPromptsFile(outDir: string, bank: Map<number, VoBankEntry>, promptsOut: string): string {
+function buildPromptsFile(
+	outDir: string,
+	bank: Map<number, VoBankEntry>,
+	promptsOut: string,
+	noCrutch = false
+): string {
 	const outPath = path.isAbsolute(promptsOut) ? promptsOut : path.join(outDir, promptsOut);
 	const entries = [...bank.values()].sort((a, b) => a.sourceIndex - b.sourceIndex);
 	const rows: PromptRow[] = [];
@@ -234,7 +260,7 @@ function buildPromptsFile(outDir: string, bank: Map<number, VoBankEntry>, prompt
 			sourceIndex: entry.sourceIndex,
 			mode: 't1',
 			systemPrompt: SYSTEM_PROMPT,
-			userPrompt: buildRlvrUserPrompt(entry, 't1'),
+			userPrompt: buildRlvrUserPrompt(entry, 't1', noCrutch),
 		});
 		if (idx % 2 === 0) {
 			rows.push({
@@ -242,13 +268,13 @@ function buildPromptsFile(outDir: string, bank: Map<number, VoBankEntry>, prompt
 				sourceIndex: entry.sourceIndex,
 				mode: 'code_only',
 				systemPrompt: SYSTEM_PROMPT,
-				userPrompt: buildRlvrUserPrompt(entry, 'code_only'),
+				userPrompt: buildRlvrUserPrompt(entry, 'code_only', noCrutch),
 			});
 		}
 	});
 
 	fs.writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
-	console.log(`✓ Wrote ${rows.length} RLVR prompts (${entries.length} t1 + ${rows.length - entries.length} code_only) → ${outPath}`);
+	console.log(`✓ Wrote ${rows.length} RLVR prompts (${entries.length} t1 + ${rows.length - entries.length} code_only, noCrutch=${noCrutch}) → ${outPath}`);
 	return outPath;
 }
 
@@ -514,11 +540,12 @@ async function main(): Promise<void> {
 	const port = Number(getArg('--port', '8765'));
 	const concurrency = Math.max(1, Number(getArg('--concurrency', '4')));
 	const buildOnly = process.argv.includes('--build-prompts');
+	const noCrutch = process.argv.includes('--no-crutch');
 
 	const { bank, mutantCount } = loadMutantBank(outDir);
 	const promptsPath = path.isAbsolute(promptsOut) ? promptsOut : path.join(outDir, promptsOut);
 	if (buildOnly || !fs.existsSync(promptsPath)) {
-		buildPromptsFile(outDir, bank, promptsOut);
+		buildPromptsFile(outDir, bank, promptsOut, noCrutch);
 	}
 	if (buildOnly) return;
 
