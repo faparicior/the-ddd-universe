@@ -97,9 +97,9 @@ Reglas obligatorias antes de entrenar cualquier futuro modelo (incluidas las est
 | :---: | --- | --- | :---: | --- |
 | **0** | Post de auditoría (este documento) | Consolidar Partes 1–3, hallazgos y checklist | **Hecho** | Publicado EN/ES |
 | **1** | **#1 Fusión de pesos BF16** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | ¿Un *merge* gratis (0 entreno) rompe la «manta corta»? | **Hecho** | **¡SÍ! `ties50` `87,5 %` `T1` (récord `9B`) · `linear50` `82,5 %` solo-cód (`32,1 s`) + `85,0 %` `T1` (`15/16` OOD)** |
-| **2** | **#3 *Test-Time Compute*** (`Best-of-4` *no-leak* + Multi-LoRA en vLLM) | ¿Cuánto sube el `9B` con verificador local en inferencia (0 entreno)? | En curso | Multi-LoRA OK (`60 GiB` UMA) |
+| **2** | **#3 *Test-Time Compute*** (`Best-of-4` *no-leak* + Multi-LoRA en vLLM) | ¿Cuánto sube el `9B` con verificador local en inferencia (0 entreno)? | **Hecho** | **¡BRUTAL en `T1`! `22/40` tests vál. (`+12,5 pp`), `51,2 %` mut. eff. (`+11,2 pp`), `18/40` comp., `100 %` `tsc`/AST, neg. `10/10` en `r1`** |
 | **3** | **Higiene `v4-clean`** (`0` `exceptions/`, `+200` contratos cortos, mezclado) | Eliminar bugs raíz y preparar dataset limpio para `9B` y `35B` | **Hecho** | **`2.633` train / `164` valid, `0` fugas, `200` contratos cortos, `overlap=0`** |
-| **4** | **#2 RLVR sobre `vo-v3-c`** (sin muleta, 50 % contratos cortos) | ¿Amplifica RLVR a `v3-C` (`17/40` `T1`) recuperando solo código? | Pendiente | — |
+| **4** | **#2 RLVR sobre `vo-v3-c`** (sin muleta, 50 % contratos cortos) | ¿Amplifica RLVR a `v3-C` (`17/40` `T1`) recuperando solo código? | En curso | `600` rollouts (`v3c-r1`) en `chappie + tars` |
 | **5** | **#4 SFT `v4-clean` `LoRA r=32`** mezclado *(Bloque 2)* | ¿Era la «manta corta» culpa del currículo Etapa 2 + las 22 filas? | En espera (revisión) | — |
 | **6** | **#5 *Full Fine-Tuning* (o `LoRA r=128`)** *(Bloque 2)* | ¿El techo era `LoRA r=32` (Biderman et al.) o el tamaño `9B`? | En espera (revisión) | — |
 
@@ -133,6 +133,38 @@ Reglas obligatorias antes de entrenar cualquier futuro modelo (incluidas las est
 - **`T1` `ties50` vs. `v4-a-final`:** **`Contract@1` `+17,5 pp` (IC 95 % `[+5,0, +32,5]`) — estadísticamente significativo**; tests válidos `+10,0 pp [-2,5, +22,5]`; entregas completas `+10,0 pp [-2,5, +25,0]`; mutación efectiva `+10,0 pp [-1,2, +21,2]`.
 - **`T1` `linear50` vs. `v4-a-final`:** `Contract@1` `+15,0 pp [0,0, +30,0]`; tests válidos `+10,0 pp [0,0, +22,5]`; entregas completas `+12,5 pp [0,0, +25,0]`; mutación efectiva `+10,0 pp [0,0, +22,5]`.
 - **Veredicto:** **la fusión de pesos BF16 rompe por completo la «manta corta» sin entrenar un solo paso.** `linear50` es ahora el mejor modelo `9B` todo-terreno (`82,5 %` solo código en **`32,1 s`** con `0/40` tests no pedidos y `0/40` `src/exceptions/` + `85,0 %` `T1` con **`15/16` OOD** y `12/40` entregas completas), y **`ties50` marca el récord absoluto `9B` en `T1` (`35/40 = 87,5 %`)**, llegando incluso a escribir tests válidos que matan `2/2` mutantes en `sealed-vo-007` y `sealed-vo-040`.
+
+---
+
+## Entrada 02 — 2026-12-31 · Estrategia #3: *Test-Time Compute* (`Best-of-4` *no-leak* + Multi-LoRA en vLLM)
+
+### 1. Multi-LoRA simultáneo sobre un único `Qwen3.5-9B`
+
+Verificamos en `chappie` (`vllm-node:latest`, `--enable-lora --max-lora-rank 32 --gpu-memory-utilization 0.45`) que **`vo-v4-a` y `vo-v3-c` corren a la vez en un único servidor `9B`**:
+- **RAM UMA total:** **`60 GiB / 121 GiB`** (sin necesidad de duplicar los `18 GiB` del modelo base).
+- **Latencia smoke test:** `vo-v4-a` **`17,68 s`** (`221` tok) · `vo-v3-c` **`16,18 s`** (`201` tok).
+
+### 2. `Best-of-4` sin fugas (`eval-model.ts --best-of 4 --best-of-temp 0.6`)
+
+El candidato `0` es siempre **greedy (`temp=0,0`)** y los candidatos `1..3` se muestrean en paralelo (`temp=0,6`). El ranking usa **únicamente** `evaluateVisibleOnly` (`AST + tsc +` los propios tests Vitest del modelo — **cero acceso a `externalTests` ocultos**).
+
+| Modelo / Modo | `Best-of-1` → `Best-of-4` | `tsc` · AST | Tests vál. (ref.) | Mut. eff. (cond.) | **Entrega comp.** | Neg. no-VO / `tsc` | Candidato elegido | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| `v4-a-rlvr-r1` solo código | `34/40` → **`33/40 (82,5 %)`*** | **100 % · 100 %** | — | — | — | **10/10 · 10/10 (100 %)** | VO `{0:40}` · Neg `{0:8, 2:1, 3:1}` | `42,2 s` (`+8,9 s`) |
+| **`vo-v3-c` `T1` + mutantes** 🏆 | `34/40` → **`34/40 (85,0 %)`** | **100 % · 100 %** | `17/40` → **`22/40 (55,0 %)`** | `40,0 %` → **`51,2 %`** (`93,2 %`) | `17/40` → **`18/40 (45,0 %)`** | **10/10 · 9/10 (90 %)** | VO `{0:30, 1:4, 2:2, 3:4}` · Neg `{0:10}` | **`132,8 s`** (`-3,9 s`) |
+
+*\*La diferencia de 1 caso (`sealed-vo-013`) en `r1-merged` frente al LoRA `r1` proviene del redondeo BF16 al fusionar; dentro de `r1-merged`, `cand#0` ganó `40/40` VOs.*
+
+### 3. Qué nos enseña `Best-of-4` (contraste perfecto)
+
+1. **Sin tests visibles (solo código), no hay señal para bugs semánticos:** como `r1` ya logra `100 %` `tsc` y `100 %` AST en greedy, `cand#0` empató en los `40/40` VOs. En los **negativos**, donde `tsc` sí falló en `cand#0`, el verificador rescató **`sealed-neg-007` (`cand#2`) y `sealed-neg-010` (`cand#3`) → `10/10 (100 %)`**.
+2. **Con tests propios del alumno (`T1`), el salto es gigante y casi gratis en latencia:** los 4 candidatos en paralelo tardaron **`132,8 s`** (¡`3,9 s` *menos* que `Best-of-1` de `vo-v3-c`!) y cambiaron **`10/40` VOs** a `cand#1/#2/#3`, subiendo:
+   - `tsc`: `95 % → 100 %` (`AST` **`100 %`**, `excFirst` **`0/40`**)
+   - Tests propios que pasan: `32 % → 70,0 %`
+   - Tests válidos sobre referencia: **`17/40 → 22/40 (+12,5 pp, IC 95 % [0,0, +25,0])`**
+   - Mutación efectiva: **`40,0 % → 51,2 % (+11,2 pp, IC 95 % [-1,2, +23,8])`**
+   - Entregas completas: **`17/40 → 18/40 (45,0 %)`** — **nuevo récord absoluto `9B`**
+   - Compilación de negativos: **`7/10 → 9/10 (90 %)`**.
 
 ---
 

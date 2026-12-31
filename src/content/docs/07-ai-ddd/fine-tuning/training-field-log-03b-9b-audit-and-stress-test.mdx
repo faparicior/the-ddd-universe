@@ -97,9 +97,9 @@ Mandatory rules before training any future model (including stations `03`–`10`
 | :---: | --- | --- | :---: | --- |
 | **0** | Audit post (this page) | Consolidate Parts 1–3, forensic findings & checklist | **Done** | Published EN/ES |
 | **1** | **#1 BF16 weight merge** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | Does a zero-training merge break the short blanket? | **Done** | **YES! `ties50` `87.5%` `T1` (`9B` record) · `linear50` `82.5%` code-only (`32.1 s`) + `85.0%` `T1` (`15/16` OOD)** |
-| **2** | **#3 Test-Time Compute** (no-leak `Best-of-4` + Multi-LoRA in vLLM) | How high does `9B` climb with a local verifier at inference (0 training)? | In progress | Multi-LoRA OK (`60 GiB` UMA) |
+| **2** | **#3 Test-Time Compute** (no-leak `Best-of-4` + Multi-LoRA in vLLM) | How high does `9B` climb with a local verifier at inference (0 training)? | **Done** | **HUGE on `T1`! `22/40` valid tests (`+12.5 pp`), `51.2%` eff. mut (`+11.2 pp`), `18/40` complete, `100%` `tsc`/AST, neg `10/10` on `r1`** |
 | **3** | **Dataset hygiene `v4-clean`** (`0` `exceptions/`, `+200` terse contracts, shuffled) | Fix root-cause bugs and prepare a clean dataset for `9B` & `35B` | **Done** | **`2,633` train / `164` valid, `0` leaks, `200` terse contracts, `overlap=0`** |
-| **4** | **#2 RLVR on `vo-v3-c`** (no crutch, 50% terse contracts) | Does RLVR amplify `v3-C` (`17/40` `T1`) while recovering code-only? | Pending | — |
+| **4** | **#2 RLVR on `vo-v3-c`** (no crutch, 50% terse contracts) | Does RLVR amplify `v3-C` (`17/40` `T1`) while recovering code-only? | In progress | `600` rollouts (`v3c-r1`) on `chappie + tars` |
 | **5** | **#4 SFT `v4-clean` `LoRA r=32`** shuffled *(Block 2)* | Was the short blanket caused by Stage-2 starvation + the 22 leaked rows? | On hold (review) | — |
 | **6** | **#5 Full Fine-Tuning (or `LoRA r=128`)** *(Block 2)* | Was the ceiling `LoRA r=32` (Biderman et al.) or `9B` size itself? | On hold (review) | — |
 
@@ -133,6 +133,38 @@ Mandatory rules before training any future model (including stations `03`–`10`
 - **`T1` `ties50` vs. `v4-a-final`:** **`Contract@1` `+17.5 pp` (95% CI `[+5.0, +32.5]`) — statistically significant**; valid tests `+10.0 pp [-2.5, +22.5]`; complete deliveries `+10.0 pp [-2.5, +25.0]`; eff. mut `+10.0 pp [-1.2, +21.2]`.
 - **`T1` `linear50` vs. `v4-a-final`:** `Contract@1` `+15.0 pp [0.0, +30.0]`; valid tests `+10.0 pp [0.0, +22.5]`; complete deliveries `+12.5 pp [0.0, +25.0]`; eff. mut `+10.0 pp [0.0, +22.5]`.
 - **Verdict:** **BF16 weight merging shattered the short blanket with zero gradient steps.** `linear50` is our best all-round `9B` checkpoint (`82.5%` code-only in **`32.1 s`**, `0/40` unsolicited tests, `0/40` `src/exceptions/` + `85.0%` `T1`, **`15/16` OOD**, `12/40` complete), and **`ties50` sets a new all-time `9B` `T1` record (`35/40 = 87.5%`)**, even generating valid `2/2`-mutant-killing tests on `sealed-vo-007` and `sealed-vo-040`.
+
+---
+
+## Entry 02 — 2026-12-31 · Strategy #3: Test-Time Compute (No-Leak `Best-of-4` + Multi-LoRA)
+
+### 1. Simultaneous Multi-LoRA serving on one `Qwen3.5-9B`
+
+Verified on `chappie` (`vllm-node:latest`, `--enable-lora --max-lora-rank 32 --gpu-memory-utilization 0.45`): **`vo-v4-a` and `vo-v3-c` serve concurrently from a single `9B` base**:
+- **Total UMA memory:** **`60 GiB / 121 GiB`** (no need to duplicate the `18 GiB` base weights).
+- **Smoke-test latency:** `vo-v4-a` **`17.68 s`** (`221` tok) · `vo-v3-c` **`16.18 s`** (`201` tok).
+
+### 2. Zero-leak `Best-of-4` (`eval-model.ts --best-of 4 --best-of-temp 0.6`)
+
+Candidate `0` is always **greedy (`temp=0.0`)** while candidates `1..3` sample in parallel (`temp=0.6`). Candidate selection uses **only** `evaluateVisibleOnly` (`AST + tsc +` the model's own Vitest suite — **zero access to hidden `externalTests`**).
+
+| Model / Mode | `Best-of-1` → `Best-of-4` | `tsc` · AST | Valid tests (ref.) | Mut. eff. (cond.) | **Complete del.** | Neg. no-VO / `tsc` | Chosen candidates | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| `v4-a-rlvr-r1` code-only | `34/40` → **`33/40 (82.5%)`*** | **100% · 100%** | — | — | — | **10/10 · 10/10 (100%)** | VO `{0:40}` · Neg `{0:8, 2:1, 3:1}` | `42.2 s` (`+8.9 s`) |
+| **`vo-v3-c` `T1` + mutants** 🏆 | `34/40` → **`34/40 (85.0%)`** | **100% · 100%** | `17/40` → **`22/40 (55.0%)`** | `40.0%` → **`51.2%`** (`93.2%`) | `17/40` → **`18/40 (45.0%)`** | **10/10 · 9/10 (90%)** | VO `{0:30, 1:4, 2:2, 3:4}` · Neg `{0:10}` | **`132.8 s`** (`-3.9 s`) |
+
+*\*The 1-case diff (`sealed-vo-013`) between `r1-merged` and LoRA `r1` comes from BF16 merge rounding; inside `r1-merged`, `cand#0` won `40/40` VOs.*
+
+### 3. Why `Best-of-4` behaved so cleanly
+
+1. **Without visible tests (code-only), there is no signal for semantic bugs:** since `r1` already hits `100%` `tsc` and `100%` AST greedily, `cand#0` tied on `40/40` VOs. On **negatives**, where `cand#0` did fail `tsc`, the compiler rescued **`sealed-neg-007` (`cand#2`) and `sealed-neg-010` (`cand#3`) → `10/10 (100%)`**.
+2. **With student self-tests (`T1`), the gain is huge at essentially zero latency cost:** batching 4 candidates in vLLM took **`132.8 s`** (`3.9 s` *faster* than `vo-v3-c` `Best-of-1`!) and upgraded **`10/40` VOs** to `cand#1/#2/#3`:
+   - `tsc`: `95% → 100%` (`AST` **`100%`**, `excFirst` **`0/40`**)
+   - Student self-tests passing: `32% → 70.0%`
+   - Valid tests on reference: **`17/40 → 22/40 (+12.5 pp, 95% CI [0.0, +25.0])`**
+   - Effective mutation score: **`40.0% → 51.2% (+11.2 pp, 95% CI [-1.2, +23.8])`**
+   - Complete deliveries: **`17/40 → 18/40 (45.0%)`** — **new all-time `9B` record**
+   - Negative compile rate: **`7/10 → 9/10 (90%)`**.
 
 ---
 
