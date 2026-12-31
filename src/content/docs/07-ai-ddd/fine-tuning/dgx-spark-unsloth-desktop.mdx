@@ -333,7 +333,7 @@ Because `verify:repair` already saves every rescued failure in **`vo-dpo-pairs.<
 
 ### Off-policy vs. On-policy DPO (`dataset:vo:dpo:onpolicy`)
 
-In our lab run ([Entry 05](/07-ai-ddd/fine-tuning/training-field-log/#entry-05--phase-2-dpo-ab-comparison-vo-v1-vs-vo-v1-dpo-2026-12-26)), *off-policy* DPO on teacher mistakes achieved `93.8%` eval accuracy on teacher pairs yet tied `vo-v1` on `eval-human` (`52%` vs. `56%`) because `vo-v1` already passed **`96%` AST** — the remaining bottleneck is unit-test and compiler slips.
+In our lab run ([Entry 05](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/#entry-05--2026-12-26--phase-2-dpo-ab-comparison-vo-v1-vs-vo-v1-dpo)), *off-policy* DPO on teacher mistakes achieved `93.8%` eval accuracy on teacher pairs yet tied `vo-v1` on `eval-human` (`52%` vs. `56%`) because `vo-v1` already passed **`96%` AST** — the remaining bottleneck is unit-test and compiler slips.
 
 **On-policy DPO** targets the student's *actual* failures at zero teacher cost:
 
@@ -375,5 +375,5 @@ Change **one lever per run** so you know exactly which improvement moved `% comp
 
 - [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — 4-phase pipeline, seed weights, and model strategy.
 - [Teacher Selection, Concurrency & Timing](/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — `Qwen4-35B` vs. `Qwen 3.8 Flash-Next (150B)` vs. `GLM`, per-station matrix (`01`–`10`), and timing calculator.
-- [Training Field Log (DGX Spark Lab Diary)](/07-ai-ddd/fine-tuning/training-field-log/) — real bugs, thinking-leak diagnostics, AST blind spots, and fixes recorded during actual runs.
+- [Training Field Log (DGX Spark Lab Diary)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — real bugs, thinking-leak diagnostics, AST blind spots, and fixes recorded during actual runs.
 - [02 · Value Objects (Executable Spec)](/07-ai-ddd/executable-specs/02-value-objects/) — configure the AST rules and Dataset Prompt used by this pilot.

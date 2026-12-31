@@ -1,24 +1,26 @@
 ---
-title: "Training Field Log — Part 1: Qwen3.5-9B (Closed)"
+title: "Training Field Log — Part 1: Qwen3.5-9B (SFT v1, DPO & <think>)"
 description: "Closed 11-entry engineering diary covering the full Qwen3.5-9B pilot on 02 · Value Objects: synthetic dataset generation, SFT, off/on-policy DPO, distilled <think>, and 1-turn self-repair."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 4
 estMinutes: 12
 sidebar:
-  label: "Field Log — Part 1: Qwen3.5-9B"
+  label: "Field Log · Part 1: 9B SFT v1 & DPO"
   order: 4
 reviewStatus: reviewed
 reviewedAt: 2026-12-28
 questionnaire: na
-reviewNotes: "Closed Part 1 engineering diary (Qwen3.5-9B series, Entries 01–11). Continued in Part 2 (training-field-log-moe-35b.mdx)."
+reviewNotes: "Closed Part 1 engineering diary (Qwen3.5-9B SFT v1, DPO & <think>, Entries 01–11). Continued in Part 2 (training-field-log-02-9b-v3-v4.mdx)."
 ---
 
 import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
 
-This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab diary, documenting Entries 01–11 across the full **`Qwen3.5-9B`** series on `02 · Value Objects`. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes.
+**Status:** Closed · **Dates:** 2026-12-23 → 2026-12-28 · **Entries:** 01–11
 
-> **Series closed at Entry 11.** The `56%` ceiling on `eval-human` measured **code and model-written tests together**. When later scored against fixed external contract tests in [Part 1B (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)** — see the **Postscript** at the end of Entry 11.
+This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab diary, documenting Entries 01–11 across the initial **`Qwen3.5-9B`** series on `02 · Value Objects`. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes.
+
+> **Series closed at Entry 11.** The `56%` ceiling on `eval-human` measured **code and model-written tests together**. When later scored against fixed external contract tests in [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/), **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)** — see the **Postscript** at the end of Entry 11.
 
 ---
 
@@ -270,7 +272,7 @@ Before starting SFT v1, we ran a short probe on `--repair-thinking` and audited 
 
 ---
 
-## Entry 03 — First BF16 LoRA SFT v1 on DGX Spark (`Qwen3.5-9B`) (`2026-12-25` → `2026-12-26`)
+## Entry 03 — 2026-12-25 → 2026-12-26 · First BF16 LoRA SFT v1 on DGX Spark (`Qwen3.5-9B`)
 
 First end-to-end training run using the `1,069` verified examples from Run #2 (`1,016` train + `53` valid) in **Unsloth Studio** on `chappie` (NVIDIA DGX Spark GB10, 128 GB UMA).
 
@@ -632,7 +634,7 @@ describe('groupBy', () => {
 
 ---
 
-## Entry 04 — Objective Base vs. LoRA v1 Benchmark (`eval-human`) (`2026-12-26`)
+## Entry 04 — 2026-12-26 · Objective Base vs. LoRA v1 Benchmark (`eval-human`)
 
 With SFT v1 finished, we extracted the LoRA adapter from the `unsloth` Docker volume on `chappie` and served **both** `unsloth/Qwen3.5-9B` and `vo-v1` simultaneously in vLLM (`eugr/spark-vllm-b12x:latest`, `--enable-lora --max-lora-rank 32 --lora-modules vo-v1=/lora/vo-v1 --max-model-len 8192 --gpu-memory-utilization 0.6`).
 
@@ -669,7 +671,7 @@ We already have **`326` unique verified preference pairs** in `vo-dpo-pairs.trai
 
 ---
 
-## Entry 05 — Phase 2 DPO A/B Comparison (`vo-v1` vs. `vo-v1-dpo`) (`2026-12-26`)
+## Entry 05 — 2026-12-26 · Phase 2 DPO A/B Comparison (`vo-v1` vs. `vo-v1-dpo`)
 
 ### 1. Training run & `trl` environment fix
 
@@ -725,7 +727,7 @@ This is one of the most valuable lessons in fine-tuning — and a great reason *
 
 ---
 
-## Entry 06 — Inference-Time Thinking Test & Train/Serve Parity (`2026-12-26`)
+## Entry 06 — 2026-12-26 · Inference-Time Thinking Test & Train/Serve Parity
 
 ### 1. Hypothesis tested
 
@@ -760,7 +762,7 @@ All `30` prompts finished cleanly (zero timeouts, zero empty responses). Inspect
 
 ---
 
-## Entry 07 — On-Policy DPO Collection Across 2 Nodes (`chappie` + `tars`) (`2026-12-27`)
+## Entry 07 — 2026-12-27 · On-Policy DPO Collection Across 2 Nodes (`chappie` + `tars`)
 
 ### 1. New collector & 2-node ConnectX-7 setup
 
@@ -800,7 +802,7 @@ We ran `2 epochs` (`30` steps, `LR = 5e-6`, `beta = 0.1`, `batch = 1 × grad_acc
 
 ---
 
-## Entry 08 — On-Policy DPO Benchmark & The 9B Direct-Mode Ceiling (`2026-12-27`)
+## Entry 08 — 2026-12-27 · On-Policy DPO Benchmark & The 9B Direct-Mode Ceiling
 
 ### 1. Full 5-way `eval-human` comparison
 
@@ -839,7 +841,7 @@ Running the full disciplined A/B ladder proved something rarely measured cleanly
 
 ---
 
-## Entry 09 — Deterministic `<think>` Distillation & Preparing 2-Node DDP (`vo-v2-thinking`) (`2026-12-27`)
+## Entry 09 — 2026-12-27 · Deterministic `<think>` Distillation & Preparing 2-Node DDP (`vo-v2-thinking`)
 
 ### 1. Why back-annotate `<think>` instead of regenerating from scratch
 
@@ -887,7 +889,7 @@ We added `--docker` mode to `6-train-ddp.sh` (using `--network host` so `torchru
 
 ---
 
-## Entry 10 — `vo-v2-thinking` 2-Node DDP Run, `eval-human` (Thinking ON) & The 9B One-Shot Ceiling (`2026-12-27`)
+## Entry 10 — 2026-12-27 · `vo-v2-thinking` 2-Node DDP Run, `eval-human` (Thinking ON) & The 9B One-Shot Ceiling
 
 ### 1. Textbook 2-node Docker DDP run (`chappie + tars`)
 
@@ -949,7 +951,7 @@ Two concrete experiments attack this directly next:
 
 ---
 
-## Entry 11 — Experiment A: Agentic 1-Turn Self-Repair on `vo-v2-thinking` & Closing the `9B` Series (`2026-12-28`)
+## Entry 11 — 2026-12-28 · Experiment A: Agentic 1-Turn Self-Repair on `vo-v2-thinking` & Closing the `9B` Series
 
 ### 1. Adding a neutral tool-feedback loop to `eval-model.ts`
 
@@ -989,7 +991,7 @@ Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/fapa
 
 > **Series conclusion for `Qwen3.5-9B`:** after **7 experiments** on `eval-human`, DDD architecture and TypeScript types hit **`100%` `tsc` + `100%` AST** on completed VOs, while one-shot generation of **code + model-written tests together** plateaued at **`56%–58%`**.
 >
-> **Postscript (`2026-12-28` — correcting our first hypothesis):** we initially suspected that `56%` plateau was a dense `9B` base-model ceiling. Testing the exact same models against **fixed external Vitest contract tests (`--suite contract`)** in [Part 1B (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) disproved that: **`vo-v1` scored `92%` (`23/25`, `100%` AST, `12/12` EN)** vs. `0%` for `base` and `76%` for `vo-v2-thinking`. The `56%` ceiling was **self-written test coherence**, not Value Object coding ability!
+> **Postscript (`2026-12-28` — correcting our first hypothesis):** we initially suspected that `56%` plateau was a dense `9B` base-model ceiling. Testing the exact same models against **fixed external Vitest contract tests (`--suite contract`)** in [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) disproved that: **`vo-v1` scored `92%` (`23/25`, `100%` AST, `12/12` EN)** vs. `0%` for `base` and `76%` for `vo-v2-thinking`. The `56%` ceiling was **self-written test coherence**, not Value Object coding ability!
 
 ### In plain words: what Part 1 taught us
 
@@ -997,17 +999,19 @@ If you are just getting started and want the takeaway from these 11 entries with
 
 - **Simple supervised training worked right away.** Out of the box, `Qwen3.5-9B` scored **`0%`** against our DDD rules. With a clean dataset and plain SFT (**`vo-v1`**), it hit **`100%`** structural compliance and **`92%`** on fixed external contract tests.
 - **Fancy add-ons did not beat the baseline.** We tried off-policy and on-policy DPO, long `<think>` reasoning traces, and brute-force retries without repair training. None beat **`vo-v1`** cleanly, and all made the model slower and more complex.
-- **The trap we caught just in time:** the **`56%`** ceiling on `eval-human` looked like a coding limit — until we realized **the student was grading its own exam**. Most failures came from mismatches between the model's code and its own tests. That realization led directly to [**Part 1B (`9B` v3/v4)**](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), where we separated code, tests, and repair and finally closed out the `9B`.
+- **The trap we caught just in time:** the **`56%`** ceiling on `eval-human` looked like a coding limit — until we realized **the student was grading its own exam**. Most failures came from mismatches between the model's code and its own tests. That realization led directly to [**Part 2 (`9B` v3/v4)**](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/), where we separated code, tests, and repair and closed out the `9B` SFT series.
 
 ---
 
 ## Next step in the `9B` series
 
-[Part 1B · Qwen3.5-9B v3/v4 & final closure](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — how we separated implementation, tests, and repair, built a sealed 80-mutant benchmark, and mapped the real limit of `9B` before moving to `35B`.
+[Part 2 · Qwen3.5-9B (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — how we separated implementation, tests, and repair, built a sealed 80-mutant benchmark, and mapped the real limit of `9B` SFT before opening RLVR and scaling to `35B`.
 
 ## Related guides
 
-- [Field Log — Part 2: Scaling to MoE (`Qwen4-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — Experiment B setup reusing the exact same verified `<think>` dataset.
+- [Field Log · Part 2: `Qwen3.5-9B` (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 task families + TDD, token-calibrated `v4` pack, sealed 80-mutant benchmark, and closure of `9B` SFT.
+- [Field Log · Part 3: `Qwen3.5-9B` (`RLVR / GRPO`)](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — 100-step GRPO pilot scored directly by our deterministic sandbox.
+- [Field Log · Part 4: Scaling to MoE (`Qwen4-35B-A3B`, paused)](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — baseline `2×2` Prompting vs. LoRA matrix and cluster readiness; training pending.
 - [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — 4-phase pipeline, seed weights, and model strategy.
 - [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings and operational commands.
 - [Teacher Selection, Concurrency & Timing](/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — comparing `Qwen4-35B`, `Qwen 3.8 Flash-Next`, and `GLM`.

@@ -1,18 +1,22 @@
 ---
-title: "Diario de Entrenamiento — Parte 3: RL con Verificador (RLVR / GRPO)"
+title: "Diario de Entrenamiento — Parte 3: Qwen3.5-9B (RLVR / GRPO)"
 description: "Cómo pasar de imitar ejemplos (SFT) a aprender resolviendo ejercicios reales puntuados por nuestro sandbox determinista (AST + tsc + Vitest + mutantes) con un piloto GRPO de 100 pasos en DGX Spark."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
-order: 7
+order: 6
 estMinutes: 9
 sidebar:
-  label: "Diario · Parte 3: RL con Verificador"
-  order: 7
+  label: "Diario · Parte 3: 9B RLVR / GRPO"
+  order: 6
 reviewStatus: in-progress
+reviewedAt: 2026-12-31
 questionnaire: na
+reviewNotes: "Parte 3 activa del diario de laboratorio (piloto RLVR / GRPO de 100 pasos sobre Qwen3.5-9B vo-v4a-final, Entrada 01)."
 ---
 
-En la [Parte 1B (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) llegamos a una conclusión muy clara: **no es que nos falten más filas SFT, es que el SFT ya hizo su trabajo.** El modelo `Qwen3.5-9B` clava el **`100 %` de la estructura DDD**, pero se queda atrapado en la «manta corta» entre código limpio (`v4-a-final`) y tests TDD capaces de cazar bugs (`vo-v3-c`).
+**Estado:** En curso · **Fechas:** 2026-12-31 · **Entradas:** 01
+
+En la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) llegamos a una conclusión muy clara: **no es que nos falten más filas SFT, es que el SFT ya hizo su trabajo.** El modelo `Qwen3.5-9B` clava el **`100 %` de la estructura DDD**, pero se queda atrapado en la «manta corta» entre código limpio (`v4-a-final`) y tests TDD capaces de cazar bugs (`vo-v3-c`).
 
 Este nuevo capítulo abre una vía distinta: **Aprendizaje por Refuerzo con Recompensas Verificables (RLVR / GRPO)**.
 
@@ -23,7 +27,9 @@ Este nuevo capítulo abre una vía distinta: **Aprendizaje por Refuerzo con Reco
 
 ---
 
-## 01 · Por qué abrir este capítulo ahora
+## Entrada 01 — 2026-12-31 · Planteamiento del piloto `RLVR / GRPO` de 100 pasos sobre `vo-v4a-final`
+
+### 1. Por qué abrir este capítulo ahora
 
 1. **La frontera de Pareto del `9B` ya está medida:** en `eval-contract-sealed.vo.jsonl` (`40` VOs inéditos + `80` mutantes), **`v4-a-final`** domina en solo código (`77,5 %`, `34 s`) y `human + repair1` (`68 %`), mientras **`vo-v3-c`** domina en TDD (`85,0 %` `T1`, `17/40` entregas completas vs. `7/40` de `v4-a-final`).
 2. **Lo respalda la literatura:** como muestran Chu et al. (2025) en [*SFT Memorizes, RL Generalizes*](https://arxiv.org/abs/2501.17161), seguir apilando filas SFT da rendimientos decrecientes frente a entrenar con un verificador objetivo que premie acertar la lógica y los casos límite.
@@ -34,7 +40,7 @@ Este nuevo capítulo abre una vía distinta: **Aprendizaje por Refuerzo con Reco
 
 ---
 
-## 02 · Diseño de la recompensa verificable (`0,0 → 1,0`)
+### 2. Diseño de la recompensa verificable (`0,0 → 1,0`)
 
 En lugar de puntuar con opiniones subjetivas o con otro LLM juez, usamos una recompensa descompuesta y **100 % determinista**:
 
@@ -53,7 +59,7 @@ En lugar de puntuar con opiniones subjetivas o con otro LLM juez, usamos una rec
 
 ---
 
-## 03 · Diseño y tiempos del piloto GRPO de 100 pasos
+### 3. Diseño y tiempos del piloto GRPO de 100 pasos
 
 Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR a `Qwen4-35B-A3B` o al resto de estaciones:
 
@@ -61,7 +67,7 @@ Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR 
 - **Pool de prompts (`train` puro):** subconjunto de `02 · Value Objects` respaldado por los `291` mutantes de `v3-mutants.train.jsonl`, mezclando prompts `T1` y prompts de solo código para anclar ambos formatos.
 - **Hiperparámetros iniciales:** `G = 4` respuestas (*rollouts*) por prompt, `max_completion_length = 2048`, `100` pasos de optimizador, KL suave hacia `vo-v4a-final`, `Unsloth GRPOTrainer` + `fast_inference` (vLLM integrado) y puntuador paralelo en Node.
 
-### Estimación realista de tiempos (DGX Spark GB10 · 128 GB)
+#### Estimación realista de tiempos (DGX Spark GB10 · 128 GB)
 
 | Fase | Con `fast_inference` (vLLM integrado) | Fallback sin vLLM (`generate` PyTorch) |
 | --- | ---: | ---: |
@@ -72,7 +78,7 @@ Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR 
 
 *\*Desglose aproximado por paso con vLLM en 1 Spark (`chappie`): `30–45 s` generando los `4` rollouts + `5–8 s` corriendo `AST + tsc + vitest` en paralelo en CPU + `25–35 s` del paso backward GRPO.*
 
-### Criterios de éxito del piloto (`eval-contract-sealed.vo.jsonl`, `40+10` + `80` mutantes)
+#### Criterios de éxito del piloto (`eval-contract-sealed.vo.jsonl`, `40+10` + `80` mutantes)
 
 | Métrica | Punto de partida (`v4-a-final`) | Objetivo mínimo para validar RLVR |
 | --- | ---: | ---: |
@@ -83,7 +89,7 @@ Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR 
 
 ---
 
-## 04 · Riesgos reales y reglas de parada
+### 4. Riesgos reales y reglas de parada
 
 1. **Atajos de recompensa (*reward hacking*):** si la recompensa media sube pero `tsc`/`AST` o la caza real de mutantes en `sealed` no mejoran, paramos y auditamos los *rollouts*.
 2. **Pasos de varianza cero:** si más del `50 %` de los batches salen `0/4` o `4/4`, ajustamos dificultad del pool (o subimos `G` de `4` a `6`–`8`).
@@ -93,7 +99,7 @@ Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR 
 
 ## Guías relacionadas
 
-- [Diario · Parte 1: `Qwen3.5-9B` (Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log/) — los 11 primeros experimentos hasta `vo-v1`, DPO y `<think>`.
-- [Diario · Parte 1B: `Qwen3.5-9B` v3/v4 y Cierre (Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — frontera de Pareto del `9B`, benchmark sellado con 80 mutantes y respaldo en la literatura.
-- [Diario · Parte 2: Escalado a MoE (`Qwen4-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — prueba de capacidad con el pack `v4` calibrado.
+- [Diario · Parte 1: `Qwen3.5-9B` (SFT v1, DPO y `<think>`)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — los 11 primeros experimentos hasta `vo-v1`, DPO y `<think>`.
+- [Diario · Parte 2: `Qwen3.5-9B` (Serie v3/v4, TDD y Mutantes)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — frontera de Pareto del `9B`, benchmark sellado con 80 mutantes y respaldo en la literatura.
+- [Diario · Parte 4: Escalado a MoE (`Qwen4-35B-A3B`, en pausa)](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — matriz baseline `2×2` Prompting frente a LoRA y prueba de capacidad planificada con el pack `v4` calibrado.
 - [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura completa de 4 fases.

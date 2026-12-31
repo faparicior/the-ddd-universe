@@ -1,28 +1,32 @@
 ---
-title: "Training Field Log — Part 2: Scaling to MoE (Qwen4-35B-A3B)"
-description: "Second chapter of our DGX Spark fine-tuning lab: reusing the verified <think> dataset from Part 1 on unsloth/Qwen4-35B-A3B (with Qwen3.6-35B-A3B fallback) to measure the true base-model ceiling jump."
+title: "Training Field Log — Part 4: Scaling to MoE (Qwen4-35B-A3B)"
+description: "Paused capacity-scaling track on DGX Spark: baseline 2×2 Prompting vs. LoRA matrix and cluster readiness for unsloth/Qwen4-35B-A3B (training pending after the 9B SFT and RLVR tracks)."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
-order: 6
+order: 7
 estMinutes: 11
 sidebar:
-  label: "Field Log — Part 2: MoE 35B-A3B"
-  order: 6
-reviewStatus: reviewed
-reviewedAt: 2026-12-28
+  label: "Field Log · Part 4: MoE 35B-A3B (Paused)"
+  order: 7
+reviewStatus: in-progress
+reviewedAt: 2026-12-31
 questionnaire: na
-reviewNotes: "Part 2 engineering diary tracking Experiment B (scaling from dense Qwen3.5-9B to MoE Qwen4-35B-A3B, verified qwen4_moe_text container check, and Entry 02 complete 2x2 Prompting vs. LoRA matrix on --suite contract)."
+reviewNotes: "Part 4 engineering diary (paused): Entries 01–02 recorded on 2026-12-28 with cluster readiness and complete 2×2 Prompting vs. LoRA baseline; LoRA training pending."
 ---
 
-This is **Part 2** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** fine-tuning diary.
+**Status:** Paused (baseline ready, training pending) · **Dates:** 2026-12-28 · **Entries:** 01–02
 
-In [Part 1 (`Qwen3.5-9B`, Entries 01–11)](/07-ai-ddd/fine-tuning/training-field-log/) — now **closed** — we ran **7 experiments** on `unsloth/Qwen3.5-9B`. DDD architecture and TypeScript types hit **`100%` `tsc` and `100%` AST** on completed Value Objects, while `eval-human` (code + **model-written tests together**) plateaued at **`56%–58%`**.
+> **Timeline note:** Entries 01–02 were recorded on **`2026-12-28`** to lock in cluster readiness and the `2×2` Prompting vs. LoRA baseline on `qwen-4-35b` base. Actual `35B-A3B` LoRA training was then **paused** while we completed the `9B` SFT `v3/v4` arc ([Part 2](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/)) and opened the `RLVR / GRPO` pilot ([Part 3](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/)).
 
-Then the [Interlude (`9B` v3 plan)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) measured the **exact same `9B` models against fixed external contract tests (`--suite contract`)**: **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)**, while `vo-v2-thinking` hit **`76%`**. That shifts the question for **Part 2**: instead of asking whether `35B` breaks a `56%` VO coding ceiling, we measure **how much `unsloth/Qwen4-35B-A3B` base already knows** vs. its LoRA and whether it writes **better tests and faster answers** (`3B` active params) on the same dataset.
+This is **Part 4** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** fine-tuning diary.
+
+In [Part 1 (`Qwen3.5-9B`, Entries 01–11)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — now **closed** — we ran **7 experiments** on `unsloth/Qwen3.5-9B`. DDD architecture and TypeScript types hit **`100%` `tsc` and `100%` AST** on completed Value Objects, while `eval-human` (code + **model-written tests together**) plateaued at **`56%–58%`**.
+
+Then [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) measured the **exact same `9B` models against fixed external contract tests (`--suite contract`)**: **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)**, while `vo-v2-thinking` hit **`76%`**. That shifts the question for **Part 4**: instead of asking whether `35B` breaks a `56%` VO coding ceiling, we measure **how much `unsloth/Qwen4-35B-A3B` base already knows** vs. its LoRA and whether it writes **better tests and faster answers** (`3B` active params) on the same dataset.
 
 ---
 
-## Entry 01 — Experiment B Setup: `unsloth/Qwen4-35B-A3B`, Runtime Check & Pre-Training Rigor (`2026-12-28`)
+## Entry 01 — 2026-12-28 · Experiment B Setup: `unsloth/Qwen4-35B-A3B`, Runtime Check & Pre-Training Rigor
 
 ### 1. Baseline to beat (plus the `25 VO × 5 valid LoRA` matrix)
 
@@ -34,7 +38,7 @@ Then the [Interlude (`9B` v3 plan)](/07-ai-ddd/fine-tuning/training-field-log-9b
 
 *†One transient `fetch failed` on `human-vo-012` in Turn 1 — across the `24` completed VOs, `vo-v2-thinking-repair1` scored **`100%` `tsc`, `100%` AST, and `58.3%` All-Green (`14/24`)**.*
 
-**External contract bar (`--suite contract`, 25 VOs, initial `13 ES / 12 EN` revision — now standardized to `100%` English):** `base` **`0%`**, `vo-v2-thinking` **`76%`** (`19/25` in both `r1` and `r2`), **`vo-v1` `92%` (`23/25`, `100%` AST, `12/12` EN)**. Full breakdown in the [Interlude](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).
+**External contract bar (`--suite contract`, 25 VOs, initial `13 ES / 12 EN` revision — now standardized to `100%` English):** `base` **`0%`**, `vo-v2-thinking` **`76%`** (`19/25` in both `r1` and `r2`), **`vo-v1` `92%` (`23/25`, `100%` AST, `12/12` EN)**. Full breakdown in [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/).
 
 Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1`, `dpo-off`, `dpo-on`, `v2-thk`, `v2-rep1`) separates **real walls** from **run noise**:
 
@@ -71,7 +75,7 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 
 ### 3. Exact dataset reused (updated after the 9B v3 series — zero new data cost)
 
-- **`v3-c-train.jsonl` (direct mode, `enable_thinking: false`):** **`2,333` verified rows** across all 8 families (`A_gen 25.7%`, `B_tdd 21.4%`, `F_repair 15.6%` with `-100` masking, `E_tests 10.7%`, `C_pred 9.6%`, `G_evol 7.9%`, `H_replay 4.8%`, `D_ctr 4.2%`, `avg=2,984 tok`), built with purist **`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`** teachers (`C`, `D`, and `G`) and `0` overlap. *(Optional ablation: test a less-diluted mix with `A_gen ~40%` if needed; see [Interlude: 9B v3](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).)*
+- **`v3-c-train.jsonl` (direct mode, `enable_thinking: false`):** **`2,333` verified rows** across all 8 families (`A_gen 25.7%`, `B_tdd 21.4%`, `F_repair 15.6%` with `-100` masking, `E_tests 10.7%`, `C_pred 9.6%`, `G_evol 7.9%`, `H_replay 4.8%`, `D_ctr 4.2%`, `avg=2,984 tok`), built with purist **`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`** teachers (`C`, `D`, and `G`) and `0` overlap. *(When we resume Training, we will also evaluate the token-calibrated `v4` pack with `50% A_gen`; see [Part 2: `9B` v3/v4](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/).)*
 - **`v3-c-valid.jsonl`:** **`164` verified holdout rows** (`avg=2,423 tok`, `0` overlap; train-originating `F_repair` prompts excluded).
 - **Separate evaluation suites:** `eval-contract.vo.jsonl` (`25` fixed external contracts), `eval-human.vo.jsonl` (`25` VOs + `5` negatives), and `vo-verified.eval_ood.jsonl` (`89` unseen VOs across 4 domains).
 - All live in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects).
@@ -95,11 +99,11 @@ Cross-checking the `25` Value Objects across the **5 valid `9B` LoRA runs** (`v1
 
 ---
 
-## Entry 02 — Complete `2×2` Matrix: Prompting vs. LoRA (`9B` vs. `35B-A3B`, `2026-12-28`)
+## Entry 02 — 2026-12-28 · Complete `2×2` Matrix: Prompting vs. LoRA (`9B` vs. `35B-A3B`)
 
 We ran the full **`2×2` Prompting vs. LoRA matrix** against **`--suite contract`** (`25` Value Objects with fixed external Vitest tests and `--save-outputs`), comparing **dense `Qwen3.5-9B` (`BF16`)** and **MoE `qwen-4-35b` (`kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn`, zero LoRA)** across three prompt modes in `scripts/dataset-pilot/eval-model.ts`:
 
-1. **Short prompt (`~65` est. tokens / `259` chars):** the minimal system prompt used across Part 1 and the Interlude.
+1. **Short prompt (`~65` est. tokens / `259` chars):** the minimal system prompt used across Part 1 and Part 2.
 2. **Executable Spec prompt (`--with-spec-prompt`, `~590` est. tokens / `2,357` chars):** injects the `02 · Value Objects` Assistant Prompt plus output-format rules (`9.1×` larger). Note that `DEFAULT_VO_SPEC.objectFreeze` is **`false`**, so this variant omits `Object.freeze(this)` from the system prompt even though each user contract requests it.
 3. **Aligned Spec prompt (`--with-spec-prompt --spec-object-freeze`, `~601` est. tokens / `2,403` chars):** adds `Object.freeze(this)` to the system prompt (`9.2×` larger) so system and user prompts agree.
 
@@ -156,7 +160,9 @@ For the plain-language explanation and hospital-triage analogy, see [How Fine-Tu
 
 ## Related guides
 
-- [Field Log — Part 1: `Qwen3.5-9B` (Closed)](/07-ai-ddd/fine-tuning/training-field-log/) — Entries 01–11: dataset pilot, SFT, off/on-policy DPO, `<think>` distillation, and self-repair1.
+- [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — Entries 01–11: dataset pilot, SFT, off/on-policy DPO, `<think>` distillation, and self-repair1.
+- [Field Log · Part 2: `Qwen3.5-9B` (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 task families + TDD, token-calibrated `v4` pack, sealed 80-mutant benchmark, and `Mistral 5 Nano`.
+- [Field Log · Part 3: `Qwen3.5-9B` (`RLVR / GRPO`)](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — 100-step GRPO pilot scored directly by our deterministic sandbox.
 - [How Fine-Tuning Works (From Scratch)](/07-ai-ddd/fine-tuning/how-it-works/) — plain-language guide including the `config.json` working-memory calculation across `4B`, `9B`, `27B`, and `35B-A3B`.
 - [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings and operational commands.
 - [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — 4-phase architecture and student model shortlist.

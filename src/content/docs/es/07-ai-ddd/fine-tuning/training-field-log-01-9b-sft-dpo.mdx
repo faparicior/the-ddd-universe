@@ -1,24 +1,26 @@
 ---
-title: "Diario de Entrenamiento — Parte 1: Qwen3.5-9B (Cerrado)"
+title: "Diario de Entrenamiento — Parte 1: Qwen3.5-9B (SFT v1, DPO y <think>)"
 description: "Diario cerrado de 11 entradas con toda la serie Qwen3.5-9B sobre 02 · Value Objects: generación de dataset sintético, SFT, DPO off/on-policy, <think> destilado y autorreparación en 1 turno."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 4
 estMinutes: 12
 sidebar:
-  label: "Diario · Parte 1: Qwen3.5-9B"
+  label: "Diario · Parte 1: 9B SFT v1 y DPO"
   order: 4
 reviewStatus: reviewed
 reviewedAt: 2026-12-28
 questionnaire: na
-reviewNotes: "Parte 1 cerrada del diario de laboratorio (serie Qwen3.5-9B, Entradas 01–11). Continúa en la Parte 2 (training-field-log-moe-35b.mdx)."
+reviewNotes: "Parte 1 cerrada del diario de laboratorio (serie Qwen3.5-9B SFT v1, DPO y <think>, Entradas 01–11). Continúa en la Parte 2 (training-field-log-02-9b-v3-v4.mdx)."
 ---
 
 import DpoLabCharts from '../../../../../components/DpoLabCharts.astro';
 
-Esta es la **Parte 1 (cerrada)** de nuestro diario de laboratorio en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**, recogiendo las Entradas 01–11 de toda la serie **`Qwen3.5-9B`** sobre `02 · Value Objects`. Cada entrada documenta números reales, fallos inesperados, causa raíz y solución aplicada.
+**Estado:** Cerrado · **Fechas:** 2026-12-23 → 2026-12-28 · **Entradas:** 01–11
 
-> **Serie cerrada en la Entrada 11.** El techo del `56 %` en `eval-human` medía **código y tests autoescritos juntos**. Al medir después contra tests externos fijos de contrato en la [Parte 1B (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)** — mira la **Posdata** al final de la Entrada 11.
+Esta es la **Parte 1 (cerrada)** de nuestro diario de laboratorio en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**, recogiendo las Entradas 01–11 de la serie inicial **`Qwen3.5-9B`** sobre `02 · Value Objects`. Cada entrada documenta números reales, fallos inesperados, causa raíz y solución aplicada.
+
+> **Serie cerrada en la Entrada 11.** El techo del `56 %` en `eval-human` medía **código y tests autoescritos juntos**. Al medir después contra tests externos fijos de contrato en la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/), **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)** — mira la **Posdata** al final de la Entrada 11.
 
 ---
 
@@ -270,7 +272,7 @@ Antes de lanzar el SFT v1 hicimos una prueba rápida de `--repair-thinking` y au
 
 ---
 
-## Entrada 03 — Primer BF16 LoRA SFT v1 en DGX Spark (`Qwen3.5-9B`) (`2026-12-25` → `2026-12-26`)
+## Entrada 03 — 2026-12-25 → 2026-12-26 · Primer BF16 LoRA SFT v1 en DGX Spark (`Qwen3.5-9B`)
 
 Primer entrenamiento completo de extremo a extremo con las `1.069` muestras verificadas de la Ejecución #2 (`1.016` train + `53` valid) en **Unsloth Studio** sobre `chappie` (NVIDIA DGX Spark GB10, 128 GB UMA).
 
@@ -632,7 +634,7 @@ describe('groupBy', () => {
 
 ---
 
-## Entrada 04 — Benchmark objetivo Base vs. LoRA v1 (`eval-human`) (`2026-12-26`)
+## Entrada 04 — 2026-12-26 · Benchmark objetivo Base vs. LoRA v1 (`eval-human`)
 
 Al terminar el SFT v1, extrajimos el adaptador LoRA del volumen Docker `unsloth` en `chappie` y servimos **a la vez** `unsloth/Qwen3.5-9B` y `vo-v1` en vLLM (`eugr/spark-vllm-b12x:latest`, `--enable-lora --max-lora-rank 32 --lora-modules vo-v1=/lora/vo-v1 --max-model-len 8192 --gpu-memory-utilization 0.6`).
 
@@ -669,7 +671,7 @@ Ya tenemos **`326` pares únicos de preferencia verificados** en `vo-dpo-pairs.t
 
 ---
 
-## Entrada 05 — Comparativa A/B de Fase 2 DPO (`vo-v1` vs. `vo-v1-dpo`) (`2026-12-26`)
+## Entrada 05 — 2026-12-26 · Comparativa A/B de Fase 2 DPO (`vo-v1` vs. `vo-v1-dpo`)
 
 ### 1. Ejecución del entrenamiento y arreglo de entorno `trl`
 
@@ -725,7 +727,7 @@ Esta es una de las lecciones más valiosas del *fine-tuning* — y la prueba de 
 
 ---
 
-## Entrada 06 — Prueba de *thinking* en inferencia y paridad entrenamiento–inferencia (`2026-12-26`)
+## Entrada 06 — 2026-12-26 · Prueba de *thinking* en inferencia y paridad entrenamiento–inferencia
 
 ### 1. Hipótesis probada
 
@@ -760,7 +762,7 @@ Los `30` prompts terminaron limpios (cero *timeouts* y cero respuestas vacías).
 
 ---
 
-## Entrada 07 — Recolección DPO *on-policy* en 2 nodos (`chappie` + `tars`) (`2026-12-27`)
+## Entrada 07 — 2026-12-27 · Recolección DPO *on-policy* en 2 nodos (`chappie` + `tars`)
 
 ### 1. Nuevo colector y despliegue en 2 nodos por ConnectX-7
 
@@ -800,7 +802,7 @@ Entrenamos `2 epochs` (`30` pasos, `LR = 5e-6`, `beta = 0,1`, `batch = 1 × grad
 
 ---
 
-## Entrada 08 — Benchmark DPO *on-policy* y el techo del 9B sin *thinking* (`2026-12-27`)
+## Entrada 08 — 2026-12-27 · Benchmark DPO *on-policy* y el techo del 9B sin *thinking*
 
 ### 1. Comparativa completa a 5 bandas en `eval-human`
 
@@ -839,7 +841,7 @@ Ejecutar toda la escalera A/B con disciplina demostró algo que casi nunca se mi
 
 ---
 
-## Entrada 09 — Destilación determinista de `<think>` y preparación de DDP en 2 nodos (`vo-v2-thinking`) (`2026-12-27`)
+## Entrada 09 — 2026-12-27 · Destilación determinista de `<think>` y preparación de DDP en 2 nodos (`vo-v2-thinking`)
 
 ### 1. Por qué añadir `<think>` *a posteriori* en vez de regenerar todo
 
@@ -887,7 +889,7 @@ Añadimos el modo `--docker` a `6-train-ddp.sh` (con `--network host` para que `
 
 ---
 
-## Entrada 10 — Doblete DDP `vo-v2-thinking`, `eval-human` con *thinking* activo y el techo *one-shot* del 9B (`2026-12-27`)
+## Entrada 10 — 2026-12-27 · Doblete DDP `vo-v2-thinking`, `eval-human` con *thinking* activo y el techo *one-shot* del 9B
 
 ### 1. Entrenamiento Docker DDP de libro en 2 nodos (`chappie + tars`)
 
@@ -949,7 +951,7 @@ Dos experimentos concretos atacan esto directamente ahora:
 
 ---
 
-## Entrada 11 — Experimento A: autorreparación agéntica (1 turno) en `vo-v2-thinking` y cierre de la serie `9B` (`2026-12-28`)
+## Entrada 11 — 2026-12-28 · Experimento A: autorreparación agéntica (1 turno) en `vo-v2-thinking` y cierre de la serie `9B`
 
 ### 1. Añadiendo un bucle neutro de herramienta a `eval-model.ts`
 
@@ -989,7 +991,7 @@ Resultados completos en [`eval-lora-v2-thinking-repair1-human.json`](https://git
 
 > **Conclusión sobre `Qwen3.5-9B`:** tras **7 experimentos** en `eval-human`, la arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` `tsc` + `100 %` AST** en los VOs completados, mientras que generar **código y tests autoescritos juntos** en un solo turno se estancó en **`56 %–58 %`**.
 >
-> **Posdata (`2026-12-28` — corrigiendo nuestra primera hipótesis):** inicialmente sospechamos que ese techo del `56 %` era falta de capacidad del modelo base `9B`. Al evaluar los mismos modelos contra **tests externos fijos de Vitest (`--suite contract`)** en la [Parte 1B (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), los datos lo desmintieron: **`vo-v1` marcó `92 %` (`23/25`, `100 %` AST, `12/12` EN)** frente al `0 %` de `base` y el `76 %` de `vo-v2-thinking`. El techo del `56 %` era **autocoherencia con los tests propios**, no capacidad para programar Value Objects.
+> **Posdata (`2026-12-28` — corrigiendo nuestra primera hipótesis):** inicialmente sospechamos que ese techo del `56 %` era falta de capacidad del modelo base `9B`. Al evaluar los mismos modelos contra **tests externos fijos de Vitest (`--suite contract`)** en la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/), los datos lo desmintieron: **`vo-v1` marcó `92 %` (`23/25`, `100 %` AST, `12/12` EN)** frente al `0 %` de `base` y el `76 %` de `vo-v2-thinking`. El techo del `56 %` era **autocoherencia con los tests propios**, no capacidad para programar Value Objects.
 
 ### En pocas palabras: qué nos dejó la Parte 1
 
@@ -997,17 +999,19 @@ Si estás empezando y quieres quedarte solo con la idea clave de estas 11 entrad
 
 - **El entrenamiento simple funcionó a la primera.** Un `Qwen3.5-9B` «recién salido de la caja» sacaba **`0 %`** en nuestras reglas DDD. Con un entrenamiento supervisado directo y un dataset limpio (**`vo-v1`**), aprendió al **`100 %`** la estructura y llegó al **`92 %`** en tests externos fijos de contrato.
 - **Los «extras» sofisticados no ganaron al básico.** Probamos DPO (*off-policy* y *on-policy*), razonamiento largo con `<think>` y reintentos a fuerza bruta sin enseñar a reparar diffs. Ninguno superó claramente a **`vo-v1`**, y todos añadieron tiempo de respuesta y complejidad.
-- **La trampa que descubrimos a tiempo:** el famoso techo del **`56 %`** en `eval-human` parecía decir que el modelo no daba más de sí… hasta que nos dimos cuenta de que **el alumno se estaba corrigiendo su propio examen**. Sus fallos eran sobre todo incoherencias entre su código y sus propios tests. Esa pista abrió la [**Parte 1B (`9B` v3/v4)**](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/), donde separamos código, tests y reparación y cerramos definitivamente el `9B`.
+- **La trampa que descubrimos a tiempo:** el famoso techo del **`56 %`** en `eval-human` parecía decir que el modelo no daba más de sí… hasta que nos dimos cuenta de que **el alumno se estaba corrigiendo su propio examen**. Sus fallos eran sobre todo incoherencias entre su código y sus propios tests. Esa pista abrió la [**Parte 2 (`9B` v3/v4)**](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/), donde separamos código, tests y reparación y cerramos el ciclo SFT del `9B`.
 
 ---
 
 ## Siguiente paso en la serie `9B`
 
-[Parte 1B · Qwen3.5-9B v3/v4 y cierre definitivo](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — cómo separamos implementación, tests y reparación, construimos un benchmark sellado con 80 mutantes y trazamos el límite real del `9B` antes de saltar al `35B`.
+[Parte 2 · Qwen3.5-9B (Serie v3/v4, TDD y Mutantes)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — cómo separamos implementación, tests y reparación, construimos un benchmark sellado con 80 mutantes y trazamos el límite real del SFT en `9B` antes de abrir RLVR y saltar al `35B`.
 
 ## Guías relacionadas
 
-- [Diario · Parte 2: Escalado a MoE (`Qwen4-35B-A3B`)](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — preparación del Experimento B reutilizando exactamente el mismo dataset con `<think>`.
+- [Diario · Parte 2: `Qwen3.5-9B` (Serie v3/v4, TDD y Mutantes)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 familias + TDD, pack `v4` calibrado por tokens, benchmark sellado con 80 mutantes y cierre del SFT `9B`.
+- [Diario · Parte 3: `Qwen3.5-9B` (`RLVR / GRPO`)](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — piloto GRPO de 100 pasos puntuado directamente con nuestro sandbox determinista.
+- [Diario · Parte 4: Escalado a MoE (`Qwen4-35B-A3B`, en pausa)](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — matriz baseline `2×2` Prompting frente a LoRA y estado del clúster; entrenamiento pendiente.
 - [Vista general y roadmap de Fine-Tuning](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases, pesos de semillas y estrategia de modelos.
 - [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — parámetros exactos de Unsloth Desktop y comandos operativos.
 - [Selección de Teachers, Concurrencia y Tiempos](/es/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — comparativa entre `Qwen4-35B`, `Qwen 3.8 Flash-Next` y `GLM`.

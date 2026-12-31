@@ -1,18 +1,22 @@
 ---
-title: "Training Field Log — Part 3: RL with Verifiable Rewards (RLVR / GRPO)"
+title: "Training Field Log — Part 3: Qwen3.5-9B (RLVR / GRPO)"
 description: "Moving from imitating examples (SFT) to learning from real exercises scored by our deterministic sandbox (AST + tsc + Vitest + mutants) with a 100-step GRPO pilot on DGX Spark."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
-order: 7
+order: 6
 estMinutes: 9
 sidebar:
-  label: "Field Log — Part 3: RL with Verifiers"
-  order: 7
+  label: "Field Log · Part 3: 9B RLVR / GRPO"
+  order: 6
 reviewStatus: in-progress
+reviewedAt: 2026-12-31
 questionnaire: na
+reviewNotes: "Active Part 3 engineering diary (100-step RLVR / GRPO pilot on Qwen3.5-9B vo-v4a-final, Entry 01)."
 ---
 
-In [Part 1B (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) we reached a crisp conclusion: **we don't need more SFT rows — SFT has already done its job.** `Qwen3.5-9B` nails **`100%` DDD structure**, yet remains caught in the "short blanket" trade-off between clean code-only (`v4-a-final`) and bug-catching TDD tests (`vo-v3-c`).
+**Status:** In progress · **Dates:** 2026-12-31 · **Entries:** 01
+
+In [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) we reached a crisp conclusion: **we don't need more SFT rows — SFT has already done its job.** `Qwen3.5-9B` nails **`100%` DDD structure**, yet remains caught in the "short blanket" trade-off between clean code-only (`v4-a-final`) and bug-catching TDD tests (`vo-v3-c`).
 
 This new chapter opens a different path: **Reinforcement Learning with Verifiable Rewards (RLVR / GRPO)**.
 
@@ -23,7 +27,9 @@ This new chapter opens a different path: **Reinforcement Learning with Verifiabl
 
 ---
 
-## 01 · Why open this chapter now
+## Entry 01 — 2026-12-31 · Designing the 100-Step RLVR / GRPO Pilot on `vo-v4a-final`
+
+### 1. Why open this chapter now
 
 1. **The `9B` Pareto frontier is already mapped:** on `eval-contract-sealed.vo.jsonl` (`40` unseen VOs + `80` mutants), **`v4-a-final`** leads on code-only (`77.5%`, `34 s`) and `human + repair1` (`68%`), while **`vo-v3-c`** leads on TDD (`85.0%` `T1`, `17/40` complete deliveries vs. `7/40` for `v4-a-final`).
 2. **Backed by the literature:** as Chu et al. (2025) show in [*SFT Memorizes, RL Generalizes*](https://arxiv.org/abs/2501.17161), stacking more SFT rows hits diminishing returns compared with training against an objective verifier that rewards logic and edge cases.
@@ -34,7 +40,7 @@ This new chapter opens a different path: **Reinforcement Learning with Verifiabl
 
 ---
 
-## 02 · Designing the verifiable reward (`0.0 → 1.0`)
+### 2. Designing the verifiable reward (`0.0 → 1.0`)
 
 Instead of subjective opinions or an LLM-as-a-judge, we use a decomposed, **100% deterministic** reward:
 
@@ -53,7 +59,7 @@ Instead of subjective opinions or an LLM-as-a-judge, we use a decomposed, **100%
 
 ---
 
-## 03 · Design and timing of the 100-step GRPO pilot
+### 3. Design and timing of the 100-step GRPO pilot
 
 We start with a **short, falsifiable pilot** before deciding whether to scale RLVR to `Qwen4-35B-A3B` or additional stations:
 
@@ -61,7 +67,7 @@ We start with a **short, falsifiable pilot** before deciding whether to scale RL
 - **Prompt pool (pure `train`):** subset of `02 · Value Objects` backed by the `291` verified mutants in `v3-mutants.train.jsonl`, mixing `T1` and code-only prompts to anchor both modes.
 - **Initial hyperparameters:** `G = 4` rollouts per prompt, `max_completion_length = 2048`, `100` optimizer steps, gentle KL penalty toward `vo-v4a-final`, `Unsloth GRPOTrainer` + `fast_inference` (colocated vLLM), and a parallel Node sandbox scorer.
 
-### Realistic DGX Spark timing estimate (GB10 · 128 GB)
+#### Realistic DGX Spark timing estimate (GB10 · 128 GB)
 
 | Phase | With `fast_inference` (colocated vLLM) | Fallback without vLLM (PyTorch `generate`) |
 | --- | ---: | ---: |
@@ -72,7 +78,7 @@ We start with a **short, falsifiable pilot** before deciding whether to scale RL
 
 *\*Per-step estimate with vLLM on 1 Spark (`chappie`): `30–45 s` generating `4` rollouts + `5–8 s` running `AST + tsc + vitest` in parallel on CPU + `25–35 s` GRPO backward pass.*
 
-### Pilot success criteria (`eval-contract-sealed.vo.jsonl`, `40+10` + `80` mutants)
+#### Pilot success criteria (`eval-contract-sealed.vo.jsonl`, `40+10` + `80` mutants)
 
 | Metric | Baseline (`v4-a-final`) | Minimum bar to validate RLVR |
 | --- | ---: | ---: |
@@ -83,7 +89,7 @@ We start with a **short, falsifiable pilot** before deciding whether to scale RL
 
 ---
 
-## 04 · Real risks & stop rules
+### 4. Real risks & stop rules
 
 1. **Reward hacking:** if average reward climbs while `tsc`/`AST` or `sealed` mutant kills stall, stop and inspect raw rollouts.
 2. **Zero-variance steps:** if over `50%` of batches are `0/4` or `4/4`, rebalance prompt difficulty (or raise `G` from `4` to `6`–`8`).
@@ -93,7 +99,7 @@ We start with a **short, falsifiable pilot** before deciding whether to scale RL
 
 ## Related guides
 
-- [Field Log — Part 1: `Qwen3.5-9B` (Closed)](/07-ai-ddd/fine-tuning/training-field-log/) — first 11 experiments covering `vo-v1`, DPO, and `<think>`.
-- [Field Log — Part 1B: `Qwen3.5-9B` v3/v4 & Closure (Closed)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — `9B` Pareto frontier, sealed 80-mutant benchmark, and literature backing.
-- [Field Log — Part 2: Scaling to MoE (`Qwen4-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — capacity scaling experiment with the calibrated `v4` pack.
+- [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — first 11 experiments covering `vo-v1`, DPO, and `<think>`.
+- [Field Log · Part 2: `Qwen3.5-9B` (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — `9B` Pareto frontier, sealed 80-mutant benchmark, and literature backing.
+- [Field Log · Part 4: Scaling to MoE (`Qwen4-35B-A3B`, paused)](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — baseline `2×2` Prompting vs. LoRA matrix and capacity scaling plan with the calibrated `v4` pack.
 - [Fine-Tuning Overview & Roadmap](/07-ai-ddd/fine-tuning/) — full 4-phase architecture.

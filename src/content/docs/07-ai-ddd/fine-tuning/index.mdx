@@ -104,10 +104,10 @@ Configured in `scripts/dataset-pilot/teacher-config.json` (standard OpenAI-compa
 
 - [DGX Spark (GB10) + Unsloth Desktop](/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — exact Unsloth Desktop settings, single-loaded-model sequential generation, and GGUF / MLX export for Mac.
 - [Teacher Selection, Concurrency & Timing](/07-ai-ddd/fine-tuning/teacher-selection-and-sizing/) — when to pick `Qwen4-35B`, `Qwen 3.8 Flash-Next (150B)`, or `GLM`, why to mix families, and how to estimate runtimes.
-- [Field Log — Part 1: `Qwen3.5-9B` (Closed)](/07-ai-ddd/fine-tuning/training-field-log/) — completed 11-entry diary covering the dataset pilot, SFT, off/on-policy DPO, `<think>` distillation, and self-repair1 on `Qwen3.5-9B`.
-- [Field Log — Part 1B: `Qwen3.5-9B` v3/v4 & Closure (Closed)](/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) — 8 task families + TDD, token-calibrated `v4` pack, sealed 80-mutant benchmark, `Mistral 5 Nano`, and final `9B` closure.
-- [Field Log — Part 2: Scaling to MoE (`Qwen4-35B-A3B`)](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/) — Experiment B reusing the exact same verified `<think>` dataset on a `35B-A3B` MoE (`3B` active params).
-- [Field Log — Part 3: RL with Verifiers (`RLVR / GRPO`)](/07-ai-ddd/fine-tuning/training-field-log-rlvr-grpo/) — 100-step GRPO pilot scored directly by our deterministic sandbox (`AST + tsc + Vitest + mutants`).
+- [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — closed 11-entry diary covering the dataset pilot, SFT, off/on-policy DPO, `<think>` distillation, and self-repair1 on `Qwen3.5-9B`.
+- [Field Log · Part 2: `Qwen3.5-9B` (v3/v4, TDD & Mutants)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — closed SFT arc with 8 task families + TDD, token-calibrated `v4` pack, sealed 80-mutant benchmark, and `Mistral 5 Nano`.
+- [Field Log · Part 3: `Qwen3.5-9B` (`RLVR / GRPO`)](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — active 100-step GRPO pilot on `vo-v4a-final` scored directly by our deterministic sandbox (`AST + tsc + Vitest + mutants`).
+- [Field Log · Part 4: Scaling to MoE (`Qwen4-35B-A3B`, paused)](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — baseline `2×2` Prompting vs. LoRA matrix and cluster readiness; LoRA training pending.
 - [02 · Value Objects (Executable Spec)](/07-ai-ddd/executable-specs/02-value-objects/) — configure the exact AST rules and Dataset Prompt used by this pilot.
 - [Executable Specs Studio](/07-ai-ddd/executable-specs/) — all 10 stations (`01`–`10`) with TS/PHP/Kotlin parity.
 - [SDLC Skills](/07-ai-ddd/sdlc-skills/) — agentic workflows where the fine-tuned model will operate.

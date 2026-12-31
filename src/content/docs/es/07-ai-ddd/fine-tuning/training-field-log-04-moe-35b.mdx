@@ -1,28 +1,32 @@
 ---
-title: "Diario de Entrenamiento — Parte 2: Escalado a MoE (Qwen4-35B-A3B)"
-description: "Segundo capítulo de nuestro laboratorio en DGX Spark: reutilizamos el dataset verificado con <think> de la Parte 1 sobre unsloth/Qwen4-35B-A3B (con fallback a Qwen3.6-35B-A3B) para medir el salto real por capacidad del modelo base."
+title: "Diario de Entrenamiento — Parte 4: Escalado a MoE (Qwen4-35B-A3B)"
+description: "Rama en pausa de escalado de capacidad en DGX Spark: matriz baseline 2×2 Prompting frente a LoRA y preparación del clúster para unsloth/Qwen4-35B-A3B (entrenamiento pendiente tras cerrar SFT y probar RLVR en 9B)."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
-order: 6
+order: 7
 estMinutes: 11
 sidebar:
-  label: "Diario · Parte 2: MoE 35B-A3B"
-  order: 6
-reviewStatus: reviewed
-reviewedAt: 2026-12-28
+  label: "Diario · Parte 4: MoE 35B-A3B (En pausa)"
+  order: 7
+reviewStatus: in-progress
+reviewedAt: 2026-12-31
 questionnaire: na
-reviewNotes: "Diario técnico de la Parte 2 centrado en el Experimento B (escalado desde Qwen3.5-9B denso a Qwen4-35B-A3B MoE, verificación qwen4_moe_text en contenedor y Entrada 02 con la matriz completa 2x2 Prompting frente a LoRA en --suite contract)."
+reviewNotes: "Parte 4 del diario de laboratorio (en pausa): Entradas 01–02 registradas el 2026-12-28 con chequeo del clúster y matriz baseline 2×2 Prompting vs. LoRA; entrenamiento LoRA pendiente."
 ---
 
-Esta es la **Parte 2** de nuestro diario de *fine-tuning* en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**.
+**Estado:** En pausa (baseline listo, entrenamiento pendiente) · **Fechas:** 2026-12-28 · **Entradas:** 01–02
 
-En la [Parte 1 (`Qwen3.5-9B`, Entradas 01–11)](/es/07-ai-ddd/fine-tuning/training-field-log/) — ya **cerrada** — completamos **7 experimentos** sobre `unsloth/Qwen3.5-9B`. La arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` en `tsc` y `100 %` en AST** en los Value Objects completados, mientras que `eval-human` (código + **tests autoescritos juntos**) se estancó en **`56 %–58 %`**.
+> **Nota cronológica:** las Entradas 01–02 se registraron el **`2026-12-28`** para dejar verificado el clúster y cerrar la matriz baseline `2×2` Prompting frente a LoRA sobre `qwen-4-35b` base. El entrenamiento LoRA del `35B-A3B` quedó **en pausa** mientras terminábamos el arco SFT `v3/v4` del `9B` ([Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/)) y abríamos el piloto `RLVR / GRPO` ([Parte 3](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/)).
 
-Después, el [Interludio (`9B` v3)](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/) midió exactamente **los mismos modelos `9B` contra tests externos fijos de contrato (`--suite contract`)**: **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)**, y `vo-v2-thinking` marcó **`76 %`**. Eso redefine la pregunta de la **Parte 2**: en vez de preguntar si el `35B` rompe un techo del `56 %` programando VOs, medimos **cuánto sabe ya `unsloth/Qwen4-35B-A3B` base** frente a su LoRA y si escribe **mejores tests y respuestas más rápidas** (`3B` activos) con el mismo dataset.
+Esta es la **Parte 4** de nuestro diario de *fine-tuning* en **NVIDIA DGX Spark (GB10 · 128 GB UMA)**.
+
+En la [Parte 1 (`Qwen3.5-9B`, Entradas 01–11)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — ya **cerrada** — completamos **7 experimentos** sobre `unsloth/Qwen3.5-9B`. La arquitectura DDD y los tipos TypeScript alcanzaron **`100 %` en `tsc` y `100 %` en AST** en los Value Objects completados, mientras que `eval-human` (código + **tests autoescritos juntos**) se estancó en **`56 %–58 %`**.
+
+Después, la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) midió exactamente **los mismos modelos `9B` contra tests externos fijos de contrato (`--suite contract`)**: **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)**, y `vo-v2-thinking` marcó **`76 %`**. Eso redefine la pregunta de la **Parte 4**: en vez de preguntar si el `35B` rompe un techo del `56 %` programando VOs, medimos **cuánto sabe ya `unsloth/Qwen4-35B-A3B` base** frente a su LoRA y si escribe **mejores tests y respuestas más rápidas** (`3B` activos) con el mismo dataset.
 
 ---
 
-## Entrada 01 — Preparación del Experimento B: `unsloth/Qwen4-35B-A3B`, chequeo de entorno y rigor metodológico (`2026-12-28`)
+## Entrada 01 — 2026-12-28 · Preparación del Experimento B: `unsloth/Qwen4-35B-A3B`, chequeo de entorno y rigor metodológico
 
 ### 1. Listón a batir (y la matriz real `25 VO × 5 LoRAs válidos`)
 
@@ -34,7 +38,7 @@ Después, el [Interludio (`9B` v3)](/es/07-ai-ddd/fine-tuning/training-field-log
 
 *†Un `fetch failed` puntual en `human-vo-012` en el Turno 1 — sobre los `24` VOs completados, `vo-v2-thinking-repair1` marcó **`100 %` `tsc`, `100 %` AST y `58,3 %` All-Green (`14/24`)**.*
 
-**Listón en contratos externos (`--suite contract`, 25 VOs, revisión inicial `13 ES / 12 EN` — ya estandarizada `100 %` en inglés):** `base` **`0 %`**, `vo-v2-thinking` **`76 %`** (`19/25` tanto en `r1` como en `r2`), **`vo-v1` `92 %` (`23/25`, `100 %` AST, `12/12` EN)**. Desglose completo en el [Interludio](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).
+**Listón en contratos externos (`--suite contract`, 25 VOs, revisión inicial `13 ES / 12 EN` — ya estandarizada `100 %` en inglés):** `base` **`0 %`**, `vo-v2-thinking` **`76 %`** (`19/25` tanto en `r1` como en `r2`), **`vo-v1` `92 %` (`23/25`, `100 %` AST, `12/12` EN)**. Desglose completo en la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/).
 
 Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-off`, `dpo-on`, `v2-thk`, `v2-rep1`) separa los **muros reales** del **ruido**:
 
@@ -71,7 +75,7 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 
 ### 3. Dataset exacto reutilizado (actualizado tras la serie 9B v3 — coste 0 en datos)
 
-- **`v3-c-train.jsonl` (modo directo, `enable_thinking: false`):** **`2.333` filas verificadas** repartidas en las 8 familias (`A_gen 25,7 %`, `B_tdd 21,4 %`, `F_repair 15,6 %` con máscara `-100`, `E_tests 10,7 %`, `C_pred 9,6 %`, `G_evol 7,9 %`, `H_replay 4,8 %`, `D_ctr 4,2 %`, `avg=2.984 tok`), generadas con mezcla purista **`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`** (`C`, `D` y `G`) y `0` solape. *(Ablación opcional: probar una mezcla menos diluida con `A_gen ~40 %` si hace falta; ver [Interludio: 9B v3](/es/07-ai-ddd/fine-tuning/training-field-log-9b-v3/).)*
+- **`v3-c-train.jsonl` (modo directo, `enable_thinking: false`):** **`2.333` filas verificadas** repartidas en las 8 familias (`A_gen 25,7 %`, `B_tdd 21,4 %`, `F_repair 15,6 %` con máscara `-100`, `E_tests 10,7 %`, `C_pred 9,6 %`, `G_evol 7,9 %`, `H_replay 4,8 %`, `D_ctr 4,2 %`, `avg=2.984 tok`), generadas con mezcla purista **`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`** (`C`, `D` y `G`) y `0` solape. *(Al retomar el entrenamiento evaluaremos también el pack `v4` calibrado por tokens con `50 % A_gen`; ver [Parte 2: `9B` v3/v4](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/).)*
 - **`v3-c-valid.jsonl`:** **`164` filas verificadas de evaluación** (`avg=2.423 tok`, `0` solape; excluidas las filas de `F_repair` cuyo turno 1 procedía de `train`).
 - **Suites de evaluación separadas:** `eval-contract.vo.jsonl` (`25` contratos externos fijos), `eval-human.vo.jsonl` (`25` VOs + `5` negativos) y `vo-verified.eval_ood.jsonl` (`89` VOs *holdout* en 4 dominios inéditos).
 - Todos están en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects).
@@ -95,11 +99,11 @@ Cruzar los `25` Value Objects en los **5 runs válidos del `9B`** (`v1`, `dpo-of
 
 ---
 
-## Entrada 02 — Matriz `2×2` completa: Prompting frente a LoRA (`9B` vs. `35B-A3B`, `2026-12-28`)
+## Entrada 02 — 2026-12-28 · Matriz `2×2` completa: Prompting frente a LoRA (`9B` vs. `35B-A3B`)
 
 Ejecutamos la **matriz completa `2×2` de Prompting frente a LoRA** contra **`--suite contract`** (`25` Value Objects con tests externos fijos de Vitest y `--save-outputs`), comparando **`Qwen3.5-9B` denso (`BF16`)** y **`qwen-4-35b` MoE (`kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn`, sin LoRA)** en tres modos de prompt desde `scripts/dataset-pilot/eval-model.ts`:
 
-1. **Prompt corto (`~65` tokens est. / `259` caracteres):** el *system prompt* mínimo usado en toda la Parte 1 y el Interludio.
+1. **Prompt corto (`~65` tokens est. / `259` caracteres):** el *system prompt* mínimo usado en toda la Parte 1 y la Parte 2.
 2. **Prompt de Executable Spec (`--with-spec-prompt`, `~590` tokens est. / `2.357` caracteres):** inyecta el *Assistant Prompt* de `02 · Value Objects` más las reglas de formato de salida (`9,1×` más grande). Como `DEFAULT_VO_SPEC.objectFreeze` vale **`false`**, esta variante omite `Object.freeze(this)` del *system prompt* aunque cada contrato de usuario sí lo pide.
 3. **Prompt de Spec alineado (`--with-spec-prompt --spec-object-freeze`, `~601` tokens est. / `2.403` caracteres):** añade `Object.freeze(this)` al *system prompt* (`9,2×` más grande) para que sistema y usuario no se contradigan.
 
@@ -156,7 +160,9 @@ Para la explicación didáctica y la analogía del triaje hospitalario, ver [Có
 
 ## Guías relacionadas
 
-- [Diario · Parte 1: `Qwen3.5-9B` (Cerrado)](/es/07-ai-ddd/fine-tuning/training-field-log/) — Entradas 01–11: piloto de dataset, SFT, DPO *off/on-policy*, destilación `<think>` y `repair1`.
+- [Diario · Parte 1: `Qwen3.5-9B` (SFT v1, DPO y `<think>`)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — Entradas 01–11: piloto de dataset, SFT, DPO *off/on-policy*, destilación `<think>` y `repair1`.
+- [Diario · Parte 2: `Qwen3.5-9B` (Serie v3/v4, TDD y Mutantes)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) — 8 familias + TDD, pack `v4` calibrado por tokens, benchmark sellado con 80 mutantes y `Mistral 5 Nano`.
+- [Diario · Parte 3: `Qwen3.5-9B` (`RLVR / GRPO`)](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — piloto GRPO de 100 pasos puntuado directamente con nuestro sandbox determinista.
 - [Cómo funciona el Fine-Tuning (desde cero)](/es/07-ai-ddd/fine-tuning/how-it-works/) — guía didáctica con el cálculo completo de memoria de trabajo desde `config.json` (`4B`, `9B`, `27B` y `35B-A3B`).
 - [DGX Spark (GB10) + Unsloth Desktop](/es/07-ai-ddd/fine-tuning/dgx-spark-unsloth-desktop/) — parámetros exactos de Unsloth Desktop y comandos operativos.
 - [Vista general y roadmap](/es/07-ai-ddd/fine-tuning/) — arquitectura de 4 fases y lista de modelos *student*.

@@ -1,29 +1,34 @@
 ---
-title: "Training Field Log — Part 1B: Qwen3.5-9B v3/v4 & Closure (Closed)"
-description: "Evolving the 9B model through v3 (8 task families + TDD) and v4 (token-calibrated), sealed 80-mutant benchmark, Mistral 5 Nano teacher swap, and final closure of the 9B series."
+title: "Training Field Log — Part 2: Qwen3.5-9B (v3/v4, TDD & Mutants)"
+description: "Evolving Qwen3.5-9B through v3 (8 task families + TDD) and v4 (token-calibrated), sealed 80-mutant benchmark, Mistral 5 Nano teacher swap, and final closure of the 9B SFT series."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 5
 estMinutes: 12
 sidebar:
-  label: "Field Log — Part 1B: 9B v3/v4"
+  label: "Field Log · Part 2: 9B v3/v4 & TDD"
   order: 5
 reviewStatus: reviewed
 reviewedAt: 2026-12-31
 questionnaire: na
+reviewNotes: "Closed Part 2 engineering diary (Qwen3.5-9B v3/v4, TDD & mutants, Entries 01–06). Continued in Part 3 (training-field-log-03-9b-rlvr-grpo.mdx)."
 ---
 
 import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
 
-In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log/), we asked the `9B` to fix a webhook URL case. It fixed `127.0.0.1` and built a **2,304-character** URL to test the **512-character** boundary. Vitest went red. Did the Value Object fail, or did the test build the wrong input?
+**Status:** Closed (SFT) · **Dates:** 2026-12-28 → 2026-12-31 · **Entries:** 01–06
+
+In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/), we asked the `9B` to fix a webhook URL case. It fixed `127.0.0.1` and built a **2,304-character** URL to test the **512-character** boundary. Vitest went red. Did the Value Object fail, or did the test build the wrong input?
 
 That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
 
-> **`9B` series closed (`2026-12-31`).** This entry started as a plan to measure code, tests, and repair separately on `Qwen3.5-9B`, and grew into the complete `v3` + `v4` arc (`8` task families, sealed `40`-VO / `80`-mutant benchmark, `Mistral 5 Nano` teacher swap, and the `9B` Pareto frontier). Jump straight to [**Section 09**](#09--v4-a-9b-results-and-final-closure-of-the-9b-series-2026-12-31) for the final verdict and a plain-language guide on which `9B` model to choose.
+> **`9B` SFT series closed (`2026-12-31`).** This chapter started as a plan to measure code, tests, and repair separately on `Qwen3.5-9B`, and grew into the complete `v3` + `v4` arc (`8` task families, sealed `40`-VO / `80`-mutant benchmark, `Mistral 5 Nano` teacher swap, and the `9B` Pareto frontier). Jump straight to [**Entry 06**](#entry-06--2026-12-31--v4-a-9b-results-and-final-closure-of-the-9b-sft-series) for the final verdict and a plain-language guide on which `9B` model to choose.
 
 ---
 
-## 01 · What seven experiments taught us
+## Entry 01 — 2026-12-28 · Designing v3: Three Papers and Eight Task Families
+
+### 1. What seven experiments taught us
 
 | `eval-human` · 25 VOs | `tsc` | AST | *All Green* |
 |---|---:|---:|---:|
@@ -37,7 +42,7 @@ The last row includes one `fetch failed`. The repair run recovered three cases a
 
 A second clue comes from `human-vo-011`. The original `Slug` already called `trim().toLowerCase()`. The model preserved that behavior and wrote a test rejecting uppercase input. The new contract explicitly requires normalization first. Switching to `contract` also changes the prompt and API. To isolate test effects we’ll run **the same implementation** against both suites wherever the contracts match.
 
-## 02 · Three papers and three design decisions
+### 2. Three papers and three design decisions
 
 - **[Comet-9B · section 3](https://arxiv.org/html/2609.34359v1)**. Working from `Qwen3.5-9B Base`, the authors combine `8,418` SFT trajectories. Adding input/output and precondition/postcondition reasoning yields a reported `+9.70` points on SWT-Bench Verified. **We’ll test** whether predicting VO behavior helps uncover counterexamples. Their SFT starts from a checkpoint already trained with Code RL.
 - **[ReTerm-9B · Table 1](https://arxiv.org/html/2610.18484v1)**. With recovery demonstrations and RL, the authors report a gain from `45.2` to `58.4` on SWE-bench Verified. **We’ll reuse** the student’s own failures as repair context. The published result combines both stages. Our pilot uses SFT alone.
@@ -47,13 +52,13 @@ These are author-reported results on different benchmarks. None establishes a ce
 
 ---
 
-## 03 · One business rule, eight tasks
+### 3. One business rule, eight tasks
 
 > Our promotions allow discounts from 0 to 80%, inclusive. Decimals are fine. Could you write the TypeScript type and its tests?
 
 We keep the original request. The generator stores `seedId`, language, family and mutation as internal metadata. A user can write a ticket, story, Markdown plan or review question without translating the domain into YAML.
 
-### From 1,008 examples in v2 to 3,000 in v3
+#### From 1,008 examples in v2 to 3,000 in v3
 
 Matching prompts in `vo-train-thinking-final.jsonl` against `vo-qlora.train.jsonl` and `replay-qlora.train.jsonl` gives **903 VOs and 105 replay examples**. We already varied the domain and wording in v2. In v3 we’ll also vary what the model does with each rule.
 
@@ -73,7 +78,7 @@ To preserve the generation practice that accompanied the 96% AST score, we raise
 
 In v2 we count refactoring from primitives under A and reserve G for `evolve-existing`. Zero means the task had no dedicated training examples. For instance, **878 of 903 VOs** do include tests, written after the implementation. Percentages count examples. We’ll also measure supervised tokens per family.
 
-### Variety to retain within each task
+#### Variety to retain within each task
 
 These three breakdowns describe the same **903 VOs** in v2. We’ll use them to check v3 coverage within each applicable family.
 
@@ -85,7 +90,7 @@ These three breakdowns describe the same **903 VOs** in v2. We’ll use them to 
 
 **Language control.** All 954 verified training VOs are tagged as English. To eliminate language as a confounding variable during benchmarking, **all evaluation suites (`eval-human`, `eval-contract`, and `eval_ood`) are now 100% English**: `eval-human` was translated in `da0a8cf`, and `eval-contract` was translated right after the initial Step 1 bilingual run (`13 ES / 12 EN`) reported below. We’ll pin each suite revision before comparing models.
 
-### From requirement to a test that catches the defect
+#### From requirement to a test that catches the defect
 
 For families C and D we deliberately supply this incomplete implementation.
 
@@ -106,7 +111,7 @@ it('rejects NaN', () => {
 
 We accept the example if the test **fails on the mutant and passes on the reference** that checks `Number.isFinite(value)`. We repeat with `>` changed to `>=`, missing defensive copies and omitted normalization. We discard equivalent mutants and compilation failures.
 
-### From a real failure to a multi-turn example
+#### From a real failure to a multi-turn example
 
 We have `119` on-policy pairs from `vo-v1`. Of these, `86` carry only `UNIT-TEST` and `27` only `TS-COMPILE`. We’ll replay them. A Vitest label alone cannot identify the faulty file. All `326` DPO pairs share seeds with verified examples, and the `219` rejected rows need a verified fix before reuse.
 
@@ -119,9 +124,9 @@ Of the `300` repair cases we propose `120` implementation fixes, `80` test fixes
 
 ---
 
-## 04 · DGX Spark runbook
+## Entry 02 — 2026-12-28 · `9B` Baselines on `contract`, 3 English Suites & TDD Modes (`T0`–`T3`)
 
-### Step 1 · Measure before training
+### 1. Step 1 · Measure before training
 
 We already have `--suite contract`, `--save-outputs` and `--rescore`. From the website root, with `vo-v2-thinking` served on `chappie`, our first planned run is below.
 
@@ -155,7 +160,7 @@ Four findings that reshape the whole roadmap:
 1. **The `56%` `9B` ceiling was self-written test coherence, not VO coding ability:** against fixed external Vitest tests, **`vo-v1` jumps from `0%` (base) to `92%` (`23/25`), `100%` AST (`25/25`), and `12/12` (`100%`) in English** — faster than both `base` and `vo-v2-thinking`. Its only 2 misses were both on Spanish prompts: `contract-vo-019` (`SurveyOptions` lowercased stored labels instead of keeping original casing) and `contract-vo-025` (`Fraction`, `Math.gcd` `TS2339`).
 2. **Measured run-to-run noise (`v2-r1` vs. `v2-r2`):** identical **`76%` (`19/25`)**, with only `2` flips (`contract-vo-001` `false → true`, `contract-vo-014` `true → false`) — batching variance on `n=25` is roughly `±1–2` cases (`±4–8 pp`).
 3. **Paired comparison (`vo-v1` vs. `vo-v2-r2`): `5–1` for `vo-v1`:** `vo-v1` won `003`, `005`, `013`, `014`, and `024`, losing only `019`. Likely cause: `vo-v1` (Unsloth Studio) trained **`all-linear` (`102M` params = `1.06%`, including Qwen3.5's 24 hybrid *Gated DeltaNet* layers)**, whereas `vo-v2-thinking` (DDP) only wrapped the 7 classic modules (`58M` = `0.61%`), and `<think>` added `+28 s` latency and drift on mechanical VOs.
-4. **Completed in [Part 2, Entry 02](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/#entry-02--complete-22-matrix-prompting-vs-lora-9b-vs-35b-a3b-2026-12-28):** with `eval-contract.vo.jsonl` standardized to **100% English**, we measured the full **`2×2` Prompting vs. LoRA matrix** (`9B` prompting tops out at `56%` with `~601` tokens vs. `v3-en-v1` LoRA **`92%`** with `~65` tokens — **`9–0` paired**; `35B` base jumps `0% → 88%` in `13.9 s` with `--with-spec-prompt`).
+4. **Completed in [Part 4, Entry 02](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/#entry-02--2026-12-28--complete-22-matrix-prompting-vs-lora-9b-vs-35b-a3b):** with `eval-contract.vo.jsonl` standardized to **100% English**, we measured the full **`2×2` Prompting vs. LoRA matrix** (`9B` prompting tops out at `56%` with `~601` tokens vs. `v3-en-v1` LoRA **`92%`** with `~65` tokens — **`9–0` paired**; `35B` base jumps `0% → 88%` in `13.9 s` with `--with-spec-prompt`).
 
 #### Complete 3-suite 100% English baseline (`v3-en-v1` / `vo-v1`)
 
@@ -173,7 +178,7 @@ All three evaluation suites were run separately on `vo-v1` (`--no-thinking`, `~6
 - **`human` negatives (`5`):** `5/5` (`100%`) no over-trigger, `4/5` (`80%`) compile. Translating `human` to pure English raised `vo-v1` `tsc` (`92% → 100%`) and AST (`96% → 100%`), while Vitest stayed pinned at `56%`.
 - **`ood` confirms the `55%–56%` self-written test ceiling is not small-sample noise:** across `80` completed VOs in 4 unseen domains (`aviation`, `maritime-shipping`, `clinical-trials`, `sports-betting`), `vo-v1` generalizes DDD & TypeScript (`96.3%` AST, `90.0%` `tsc`) yet hits the exact same `56.3%` Vitest / `55.0%` All-Green plateau (`9` infra `fetch failed` timeouts reported separately: `0021`, `0027`, `0030`, `0038`, `0043`, `0053`, `0082`, `0086`, `0092`).
 
-### Step 2 · Isolate TDD before training another LoRA
+### 2. Step 2 · Isolate TDD before training another LoRA
 
 | Planned test | Turn 1 | Turn 2 |
 |---|---|---|
@@ -204,7 +209,7 @@ Three findings that lock in Step 3 (`v3`):
 2. **Single-task SFT locked the output template:** `vo-v1` ignored tests-first in `T1` (**`24/24`** still wrote code first) and ignored tests-only in `T2` Turn 1 (**`24/24`** wrote code + tests). In `T2` Turn 2 it obeyed and rewrote only the code (`0/24` tests), acting as a self-rewrite pass (`22/24 = 91.7%`, fixing `018` and `024`). This proves **prompting alone cannot switch a single-task `9B` LoRA to TDD or multi-turn workflows** — those families must be trained explicitly in Step 3 (`v3`).
 3. **Paired diffs & persistent wall:** `T1 vs T0` (`1–2`), `T2 vs T0` (`2–1`), `T3 vs T0` (`2–2`, fastest at `99.9 s`); `contract-vo-025` (`Fraction`) failed **`5/5`** across all modes.
 
-### Step 3 · Build and train in stages
+### 3. Step 3 · Build and train in stages
 
 We’ll split `train`, `valid` and evaluation **before** expanding seeds. Each problem stays with its translations, repairs and mutants. We’ll reserve unseen contracts for the final decision. In the first batch we’ll inspect truncation, `<think>` and `-100` labels, especially at the end of tests and in failed attempts.
 
@@ -217,7 +222,7 @@ We’ll split `train`, `valid` and evaluation **before** expanding seeds. Each p
 
 Each LoRA will start from the same base checkpoint. We’ll match supervised token budgets for controlled comparisons and keep thinking settings aligned across training and inference. Before T1 and v3-A we’ll adapt the `eval-model.ts` extractor, which currently treats the first block as implementation. The pilot uses SFT without another DPO or GRPO round.
 
-## 05 · When to move to entities
+### 4. When to move to entities
 
 Our primary measure will be **external contracts passed on the first attempt**. We’ll report wins and losses by ID, AST and `tsc` regressions, mutation scores, recoveries on reproducible failures and cost per valid solution. If differences fall within run-to-run variation, we’ll expand the contracts before choosing a checkpoint.
 
@@ -225,7 +230,7 @@ If contracts pass but student tests fail, we’ll work on test data. If both fai
 
 ---
 
-## 06 · Full v3 results: `v3-A`, `v3-B`, `v3-C` and purist shards
+## Entry 03 — 2026-12-29 → 2026-12-30 · Full v3 Results: `v3-A`, `v3-B`, `v3-C` and Purist Shards
 
 All three v3 DDP experiments (`v3-A` → `v3-B` → `v3-C`) and the purist `qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local` shards (`C`, `D`, and `G`) are complete.
 
@@ -279,7 +284,7 @@ Suites are reported separately (never merged), with both raw and completed denom
 1. **Task switching is solved (`0/24 → 25/25`).** Every v3 checkpoint (`v3-A`, `v3-B`, `v3-C`) emitted **tests first on `T1` (`100%`)** while keeping **`human` `100%` code-first** (`0` format bleed).
 2. **`-100` masked self-repair works (`40% → 52%`, `100%` `tsc`).** Supervising only the final turn in **Family F** produced `+3` repaired VOs (`+12 pp`), pushed `tsc` to **`100%`**, and doubled negative-helper compilation (`40% → 80%`).
 3. **Generalization vs. specialization trade-off on a `9B` adapter:** adding all 8 families (`v3-C`) boosted `ood` sharply over `v3-B` (**`+14` net, `94.4%` AST, `47/89` raw** — matching `v3-en-v1` `32`–`32` paired on the `80` completed items). Yet diluting `A_gen` from `~90%` (`v3-en-v1`) down to `25.7%` (`600/2,333`) cost single-shot `contract` accuracy (`92% → 64%`, `-7` paired).
-4. **Honest next step:** before expanding to `03 · Entities`, the highest-leverage experiment is running **Entry 03 on `Qwen4-35B-A3B`** (router frozen, `0` `mlp.gate` and `0` `visual.*` targets) to see whether a `35B-A3B` MoE holds both **specialized `contract` precision (`92%+`)** and **8-family `ood` + `repair1` capability** without the `9B` capacity squeeze.
+4. **Honest next step:** before expanding to `03 · Entities`, the highest-leverage experiment is running **Entry 03 on `Qwen4-35B-A3B`** ([Part 4](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/), router frozen, `0` `mlp.gate` and `0` `visual.*` targets) to see whether a `35B-A3B` MoE holds both **specialized `contract` precision (`92%+`)** and **8-family `ood` + `repair1` capability** without the `9B` capacity squeeze.
 
 ### Purist v3 dataset shards & packed splits (`qwen-4-35b + nvidia/GLM-5.3-Flash-FP4-Local`)
 
@@ -297,7 +302,7 @@ Suites are reported separately (never merged), with both raw and completed denom
 
 ---
 
-## 07 · `9B` closing audit: P0–P4, sealed mutation benchmark, and `v4` pack
+## Entry 04 — 2026-12-30 · `9B` Closing Audit: P0–P4, Sealed Mutation Benchmark, and `v4` Pack
 
 After completing `v3-C`, we ran a rigorous audit before spending more GPU hours on `9B`: we fixed test-less greens in the evaluator, reproduced the baseline over stable `node:http` transport, measured cross-adapter repair with zero hidden signals, built a **sealed benchmark of `40` unseen VOs + `10` negatives + `80` mutants**, and audited `v3-C`'s **exact supervised tokens** with the `Qwen3.5-9B` tokenizer.
 
@@ -383,18 +388,18 @@ Exact counts with the real `unsloth/Qwen3.5-9B` tokenizer on `v3-c-train.jsonl` 
 
 ### 5. Decision checkpoint
 
-1. **Move straight to `Qwen4-35B-A3B` ([Part 2 · Entry 03](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)):** reusing the **token-calibrated `v4` pack (50% `A_gen`)** and the **sealed `40+10` benchmark with `80` mutants**, against a thoroughly characterized `9B` (`vo-v1` code-only 77.5% + `vo-v3-C` TDD 85.0% / 17 complete deliveries).
+1. **Move straight to `Qwen4-35B-A3B` ([Part 4 · Entry 03](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)):** reusing the **token-calibrated `v4` pack (50% `A_gen`)** and the **sealed `40+10` benchmark with `80` mutants**, against a thoroughly characterized `9B` (`vo-v1` code-only 77.5% + `vo-v3-C` TDD 85.0% / 17 complete deliveries).
 2. **Optional `v4-A` validation on `9B` (~4 h DDP, 1 run):** resume from `vo-v1` (vision frozen) for `317` steps (`save_steps=79`) to test whether a single `9B` adapter can hold ≥77.5% code-only **and** ≥85.0% / 17+ complete deliveries under `T1`.
 
 ---
 
-## 08 · Replacing `GLM-5.3-Flash` with `Mistral 5 Nano` (95B NVFP4) for the 25% teacher slice (`2026-12-30`)
+## Entry 05 — 2026-12-30 · Replacing `GLM-5.3-Flash` with `Mistral 5 Nano` (95B NVFP4) for the 25% Teacher Slice
 
 *Status: validated on the `contract` suite (`n = 25`); queued for the 10-seed Step 2A `json_schema` smoke test and Station 03's first production run.*
 
 ### 1. Why replace `glm-5.3-flash` for the 25% diversity slice
 
-In Run #2 ([Part 1 · Entry 05](/07-ai-ddd/fine-tuning/training-field-log/)), the **25% `glm-5.3-flash` slice** became the largest bottleneck in synthetic data generation:
+In Run #2 ([Part 1 · Entry 02](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/)), the **25% `glm-5.3-flash` slice** became the largest bottleneck in synthetic data generation:
 
 - **`qwen-4-35b` (75%, `875` train, 2 nodes):** `~1h 42m` generation, **`85.7%`** final pass rate.
 - **`glm-5.3-flash` (25%, `298` train, 2-node cluster, `concurrency=2`):** **`4h 03m` generation + `1h 01m` verify/pack (`5h 04m` total)**, **`68.5%`** final pass rate, **`26%`** self-repair rescue rate without thinking.
@@ -448,7 +453,7 @@ Increasing `maxTokens` for Mistral (`4,096` in Step 2A, `16,384` in Step 2B) onl
 
 ---
 
-## 09 · `v4-A` (`9B`) results and final closure of the `9B` series (`2026-12-31`)
+## Entry 06 — 2026-12-31 · `v4-A` (`9B`) Results and Final Closure of the `9B` SFT Series
 
 We ran the full **`v4-A`** validation on **2 DGX Spark nodes (`chappie` + `tars`, DDP)** resuming from `vo-v1` (vision frozen: **`86,556,672`** trainable LoRA params across the 12 text + DeltaNet modules and **`15,399,936`** frozen vision LoRA params across 216 tensors), using the token-calibrated pack (`50% A_gen`, Stage 1 → Stage 2 curriculum, **`317` steps / `1` epoch**, `lr = 3e-5`, `save_steps = 79`).
 
@@ -525,7 +530,7 @@ We ran the full **`v4-A`** validation on **2 DGX Spark nodes (`chappie` + `tars`
 
 1. **`v4-A` proved that code-only forgetting was caused by token weighting:** recalibrating to `50% A_gen` (`1` epoch, `lr=3e-5`, vision frozen) recovered **`+20.0 pp` on final `contract` (`64% → 84%`)**, **`+20.0 pp` on sealed code-only (`57.5% → 77.5%`, tying `vo-v1` in `34.1 s`)**, **`100%` AST at every checkpoint**, and **tied the all-time best `human + repair1` (`68.0%`, `100%` `tsc`/AST/negatives)** in a single adapter.
 2. **The `9B` Pareto frontier is now mapped:** shifting `B/F/G` budget back to `A_gen` traded away `T1` test quality (`17/40 → 7–8/40` complete deliveries, **-22.5 / -25.0 pp** statistically significant vs. `v3-C`). On `Qwen3.5-9B`, **no single LoRA adapter** simultaneously hits the code-only/repair ceiling (`v4-a-final`: `77.5%` sealed, `68%` human) **and** the TDD mutation ceiling (`v3-C`: `85.0%` `T1`, `17/40` complete deliveries).
-3. **Decision:** **we are closing the `9B` experiments permanently**. Next up is **`Qwen4-35B-A3B`** ([Part 2 · Entry 03](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)) reusing the **token-calibrated `v4` pack**, the **sealed `40+10` benchmark with `80` mutants**, explicit prompt rules forbidding **preceding `src/exceptions/` blocks and `.ts` import extensions**, and **`Mistral 5 Nano` (`low`)** for the 25% diversity slice as we expand to `03 · Entities`.
+3. **Decision:** **we are closing the `9B` SFT experiments permanently**. Next, we open a short **RLVR / GRPO pilot on `vo-v4a-final`** ([Part 3](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/)) before resuming **`Qwen4-35B-A3B`** ([Part 4 · Entry 03](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)) with the **token-calibrated `v4` pack**, the **sealed `40+10` benchmark with `80` mutants**, explicit prompt rules forbidding **preceding `src/exceptions/` blocks and `.ts` import extensions**, and **`Mistral 5 Nano` (`low`)** for the 25% diversity slice as we expand to `03 · Entities`.
 
 ### 6. In plain words: which `9B` model to pick and where its limit is
 
@@ -553,6 +558,6 @@ What `v4-A` proved is the **short-blanket effect**:
 
 ## Related guides
 
-- [Part 1 · The 11 entries from the `9B` pilot](/07-ai-ddd/fine-tuning/training-field-log/)
-- [Part 2 · Scaling to MoE with the v2 dataset](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)
-- [Part 3 · RL with Verifiers (`RLVR / GRPO`)](/07-ai-ddd/fine-tuning/training-field-log-rlvr-grpo/)
+- [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — the 11 entries from the initial `9B` pilot.
+- [Field Log · Part 3: `Qwen3.5-9B` (`RLVR / GRPO`)](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/) — 100-step GRPO pilot scored directly by our deterministic sandbox.
+- [Field Log · Part 4: Scaling to MoE (`Qwen4-35B-A3B`, paused)](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/) — baseline `2×2` Prompting vs. LoRA matrix and cluster readiness; training pending.
