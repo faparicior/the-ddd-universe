@@ -447,6 +447,87 @@ Subir `maxTokens` solo para Mistral (`4.096` en Step 2A, `16.384` en Step 2B) ú
 
 ---
 
+## 09 · Resultados de `v4-A` (`9B`) y cierre definitivo de la serie `9B` (`2026-12-31`)
+
+Ejecutamos la validación completa **`v4-A`** en **2 nodos DGX Spark (`chappie` + `tars`, DDP)** reanudando desde `vo-v1` (visión congelada: **`86.556.672`** params LoRA entrenables en los 12 módulos texto + DeltaNet y **`15.399.936`** params de visión congelados en 216 tensores), con el pack calibrado por tokens (`50 % A_gen`, currículo Etapa 1 → Etapa 2, **`317` pasos / `1` época**, `lr = 3e-5`, `save_steps = 79`).
+
+<DpoLabCharts lang="es" view="v4-a-results" />
+
+### 1. Entrenamiento DDP (`chappie` + `tars`)
+
+- **Duración exacta:** **`5h 19m 27s`** (`19.170 s`), `317/317` pasos sin errores (parche `torch.exp2 → torch.pow(2.0, x)` en SM121).
+- **Curva de pérdida (`metrics-v4-a-trainer-state.json`):** `train_loss` media **`0,1038`** (paso 1: `0,1193` → paso 317: `0,0595`, `grad_norm = 0,2398`). `eval_loss` bajó de forma monótona hasta meseta:
+  - Paso `80` (`epoch 0,25`): **`0,2255`**
+  - Paso `160` (`epoch 0,50`): **`0,2185`**
+  - Paso `240` (`epoch 0,76`): **`0,2150`**
+  - Paso `317` (`epoch 1,00`): **`0,2150`** (`0,214985`)
+
+### 2. Barrido de checkpoints en `contract` (25 VOs) y transición Etapa 1 → Etapa 2
+
+| Corte | `contract` (25) | `tsc` | AST | Tests sin pedir | Latencia media | Fallos |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **`v4-a-ckpt79`** | **92,0 % (23/25)** | 96,0 % | **100,0 %** | 24/25 | 104,6 s | `018, 025` |
+| `v4-a-ckpt158` | 88,0 % (22/25) | **100,0 %** | **100,0 %** | 25/25 | 121,4 s | `010, 017, 025` |
+| `v4-a-ckpt237` | 80,0 % (20/25) | 96,0 % | **100,0 %** | **0/25** | **41,3 s** | `003, 010, 014, 024, 025` |
+| **`v4-a-final` (317)** | **84,0 % (21/25)** | 96,0 % | **100,0 %** | **0/25** | **41,1 s** | `003, 014, 024, 025` |
+| *(ref.)* `v3-C` (`200→584`) | `72→72→60→64 %` | — | `96→92→84→80 %` | — | — | — |
+
+**Cero olvido estructural:** `AST` se mantuvo en **`100,0 %`** en los cuatro cortes (`+20 pp` sobre el `80 %` final de `v3-C`), y entre el 50 % y el 75 % del run aprendió limpiamente a responder **solo código** (`24–25/25 → 0/25` tests no solicitados, reduciendo la latencia de `121,4 s` a `41,1 s`).
+
+### 3. Benchmark sellado (`40` VOs inéditos + `10` negativos + `80` mutantes, `0` errores)
+
+#### Solo código (`Contract@1` y negativos limpios sin `--tdd-mode`)
+
+| Modelo | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO | Neg. (`tsc`) | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `vo-v1` | **31/40 (77,5 %)** | **17/24** | **14/16** | 100,0 % | 100,0 % | **100,0 %** | 80,0 % | 100,6 s |
+| `vo-v3-b` | 28/40 (70,0 %) | 15/24 | 13/16 | 100,0 % | 95,0 % | **100,0 %** | 80,0 % | 33,6 s |
+| `vo-v3-c` | 23/40 (57,5 %) | 12/24 | 11/16 | 100,0 % | 90,0 % | **100,0 %** | **90,0 %** | **32,3 s** |
+| `v4-a-ckpt79` | 29/40 (72,5 %) | 16/24 | 13/16 | 100,0 % | **100,0 %** | **100,0 %** | **90,0 %** | 83,9 s |
+| **`v4-a-final`** 🏆 | **31/40 (77,5 %)** | **17/24** | **14/16** | **100,0 %** | **100,0 %** | **100,0 %** | 80,0 % | **34,1 s** |
+
+*Emparejados solo código (`n=40`):* `v4-a-final` vs. `vo-v1` (`both=29`, `v1-only=2`, `v4a-only=2`, `neither=7` — empate exacto con `0/40` tests no pedidos y **3× más rápido**); `v4-a-final` vs. `v3-C` (`both=23`, `v3c-only=0`, **`v4a-only=+8`**, `neither=9`).
+
+#### Código + tests (`t0` / `t1` + puntuación contra `80` mutantes)
+
+| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Tests vál. (ref.) | Mutación eff. (cond.) | **Entrega comp.** | T1 fmt | Neg. limpios | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sealed-t0-v1` | 33/40 (82,5 %) | 18/24 · **15/16** | 100 % · 100 % | 9/40 (22,5 %) | 22,5 % (100,0 %) | 9/40 | 0/40 | — | 139,9 s |
+| `sealed-t1-v1`* | 30/40 (75,0 %) | 17/24 · 13/16 | 95 % · 95 % | 12/40 (30,0 %) | 28,7 % (95,8 %) | 11/40 | 0/38 | — | 132,8 s |
+| `sealed-t1-v3-b` | 33/40 (82,5 %) | 20/24 · 13/16 | 100 % · 95 % | 11/40 (27,5 %) | 25,0 % (90,9 %) | 8/40 | **40/40** | — | 134,3 s |
+| **`sealed-t1-v3-c`** 🏆 | **34/40 (85,0 %)** | 20/24 · 14/16 | **100 %** · 95 % | **17/40 (42,5 %)** | **40,0 % (94,1 %)** | **17/40** | **40/40** | — | 136,7 s |
+| `sealed-t1-v4-a-ckpt79` | 33/40 (82,5 %) | **21/24** · 12/16 | 97,5 % · 92,5 % | 8/40 (20,0 %) | 17,5 % (87,5 %) | 8/40 | **40/40** | 10/10 · 8/10 | **118,7 s** |
+| `sealed-t1-v4-a` (final)† | 28/40 (70,0 %) | 16/24 · 12/16 | 85,0 % · 85,0 % | 9/40 (22,5 %) | 20,0 % (88,9 %) | 7/40 | **40/40** | **10/10 · 9/10** | 125,1 s |
+
+*\* `sealed-t1-v1` tuvo `2` timeouts de 600 s. Los negativos de `v4-A` ya se midieron con el fix de `buildTddPrompt` aplicado (sin coletilla VO).*
+*† En `sealed-t1-v4-a`, **5 de los 6 fallos AST/`tsc`** (`003, 012, 017, 018, 024`) se debieron a emitir un bloque previo `File: src/exceptions/invalid-*-error.ts` antes del VO (el extractor toma el primer bloque `File:`). Además, `26/31` tests inválidos compilaron pero fallaron aserciones frente al contrato de referencia (`UNIT-TEST`).*
+
+**Bootstrap pareado estratificado (`10.000` remuestreos, `n = 40` VOs):**
+
+| Comparación | `Contract@1` | Tests válidos (ref.) | Entrega completa | Mutación efectiva |
+| --- | ---: | ---: | ---: | ---: |
+| `t0-v1` → `t1-v4-a` (final) | -12,5 pp [-27,5, 0,0] | 0,0 pp [-15,0, +15,0] | -5,0 pp [-20,0, +10,0] | -2,5 pp [-17,5, +12,5] |
+| `t1-v3-c` → `t1-v4-a` (final) | **-15,0 pp [-27,5, -2,5]** | **-20,0 pp [-35,0, -5,0]** | **-25,0 pp [-40,0, -10,0]** | **-20,0 pp [-35,0, -5,0]** |
+| `t0-v1` → `t1-v4-a-ckpt79` | 0,0 pp [-12,5, +12,5] | -2,5 pp [-20,0, +15,0] | -2,5 pp [-20,0, +15,0] | -5,0 pp [-22,5, +12,5] |
+| `t1-v3-c` → `t1-v4-a-ckpt79` | -2,5 pp [-17,5, +12,5] | **-22,5 pp [-37,5, -7,5]** | **-22,5 pp [-37,5, -7,5]** | **-22,5 pp [-37,5, -7,5]** |
+
+### 4. `human --max-repairs 1` (25 VOs + 5 negativos, `0` errores)
+
+| Run | T1 % | Final VO % | Rep. | `tsc` | AST | Neg. no-VO / `tsc` | Formato | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P3 · `v1 → v1` | 64,0 % | **68,0 %** | +1 | **100,0 %** | **100,0 %** | **100 % / 100 %** | — | 162,3 s |
+| `v3-C + repair1` | 40,0 % | 52,0 % | +3 | **100,0 %** | 96,0 % | 100 % / 80 % | 28/28 código-1º | — |
+| `v4-a-ckpt79 + repair1` | 56,0 % | 64,0 % | +2 | 88,0 % | **100,0 %** | **100 % / 100 %** | 22/25 código-1º | 153,3 s |
+| **`v4-a-final + repair1`** 🏆 | 60,0 % | **68,0 %** | +2 | **100,0 %** | **100,0 %** | **100 % / 100 %** | **25/25 código-1º** | 171,1 s |
+
+### 5. Veredicto final y cierre de la serie `9B`
+
+1. **`v4-A` demostró que el olvido de solo código estaba causado por el peso en tokens:** recalibrar a `50 % A_gen` (`1` época, `lr=3e-5`, visión congelada) recuperó **`+20,0 pp` en `contract` final (`64 % → 84 %`)**, **`+20,0 pp` en solo código sellado (`57,5 % → 77,5 %`, empatando a `vo-v1` en `34,1 s`)**, **`100 %` AST en todos los cortes**, y **el mejor `human + repair1` histórico (`68,0 %`, `100 %` `tsc`/AST/negativos)** en un único adaptador.
+2. **La frontera de Pareto del `9B` queda fijada:** ceder peso de `B/F/G` para proteger `A_gen` penalizó la calidad de los tests en `T1` (`17/40 → 7–8/40` entregas completas, **-22,5 / -25,0 pp** significativos frente a `v3-C`). En `Qwen3.5-9B`, **ningún único adaptador** logra a la vez el techo de solo código/reparación (`v4-a-final`: `77,5 %` sellado, `68 %` human) **y** el techo TDD con mutantes (`v3-C`: `85,0 %` `T1`, `17/40` entregas completas).
+3. **Decisión:** **cerramos definitivamente los experimentos en `9B`**. La siguiente iteración pasa directamente a **`Qwen4-35B-A3B`** ([Parte 2 · Entrada 03](/es/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)) reutilizando el **pack calibrado `v4`**, el **benchmark sellado `40+10` con `80` mutantes**, la regla explícita de **no emitir `src/exceptions/` ni extensiones `.ts` en el bloque del VO**, y **`Mistral 5 Nano` (`low`)** para la cuota del 25 % al escalar a `03 · Entities`.
+
+---
+
 ## Guías relacionadas
 
 - [Parte 1 · Las 11 entradas del piloto `9B`](/es/07-ai-ddd/fine-tuning/training-field-log/)

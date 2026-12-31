@@ -8,11 +8,12 @@
  *   - view="v3-curves":      v3-A, v3-B & v3-C DDP eval_loss curves + purist Qwen/GLM teacher mix
  *   - view="v3-progression": v3-en-v1 vs. v3-A vs. v3-B vs. v3-C (+repair1) across separate suites
  *   - view="v3-sealed":      sealed 40-VO + 80-mutant benchmark (code-only vs TDD vs Complete) + P4 v3-C checkpoint curve
+ *   - view="v4-a-results":   5-way sealed 40-VO + 80-mutant benchmark incl. v4-A (ckpt-79 & final) + v4-A vs v3-C checkpoint curve
  *   - view="both":           renders DPO curves + eval bars stacked
  */
 interface Props {
 	lang?: 'en' | 'es';
-	view?: 'dpo-curves' | 'ddp-curves' | 'eval-bars' | 'v3-curves' | 'v3-progression' | 'v3-sealed' | 'both';
+	view?: 'dpo-curves' | 'ddp-curves' | 'eval-bars' | 'v3-curves' | 'v3-progression' | 'v3-sealed' | 'v4-a-results' | 'both';
 }
 
 const { lang = 'en', view = 'both' } = Astro.props;
@@ -23,6 +24,7 @@ const showBars = view === 'eval-bars' || view === 'both';
 const showV3Curves = view === 'v3-curves';
 const showV3Prog = view === 'v3-progression';
 const showV3Sealed = view === 'v3-sealed';
+const showV4AResults = view === 'v4-a-results';
 
 // SVG plot bounds shared by both DPO line charts
 const W = 380;
@@ -185,6 +187,91 @@ const p4AstPtsData = [
 ];
 const p4ContractPts = p4ContractPtsData.map((p) => `${p4X(p.step)},${p4Y(p.v)}`).join(' ');
 const p4AstPts = p4AstPtsData.map((p) => `${p4X(p.step)},${p4Y(p.v)}`).join(' ');
+
+// v4-A (9B) 5-way sealed 40-VO + 80-mutant comparison
+const v4aSealedModels = [
+	{
+		label: 'vo-v1',
+		sub: isEs ? 'Solo-código · 0/40 T1' : 'Code-only · 0/40 T1',
+		champ: false,
+		bars: [
+			{ pct: 77.5, txt: isEs ? '77.5% solo código (31/40)' : '77.5% code-only (31/40)', cls: 'v1' },
+			{ pct: 82.5, txt: isEs ? '82.5% Contract@1 T0 (33/40)' : '82.5% Contract@1 T0 (33/40)', cls: 'compile' },
+			{ pct: 22.5, txt: isEs ? '22.5% entrega completa (9/40)' : '22.5% complete delivery (9/40)', cls: 'green' },
+		],
+	},
+	{
+		label: 'vo-v3-b',
+		sub: isEs ? '+C/D · 40/40 T1' : '+C/D · 40/40 T1',
+		champ: false,
+		bars: [
+			{ pct: 70.0, txt: isEs ? '70.0% solo código (28/40)' : '70.0% code-only (28/40)', cls: 'v1' },
+			{ pct: 82.5, txt: isEs ? '82.5% Contract@1 T1 (33/40)' : '82.5% Contract@1 T1 (33/40)', cls: 'compile' },
+			{ pct: 20.0, txt: isEs ? '20.0% entrega completa (8/40)' : '20.0% complete delivery (8/40)', cls: 'green' },
+		],
+	},
+	{
+		label: 'vo-v3-c',
+		sub: isEs ? 'Líder TDD · 40/40 T1' : 'TDD leader · 40/40 T1',
+		champ: true,
+		bars: [
+			{ pct: 57.5, txt: isEs ? '57.5% solo código (23/40)' : '57.5% code-only (23/40)', cls: 'v1' },
+			{ pct: 85.0, txt: isEs ? '85.0% Contract@1 T1 (34/40)' : '85.0% Contract@1 T1 (34/40)', cls: 'compile' },
+			{ pct: 42.5, txt: isEs ? '42.5% entrega completa (17/40)' : '42.5% complete delivery (17/40)', cls: 'green' },
+		],
+	},
+	{
+		label: 'v4-a (ckpt-79)',
+		sub: isEs ? 'Pico S1 · 40/40 T1' : 'S1 peak · 40/40 T1',
+		champ: false,
+		bars: [
+			{ pct: 72.5, txt: isEs ? '72.5% solo código (29/40)' : '72.5% code-only (29/40)', cls: 'v1' },
+			{ pct: 82.5, txt: isEs ? '82.5% Contract@1 T1 (33/40)' : '82.5% Contract@1 T1 (33/40)', cls: 'compile' },
+			{ pct: 20.0, txt: isEs ? '20.0% entrega completa (8/40)' : '20.0% complete delivery (8/40)', cls: 'green' },
+		],
+	},
+	{
+		label: 'v4-a (final)',
+		sub: isEs ? 'Líder unificado · 34 s' : 'Unified leader · 34 s',
+		champ: false,
+		bars: [
+			{ pct: 77.5, txt: isEs ? '77.5% solo código (31/40)' : '77.5% code-only (31/40)', cls: 'v1' },
+			{ pct: 70.0, txt: isEs ? '70.0% Contract@1 T1 (28/40)*' : '70.0% Contract@1 T1 (28/40)*', cls: 'compile' },
+			{ pct: 17.5, txt: isEs ? '17.5% entrega completa (7/40)' : '17.5% complete delivery (7/40)', cls: 'green' },
+		],
+	},
+];
+
+// Normalized progress (0..1) checkpoint comparison: v4-A (79/158/237/317) vs v3-C (200/300/400/584)
+const v4CkptContract = [
+	{ f: 79 / 317, v: 92, lbl: '92%' },
+	{ f: 158 / 317, v: 88, lbl: '88%' },
+	{ f: 237 / 317, v: 80, lbl: '80%' },
+	{ f: 1, v: 84, lbl: '84%' },
+];
+const v4CkptAst = [
+	{ f: 79 / 317, v: 100 },
+	{ f: 158 / 317, v: 100 },
+	{ f: 237 / 317, v: 100 },
+	{ f: 1, v: 100 },
+];
+const v3cCkptContract = [
+	{ f: 200 / 584, v: 72, lbl: '72%' },
+	{ f: 300 / 584, v: 72, lbl: '72%' },
+	{ f: 400 / 584, v: 60, lbl: '60%' },
+	{ f: 1, v: 64, lbl: '64%' },
+];
+const v3cCkptAst = [
+	{ f: 200 / 584, v: 96 },
+	{ f: 300 / 584, v: 92 },
+	{ f: 400 / 584, v: 84 },
+	{ f: 1, v: 80 },
+];
+const yCkpt = (pct: number) => Number((PAD.top + ((104 - pct) / (104 - 55)) * PH).toFixed(1));
+const v4CkptContractPts = toPolyline(v4CkptContract, yCkpt);
+const v4CkptAstPts = toPolyline(v4CkptAst, yCkpt);
+const v3cCkptContractPts = toPolyline(v3cCkptContract, yCkpt);
+const v3cCkptAstPts = toPolyline(v3cCkptAst, yCkpt);
 
 const v3ProgressionSuites = [
 	{
@@ -868,6 +955,104 @@ const xTicks = [
 						{isEs
 							? 'Entre los pasos 300 y 400 (segunda época), v3-C pierde -12 pp en contract (72% → 60%) y -8 pp en AST (92% → 84%) por infrarrepresentación de A_gen.'
 							: 'Between steps 300 and 400 (epoch 2), v3-C drops -12 pp on contract (72% → 60%) and -8 pp on AST (92% → 84%) due to underweighted A_gen tokens.'}
+					</p>
+				</figure>
+			</div>
+		</section>
+	)}
+
+	{showV4AResults && (
+		<section class="dlc__block" aria-label={isEs ? 'Resultados de v4-A y frontera de Pareto 9B' : 'v4-A results and 9B Pareto frontier'}>
+			<div class="dlc__grid">
+				<figure class="dlc__card">
+					<div class="dlc__card-head">
+						<strong class="dlc__card-title">
+							{isEs ? 'Sellado (40 VOs · 80 mutantes): serie 9B completa' : 'Sealed (40 VOs · 80 mutants): full 9B series'}
+						</strong>
+						<div class="dlc__legend">
+							<span><i class="dlc__swatch dlc__swatch--v1"></i>{isEs ? 'Solo código' : 'Code-only'}</span>
+							<span><i class="dlc__swatch dlc__swatch--compile"></i>{isEs ? 'Contract@1 TDD' : 'TDD Contract@1'}</span>
+							<span><i class="dlc__swatch dlc__swatch--green"></i>{isEs ? 'Entrega completa' : 'Complete delivery'}</span>
+						</div>
+					</div>
+					<div class="dlc__bars">
+						{v4aSealedModels.map((m) => (
+							<div class={`dlc__bar-row dlc__bar-row--compact ${m.champ ? 'dlc__bar-row--champ' : ''}`}>
+								<div class="dlc__bar-meta">
+									<strong>{m.label}</strong>
+									<span>{m.sub}</span>
+								</div>
+								<div class="dlc__bar-group">
+									{m.bars.map((b) => (
+										<div class="dlc__bar-track">
+											<div class={`dlc__bar dlc__bar--${b.cls}`} style={`width: ${Math.max(b.pct, 1)}%`}></div>
+											<span class={`dlc__bar-val ${m.label === 'v4-a (final)' && b.cls === 'v1' ? 'dlc__bar-val--strong' : m.champ && b.cls !== 'v1' ? 'dlc__bar-val--strong' : ''}`}>{b.txt}</span>
+										</div>
+									))}
+								</div>
+							</div>
+						))}
+					</div>
+					<p class="dlc__note">
+						{isEs
+							? 'v4-A (final) recupera +20 pp en solo código frente a v3-C (77.5% vs. 57.5%, empatado con vo-v1 en 34.1 s), pero cede entregas completas TDD (7/40 vs. 17/40). *5/6 fallos AST/tsc en T1 vinieron de anteponer src/exceptions/.'
+							: 'v4-A (final) recovers +20 pp on code-only vs. v3-C (77.5% vs. 57.5%, matching vo-v1 in 34.1 s), yet trades away TDD complete deliveries (7/40 vs. 17/40). *5/6 T1 AST/tsc fails emitted src/exceptions/ before the VO.'}
+					</p>
+				</figure>
+
+				<figure class="dlc__card">
+					<div class="dlc__card-head">
+						<strong class="dlc__card-title">
+							{isEs ? 'Curva por progreso: v4-A vs. olvido en v3-C (contract)' : 'Progress curve: v4-A vs. v3-C forgetting (contract)'}
+						</strong>
+						<div class="dlc__legend">
+							<span><i class="dlc__swatch dlc__swatch--v3b"></i>v4-A Contract</span>
+							<span><i class="dlc__swatch dlc__swatch--v3cr"></i>v4-A AST</span>
+							<span><i class="dlc__swatch dlc__swatch--v3c"></i>v3-C Contract</span>
+							<span><i class="dlc__swatch dlc__swatch--v3a"></i>v3-C AST</span>
+						</div>
+					</div>
+					<svg viewBox={`0 0 ${W} ${H}`} class="dlc__svg" role="img" aria-label={isEs ? 'Curvas v4-A vs v3-C en contract y AST' : 'v4-A vs v3-C contract and AST curves'}>
+						{[60, 70, 80, 90, 100].map((tick) => (
+							<g>
+								<line x1={PAD.left} y1={yCkpt(tick)} x2={W - PAD.right} y2={yCkpt(tick)} class="dlc__gridline" />
+								<text x={PAD.left - 6} y={yCkpt(tick) + 3} text-anchor="end" class="dlc__axis-label">{tick}%</text>
+							</g>
+						))}
+						<line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} class="dlc__axis" />
+						<line x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} class="dlc__axis" />
+						{[0.25, 0.5, 0.75, 1].map((f) => (
+							<text x={xAt(f)} y={H - 10} text-anchor="middle" class="dlc__axis-label">{Math.round(f * 100)}%</text>
+						))}
+						<polyline points={v4CkptAstPts} class="dlc__line dlc__line--v3cr" stroke-dasharray="4 3" />
+						<polyline points={v4CkptContractPts} class="dlc__line dlc__line--v3b" />
+						<polyline points={v3cCkptAstPts} class="dlc__line dlc__line--v3a" stroke-dasharray="4 3" />
+						<polyline points={v3cCkptContractPts} class="dlc__line dlc__line--v3c" />
+						{v4CkptAst.map((p) => (
+							<circle cx={xAt(p.f)} cy={yCkpt(p.v)} r="2.6" class="dlc__dot dlc__dot--v3cr" />
+						))}
+						{v4CkptContract.map((p) => (
+							<g>
+								<circle cx={xAt(p.f)} cy={yCkpt(p.v)} r="3.2" class="dlc__dot dlc__dot--v3b" />
+								<text x={xAt(p.f) - (p.f === 1 ? 6 : 0)} y={yCkpt(p.v) - 6} text-anchor={p.f === 1 ? 'end' : 'middle'} class="dlc__val dlc__val--v3b">{p.lbl}</text>
+							</g>
+						))}
+						{v3cCkptAst.map((p) => (
+							<circle cx={xAt(p.f)} cy={yCkpt(p.v)} r="2.6" class="dlc__dot dlc__dot--v3a" />
+						))}
+						{v3cCkptContract.map((p) => (
+							<g>
+								<circle cx={xAt(p.f)} cy={yCkpt(p.v)} r="3.2" class="dlc__dot dlc__dot--v3c" />
+								<text x={xAt(p.f) - (p.f === 1 ? 6 : 0)} y={yCkpt(p.v) + 12} text-anchor={p.f === 1 ? 'end' : 'middle'} class="dlc__val dlc__val--v3c">{p.lbl}</text>
+							</g>
+						))}
+						<text x={xAt(0.25)} y={yCkpt(100) - 5} text-anchor="start" class="dlc__val dlc__val--v3cr">100% AST</text>
+						<text x={xAt(1) - 4} y={yCkpt(80) + 11} text-anchor="end" class="dlc__val dlc__val--v3a">80% AST</text>
+					</svg>
+					<p class="dlc__note">
+						{isEs
+							? 'v4-A (79/158/237/317) mantiene 100% AST en todos los cortes y acaba en 84% (+20 pp vs. v3-C 64%). Entre el 50% y 75% pasa de emitir tests por defecto (24–25/25, ~110 s) a solo código limpio (0/25, 41 s).'
+							: 'v4-A (79/158/237/317) holds 100% AST across every checkpoint and finishes at 84% (+20 pp vs. v3-C 64%). Between 50% and 75% it transitions from unsolicited tests (24–25/25, ~110 s) to clean code-only (0/25, 41 s).'}
 					</p>
 				</figure>
 			</div>

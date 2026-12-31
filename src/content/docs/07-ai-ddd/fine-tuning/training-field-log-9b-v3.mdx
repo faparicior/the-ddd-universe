@@ -447,6 +447,87 @@ Increasing `maxTokens` for Mistral (`4,096` in Step 2A, `16,384` in Step 2B) onl
 
 ---
 
+## 09 · `v4-A` (`9B`) results and final closure of the `9B` series (`2026-12-31`)
+
+We ran the full **`v4-A`** validation on **2 DGX Spark nodes (`chappie` + `tars`, DDP)** resuming from `vo-v1` (vision frozen: **`86,556,672`** trainable LoRA params across the 12 text + DeltaNet modules and **`15,399,936`** frozen vision LoRA params across 216 tensors), using the token-calibrated pack (`50% A_gen`, Stage 1 → Stage 2 curriculum, **`317` steps / `1` epoch**, `lr = 3e-5`, `save_steps = 79`).
+
+<DpoLabCharts lang="en" view="v4-a-results" />
+
+### 1. DDP training (`chappie` + `tars`)
+
+- **Exact wall-clock:** **`5h 19m 27s`** (`19,170 s`), `317/317` steps cleanly completed (`torch.exp2 → torch.pow(2.0, x)` SM121 fix).
+- **Loss trajectory (`metrics-v4-a-trainer-state.json`):** avg `train_loss` **`0.1038`** (step 1: `0.1193` → step 317: `0.0595`, `grad_norm = 0.2398`). Monotone `eval_loss` plateau:
+  - Step `80` (`epoch 0.25`): **`0.2255`**
+  - Step `160` (`epoch 0.50`): **`0.2185`**
+  - Step `240` (`epoch 0.76`): **`0.2150`**
+  - Step `317` (`epoch 1.00`): **`0.2150`** (`0.214985`)
+
+### 2. Checkpoint sweep on `contract` (25 VOs) and Stage 1 → Stage 2 transition
+
+| Checkpoint | `contract` (25) | `tsc` | AST | Unsolicited tests | Avg. latency | Failures |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **`v4-a-ckpt79`** | **92.0% (23/25)** | 96.0% | **100.0%** | 24/25 | 104.6 s | `018, 025` |
+| `v4-a-ckpt158` | 88.0% (22/25) | **100.0%** | **100.0%** | 25/25 | 121.4 s | `010, 017, 025` |
+| `v4-a-ckpt237` | 80.0% (20/25) | 96.0% | **100.0%** | **0/25** | **41.3 s** | `003, 010, 014, 024, 025` |
+| **`v4-a-final` (317)** | **84.0% (21/25)** | 96.0% | **100.0%** | **0/25** | **41.1 s** | `003, 014, 024, 025` |
+| *(ref.)* `v3-C` (`200→584`) | `72→72→60→64%` | — | `96→92→84→80%` | — | — | — |
+
+**Zero structural forgetting:** `AST` held at **`100.0%`** across all four checkpoints (`+20 pp` over `v3-C`'s final `80%`), and between 50% and 75% of training the adapter cleanly switched to **code-only** when tests are not requested (`24–25/25 → 0/25` unsolicited tests, cutting latency from `121.4 s` to `41.1 s`).
+
+### 3. Sealed benchmark (`40` unseen VOs + `10` negatives + `80` mutants, `0` errors)
+
+#### Code-only (`Contract@1` and clean negatives without `--tdd-mode`)
+
+| Model | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO | Neg. (`tsc`) | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `vo-v1` | **31/40 (77.5%)** | **17/24** | **14/16** | 100.0% | 100.0% | **100.0%** | 80.0% | 100.6 s |
+| `vo-v3-b` | 28/40 (70.0%) | 15/24 | 13/16 | 100.0% | 95.0% | **100.0%** | 80.0% | 33.6 s |
+| `vo-v3-c` | 23/40 (57.5%) | 12/24 | 11/16 | 100.0% | 90.0% | **100.0%** | **90.0%** | **32.3 s** |
+| `v4-a-ckpt79` | 29/40 (72.5%) | 16/24 | 13/16 | 100.0% | **100.0%** | **100.0%** | **90.0%** | 83.9 s |
+| **`v4-a-final`** 🏆 | **31/40 (77.5%)** | **17/24** | **14/16** | **100.0%** | **100.0%** | **100.0%** | 80.0% | **34.1 s** |
+
+*Paired code-only (`n=40`):* `v4-a-final` vs. `vo-v1` (`both=29`, `v1-only=2`, `v4a-only=2`, `neither=7` — exact tie with `0/40` unsolicited tests and **3× faster**); `v4-a-final` vs. `v3-C` (`both=23`, `v3c-only=0`, **`v4a-only=+8`**, `neither=9`).
+
+#### Code + tests (`t0` / `t1` + scoring against `80` mutants)
+
+| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Valid tests (ref.) | Effective mut. (cond.) | **Complete del.** | T1 fmt | Clean neg. | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sealed-t0-v1` | 33/40 (82.5%) | 18/24 · **15/16** | 100% · 100% | 9/40 (22.5%) | 22.5% (100.0%) | 9/40 | 0/40 | — | 139.9 s |
+| `sealed-t1-v1`* | 30/40 (75.0%) | 17/24 · 13/16 | 95% · 95% | 12/40 (30.0%) | 28.7% (95.8%) | 11/40 | 0/38 | — | 132.8 s |
+| `sealed-t1-v3-b` | 33/40 (82.5%) | 20/24 · 13/16 | 100% · 95% | 11/40 (27.5%) | 25.0% (90.9%) | 8/40 | **40/40** | — | 134.3 s |
+| **`sealed-t1-v3-c`** 🏆 | **34/40 (85.0%)** | 20/24 · 14/16 | **100%** · 95% | **17/40 (42.5%)** | **40.0% (94.1%)** | **17/40** | **40/40** | — | 136.7 s |
+| `sealed-t1-v4-a-ckpt79` | 33/40 (82.5%) | **21/24** · 12/16 | 97.5% · 92.5% | 8/40 (20.0%) | 17.5% (87.5%) | 8/40 | **40/40** | 10/10 · 8/10 | **118.7 s** |
+| `sealed-t1-v4-a` (final)† | 28/40 (70.0%) | 16/24 · 12/16 | 85.0% · 85.0% | 9/40 (22.5%) | 20.0% (88.9%) | 7/40 | **40/40** | **10/10 · 9/10** | 125.1 s |
+
+*\* `sealed-t1-v1` hit `2` 600 s timeouts. Negatives for `v4-A` ran with the `buildTddPrompt` fix (no VO TDD suffix on negative prompts).*
+*† On `sealed-t1-v4-a`, **5 of the 6 AST/`tsc` failures** (`003, 012, 017, 018, 024`) came from emitting a preceding `File: src/exceptions/invalid-*-error.ts` block before the VO file (the extractor picks the first `File:` block). In addition, `26/31` invalid student suites compiled cleanly yet failed assertions against the reference VO (`UNIT-TEST`).*
+
+**Stratified paired bootstrap (`10,000` resamples, `n = 40` VOs):**
+
+| Comparison | `Contract@1` | Valid tests (ref.) | Complete delivery | Effective mutation |
+| --- | ---: | ---: | ---: | ---: |
+| `t0-v1` → `t1-v4-a` (final) | -12.5 pp [-27.5, 0.0] | 0.0 pp [-15.0, +15.0] | -5.0 pp [-20.0, +10.0] | -2.5 pp [-17.5, +12.5] |
+| `t1-v3-c` → `t1-v4-a` (final) | **-15.0 pp [-27.5, -2.5]** | **-20.0 pp [-35.0, -5.0]** | **-25.0 pp [-40.0, -10.0]** | **-20.0 pp [-35.0, -5.0]** |
+| `t0-v1` → `t1-v4-a-ckpt79` | 0.0 pp [-12.5, +12.5] | -2.5 pp [-20.0, +15.0] | -2.5 pp [-20.0, +15.0] | -5.0 pp [-22.5, +12.5] |
+| `t1-v3-c` → `t1-v4-a-ckpt79` | -2.5 pp [-17.5, +12.5] | **-22.5 pp [-37.5, -7.5]** | **-22.5 pp [-37.5, -7.5]** | **-22.5 pp [-37.5, -7.5]** |
+
+### 4. `human --max-repairs 1` (25 VOs + 5 negatives, `0` errors)
+
+| Run | T1 % | Final VO % | Rep. | `tsc` | AST | Neg. no-VO / `tsc` | Format | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P3 · `v1 → v1` | 64.0% | **68.0%** | +1 | **100.0%** | **100.0%** | **100% / 100%** | — | 162.3 s |
+| `v3-C + repair1` | 40.0% | 52.0% | +3 | **100.0%** | 96.0% | 100% / 80% | 28/28 code-1st | — |
+| `v4-a-ckpt79 + repair1` | 56.0% | 64.0% | +2 | 88.0% | **100.0%** | **100% / 100%** | 22/25 code-1st | 153.3 s |
+| **`v4-a-final + repair1`** 🏆 | 60.0% | **68.0%** | +2 | **100.0%** | **100.0%** | **100% / 100%** | **25/25 code-1st** | 171.1 s |
+
+### 5. Final verdict and closure of the `9B` series
+
+1. **`v4-A` proved that code-only forgetting was caused by token weighting:** recalibrating to `50% A_gen` (`1` epoch, `lr=3e-5`, vision frozen) recovered **`+20.0 pp` on final `contract` (`64% → 84%`)**, **`+20.0 pp` on sealed code-only (`57.5% → 77.5%`, tying `vo-v1` in `34.1 s`)**, **`100%` AST at every checkpoint**, and **tied the all-time best `human + repair1` (`68.0%`, `100%` `tsc`/AST/negatives)** in a single adapter.
+2. **The `9B` Pareto frontier is now mapped:** shifting `B/F/G` budget back to `A_gen` traded away `T1` test quality (`17/40 → 7–8/40` complete deliveries, **-22.5 / -25.0 pp** statistically significant vs. `v3-C`). On `Qwen3.5-9B`, **no single LoRA adapter** simultaneously hits the code-only/repair ceiling (`v4-a-final`: `77.5%` sealed, `68%` human) **and** the TDD mutation ceiling (`v3-C`: `85.0%` `T1`, `17/40` complete deliveries).
+3. **Decision:** **we are closing the `9B` experiments permanently**. Next up is **`Qwen4-35B-A3B`** ([Part 2 · Entry 03](/07-ai-ddd/fine-tuning/training-field-log-moe-35b/)) reusing the **token-calibrated `v4` pack**, the **sealed `40+10` benchmark with `80` mutants**, explicit prompt rules forbidding **preceding `src/exceptions/` blocks and `.ts` import extensions**, and **`Mistral 5 Nano` (`low`)** for the 25% diversity slice as we expand to `03 · Entities`.
+
+---
+
 ## Related guides
 
 - [Part 1 · The 11 entries from the `9B` pilot](/07-ai-ddd/fine-tuning/training-field-log/)
