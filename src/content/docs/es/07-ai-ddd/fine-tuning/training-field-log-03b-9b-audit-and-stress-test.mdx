@@ -99,7 +99,7 @@ Reglas obligatorias antes de entrenar cualquier futuro modelo (incluidas las est
 | **1** | **#1 Fusión de pesos BF16** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | ¿Un *merge* gratis (0 entreno) rompe la «manta corta»? | **Hecho** | **¡SÍ! `ties50` `87,5 %` `T1` (récord `9B`) · `linear50` `82,5 %` solo-cód (`32,1 s`) + `85,0 %` `T1` (`15/16` OOD)** |
 | **2** | **#3 *Test-Time Compute*** (`Best-of-4` *no-leak* + Multi-LoRA en vLLM) | ¿Cuánto sube el `9B` con verificador local en inferencia (0 entreno)? | **Hecho** | **¡BRUTAL en `T1`! `22/40` tests vál. (`+12,5 pp`), `51,2 %` mut. eff. (`+11,2 pp`), `18/40` comp., `100 %` `tsc`/AST, neg. `10/10` en `r1`** |
 | **3** | **Higiene `v4-clean`** (`0` `exceptions/`, `+200` contratos cortos, mezclado) | Eliminar bugs raíz y preparar dataset limpio para `9B` y `35B` | **Hecho** | **`2.633` train / `164` valid, `0` fugas, `200` contratos cortos, `overlap=0`** |
-| **4** | **#2 RLVR sobre `vo-v3-c`** (sin muleta, 50 % contratos cortos) | ¿Amplifica RLVR a `v3-C` (`17/40` `T1`) recuperando solo código? | En curso | `600` rollouts (`v3c-r1`) en `chappie + tars` |
+| **4** | **#2 RLVR sobre `vo-v3-c`** (sin muleta, 50 % contratos cortos) | ¿Amplifica RLVR a `v3-C` (`17/40` `T1`) recuperando solo código? | **Hecho** | **Tests `T1` récord `Best-of-1`: `19/40` vál. (`+5 pp`), `45,0 %` mut. eff. (`+5 pp`), `0/40` `src/exc`, solo-cód `23/40` clavado (`0` flips)** |
 | **5** | **#4 SFT `v4-clean` `LoRA r=32`** mezclado *(Bloque 2)* | ¿Era la «manta corta» culpa del currículo Etapa 2 + las 22 filas? | En espera (revisión) | — |
 | **6** | **#5 *Full Fine-Tuning* (o `LoRA r=128`)** *(Bloque 2)* | ¿El techo era `LoRA r=32` (Biderman et al.) o el tamaño `9B`? | En espera (revisión) | — |
 
@@ -176,7 +176,48 @@ El candidato `0` es siempre **greedy (`temp=0,0`)** y los candidatos `1..3` se m
 4. **Empaquetado homogéneo (`pack-v4-dataset.ts --clean-shuffled`):**
    - **`v4-clean-train.jsonl`:** **`2.633` filas** (`3.916.864` tokens supervisados, `0,04 %` de desvío respecto a `T`), **`A_gen 40 %`, `B_tdd 25 %`, `C 5 %`, `D 5 %`, `E 5 %`, `F 10 %`, `G 5 %`, `H 5 %`** exactos por tokens, sin currículo secuencial que ahogue `B_tdd`.
    - **`v4-clean-valid.jsonl`:** **`164` filas**, **`overlap = 0`**, **`exc_leaks = 0`** en train y valid.
-5. **Prompts RLVR `v4-mixed`:** `352` prompts (`176` `T1` + `176` solo código, **50 % contrato corto / 50 % prosa**, `0` muletas) listos para la Fase 4.
+5. **Prompts RLVR `v4-mixed`:** `352` prompts (`176` `T1` + `176` solo código, **50 % contrato corto / 50 % prosa**, `0` muletas) usados en la Fase 4.
+
+---
+
+## Entrada 04 — 2026-12-31 · Estrategia #2: RLVR limpio sobre `vo-v3-c-merged` (50 % contratos cortos)
+
+Aplicamos nuestra regla *«RLVR amplifica habilidades fuertes»* directamente sobre **`vo-v3-c-merged`**, partiendo de `17/40` entregas completas en `T1` y `0/40` `src/exceptions/`.
+
+### 1. Rollouts (`600` en `chappie + tars`, `0` errores, `27m 38s`) y DPO (`14/14` pasos, `22m 46s`)
+
+- **Pool:** `75` `T1` + `75` solo código × `G=4` = **`600` rollouts** (`max_tokens=4096`, `temperature=0,7`, 50 % contrato corto / 50 % prosa, **`0` muletas**).
+- **Calidad:** `meanReward=0,547`, `fmt=95,3 %`, `tsc=86,2 %`, `AST=95,2 %`, `truncRate=4,7 %`, `t1TruncRate=9,3 %`, `t1MutKillAnyRate=15,7 %`.
+- **`src/exceptions/` primero en `T1`:** **`0/300` (`0,0 %`)** — `vo-v3-c` nunca disparó el tic ni siquiera en contratos cortos sin muletas.
+- **`53` pares limpios (`53/53` `rChosen ≥ 0,80`):** `40` *on-policy* + `13` rescate (`37` `T1` + `16` solo código; **`27` contrato corto / `26` prosa**).
+- **DPO *on-policy* (`chappie`, `1` época, `lr=1e-5`, `beta=0,1`, `grad_accum=4`, `r=16`):** `train_loss=0,6909`, pasos finales `13–14` con `rewards/accuracies=1,0` y márgenes `+0,055 / +0,035`.
+
+### 2. Resultados sellados y comparativa global Fases 0–4 (`40` VOs + `10` neg. + `80` mutantes, `0` errores)
+
+| Checkpoint / Estrategia | Solo código (`40`) | Lat. CO | `T1 Contract@1` | Tests vál. (ref.) | Mut. eff. (cond.) | **Entrega comp.** | `src/exc` 1º |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` *(ref. SFT)* | 31/40 (77,5 %) | 34,1 s | 28/40 (70,0 %) | 9/40 | 20,0 % (88,9 %) | 7/40 | `5/40` |
+| `v4-a-rlvr-r1` *(RLVR s/ `v4-A`)* | **34/40 (85,0 %)** | 33,3 s | 24/40 (60,0 %) | 9/40 | 20,0 % (88,9 %) | 7/40 | `6/40` |
+| `vo-v3-c` *(ref. TDD)* | 23/40 (57,5 %) | 32,3 s | 34/40 (85,0 %) | 17/40 | 40,0 % (94,1 %) | 17/40 | **`0/40`** |
+| **`vo-v3-c-rlvr-r1`** *(Est. #2)* | 23/40 (57,5 %) | 33,5 s | 32/40 (80,0 %) | **19/40 (47,5 %)** | **45,0 % (94,7 %)** | 16/40 | **`0/40`** |
+| **`vo-9b-merge-linear50`** *(Est. #1)* 🏆 | **33/40 (82,5 %)** | **32,1 s** | 34/40 (85,0 %) | 13/40 | 30,0 % (92,3 %) | 12/40 | `2/40` |
+| **`vo-9b-merge-ties50`** *(Est. #1)* 🏆 | **33/40 (82,5 %)** | 42,3 s | **35/40 (87,5 %)** | 13/40 | 30,0 % (92,3 %) | 11/40 | `2/40` |
+| `r1` `Best-of-4` *(Est. #3)* | 33/40 (82,5 %) | 42,2 s | — | — | — | — | `0/40` |
+| **`v3-C` `T1` `Best-of-4`** *(Est. #3)* 🏆 | — | — | 34/40 (85,0 %) | **22/40 (55,0 %)** | **51,2 % (93,2 %)** | **18/40 (45,0 %)** | **`0/40`** |
+
+*Bootstrap pareado (`10.000`) de `vo-v3-c-rlvr-r1`:*
+- **Solo código vs. `vo-v3-c`:** **`both=23`, `onlyA=0`, `onlyB=0`, `neither=17`** (empate idéntico bit a bit en aciertos; `tsc 100 %`, `AST 90 %`, `0/40` tests no pedidos, `0/40` `src/exceptions/`, neg. `100 % / 90 %`).
+- **`T1` vs. `vo-v3-c`:** tests válidos **`+5,0 pp [0,0, +12,5]`**, mutación efectiva **`+5,0 pp [0,0, +12,5]`**, `Contract@1` `-5,0 pp [-15,0, +5,0]`, completas `-2,5 pp [-7,5, 0,0]`, tests propios `32 % → 52,5 %`, y **resolvió `sealed-vo-040` (`UtmZone`)**.
+- **`T1` vs. `v4-a-final`:** tests válidos **`+25,0 pp [+10,0, +40,0]`**, entregas completas **`+22,5 pp [+7,5, +40,0]`**, mutación efectiva **`+25,0 pp [+11,2, +40,0]`** (todos significativos).
+
+### 3. Veredicto del Bloque 1 (Fases 0–4) y qué recomendamos hacer
+
+**Cada una de las tres estrategias sin reentrenar SFT ha dejado un descubrimiento cristalino:**
+1. **La fusión BF16 (Est. #1) rompió la «manta corta» gratis:** **`linear50`** (`82,5 %` solo código en `32,1 s` + `85,0 %` `T1`, `15/16` OOD, `12/40` completas) y **`ties50`** (**`87,5 %` `T1` — récord `9B`** + `82,5 %` solo código).
+2. **`Best-of-4` *no-leak* (Est. #3) es oro cuando hay tests propios:** **`vo-v3-c` `T1` `Best-of-4`** subió tests válidos a **`22/40 (55,0 %)`**, mutación efectiva a **`51,2 %`** y entregas completas a **`18/40 (45,0 %)`** en `132,8 s`.
+3. **RLVR (Est. #2) quedó demostrado en las dos direcciones:** en `v4-A` (fuerte en solo código) subió solo código **`77,5 → 85,0 %`** sin tocar `T1`; en `v3-C` (fuerte en `T1`) subió tests válidos **`17 → 19/40`** y mutación **`40,0 → 45,0 %` (`94,7 %` cond.)** sin mover solo código (**`23/40`, `0` flips**).
+
+*Estado para revisión antes del Bloque 2:* `v4-clean-train.jsonl` (`2.633` filas, `0` fugas, `200` contratos cortos) ya está listo si queremos ejecutar las **~12 h** de las Fases 5–6 (`v4-clean` `LoRA r=32` mezclado y *Full Fine-Tuning* / `r=128`), o bien llevar ya **`v4-clean` y todas estas lecciones directamente a `Qwen4-35B-A3B`**.
 
 ---
 

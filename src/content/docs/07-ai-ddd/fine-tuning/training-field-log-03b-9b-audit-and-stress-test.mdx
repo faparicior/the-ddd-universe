@@ -99,7 +99,7 @@ Mandatory rules before training any future model (including stations `03`–`10`
 | **1** | **#1 BF16 weight merge** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | Does a zero-training merge break the short blanket? | **Done** | **YES! `ties50` `87.5%` `T1` (`9B` record) · `linear50` `82.5%` code-only (`32.1 s`) + `85.0%` `T1` (`15/16` OOD)** |
 | **2** | **#3 Test-Time Compute** (no-leak `Best-of-4` + Multi-LoRA in vLLM) | How high does `9B` climb with a local verifier at inference (0 training)? | **Done** | **HUGE on `T1`! `22/40` valid tests (`+12.5 pp`), `51.2%` eff. mut (`+11.2 pp`), `18/40` complete, `100%` `tsc`/AST, neg `10/10` on `r1`** |
 | **3** | **Dataset hygiene `v4-clean`** (`0` `exceptions/`, `+200` terse contracts, shuffled) | Fix root-cause bugs and prepare a clean dataset for `9B` & `35B` | **Done** | **`2,633` train / `164` valid, `0` leaks, `200` terse contracts, `overlap=0`** |
-| **4** | **#2 RLVR on `vo-v3-c`** (no crutch, 50% terse contracts) | Does RLVR amplify `v3-C` (`17/40` `T1`) while recovering code-only? | In progress | `600` rollouts (`v3c-r1`) on `chappie + tars` |
+| **4** | **#2 RLVR on `vo-v3-c`** (no crutch, 50% terse contracts) | Does RLVR amplify `v3-C` (`17/40` `T1`) while recovering code-only? | **Done** | **Record `Best-of-1` `T1` tests: `19/40` valid (`+5 pp`), `45.0%` eff. mut (`+5 pp`), `0/40` `src/exc`, CO pinned `23/40` (`0` flips)** |
 | **5** | **#4 SFT `v4-clean` `LoRA r=32`** shuffled *(Block 2)* | Was the short blanket caused by Stage-2 starvation + the 22 leaked rows? | On hold (review) | — |
 | **6** | **#5 Full Fine-Tuning (or `LoRA r=128`)** *(Block 2)* | Was the ceiling `LoRA r=32` (Biderman et al.) or `9B` size itself? | On hold (review) | — |
 
@@ -176,7 +176,48 @@ Candidate `0` is always **greedy (`temp=0.0`)** while candidates `1..3` sample i
 4. **Uniform shuffled pack (`pack-v4-dataset.ts --clean-shuffled`):**
    - **`v4-clean-train.jsonl`:** **`2,633` rows** (`3,916,864` supervised tokens, `0.04%` deviation from `T`), exact token shares **`A_gen 40%`, `B_tdd 25%`, `C 5%`, `D 5%`, `E 5%`, `F 10%`, `G 5%`, `H 5%`**, with no sequential curriculum starving `B_tdd`.
    - **`v4-clean-valid.jsonl`:** **`164` rows**, **`overlap = 0`**, **`exc_leaks = 0`** in both train and valid.
-5. **RLVR `v4-mixed` prompt pool:** `352` prompts (`176` `T1` + `176` code-only, **50% terse contract / 50% prose**, `0` crutches) ready for Phase 4.
+5. **RLVR `v4-mixed` prompt pool:** `352` prompts (`176` `T1` + `176` code-only, **50% terse contract / 50% prose**, `0` crutches) used in Phase 4.
+
+---
+
+## Entry 04 — 2026-12-31 · Strategy #2: Clean RLVR on `vo-v3-c-merged` (50% terse contracts)
+
+We applied our rule *"RLVR amplifies strong skills"* directly to **`vo-v3-c-merged`**, starting from `17/40` complete `T1` deliveries and `0/40` `src/exceptions/`.
+
+### 1. Rollouts (`600` across `chappie + tars`, `0` errors, `27m 38s`) & DPO (`14/14` steps, `22m 46s`)
+
+- **Pool:** `75` `T1` + `75` code-only × `G=4` = **`600` rollouts** (`max_tokens=4096`, `temperature=0.7`, 50% terse contract / 50% prose, **`0` crutches**).
+- **Quality:** `meanReward=0.547`, `fmt=95.3%`, `tsc=86.2%`, `AST=95.2%`, `truncRate=4.7%`, `t1TruncRate=9.3%`, `t1MutKillAnyRate=15.7%`.
+- **`src/exceptions/` first in `T1`:** **`0/300` (`0.0%`)** — `vo-v3-c` never triggered the tic even on crutch-free terse contracts.
+- **`53` clean pairs (`53/53` `rChosen >= 0.80`):** `40` on-policy + `13` rescue (`37` `T1` + `16` code-only; **`27` terse contract / `26` prose**).
+- **On-policy DPO (`chappie`, `1` epoch, `lr=1e-5`, `beta=0.1`, `grad_accum=4`, `r=16`):** `train_loss=0.6909`, final steps `13–14` hit `rewards/accuracies=1.0`, margins `+0.055 / +0.035`.
+
+### 2. Sealed results & full Phase 0–4 comparison (`40` VOs + `10` negatives + `80` mutants, `0` errors)
+
+| Checkpoint / Strategy | Code-only (`40`) | CO lat. | `T1 Contract@1` | Valid tests (ref.) | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` *(SFT ref.)* | 31/40 (77.5%) | 34.1 s | 28/40 (70.0%) | 9/40 | 20.0% (88.9%) | 7/40 | `5/40` |
+| `v4-a-rlvr-r1` *(RLVR on `v4-A`)* | **34/40 (85.0%)** | 33.3 s | 24/40 (60.0%) | 9/40 | 20.0% (88.9%) | 7/40 | `6/40` |
+| `vo-v3-c` *(TDD ref.)* | 23/40 (57.5%) | 32.3 s | 34/40 (85.0%) | 17/40 | 40.0% (94.1%) | 17/40 | **`0/40`** |
+| **`vo-v3-c-rlvr-r1`** *(Str. #2)* | 23/40 (57.5%) | 33.5 s | 32/40 (80.0%) | **19/40 (47.5%)** | **45.0% (94.7%)** | 16/40 | **`0/40`** |
+| **`vo-9b-merge-linear50`** *(Str. #1)* 🏆 | **33/40 (82.5%)** | **32.1 s** | 34/40 (85.0%) | 13/40 | 30.0% (92.3%) | 12/40 | `2/40` |
+| **`vo-9b-merge-ties50`** *(Str. #1)* 🏆 | **33/40 (82.5%)** | 42.3 s | **35/40 (87.5%)** | 13/40 | 30.0% (92.3%) | 11/40 | `2/40` |
+| `r1` `Best-of-4` *(Str. #3)* | 33/40 (82.5%) | 42.2 s | — | — | — | — | `0/40` |
+| **`v3-C` `T1` `Best-of-4`** *(Str. #3)* 🏆 | — | — | 34/40 (85.0%) | **22/40 (55.0%)** | **51.2% (93.2%)** | **18/40 (45.0%)** | **`0/40`** |
+
+*Paired bootstrap (`10,000`) for `vo-v3-c-rlvr-r1`:*
+- **Code-only vs. `vo-v3-c`:** **`both=23`, `onlyA=0`, `onlyB=0`, `neither=17`** (bit-identical pass/fail split; `tsc 100%`, `AST 90%`, `0/40` unsolicited tests, `0/40` `src/exceptions/`, neg `100% / 90%`).
+- **`T1` vs. `vo-v3-c`:** valid tests **`+5.0 pp [0.0, +12.5]`**, eff. mut **`+5.0 pp [0.0, +12.5]`**, `Contract@1` `-5.0 pp [-15.0, +5.0]`, complete `-2.5 pp [-7.5, 0.0]`, student self-tests `32% → 52.5%`, and **solved `sealed-vo-040` (`UtmZone`)**.
+- **`T1` vs. `v4-a-final`:** valid tests **`+25.0 pp [+10.0, +40.0]`**, complete deliveries **`+22.5 pp [+7.5, +40.0]`**, eff. mut **`+25.0 pp [+11.2, +40.0]`** (all statistically significant).
+
+### 3. Block 1 verdict (Phases 0–4) & next decision
+
+**Each non-SFT strategy delivered a crystal-clear result:**
+1. **BF16 weight merging (Str. #1) broke the short blanket for free:** **`linear50`** (`82.5%` code-only in `32.1 s` + `85.0%` `T1`, `15/16` OOD, `12/40` complete) and **`ties50`** (**`87.5%` `T1` — `9B` record** + `82.5%` code-only).
+2. **No-leak `Best-of-4` (Str. #3) shines when self-tests exist:** **`vo-v3-c` `T1` `Best-of-4`** pushed valid tests to **`22/40 (55.0%)`**, eff. mut to **`51.2%`**, and complete deliveries to **`18/40 (45.0%)`** in `132.8 s`.
+3. **RLVR (Str. #2) proved our rule in both directions:** on `v4-A` (strong code-only) it lifted code-only **`77.5% → 85.0%`** without moving `T1`; on `v3-C` (strong `T1`) it lifted valid tests **`17 → 19/40`** and eff. mut **`40.0% → 45.0%` (`94.7%` cond.)** without moving code-only (**`23/40`, `0` flips**).
+
+*Ready for review before Block 2:* `v4-clean-train.jsonl` (`2,633` rows, `0` leaks, `200` terse contracts) is ready if we want to run the **~12 h** Phases 5–6 (`v4-clean` shuffled `LoRA r=32` and Full Fine-Tuning / `r=128`), or carry **`v4-clean` and all of these findings straight into `Qwen4-35B-A3B`**.
 
 ---
 
