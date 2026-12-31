@@ -1,20 +1,20 @@
 ---
-title: "Diario de Entrenamiento — Parte 3: Qwen3.5-9B (RLVR / GRPO)"
-description: "Cómo pasar de imitar ejemplos (SFT) a aprender resolviendo ejercicios reales puntuados por nuestro sandbox determinista (AST + tsc + Vitest + mutantes) con un piloto GRPO de 100 pasos en DGX Spark."
+title: "Diario de Entrenamiento — Parte 3: Qwen3.5-9B (RLVR, Cerrado)"
+description: "Resultado de la Ronda 1 de RLVR iterativo (400 rollouts en chappie + tars + DPO on-policy): nuevo récord 9B en solo código (85,0 %, +3/0 vs. v4-a-final), regresión en TDD T1 (70 % → 60 %) y cierre antes de escalar a Qwen4-35B-A3B."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 6
-estMinutes: 9
+estMinutes: 10
 sidebar:
-  label: "Diario · Parte 3: 9B RLVR / GRPO"
+  label: "Diario · Parte 3: 9B RLVR (Cerrado)"
   order: 6
-reviewStatus: in-progress
+reviewStatus: reviewed
 reviewedAt: 2026-12-31
 questionnaire: na
-reviewNotes: "Parte 3 activa del diario de laboratorio (piloto RLVR / GRPO de 100 pasos sobre Qwen3.5-9B vo-v4a-final, Entrada 01)."
+reviewNotes: "Parte 3 cerrada del diario de laboratorio (Ronda 1 RLVR iterativo sobre Qwen3.5-9B vo-v4a-final, Entradas 01–02)."
 ---
 
-**Estado:** En curso · **Fechas:** 2026-12-31 · **Entradas:** 01
+**Estado:** Cerrado · **Fechas:** 2026-12-31 · **Entradas:** 02
 
 En la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) llegamos a una conclusión muy clara: **no es que nos falten más filas SFT, es que el SFT ya hizo su trabajo.** El modelo `Qwen3.5-9B` clava el **`100 %` de la estructura DDD**, pero se queda atrapado en la «manta corta» entre código limpio (`v4-a-final`) y tests TDD capaces de cazar bugs (`vo-v3-c`).
 
@@ -94,6 +94,75 @@ Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR 
 1. **Atajos de recompensa (*reward hacking*):** si la recompensa media sube pero `tsc`/`AST` o la caza real de mutantes en `sealed` no mejoran, paramos y auditamos los *rollouts*.
 2. **Pasos de varianza cero:** si más del `50 %` de los batches salen `0/4` o `4/4`, ajustamos dificultad del pool (o subimos `G` de `4` a `6`–`8`).
 3. **Colapso de diversidad / deriva KL:** si el modelo empieza a repetir plantillas rígidas o cae en solo código (`< 72,5 %`), reducimos `learning_rate` o subimos el peso `beta` de la penalización KL.
+
+---
+
+## Entrada 02 — 2026-12-31 · Ronda 1 de RLVR iterativo (`chappie` + `tars`) y cierre del `9B`
+
+### 1. Hallazgo operativo en DGX Spark GB10: por qué pivotamos de `GRPOTrainer` a RLVR iterativo
+
+Antes de lanzar los `100` pasos de `GRPOTrainer`, ejecutamos un *smoke test* de `5` pasos en `chappie` (`Unsloth 2026.12.16`, `trl 1.20.0`, `vLLM 0.26.0`). El servidor determinista de recompensa (`rlvr-reward-server.ts`, probado en `1,0 / 1,0 / 0,9`) y la fusión `vo-v4-a-merged` (`48 s`) funcionaron a la primera, pero descubrimos dos bloqueos del camino *online*:
+
+1. **Con `use_vllm=False` (PyTorch nativo):** las capas DeltaNet de `Qwen3.5-9B` caen al *fallback* lento de `causal_conv1d_update` → **`> 15 min`** en un solo paso (`96 %` GPU).
+2. **Con `fast_inference=True` (`vLLM colocate`):** Unsloth lo desactiva automáticamente en DGX Spark:
+   > `Unsloth: DGX Spark detected - fast_inference=True is currently broken as of January 2026. Defaulting to native Unsloth inference.`
+
+**Solución:** pivotamos a **RLVR iterativo** (vLLM independiente en **`chappie` + `tars`** + puntuación determinista en el *sandbox* + **DPO *on-policy*** en BF16 con `disable_adapter()` como referencia KL exacta hacia `vo-v4-a-merged`).
+
+### 2. Generación y puntuación de `400` rollouts (`chappie` + `tars`, `16m 18s`)
+
+`run-rlvr-round.ts` lanzó **`100` prompts de `train`** (`67` `T1` + `33` solo código × `G = 4`, `temperature = 0,8`, `max_tokens = 2048`, `concurrency = 8` por nodo) con **`0` errores de transporte**:
+
+| Métrica de los `400` rollouts | Valor | Nota |
+| --- | ---: | --- |
+| Recompensa media (`0 → 1`) | **`0,328`** | `zeroVarGroups = 46/100` |
+| Formato correcto (`fmt`) | `69,3 %` | |
+| AST (`VO-000..008`) | `68,5 %` | `co = 131/132`, `t1 = 143/268` |
+| Compilación (`tsc`) | `36,3 %` | `co = 71/132`, `t1 = 74/268` |
+| Contrato (`refVitest`) | `10,8 %` | `co = 23/132`, `t1 = 20/268` (prompts `train` sin firma cerrada) |
+| Mata ≥1 mutante (`T1`) | `4,1 %` | `11/268` |
+| **Truncamiento a `2.048` tok** | **`T1`: `118/268 (44 %)`** | **`code_only`: `1/132 (0,8 %)`** |
+| **Pares DPO construidos** | **`50` pares** | `38` *on-policy* + `12` rescate *off-policy* (`35` `T1` + `15` `co`; **`0` *chosen* truncados, `13` *rejected* truncados**) |
+
+### 3. Entrenamiento DPO *on-policy* (`vo-v4-a-rlvr-r1`)
+
+- **Hardware / duración:** `chappie` (1 GPU), `43.278.336` params LoRA `r=16` sobre `vo-v4-a-merged` (KL exacto), `1` época = **`7` pasos** en **`19m 29s`**, `train_loss = 0,698` (`lr = 5e-6`, `beta = 0,1`, `batch = 1 × grad_accum = 8`, `max_length = 6144`).
+
+### 4. Evaluación en `sealed` (`40` VOs inéditos + `10` negativos + `80` mutantes, `0` errores)
+
+#### Solo código (`Contract@1` y negativos limpios)
+
+| Modelo | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO / `tsc` | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `vo-v1` | 31/40 (77,5 %) | 17/24 | **14/16** | 100 % | 100 % | 100 % / 80 % | 100,6 s |
+| `vo-v3-c` | 23/40 (57,5 %) | 12/24 | 11/16 | 100 % | 90 % | 100 % / **90 %** | **32,3 s** |
+| `v4-a-final` | 31/40 (77,5 %) | 17/24 | **14/16** | 100 % | 100 % | 100 % / 80 % | 34,1 s |
+| **`v4-a-rlvr-r1`** 🏆 | **34/40 (85,0 %)** | **20/24** | **14/16** | **100 %** | **100 %** | **100 % / 80 %** | **33,3 s** |
+
+*Emparejados solo código (`n=40`, **`0/40` tests no pedidos**):*
+- `v4-a-final` → `v4-a-rlvr-r1`: **`both=31`, `v4a-only=0`, `rlvr-only=+3`, `neither=6`** (cero regresiones; gana `sealed-vo-008`, `012`, `013`).
+- `vo-v1` → `v4-a-rlvr-r1`: **`both=29`, `v1-only=2`, `rlvr-only=+5`, `neither=4`** (**+7,5 pp netos** y **3× más rápido**).
+- `vo-v3-c` → `v4-a-rlvr-r1`: **`both=23`, `v3c-only=0`, `rlvr-only=+11`, `neither=6`** (**+27,5 pp netos**).
+
+#### TDD `T1` + puntuación contra `80` mutantes
+
+| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Tests vál. (ref.) | Mutación eff. | **Entrega comp.** | `src/exc` 1º | Neg. limpios |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sealed-t1-v3-c` 🏆 | **34/40 (85,0 %)** | 20/24 · **14/16** | **100 %** · 95 % | **17/40 (42,5 %)** | **40,0 %** | **17/40** | `0/40` | — |
+| `sealed-t1-v4-a` (final) | 28/40 (70,0 %) | 16/24 · 12/16 | 85,0 % · 85,0 % | 9/40 (22,5 %) | 20,0 % | 7/40 | `5/40` | 10/10 · 9/10 |
+| `sealed-t1-v4-a-rlvr-r1` | 24/40 (60,0 %) | 15/24 · 9/16 | 82,5 % · 82,5 % | 9/40 (22,5 %) | 20,0 % | 7/40 | `6/40` | 10/10 · 8/10 |
+
+**Bootstrap pareado estratificado (`10.000` remuestreos, `n=40`):**
+- `v4-a-final` → `rlvr-r1`: **`Contract@1` -10,0 pp** (IC 95 % `[-20,0, -2,5]`), tests válidos `0,0 pp [0, 0]`, entrega completa `0,0 pp [0, 0]`, mutación efectiva `0,0 pp [0, 0]`.
+- `v3-C` → `rlvr-r1`: **`Contract@1` -25,0 pp** (`[-40,0, -10,0]`), entrega completa **`-25,0 pp`** (`[-40,0, -10,0]`), mutación efectiva **`-20,0 pp`** (`[-35,0, -5,0]`).
+
+### 5. Por qué salió partido y veredicto de cierre
+
+- **Qué ganó:** en solo **`7` pasos de DPO *on-policy* (`50` pares)**, **`v4-a-rlvr-r1` logró el récord histórico `9B` en solo código (`34/40 = 85,0 %`, `+3/0` sin regresiones frente a `v4-a-final`, `100 %` `tsc`, `100 %` AST, `33,3 s`)**. Demuestra que la recompensa determinista del *sandbox* sí mejora la precisión cuando los rollouts no se truncan.
+- **Por qué NO pasó el criterio para la Ronda 2:** nuestro criterio previo exigía mejorar `T1` (`Contract@1 ≥ 75 %` o entrega completa `≥ 11/40`). **`T1` bajó a `60,0 %` (`24/40`)** y los errores `src/exceptions/` pasaron de `5/40` a `6/40` porque **`44 %` de los rollouts `T1` se truncaron a `2.048` tokens** y los prompts de `train` no fijaban la firma exacta para `referenceTests`.
+- **Decisión:** **cerramos RLVR en `9B`** (no lanzamos Ronda 2). Conservamos **`v4-a-rlvr-r1`** como campeón `9B` de solo código (`85,0 %` sellado, `33,3 s`), **`vo-v3-c`** como campeón `9B` de TDD (`85,0 %` `T1`, `17/40` completas), y llevamos **ambas lecciones** a **`Qwen4-35B-A3B`**:
+  1. Subir `max_tokens` a **`4.096`** en cualquier futuro rollout `T1` y usar contratos con API fijada.
+  2. Probar primero **`Qwen4-35B-A3B`** ([Parte 4](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)) con el **pack `v4` calibrado por tokens** para comprobar si una «manta más grande» reúne solo código y TDD en un único adaptador.
 
 ---
 

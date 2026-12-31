@@ -1,20 +1,20 @@
 ---
-title: "Training Field Log — Part 3: Qwen3.5-9B (RLVR / GRPO)"
-description: "Moving from imitating examples (SFT) to learning from real exercises scored by our deterministic sandbox (AST + tsc + Vitest + mutants) with a 100-step GRPO pilot on DGX Spark."
+title: "Training Field Log — Part 3: Qwen3.5-9B (RLVR, Closed)"
+description: "Round 1 results from iterative RLVR (400 rollouts on chappie + tars + on-policy DPO): new 9B code-only record (85.0%, +3/0 vs. v4-a-final), TDD T1 regression (70% → 60%), closing 9B RLVR before scaling to Qwen4-35B-A3B."
 level: advanced
 module: "07-ai-ddd/fine-tuning"
 order: 6
-estMinutes: 9
+estMinutes: 10
 sidebar:
-  label: "Field Log · Part 3: 9B RLVR / GRPO"
+  label: "Field Log · Part 3: 9B RLVR (Closed)"
   order: 6
-reviewStatus: in-progress
+reviewStatus: reviewed
 reviewedAt: 2026-12-31
 questionnaire: na
-reviewNotes: "Active Part 3 engineering diary (100-step RLVR / GRPO pilot on Qwen3.5-9B vo-v4a-final, Entry 01)."
+reviewNotes: "Closed Part 3 engineering diary (iterative RLVR Round 1 on Qwen3.5-9B vo-v4a-final, Entries 01–02)."
 ---
 
-**Status:** In progress · **Dates:** 2026-12-31 · **Entries:** 01
+**Status:** Closed · **Dates:** 2026-12-31 · **Entries:** 02
 
 In [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) we reached a crisp conclusion: **we don't need more SFT rows — SFT has already done its job.** `Qwen3.5-9B` nails **`100%` DDD structure**, yet remains caught in the "short blanket" trade-off between clean code-only (`v4-a-final`) and bug-catching TDD tests (`vo-v3-c`).
 
@@ -94,6 +94,75 @@ We start with a **short, falsifiable pilot** before deciding whether to scale RL
 1. **Reward hacking:** if average reward climbs while `tsc`/`AST` or `sealed` mutant kills stall, stop and inspect raw rollouts.
 2. **Zero-variance steps:** if over `50%` of batches are `0/4` or `4/4`, rebalance prompt difficulty (or raise `G` from `4` to `6`–`8`).
 3. **Diversity collapse / KL drift:** if outputs turn rigid or code-only drops below `72.5%`, lower `learning_rate` or increase the KL `beta` penalty.
+
+---
+
+## Entry 02 — 2026-12-31 · Iterative RLVR Round 1 (`chappie` + `tars`) and `9B` closure
+
+### 1. Operational finding on DGX Spark GB10: pivoting from `GRPOTrainer` to iterative RLVR
+
+Before launching `100` `GRPOTrainer` steps, we ran a `5`-step smoke test on `chappie` (`Unsloth 2026.12.16`, `trl 1.20.0`, `vLLM 0.26.0`). The deterministic reward server (`rlvr-reward-server.ts`, verified `1.0 / 1.0 / 0.9`) and `vo-v4-a-merged` (`48 s`) worked on the first try, yet we hit two blockers in the online path:
+
+1. **With `use_vllm=False` (native PyTorch):** `Qwen3.5-9B`'s DeltaNet layers fall back to the slow reference `causal_conv1d_update` loop → **`> 15 min`** for a single step (`96%` GPU).
+2. **With `fast_inference=True` (`vLLM colocate`):** Unsloth explicitly disables it on DGX Spark:
+   > `Unsloth: DGX Spark detected - fast_inference=True is currently broken as of January 2026. Defaulting to native Unsloth inference.`
+
+**Fix:** we pivoted to **iterative RLVR** (standalone vLLM across **`chappie` + `tars`** + deterministic sandbox scoring + BF16 **on-policy DPO** with `disable_adapter()` giving the exact KL reference toward `vo-v4-a-merged`).
+
+### 2. Generating & scoring `400` rollouts (`chappie` + `tars`, `16m 18s`)
+
+`run-rlvr-round.ts` ran **`100` pure `train` prompts** (`67` `T1` + `33` code-only × `G = 4`, `temperature = 0.8`, `max_tokens = 2048`, `concurrency = 8` per node) with **`0` transport errors**:
+
+| Metric across `400` rollouts | Value | Note |
+| --- | ---: | --- |
+| Mean reward (`0 → 1`) | **`0.328`** | `zeroVarGroups = 46/100` |
+| Format compliance (`fmt`) | `69.3%` | |
+| AST (`VO-000..008`) | `68.5%` | `co = 131/132`, `t1 = 143/268` |
+| Compile (`tsc`) | `36.3%` | `co = 71/132`, `t1 = 74/268` |
+| Reference contract (`refVitest`) | `10.8%` | `co = 23/132`, `t1 = 20/268` (open-API train prompts) |
+| Kills ≥1 mutant (`T1`) | `4.1%` | `11/268` |
+| **Truncated at `2,048` tokens** | **`T1`: `118/268 (44%)`** | **`code_only`: `1/132 (0.8%)`** |
+| **DPO pairs built** | **`50` pairs** | `38` on-policy + `12` off-policy rescue (`35` `T1` + `15` `co`; **`0` truncated chosen, `13` truncated rejected**) |
+
+### 3. On-policy DPO training (`vo-v4-a-rlvr-r1`)
+
+- **Hardware / wall-clock:** `chappie` (1 GPU), `43,278,336` LoRA `r=16` params on `vo-v4-a-merged` (exact KL), `1` epoch = **`7` steps** in **`19m 29s`**, `train_loss = 0.698` (`lr = 5e-6`, `beta = 0.1`, `batch = 1 × grad_accum = 8`, `max_length = 6144`).
+
+### 4. Sealed evaluation (`40` unseen VOs + `10` negatives + `80` mutants, `0` errors)
+
+#### Code-only (`Contract@1` and clean negatives)
+
+| Model | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO / `tsc` | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `vo-v1` | 31/40 (77.5%) | 17/24 | **14/16** | 100% | 100% | 100% / 80% | 100.6 s |
+| `vo-v3-c` | 23/40 (57.5%) | 12/24 | 11/16 | 100% | 90% | 100% / **90%** | **32.3 s** |
+| `v4-a-final` | 31/40 (77.5%) | 17/24 | **14/16** | 100% | 100% | 100% / 80% | 34.1 s |
+| **`v4-a-rlvr-r1`** 🏆 | **34/40 (85.0%)** | **20/24** | **14/16** | **100%** | **100%** | **100% / 80%** | **33.3 s** |
+
+*Paired code-only (`n=40`, **`0/40` unsolicited tests**):*
+- `v4-a-final` → `v4-a-rlvr-r1`: **`both=31`, `v4a-only=0`, `rlvr-only=+3`, `neither=6`** (zero regressions; gained `sealed-vo-008`, `012`, `013`).
+- `vo-v1` → `v4-a-rlvr-r1`: **`both=29`, `v1-only=2`, `rlvr-only=+5`, `neither=4`** (**+7.5 pp net** and **3× faster**).
+- `vo-v3-c` → `v4-a-rlvr-r1`: **`both=23`, `v3c-only=0`, `rlvr-only=+11`, `neither=6`** (**+27.5 pp net**).
+
+#### TDD `T1` + scoring against `80` mutants
+
+| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Valid tests (ref.) | Effective mut. | **Complete del.** | `src/exc` 1st | Clean neg. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sealed-t1-v3-c` 🏆 | **34/40 (85.0%)** | 20/24 · **14/16** | **100%** · 95% | **17/40 (42.5%)** | **40.0%** | **17/40** | `0/40` | — |
+| `sealed-t1-v4-a` (final) | 28/40 (70.0%) | 16/24 · 12/16 | 85.0% · 85.0% | 9/40 (22.5%) | 20.0% | 7/40 | `5/40` | 10/10 · 9/10 |
+| `sealed-t1-v4-a-rlvr-r1` | 24/40 (60.0%) | 15/24 · 9/16 | 82.5% · 82.5% | 9/40 (22.5%) | 20.0% | 7/40 | `6/40` | 10/10 · 8/10 |
+
+**Stratified paired bootstrap (`10,000` resamples, `n=40`):**
+- `v4-a-final` → `rlvr-r1`: **`Contract@1` -10.0 pp** (95% CI `[-20.0, -2.5]`), valid tests `0.0 pp [0, 0]`, complete delivery `0.0 pp [0, 0]`, effective mutation `0.0 pp [0, 0]`.
+- `v3-C` → `rlvr-r1`: **`Contract@1` -25.0 pp** (`[-40.0, -10.0]`), complete delivery **`-25.0 pp`** (`[-40.0, -10.0]`), effective mutation **`-20.0 pp`** (`[-35.0, -5.0]`).
+
+### 5. Why it split & closing verdict
+
+- **What won:** in just **`7` on-policy DPO steps (`50` pairs)**, **`v4-a-rlvr-r1` set the all-time `9B` code-only record (`34/40 = 85.0%`, `+3/0` zero regressions vs. `v4-a-final`, `100%` `tsc`, `100%` AST, `33.3 s`)**. That proves deterministic sandbox reward sharpens implementation quality when rollouts aren't truncated.
+- **Why it did NOT pass the Round 2 gate:** our pre-committed bar required lifting `T1` (`Contract@1 ≥ 75%` or complete delivery `≥ 11/40`). **`T1` dropped to `60.0%` (`24/40`)** and `src/exceptions/` prefix errors went `5/40 → 6/40` because **`44%` of `T1` rollouts truncated at `2,048` tokens** and open-API `train` prompts didn't lock signatures for `referenceTests`.
+- **Decision:** **we close `9B` RLVR here** (no Round 2). We keep **`v4-a-rlvr-r1`** as our `9B` code-only champion (`85.0%` sealed, `33.3 s`), **`vo-v3-c`** as our `9B` TDD champion (`85.0%` `T1`, `17/40` complete), and carry **both lessons** into **`Qwen4-35B-A3B`**:
+  1. Raise `max_tokens` to **`4,096`** for any future `T1` rollouts and lock public APIs on contract-scored train prompts.
+  2. Test **`Qwen4-35B-A3B`** ([Part 4](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)) with the **token-calibrated `v4` pack** first to see whether a bigger blanket unifies code-only and TDD in one adapter.
 
 ---
 
