@@ -38,17 +38,17 @@ We started from a stock `Qwen3.5-9B` scoring **`0%`** on our Value Object contra
 
 Running an inspection script directly over `vo-train-final.jsonl`, `v3-c-train.jsonl`, `v4-a-train.jsonl`, `v4-manifest.json`, and the `sealed` eval JSONs surfaced **five concrete facts**:
 
-### 1. Hidden `File: src/.../exceptions/...` contamination inside SFT itself (`22` rows)
+### 1. Hidden `src/.../exceptions/...` contamination inside SFT itself (`22` rows)
 
-The model **did not invent the `src/exceptions/` tic**: we accidentally taught it to the model.
+The model **did not invent the `src/exceptions/` tic**: we accidentally taught it to the model. On closer inspection, these were **commented-out exception classes embedded directly inside the Value Object ` ```ts ` code fence** (e.g. `// --- Exception file: src/.../exceptions/... ---`, or `// src/disputes/domain/exceptions/invalid-evidence-window-error.ts` **on line 0** of `vo-ts-train-0979`).
 
-| Dataset | Rows containing secondary `File: src/.../exceptions/...` block | Is it the 1st file? |
+| Dataset | Rows with commented-out `src/.../exceptions/...` block | Is it the 1st `File:` path? |
 | --- | ---: | ---: |
-| `vo-train-final.jsonl` (`1,016`) | **`12` rows** | `0` |
+| `vo-train-final.jsonl` (`1,016`) | **`22` rows** | `0` |
 | `v3-c-train.jsonl` (`2,333`) | **`22` rows** | `0` |
 | `v4-a-train.jsonl` (`2,534`) | **`22` rows** | `0` |
 
-By source shard: `v3-family-a-gen` (`12/904`), `v3-family-b-tdd` (`12/879`), `v3-family-e-existing-tests` (`12/879`), and `v3-family-f-repair` (`0` last-turn, `1` intermediate turn). Concrete examples: `positive-weight-kg.ts` + `invalid-weight-error.ts`, `lead-time-days.ts` + `invalid-lead-time-days-error.ts`, `seat-accessibility.ts` + 2 exception files, and `rate-plan-code.ts` + `invalid-rate-plan-code-error.ts`.
+By source shard: `v3-family-a-gen` (`22/904`), `v3-family-b-tdd` (`22/879`), `v3-family-e-existing-tests` (`21/879`), `v3-family-f-repair` (`13/364`), and `valid` (`4` rows across `A/B/E/G`). Concrete examples: `positive-weight-kg.ts` + `invalid-weight-error.ts`, `lead-time-days.ts` + `invalid-lead-time-days-error.ts`, `seat-accessibility.ts` + 2 commented exceptions, and `evidence-window.ts` with the exception on line 0.
 
 **Why they slipped through:** our verifier only extracted and checked the **first `File:` block**, letting secondary exception files pass silently into SFT.
 
@@ -96,14 +96,55 @@ Mandatory rules before training any future model (including stations `03`–`10`
 | Phase | Strategy | What it tests | Status | Key result |
 | :---: | --- | --- | :---: | --- |
 | **0** | Audit post (this page) | Consolidate Parts 1–3, forensic findings & checklist | **Done** | Published EN/ES |
-| **1** | **#1 BF16 weight merge** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | Does a zero-training merge break the short blanket? | Pending | — |
-| **2** | **#3 Test-Time Compute** (no-leak `Best-of-4` + Multi-LoRA in vLLM) | How high does `9B` climb with a local verifier at inference (0 training)? | Pending | — |
-| **3** | **Dataset hygiene `v4-clean`** (`0` `exceptions/`, `+200` terse contracts, shuffled) | Fix root-cause bugs and prepare a clean dataset for `9B` & `35B` | Pending | — |
+| **1** | **#1 BF16 weight merge** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | Does a zero-training merge break the short blanket? | **Done** | **YES! `ties50` `87.5%` `T1` (`9B` record) · `linear50` `82.5%` code-only (`32.1 s`) + `85.0%` `T1` (`15/16` OOD)** |
+| **2** | **#3 Test-Time Compute** (no-leak `Best-of-4` + Multi-LoRA in vLLM) | How high does `9B` climb with a local verifier at inference (0 training)? | In progress | Multi-LoRA OK (`60 GiB` UMA) |
+| **3** | **Dataset hygiene `v4-clean`** (`0` `exceptions/`, `+200` terse contracts, shuffled) | Fix root-cause bugs and prepare a clean dataset for `9B` & `35B` | **Done** | **`2,633` train / `164` valid, `0` leaks, `200` terse contracts, `overlap=0`** |
 | **4** | **#2 RLVR on `vo-v3-c`** (no crutch, 50% terse contracts) | Does RLVR amplify `v3-C` (`17/40` `T1`) while recovering code-only? | Pending | — |
 | **5** | **#4 SFT `v4-clean` `LoRA r=32`** shuffled *(Block 2)* | Was the short blanket caused by Stage-2 starvation + the 22 leaked rows? | On hold (review) | — |
 | **6** | **#5 Full Fine-Tuning (or `LoRA r=128`)** *(Block 2)* | Was the ceiling `LoRA r=32` (Biderman et al.) or `9B` size itself? | On hold (review) | — |
 
 *(After Phase 4 we will review all numbers together before deciding whether to run the ~12 h Block 2.)*
+
+---
+
+## Entry 01 — 2026-12-31 · Strategy #1: BF16 Weight-Space Merging (`linear50` & `ties50` — 0 training)
+
+`vo-v4-a-rlvr-r1` (`r=16` on `vo-v4-a-merged`) and `vo-v3-c` (`r=32` on `unsloth/Qwen3.5-9B`) share the exact **same `248` LoRA modules**, but cannot be averaged directly as `.safetensors` adapters. Using `merge-9b-champions.py`, we computed **exact `float32` task vectors** relative to `W_base` (`d_r1 = W_r1 − W_base`, `d_v3c = W_v3c − W_base`, **`0` non-finite tensors**, `max |Δ|: r1=0.00879, v3c=0.00341, linear50=0.00436, ties50=0.00879`):
+
+- **`vo-9b-merge-linear50`:** `W_base + 0.5·d_r1 + 0.5·d_v3c`.
+- **`vo-9b-merge-ties50`:** TIES-Merge (`density=0.5` per tensor, majority sign election, disjoint mean).
+
+### Sealed results (`40` VOs + `10` negatives + `80` mutants, `0` errors)
+
+| Model | Code-only (`40`) | `tsc` · AST | CO lat. | `T1 Contract@1` | Fam. · OOD | Valid tests | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` *(SFT ref.)* | 31/40 (77.5%) | 100% · 100% | 34.1 s | 28/40 (70.0%) | 16/24 · 12/16 | 9/40 | 20.0% (88.9%) | 7/40 | `5/40` |
+| `v4-a-rlvr-r1` *(CO champ)* | **34/40 (85.0%)** | 100% · 100% | 33.3 s | 24/40 (60.0%) | 15/24 · 9/16 | 9/40 | 20.0% (88.9%) | 7/40 | `6/40` |
+| `vo-v3-c` *(TDD champ)* | 23/40 (57.5%) | 100% · 90% | 32.3 s | 34/40 (85.0%) | 20/24 · 14/16 | **17/40** | **40.0% (94.1%)** | **17/40** | **`0/40`** |
+| **`vo-9b-merge-linear50`** 🏆 | **33/40 (82.5%)** | **100% · 100%** | **32.1 s** | 34/40 (85.0%) | 19/24 · **15/16** | 13/40 | 30.0% (92.3%) | **12/40** | `2/40` |
+| **`vo-9b-merge-ties50`** 🏆 | **33/40 (82.5%)** | 97.5% · 97.5% | 42.3 s | **35/40 (87.5%)** | **21/24** · 14/16 | 13/40 | 30.0% (92.3%) | 11/40 | `2/40` |
+
+*Clean negatives:* both merges held **`10/10` (`100%`) no over-trigger** and **`8/10` (`80%`) compile** in both code-only and `T1`. *(Note: in raw `eval-model.ts` logs, `non_vo` items under `--tdd-mode t1` showed cosmetic `✗` due to a 1-line bug in `promptRequestsTests()` that did not affect any `VO` or negative metric; now fixed in `eval-model.ts`.)*
+
+### Paired diffs & stratified bootstrap (`10,000` resamples)
+
+- **Code-only vs. `vo-v3-c`:** `linear50` achieved **`both=23`, `v3c-only=0`, `linear50-only=+10`** (**`+25.0 pp`, zero regressions**); `ties50` hit **`+11 / -1`**.
+- **Code-only vs. `v4-a-rlvr-r1`:** `linear50` **`+2 / -3`** (solved **`sealed-vo-007` `MacAddress`**, which both champions failed, plus `014`); `ties50` **`+3 / -4`**.
+- **`T1` `ties50` vs. `v4-a-final`:** **`Contract@1` `+17.5 pp` (95% CI `[+5.0, +32.5]`) — statistically significant**; valid tests `+10.0 pp [-2.5, +22.5]`; complete deliveries `+10.0 pp [-2.5, +25.0]`; eff. mut `+10.0 pp [-1.2, +21.2]`.
+- **`T1` `linear50` vs. `v4-a-final`:** `Contract@1` `+15.0 pp [0.0, +30.0]`; valid tests `+10.0 pp [0.0, +22.5]`; complete deliveries `+12.5 pp [0.0, +25.0]`; eff. mut `+10.0 pp [0.0, +22.5]`.
+- **Verdict:** **BF16 weight merging shattered the short blanket with zero gradient steps.** `linear50` is our best all-round `9B` checkpoint (`82.5%` code-only in **`32.1 s`**, `0/40` unsolicited tests, `0/40` `src/exceptions/` + `85.0%` `T1`, **`15/16` OOD**, `12/40` complete), and **`ties50` sets a new all-time `9B` `T1` record (`35/40 = 87.5%`)**, even generating valid `2/2`-mutant-killing tests on `sealed-vo-007` and `sealed-vo-040`.
+
+---
+
+## Entry 03 — 2026-12-31 · Dataset Hygiene (`v4-clean`): `0` leaks & `200` terse contracts
+
+1. **Hardened verifier (`verify-vo-dataset.ts`):** added `EXC-FILE-BLOCK` / `VO-EXTRA-FILE` blocking both separate `File: src/.../exceptions/...` markdown blocks and commented-out exception blocks inside the ` ```ts ` fence.
+2. **Non-destructive cleaning (`clean-dataset-exceptions.ts` → `clean-shards/`):** `22` rows cleaned in `vo-train-final`, `22` in `A_gen`, `22` in `B_tdd`, `21` in `E_tests`, `13` in `F_repair`, and `4` in `valid`. **`residual = 0` across all 17 shards** and **`22/22` unique modified VOs passed `AST + tsc + vitest`**.
+3. **Clean terse contract rows (`build-terse-contracts.ts`):** `140/140` unique `train` VOs (`0` class overlap with `sealed`) verified with `AST + tsc + vitest` → **`100` `code_only` + `100` `T1`** without crutches.
+4. **Uniform shuffled pack (`pack-v4-dataset.ts --clean-shuffled`):**
+   - **`v4-clean-train.jsonl`:** **`2,633` rows** (`3,916,864` supervised tokens, `0.04%` deviation from `T`), exact token shares **`A_gen 40%`, `B_tdd 25%`, `C 5%`, `D 5%`, `E 5%`, `F 10%`, `G 5%`, `H 5%`**, with no sequential curriculum starving `B_tdd`.
+   - **`v4-clean-valid.jsonl`:** **`164` rows**, **`overlap = 0`**, **`exc_leaks = 0`** in both train and valid.
+5. **RLVR `v4-mixed` prompt pool:** `352` prompts (`176` `T1` + `176` code-only, **50% terse contract / 50% prose**, `0` crutches) ready for Phase 4.
 
 ---
 

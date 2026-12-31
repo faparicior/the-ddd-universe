@@ -29,6 +29,7 @@ function parseArgs(): {
 	budgetTokens?: number;
 	charsPerToken: number;
 	tokenCountsJson?: string;
+	cleanShuffled: boolean;
 } {
 	const args = process.argv.slice(2);
 	let outDir: string | undefined;
@@ -37,6 +38,7 @@ function parseArgs(): {
 	let budgetTokens: number | undefined;
 	let charsPerToken = 3.5;
 	let tokenCountsJson: string | undefined;
+	let cleanShuffled = false;
 
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--out-dir' && args[i + 1]) outDir = args[++i];
@@ -45,8 +47,9 @@ function parseArgs(): {
 		else if (args[i] === '--budget-tokens' && args[i + 1]) budgetTokens = Number(args[++i]);
 		else if (args[i] === '--chars-per-token' && args[i + 1]) charsPerToken = Number(args[++i]);
 		else if (args[i] === '--token-counts' && args[i + 1]) tokenCountsJson = args[++i];
+		else if (args[i] === '--clean-shuffled') cleanShuffled = true;
 	}
-	return { outDir, seed, maxTokens, budgetTokens, charsPerToken, tokenCountsJson };
+	return { outDir, seed, maxTokens, budgetTokens, charsPerToken, tokenCountsJson, cleanShuffled };
 }
 
 function mulberry32(seed: number): () => number {
@@ -183,6 +186,17 @@ const STAGE2_SHARES: Record<string, number> = {
 	H_replay: 0.06,
 };
 
+const CLEAN_SHUFFLED_SHARES: Record<string, number> = {
+	A_gen: 0.4,
+	B_tdd: 0.25,
+	C_pred: 0.05,
+	D_ctr: 0.05,
+	E_tests: 0.05,
+	F_repair: 0.1,
+	G_evol: 0.05,
+	H_replay: 0.05,
+};
+
 function main(): void {
 	const args = parseArgs();
 	const outDir = resolveOutDir(args.outDir);
@@ -198,10 +212,128 @@ function main(): void {
 		scaleByFamily = parsed.scaleFactorByFamily;
 	}
 
+	const shardDir = args.cleanShuffled ? path.join(outDir, 'clean-shards') : outDir;
 	const load = (name: string) =>
-		readJsonl(path.join(outDir, name)).filter(
+		readJsonl(path.join(shardDir, name)).filter(
 			(r) => Array.isArray(r.messages) && estimateTotalTokens(r.messages, args.charsPerToken) <= args.maxTokens
 		);
+
+	if (args.cleanShuffled) {
+		const terseCodeOnly = load('v3-family-i-terse-code-only.train.jsonl');
+		const terseT1 = load('v3-family-i-terse-t1.train.jsonl');
+		const trainPools: Record<string, AnyRow[]> = {
+			A_gen: load('v3-family-a-gen.train.jsonl'),
+			B_tdd: load('v3-family-b-tdd.train.jsonl'),
+			C_pred: load('v3-family-c-predict.train.jsonl'),
+			D_ctr: load('v3-family-d-counterexample.train.jsonl'),
+			E_tests: load('v3-family-e-existing-tests.train.jsonl'),
+			F_repair: load('v3-family-f-repair.train.jsonl'),
+			G_evol: load('v3-family-g-evolution.train.jsonl'),
+			H_replay: load('v3-family-h-replay.train.jsonl'),
+		};
+		const validPools: Record<string, AnyRow[]> = {
+			A_gen: load('v3-family-a-gen.valid.jsonl').slice(0, 25),
+			B_tdd: load('v3-family-b-tdd.valid.jsonl').slice(0, 25),
+			C_pred: load('v3-family-c-predict.valid.jsonl'),
+			D_ctr: load('v3-family-d-counterexample.valid.jsonl'),
+			E_tests: load('v3-family-e-existing-tests.valid.jsonl').slice(0, 15),
+			F_repair: load('v3-family-f-repair.valid.jsonl'),
+			G_evol: load('v3-family-g-evolution.valid.jsonl').slice(0, 25),
+			H_replay: load('v3-family-h-replay.valid.jsonl'),
+		};
+		const v3cRef = readJsonl(path.join(outDir, 'v3-c-train.jsonl'));
+		const estV3cBudget = v3cRef.reduce(
+			(s, r) => s + estimateSupervisedTokens(r.messages, 'A_gen', args.charsPerToken),
+			0
+		);
+		const totalBudget = args.budgetTokens ?? exactV3cBudget ?? estV3cBudget;
+		const fams = Object.keys(CLEAN_SHUFFLED_SHARES);
+		const allRows: AnyRow[] = [];
+		const stats: TokenWeightedStats[] = [];
+		let actualTotal = 0;
+
+		// Force-include ALL clean terse contract rows inside A_gen (code_only) and B_tdd (T1)
+		const forceByFam: Record<string, AnyRow[]> = {
+			A_gen: terseCodeOnly,
+			B_tdd: terseT1,
+		};
+
+		fams.forEach((fam, idx) => {
+			const target = Math.round(totalBudget * CLEAN_SHUFFLED_SHARES[fam]);
+			const forced = forceByFam[fam] ?? [];
+			const forcedTok = forced.reduce(
+				(s, r) => s + estimateSupervisedTokens(r.messages, fam, args.charsPerToken, scaleByFamily),
+				0
+			);
+			const remaining = Math.max(0, target - forcedTok);
+			const sampled = sampleBySupervisedTokens(
+				trainPools[fam] ?? [],
+				fam,
+				remaining,
+				args.seed + 700 + idx * 31,
+				args.charsPerToken,
+				scaleByFamily
+			);
+			const rows = [...forced, ...sampled.rows];
+			const famTok = forcedTok + sampled.actualTokens;
+			allRows.push(...rows);
+			actualTotal += famTok;
+			stats.push({
+				family: fam,
+				uniqueRows: (trainPools[fam]?.length ?? 0) + forced.length,
+				sampledRows: rows.length,
+				repeatsAvg: trainPools[fam]?.length ? Number((rows.length / (trainPools[fam].length + forced.length)).toFixed(2)) : 0,
+				targetTokens: target,
+				actualTokens: famTok,
+				sharePct: 0,
+			});
+		});
+		for (const s of stats) s.sharePct = actualTotal ? Number(((s.actualTokens * 100) / actualTotal).toFixed(1)) : 0;
+
+		const cleanTrain = shuffle(allRows, args.seed + 9001).map((r) => ({ messages: r.messages }));
+		const trainPromptSet = new Set(
+			[...trainPools.A_gen, ...trainPools.H_replay, ...cleanTrain].map((r) =>
+				norm(r.messages.find((m) => m.role === 'user')?.content ?? '')
+			)
+		);
+		validPools.F_repair = validPools.F_repair.filter(
+			(r) => !trainPromptSet.has(norm(r.messages.find((m) => m.role === 'user')?.content ?? ''))
+		);
+		const cleanValid = shuffle(Object.values(validPools).flat(), args.seed + 9002).map((r) => ({
+			messages: r.messages,
+		}));
+		const overlap = checkOverlap(cleanTrain, cleanValid);
+
+		writeJsonl(path.join(outDir, 'v4-clean-train.jsonl'), cleanTrain);
+		writeJsonl(path.join(outDir, 'v4-clean-valid.jsonl'), cleanValid);
+		const manifest = {
+			mode: 'clean-shuffled',
+			seed: args.seed,
+			maxTokens: args.maxTokens,
+			calibratedWithRealTokenizer: Boolean(exactV3cBudget || scaleByFamily),
+			targetTotalSupervisedTokens: totalBudget,
+			actualTotalSupervisedTokens: actualTotal,
+			totalRows: cleanTrain.length,
+			validRows: cleanValid.length,
+			terseCodeOnlyIncluded: terseCodeOnly.length,
+			terseT1Included: terseT1.length,
+			overlap,
+			families: stats,
+		};
+		fs.writeFileSync(path.join(outDir, 'v4-clean-manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+
+		console.log(`\n=== v4-clean Shuffled Dataset Packed (budget T=${totalBudget.toLocaleString()} supervised tok) ===`);
+		console.log(`  Train: ${cleanTrain.length} rows (${actualTotal.toLocaleString()} tok) | Valid: ${cleanValid.length} rows | Overlap: ${overlap}`);
+		console.log(`  Forced terse contracts: ${terseCodeOnly.length} code_only + ${terseT1.length} T1`);
+		console.log('\n  Family     Unique  Target%  Actual%  Sampled');
+		for (const s of stats) {
+			console.log(
+				`  ${s.family.padEnd(10)} ${String(s.uniqueRows).padStart(6)}  ${String((CLEAN_SHUFFLED_SHARES[s.family] * 100).toFixed(0) + '%').padStart(7)}  ${String(s.sharePct + '%').padStart(7)}  ${String(s.sampledRows).padStart(7)}`
+			);
+		}
+		if (overlap > 0) throw new Error(`Prompt overlap detected in v4-clean pack: ${overlap}`);
+		return;
+	}
 
 	const trainPools: Record<string, AnyRow[]> = {
 		A_gen: load('v3-family-a-gen.train.jsonl'),

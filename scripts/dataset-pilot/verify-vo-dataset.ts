@@ -86,6 +86,28 @@ export function detectThinkLeak(
 	return null;
 }
 
+export function detectExtraExceptionFileBlock(
+	rec: Pick<RawGeneratedRecord, 'filePath' | 'code' | 'tests'>
+): Violation | null {
+	const checkText = (src: string) =>
+		/(?:^|\n)(?:File:\s*`?src\/[^\n`]*exceptions\/|\/\/[^\n]*exceptions\/[^\s'"]+|\s*\/\/\s*---\s*(?:Domain\s+)?Exception\b)/i.test(src);
+	if (/exceptions\//i.test(rec.filePath) || checkText(rec.code) || checkText(rec.tests)) {
+		return {
+			rule: 'EXC-FILE-BLOCK',
+			message:
+				'Output must contain ONLY the Value Object file (and optional tests), never a separate or commented-out src/.../exceptions/... file block.',
+		};
+	}
+	const extraFileHeaders = (rec.code.match(/(?:^|\n)File:\s*`?[^\n`]+\.ts`?/gi) ?? []).length;
+	if (extraFileHeaders > 0) {
+		return {
+			rule: 'VO-EXTRA-FILE',
+			message: `Code field contains ${extraFileHeaders} embedded File: header(s); keep exactly one Value Object file per record.`,
+		};
+	}
+	return null;
+}
+
 function parseArgs(): {
 	split: 'train' | 'eval_ood';
 	selfRepair: boolean;
@@ -282,9 +304,10 @@ async function main(): Promise<void> {
 				const cleanVerified: RawGeneratedRecord[] = [];
 				for (const rec of bySeed.values()) {
 					const promptLeak = detectPromptLeak(rec.prompt || '');
+					const extraFileViolation = detectExtraExceptionFileBlock(rec);
 					const astViolations = validate(rec.code, rec.filePath);
 					const clockViolation = detectUnfrozenClock(rec.code, rec.tests);
-					if (!promptLeak && astViolations.length === 0 && !clockViolation) {
+					if (!promptLeak && !extraFileViolation && astViolations.length === 0 && !clockViolation) {
 						cleanVerified.push(rec);
 						doneIds.add(rec.seedId);
 						resumedVerified++;
@@ -423,6 +446,8 @@ async function main(): Promise<void> {
 			: [];
 		const thinkLeak = detectThinkLeak(rec);
 		const thinkLeakViolations: Violation[] = thinkLeak ? [thinkLeak] : [];
+		const extraFileViolation = detectExtraExceptionFileBlock(rec);
+		const extraFileViolations: Violation[] = extraFileViolation ? [extraFileViolation] : [];
 		const astViolations = validate(rec.code, rec.filePath);
 		const clockViolation = detectUnfrozenClock(rec.code, rec.tests);
 		const clockViolations: Violation[] = clockViolation ? [clockViolation] : [];
@@ -439,6 +464,7 @@ async function main(): Promise<void> {
 		return [
 			...promptViolations,
 			...thinkLeakViolations,
+			...extraFileViolations,
 			...astViolations,
 			...clockViolations,
 			...sandboxViolations,

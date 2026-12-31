@@ -67,6 +67,9 @@ interface ItemResult {
 	repaired?: boolean;
 	studentTestPresent?: boolean;
 	studentTestPass?: boolean;
+	bestOf?: number;
+	selectedCandidateIndex?: number;
+	bestOfCandidateAllGreen?: boolean[];
 	violations: Violation[];
 }
 
@@ -79,6 +82,8 @@ interface EvalReport {
 	suiteFile?: string;
 	timestamp: string;
 	maxRepairs?: number;
+	bestOf?: number;
+	bestOfTemp?: number;
 	tddMode?: 't0' | 't1' | 't2' | 't3';
 	systemPromptMode?: 'default' | 'spec' | 'file';
 	systemPromptChars?: number;
@@ -133,6 +138,8 @@ function parseArgs(): {
 	concurrency: number;
 	timeoutMs: number;
 	maxRepairs: number;
+	bestOf: number;
+	bestOfTemp: number;
 	contextLimit: number;
 	maxTokens?: number;
 	reasoningEffort?: string;
@@ -160,6 +167,8 @@ function parseArgs(): {
 	let concurrency = 4;
 	let timeoutMs = 420_000;
 	let maxRepairs = 0;
+	let bestOf = 1;
+	let bestOfTemp = 0.6;
 	let contextLimit = 8192;
 	let maxTokens: number | undefined;
 	let reasoningEffort: string | undefined;
@@ -229,6 +238,18 @@ function parseArgs(): {
 				throw new Error(`Invalid --max-repairs "${parsed}" (use an integer >= 0)`);
 			}
 			maxRepairs = parsed;
+		} else if (args[i] === '--best-of' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isInteger(parsed) || parsed < 1) {
+				throw new Error(`Invalid --best-of "${parsed}" (use an integer >= 1)`);
+			}
+			bestOf = parsed;
+		} else if (args[i] === '--best-of-temp' && args[i + 1]) {
+			const parsed = Number(args[++i]);
+			if (!Number.isFinite(parsed) || parsed < 0 || parsed > 2) {
+				throw new Error(`Invalid --best-of-temp "${parsed}" (use 0..2)`);
+			}
+			bestOfTemp = parsed;
 		} else if (args[i] === '--context-limit' && args[i + 1]) {
 			const parsed = Number(args[++i]);
 			if (!Number.isInteger(parsed) || parsed < 2048) {
@@ -276,6 +297,8 @@ function parseArgs(): {
 		concurrency,
 		timeoutMs,
 		maxRepairs,
+		bestOf,
+		bestOfTemp,
 		contextLimit,
 		maxTokens,
 		reasoningEffort,
@@ -499,7 +522,7 @@ function looksLikeVoOverTrigger(code: string): boolean {
 }
 
 function promptRequestsTests(item: EvalItem, tddMode?: 't0' | 't1' | 't2' | 't3'): boolean {
-	if (tddMode === 't0' || tddMode === 't1' || tddMode === 't2') return true;
+	if ((tddMode === 't0' || tddMode === 't1' || tddMode === 't2') && item.expectedKind === 'value_object') return true;
 	if (item.externalTests) return false;
 	const p = item.prompt;
 	if (
@@ -911,13 +934,14 @@ async function main(): Promise<void> {
 				? `, maxRepairs=${args.maxRepairs}, repairModel=${repairModelId}, contextLimit=${args.contextLimit}`
 				: '';
 		const tddTag = args.tddMode ? `, tddMode=${args.tddMode}` : '';
+		const bestOfTag = args.bestOf > 1 ? `, bestOf=${args.bestOf} (temp=${args.bestOfTemp}, no-leak)` : '';
 		const promptTag =
 			systemPromptMode !== 'default'
 				? `, promptMode=${systemPromptMode} (~${systemPromptEstTokens}tok${args.specObjectFreeze ? ', objectFreeze=true' : ''})`
 				: '';
 		const suiteTag = args.suiteFile ? `file:${path.basename(args.suiteFile)}` : args.suite;
 		console.log(
-			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${suiteTag}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${tddTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
+			`→ Evaluating "${args.label}" (${args.model}) on ${items.length} prompts [suite=${suiteTag}, concurrency=${args.concurrency}, timeout=${Math.round(args.timeoutMs / 1000)}s${repairTag}${tddTag}${bestOfTag}${promptTag}${args.saveOutputs ? ', saveOutputs=true' : ''}]`
 		);
 		let cursor = 0;
 		let completed = 0;
@@ -933,6 +957,9 @@ async function main(): Promise<void> {
 					const userPrompt = buildTddPrompt(item, args.tddMode);
 					let lastReply: string;
 					let current: Awaited<ReturnType<typeof evaluateReply>>;
+
+					let selectedCandidateIndex: number | undefined;
+					let bestOfCandidateAllGreen: boolean[] | undefined;
 
 					if (args.tddMode === 't2') {
 						const turn1Reply = await callChatCompletion(
@@ -994,6 +1021,89 @@ async function main(): Promise<void> {
 							code: turn2Extracted.code,
 							tests: turn1Tests,
 						};
+					} else if (args.bestOf > 1) {
+						const messages = [
+							{ role: 'system' as const, content: systemPrompt },
+							{ role: 'user' as const, content: userPrompt },
+						];
+						// Candidate 0 is greedy (temp=0.0) so Best-of-N strictly preserves the baseline;
+						// candidates 1..N-1 sample at args.bestOfTemp.
+						const replies = await Promise.all(
+							Array.from({ length: args.bestOf }, (_, idx) =>
+								callChatCompletion(
+									cfg,
+									args.model,
+									messages,
+									idx === 0 ? 0.0 : args.bestOfTemp,
+									codeGenMaxTokens,
+									{
+										enableThinking: args.noThinking ? false : undefined,
+										reasoningEffort: args.reasoningEffort,
+										timeoutMs: args.timeoutMs,
+										baseUrl: endpoint,
+									}
+								)
+							)
+						);
+						// Strict no-leak ranking using ONLY visible checks (AST, tsc, student's own Vitest).
+						const visibleScored = await Promise.all(
+							replies.map(async (reply, idx) => {
+								const cleaned = stripThinking(reply);
+								const firstFileMatch = cleaned.match(/File:\s*`([^`]+\.ts)`/i);
+								const excFirst = Boolean(firstFileMatch && /exceptions\//i.test(firstFileMatch[1]));
+								const testPos = cleaned.search(/(?:^|\n)(?:Tests?:|File:\s*`?[^`\n]*\.(?:spec|test)\.ts|```ts[\s\S]*?from\s+['"]vitest['"])/i);
+								const codePos = cleaned.search(/export\s+class\s+/);
+								const testsFirst = testPos !== -1 && (codePos === -1 || testPos < codePos);
+								const extracted = extractCodeAndTests(reply, item.id);
+								const visible = await evaluateVisibleOnly(
+									item,
+									extracted.filePath,
+									extracted.code,
+									extracted.tests
+								);
+								const testsPresent = extracted.tests.trim().length > 0;
+								// Higher tuple = better (deterministic tie-break favors lower idx, i.e., greedy 0).
+								let rank = 0;
+								if (item.expectedKind === 'value_object') {
+									rank += visible.allGreen ? 1_000_000 : 0;
+									if (args.tddMode === 't1') {
+										rank += testsFirst ? 100_000 : 0;
+										rank += !excFirst ? 50_000 : 0;
+										rank += visible.testPass && testsPresent ? 20_000 : 0;
+										rank += visible.astPass ? 10_000 : 0;
+										rank += visible.compilePass ? 5_000 : 0;
+									} else {
+										rank += !excFirst ? 100_000 : 0;
+										rank += !testsPresent ? 50_000 : 0;
+										rank += visible.astPass ? 10_000 : 0;
+										rank += visible.compilePass ? 5_000 : 0;
+									}
+									rank -= Math.min(999, visible.violations.length) * 5;
+								} else {
+									rank += !visible.overTriggered && visible.compilePass ? 1_000_000 : 0;
+									rank += !visible.overTriggered ? 100_000 : 0;
+									rank += visible.compilePass ? 50_000 : 0;
+									rank += visible.testPass ? 10_000 : 0;
+									rank -= Math.min(999, visible.violations.length) * 5;
+								}
+								return { idx, reply, extracted, visible, rank };
+							})
+						);
+						visibleScored.sort((a, b) => (b.rank !== a.rank ? b.rank - a.rank : a.idx - b.idx));
+						const winner = visibleScored[0];
+						selectedCandidateIndex = winner.idx;
+						bestOfCandidateAllGreen = visibleScored
+							.slice()
+							.sort((a, b) => a.idx - b.idx)
+							.map((c) => c.visible.allGreen);
+						lastReply = winner.reply;
+						const evalResult = await evaluateExtracted(
+							item,
+							winner.extracted.filePath,
+							winner.extracted.code,
+							winner.extracted.tests
+						);
+						current = { ...evalResult, ...winner.extracted };
 					} else {
 						lastReply = await callChatCompletion(
 							cfg,
@@ -1158,7 +1268,90 @@ async function main(): Promise<void> {
 									break;
 								}
 							}
-						} else {
+						} else if (args.bestOf > 1) {
+						const messages = [
+							{ role: 'system' as const, content: systemPrompt },
+							{ role: 'user' as const, content: userPrompt },
+						];
+						// Candidate 0 is greedy (temp=0.0) so Best-of-N strictly preserves the baseline;
+						// candidates 1..N-1 sample at args.bestOfTemp.
+						const replies = await Promise.all(
+							Array.from({ length: args.bestOf }, (_, idx) =>
+								callChatCompletion(
+									cfg,
+									args.model,
+									messages,
+									idx === 0 ? 0.0 : args.bestOfTemp,
+									codeGenMaxTokens,
+									{
+										enableThinking: args.noThinking ? false : undefined,
+										reasoningEffort: args.reasoningEffort,
+										timeoutMs: args.timeoutMs,
+										baseUrl: endpoint,
+									}
+								)
+							)
+						);
+						// Strict no-leak ranking using ONLY visible checks (AST, tsc, student's own Vitest).
+						const visibleScored = await Promise.all(
+							replies.map(async (reply, idx) => {
+								const cleaned = stripThinking(reply);
+								const firstFileMatch = cleaned.match(/File:\s*`([^`]+\.ts)`/i);
+								const excFirst = Boolean(firstFileMatch && /exceptions\//i.test(firstFileMatch[1]));
+								const testPos = cleaned.search(/(?:^|\n)(?:Tests?:|File:\s*`?[^`\n]*\.(?:spec|test)\.ts|```ts[\s\S]*?from\s+['"]vitest['"])/i);
+								const codePos = cleaned.search(/export\s+class\s+/);
+								const testsFirst = testPos !== -1 && (codePos === -1 || testPos < codePos);
+								const extracted = extractCodeAndTests(reply, item.id);
+								const visible = await evaluateVisibleOnly(
+									item,
+									extracted.filePath,
+									extracted.code,
+									extracted.tests
+								);
+								const testsPresent = extracted.tests.trim().length > 0;
+								// Higher tuple = better (deterministic tie-break favors lower idx, i.e., greedy 0).
+								let rank = 0;
+								if (item.expectedKind === 'value_object') {
+									rank += visible.allGreen ? 1_000_000 : 0;
+									if (args.tddMode === 't1') {
+										rank += testsFirst ? 100_000 : 0;
+										rank += !excFirst ? 50_000 : 0;
+										rank += visible.testPass && testsPresent ? 20_000 : 0;
+										rank += visible.astPass ? 10_000 : 0;
+										rank += visible.compilePass ? 5_000 : 0;
+									} else {
+										rank += !excFirst ? 100_000 : 0;
+										rank += !testsPresent ? 50_000 : 0;
+										rank += visible.astPass ? 10_000 : 0;
+										rank += visible.compilePass ? 5_000 : 0;
+									}
+									rank -= Math.min(999, visible.violations.length) * 5;
+								} else {
+									rank += !visible.overTriggered && visible.compilePass ? 1_000_000 : 0;
+									rank += !visible.overTriggered ? 100_000 : 0;
+									rank += visible.compilePass ? 50_000 : 0;
+									rank += visible.testPass ? 10_000 : 0;
+									rank -= Math.min(999, visible.violations.length) * 5;
+								}
+								return { idx, reply, extracted, visible, rank };
+							})
+						);
+						visibleScored.sort((a, b) => (b.rank !== a.rank ? b.rank - a.rank : a.idx - b.idx));
+						const winner = visibleScored[0];
+						selectedCandidateIndex = winner.idx;
+						bestOfCandidateAllGreen = visibleScored
+							.slice()
+							.sort((a, b) => a.idx - b.idx)
+							.map((c) => c.visible.allGreen);
+						lastReply = winner.reply;
+						const evalResult = await evaluateExtracted(
+							item,
+							winner.extracted.filePath,
+							winner.extracted.code,
+							winner.extracted.tests
+						);
+						current = { ...evalResult, ...winner.extracted };
+					} else {
 							visibleTurn1Pass = true;
 						}
 					}
@@ -1201,19 +1394,30 @@ async function main(): Promise<void> {
 									repaired,
 								}
 							: {}),
+						...(args.bestOf > 1
+							? {
+									bestOf: args.bestOf,
+									selectedCandidateIndex,
+									bestOfCandidateAllGreen,
+								}
+							: {}),
 						...(studentCheck ?? {}),
 						violations: current.violations,
 					};
 
 					completed++;
 					const badge = current.allGreen ? '✓' : '✗';
+					const bestOfNote =
+						args.bestOf > 1 && selectedCandidateIndex !== undefined
+							? ` [cand#${selectedCandidateIndex}]`
+							: '';
 					const repairNote =
 						repairsAttempted > 0
 							? repaired
 								? ` [repaired in ${repairsAttempted}]`
 								: ` [after ${repairsAttempted} repair${repairsAttempted > 1 ? 's' : ''}]`
 							: '';
-					console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind})${repairNote} ${latencyMs}ms`);
+					console.log(`  ${badge} [${completed}/${items.length}] ${item.id} (${item.expectedKind})${bestOfNote}${repairNote} ${latencyMs}ms`);
 				} catch (err) {
 					const latencyMs = Date.now() - t0;
 					results[i] = {
@@ -1273,6 +1477,7 @@ async function main(): Promise<void> {
 		...(args.suiteFile ? { suiteFile: args.suiteFile } : {}),
 		timestamp: new Date().toISOString(),
 		...(args.maxRepairs > 0 ? { maxRepairs: args.maxRepairs } : {}),
+		...(args.bestOf > 1 ? { bestOf: args.bestOf, bestOfTemp: args.bestOfTemp } : {}),
 		...(args.tddMode ? { tddMode: args.tddMode } : {}),
 		systemPromptMode,
 		systemPromptChars,

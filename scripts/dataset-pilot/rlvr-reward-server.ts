@@ -178,9 +178,41 @@ function extractPublicApiContract(originalCode: string, filePath: string, noCrut
 	return lines.join('\n');
 }
 
-function buildRlvrUserPrompt(entry: VoBankEntry, mode: 't1' | 'code_only', noCrutch = false): string {
+function summarizeTerseRequirements(userPrompt: string): string {
+	const stripped = userPrompt
+		.replace(/\s*Return\s+`File:[\s\S]*$/i, '')
+		.replace(/\s*(?:Please\s+)?(?:include|add|write)\s+(?:unit\s+|vitest\s+)?tests?[\s\S]*$/i, '')
+		.replace(/```[\s\S]*?```/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+	const sentences = stripped
+		.split(/(?<=[.!?])\s+/)
+		.map((s) => s.trim())
+		.filter((s) => s.length >= 12)
+		.slice(0, 5);
+	return sentences.map((s) => `- ${s}`).join('\n');
+}
+
+function buildRlvrUserPrompt(entry: VoBankEntry, mode: 't1' | 'code_only', noCrutch = false, useTerse = false): string {
+	const apiContract = extractPublicApiContract(entry.originalCode, entry.filePath, noCrutch || useTerse);
+	if (useTerse) {
+		const classMatch = entry.originalCode.match(/export\s+class\s+([A-Za-z0-9_]+)/);
+		const className = classMatch ? classMatch[1] : 'ValueObject';
+		const domainMatch = entry.filePath.match(/^src\/([^/]+)\//);
+		const domain = domainMatch ? domainMatch[1] : 'domain';
+		const header =
+			`Implement the immutable TypeScript Value Object \`${className}\` for the \`${domain}\` bounded context.\n\n` +
+			`Requirements & invariants:\n${summarizeTerseRequirements(entry.userPrompt)}\n\n` +
+			`Required public API:\n${apiContract}`;
+		if (mode === 't1') {
+			return (
+				`${header}\n\n` +
+				`Use TDD order in a single response: write the Vitest unit test suite FIRST (\`Tests:\` and a \`\`\`ts block) covering happy path, boundary cases, immutability, and value equality, and THEN write the TypeScript Value Object implementation (\`File: \`...\`\` and a \`\`\`ts block).`
+			);
+		}
+		return `${header}\n\nReturn \`File: \`...\`\` and the TypeScript implementation. Do not include unit tests.`;
+	}
 	const cleaned = stripTrailingReturnInstruction(entry.userPrompt);
-	const apiContract = extractPublicApiContract(entry.originalCode, entry.filePath, noCrutch);
 	if (noCrutch) {
 		if (mode === 't1') {
 			return (
@@ -247,11 +279,36 @@ function buildPromptsFile(
 	outDir: string,
 	bank: Map<number, VoBankEntry>,
 	promptsOut: string,
-	noCrutch = false
+	noCrutch = false,
+	terseMix = false
 ): string {
 	const outPath = path.isAbsolute(promptsOut) ? promptsOut : path.join(outDir, promptsOut);
 	const entries = [...bank.values()].sort((a, b) => a.sourceIndex - b.sourceIndex);
 	const rows: PromptRow[] = [];
+
+	if (terseMix) {
+		// Balanced 50% terse structured contracts + 50% prose (zero crutches), both t1 and code_only
+		entries.forEach((entry, idx) => {
+			const useTerse = idx % 2 === 0;
+			rows.push({
+				id: `rlvr-t1-${useTerse ? 'terse-' : 'prose-'}${entry.sourceIndex}`,
+				sourceIndex: entry.sourceIndex,
+				mode: 't1',
+				systemPrompt: SYSTEM_PROMPT,
+				userPrompt: buildRlvrUserPrompt(entry, 't1', true, useTerse),
+			});
+			rows.push({
+				id: `rlvr-co-${useTerse ? 'prose-' : 'terse-'}${entry.sourceIndex}`,
+				sourceIndex: entry.sourceIndex,
+				mode: 'code_only',
+				systemPrompt: SYSTEM_PROMPT,
+				userPrompt: buildRlvrUserPrompt(entry, 'code_only', true, !useTerse),
+			});
+		});
+		fs.writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+		console.log(`✓ Wrote ${rows.length} RLVR prompts (${entries.length} t1 + ${entries.length} code_only, 50% terse / 50% prose, noCrutch=true) → ${outPath}`);
+		return outPath;
+	}
 
 	// Interleave deterministically at 2:1 ratio (all 176 t1 + 88 code_only = 264 prompts)
 	entries.forEach((entry, idx) => {
@@ -541,11 +598,12 @@ async function main(): Promise<void> {
 	const concurrency = Math.max(1, Number(getArg('--concurrency', '4')));
 	const buildOnly = process.argv.includes('--build-prompts');
 	const noCrutch = process.argv.includes('--no-crutch');
+	const terseMix = process.argv.includes('--terse-mix');
 
 	const { bank, mutantCount } = loadMutantBank(outDir);
 	const promptsPath = path.isAbsolute(promptsOut) ? promptsOut : path.join(outDir, promptsOut);
 	if (buildOnly || !fs.existsSync(promptsPath)) {
-		buildPromptsFile(outDir, bank, promptsOut, noCrutch);
+		buildPromptsFile(outDir, bank, promptsOut, noCrutch, terseMix);
 	}
 	if (buildOnly) return;
 

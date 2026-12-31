@@ -38,17 +38,17 @@ Partimos de un `Qwen3.5-9B` base que sacaba **`0 %`** en nuestros contratos de V
 
 Al ejecutar un script de inspección sobre `vo-train-final.jsonl`, `v3-c-train.jsonl`, `v4-a-train.jsonl`, `v4-manifest.json` y los informes de `sealed`, aparecieron **cinco hechos concretos**:
 
-### 1. Contaminación oculta de `File: src/.../exceptions/...` dentro del propio SFT (`22` filas)
+### 1. Contaminación oculta de `src/.../exceptions/...` dentro del propio SFT (`22` filas)
 
-El modelo **no se inventó el tic de emitir bloques `src/exceptions/`**: se lo enseñamos nosotros sin darnos cuenta.
+El modelo **no se inventó el tic de emitir bloques `src/exceptions/`**: se lo enseñamos nosotros sin darnos cuenta. Al inspeccionar las filas reales descubrimos además que no eran bloques markdown separados, sino **clases de excepción comentadas dentro del mismo bloque ` ```ts ` del Value Object** (p. ej. `// --- Exception file: src/.../exceptions/... ---` o `// src/disputes/domain/exceptions/invalid-evidence-window-error.ts` **en la línea 0** de `vo-ts-train-0979`).
 
-| Dataset | Filas con bloque secundario `File: src/.../exceptions/...` | ¿Es el 1º fichero? |
+| Dataset | Filas con bloque comentado `src/.../exceptions/...` | ¿En la 1ª ruta `File:`? |
 | --- | ---: | ---: |
-| `vo-train-final.jsonl` (`1.016`) | **`12` filas** | `0` |
+| `vo-train-final.jsonl` (`1.016`) | **`22` filas** | `0` |
 | `v3-c-train.jsonl` (`2.333`) | **`22` filas** | `0` |
 | `v4-a-train.jsonl` (`2.534`) | **`22` filas** | `0` |
 
-Por shard base: `v3-family-a-gen` (`12/904`), `v3-family-b-tdd` (`12/879`), `v3-family-e-existing-tests` (`12/879`) y `v3-family-f-repair` (`0` en último turno, `1` en turno intermedio). Ejemplos reales: `positive-weight-kg.ts` + `invalid-weight-error.ts`, `lead-time-days.ts` + `invalid-lead-time-days-error.ts`, `seat-accessibility.ts` + 2 ficheros de excepción, `rate-plan-code.ts` + `invalid-rate-plan-code-error.ts`.
+Por shard base: `v3-family-a-gen` (`22/904`), `v3-family-b-tdd` (`22/879`), `v3-family-e-existing-tests` (`21/879`), `v3-family-f-repair` (`13/364`) y `valid` (`4` filas entre `A/B/E/G`). Ejemplos reales: `positive-weight-kg.ts` + `invalid-weight-error.ts`, `lead-time-days.ts` + `invalid-lead-time-days-error.ts`, `seat-accessibility.ts` + 2 excepciones comentadas, y `evidence-window.ts` con la excepción en la línea 0.
 
 **Por qué se colaron:** nuestro verificador solo extraía y validaba el **primer bloque `File:`**, así que los bloques secundarios de excepción pasaron en silencio al entrenamiento.
 
@@ -96,14 +96,55 @@ Reglas obligatorias antes de entrenar cualquier futuro modelo (incluidas las est
 | Fase | Estrategia | Qué comprueba | Estado | Resultado clave |
 | :---: | --- | --- | :---: | --- |
 | **0** | Post de auditoría (este documento) | Consolidar Partes 1–3, hallazgos y checklist | **Hecho** | Publicado EN/ES |
-| **1** | **#1 Fusión de pesos BF16** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | ¿Un *merge* gratis (0 entreno) rompe la «manta corta»? | Pendiente | — |
-| **2** | **#3 *Test-Time Compute*** (`Best-of-4` *no-leak* + Multi-LoRA en vLLM) | ¿Cuánto sube el `9B` con verificador local en inferencia (0 entreno)? | Pendiente | — |
-| **3** | **Higiene `v4-clean`** (`0` `exceptions/`, `+200` contratos cortos, mezclado) | Eliminar bugs raíz y preparar dataset limpio para `9B` y `35B` | Pendiente | — |
+| **1** | **#1 Fusión de pesos BF16** (`v4-a-rlvr-r1` + `vo-v3-c`: Linear 50/50 + TIES 50%) | ¿Un *merge* gratis (0 entreno) rompe la «manta corta»? | **Hecho** | **¡SÍ! `ties50` `87,5 %` `T1` (récord `9B`) · `linear50` `82,5 %` solo-cód (`32,1 s`) + `85,0 %` `T1` (`15/16` OOD)** |
+| **2** | **#3 *Test-Time Compute*** (`Best-of-4` *no-leak* + Multi-LoRA en vLLM) | ¿Cuánto sube el `9B` con verificador local en inferencia (0 entreno)? | En curso | Multi-LoRA OK (`60 GiB` UMA) |
+| **3** | **Higiene `v4-clean`** (`0` `exceptions/`, `+200` contratos cortos, mezclado) | Eliminar bugs raíz y preparar dataset limpio para `9B` y `35B` | **Hecho** | **`2.633` train / `164` valid, `0` fugas, `200` contratos cortos, `overlap=0`** |
 | **4** | **#2 RLVR sobre `vo-v3-c`** (sin muleta, 50 % contratos cortos) | ¿Amplifica RLVR a `v3-C` (`17/40` `T1`) recuperando solo código? | Pendiente | — |
 | **5** | **#4 SFT `v4-clean` `LoRA r=32`** mezclado *(Bloque 2)* | ¿Era la «manta corta» culpa del currículo Etapa 2 + las 22 filas? | En espera (revisión) | — |
 | **6** | **#5 *Full Fine-Tuning* (o `LoRA r=128`)** *(Bloque 2)* | ¿El techo era `LoRA r=32` (Biderman et al.) o el tamaño `9B`? | En espera (revisión) | — |
 
 *(Al cerrar la Fase 4 revisaremos resultados completos antes de decidir si lanzamos las ~12 h del Bloque 2.)*
+
+---
+
+## Entrada 01 — 2026-12-31 · Estrategia #1: Fusión de pesos BF16 (`linear50` y `ties50` — 0 entrenamiento)
+
+`vo-v4-a-rlvr-r1` (`r=16` sobre `vo-v4-a-merged`) y `vo-v3-c` (`r=32` sobre `unsloth/Qwen3.5-9B`) comparten exactamente los **mismos `248` módulos LoRA**, pero no se pueden sumar sus `.safetensors` directamente. Con `merge-9b-champions.py` calculamos **vectores de tarea exactos en `float32`** respecto a `W_base` (`d_r1 = W_r1 − W_base`, `d_v3c = W_v3c − W_base`, **`0` valores no finitos**, `max |Δ|: r1=0,00879, v3c=0,00341, linear50=0,00436, ties50=0,00879`):
+
+- **`vo-9b-merge-linear50`:** `W_base + 0,5·d_r1 + 0,5·d_v3c`.
+- **`vo-9b-merge-ties50`:** TIES-Merge (`density=0,5` por tensor, elección de signo dominante y media disjunta).
+
+### Resultados en `eval-contract-sealed.vo.jsonl` (`40` VOs + `10` neg. + `80` mutantes, `0` errores)
+
+| Modelo | Solo código (`40`) | `tsc` · AST | Lat. solo-cód | `T1 Contract@1` | Fam. · OOD | Tests vál. | Mut. eff. (cond.) | **Entrega comp.** | `src/exc` 1º |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` *(ref. SFT)* | 31/40 (77,5 %) | 100 % · 100 % | 34,1 s | 28/40 (70,0 %) | 16/24 · 12/16 | 9/40 | 20,0 % (88,9 %) | 7/40 | `5/40` |
+| `v4-a-rlvr-r1` *(campeón cód.)* | **34/40 (85,0 %)** | 100 % · 100 % | 33,3 s | 24/40 (60,0 %) | 15/24 · 9/16 | 9/40 | 20,0 % (88,9 %) | 7/40 | `6/40` |
+| `vo-v3-c` *(campeón TDD)* | 23/40 (57,5 %) | 100 % · 90 % | 32,3 s | 34/40 (85,0 %) | 20/24 · 14/16 | **17/40** | **40,0 % (94,1 %)** | **17/40** | **`0/40`** |
+| **`vo-9b-merge-linear50`** 🏆 | **33/40 (82,5 %)** | **100 % · 100 %** | **32,1 s** | 34/40 (85,0 %) | 19/24 · **15/16** | 13/40 | 30,0 % (92,3 %) | **12/40** | `2/40` |
+| **`vo-9b-merge-ties50`** 🏆 | **33/40 (82,5 %)** | 97,5 % · 97,5 % | 42,3 s | **35/40 (87,5 %)** | **21/24** · 14/16 | 13/40 | 30,0 % (92,3 %) | 11/40 | `2/40` |
+
+*Negativos limpios:* ambos merges mantienen **`10/10` (`100 %`) sin sobre-disparo** y **`8/10` (`80 %`) compilan** en solo código y `T1`. *(Nota: en los logs en bruto de `eval-model.ts`, `non_vo` bajo `--tdd-mode t1` se marcaban erróneamente como `✗` por un bug cosmético en `promptRequestsTests()` que no afectó a ninguna métrica `VO` ni de negativos; ya corregido en `eval-model.ts`.)*
+
+### Comparativas pareadas y *bootstrap* estratificado (`10.000` remuestreos)
+
+- **Solo código vs. `vo-v3-c`:** `linear50` clava **`both=23`, `v3c-only=0`, `linear50-only=+10`** (**`+25,0 pp` con cero regresiones**); `ties50` clava **`+11 / -1`**.
+- **Solo código vs. `v4-a-rlvr-r1`:** `linear50` **`+2 / -3`** (gana **`sealed-vo-007` `MacAddress`**, que fallaban ambos campeones, y `014`); `ties50` **`+3 / -4`**.
+- **`T1` `ties50` vs. `v4-a-final`:** **`Contract@1` `+17,5 pp` (IC 95 % `[+5,0, +32,5]`) — estadísticamente significativo**; tests válidos `+10,0 pp [-2,5, +22,5]`; entregas completas `+10,0 pp [-2,5, +25,0]`; mutación efectiva `+10,0 pp [-1,2, +21,2]`.
+- **`T1` `linear50` vs. `v4-a-final`:** `Contract@1` `+15,0 pp [0,0, +30,0]`; tests válidos `+10,0 pp [0,0, +22,5]`; entregas completas `+12,5 pp [0,0, +25,0]`; mutación efectiva `+10,0 pp [0,0, +22,5]`.
+- **Veredicto:** **la fusión de pesos BF16 rompe por completo la «manta corta» sin entrenar un solo paso.** `linear50` es ahora el mejor modelo `9B` todo-terreno (`82,5 %` solo código en **`32,1 s`** con `0/40` tests no pedidos y `0/40` `src/exceptions/` + `85,0 %` `T1` con **`15/16` OOD** y `12/40` entregas completas), y **`ties50` marca el récord absoluto `9B` en `T1` (`35/40 = 87,5 %`)**, llegando incluso a escribir tests válidos que matan `2/2` mutantes en `sealed-vo-007` y `sealed-vo-040`.
+
+---
+
+## Entrada 03 — 2026-12-31 · Higiene de dataset (`v4-clean`): `0` fugas y `200` contratos cortos
+
+1. **Verificador endurecido (`verify-vo-dataset.ts`):** nueva regla `EXC-FILE-BLOCK` / `VO-EXTRA-FILE` que bloquea tanto bloques markdown `File: src/.../exceptions/...` como clases de excepción comentadas dentro del ` ```ts `.
+2. **Limpieza sin tocar originales (`clean-dataset-exceptions.ts` → `clean-shards/`):** `22` filas limpiadas en `vo-train-final`, `22` en `A_gen`, `22` en `B_tdd`, `21` en `E_tests`, `13` en `F_repair` y `4` en `valid`. **`residual = 0` en los 17 shards** y **`22/22` VOs únicos modificados pasaron `AST + tsc + vitest`**.
+3. **Contratos cortos limpios (`build-terse-contracts.ts`):** `140/140` VOs únicos de `train` (`0` solape de clases con `sealed`) verificados con `AST + tsc + vitest` → **`100` `code_only` + `100` `T1`** sin muletas.
+4. **Empaquetado homogéneo (`pack-v4-dataset.ts --clean-shuffled`):**
+   - **`v4-clean-train.jsonl`:** **`2.633` filas** (`3.916.864` tokens supervisados, `0,04 %` de desvío respecto a `T`), **`A_gen 40 %`, `B_tdd 25 %`, `C 5 %`, `D 5 %`, `E 5 %`, `F 10 %`, `G 5 %`, `H 5 %`** exactos por tokens, sin currículo secuencial que ahogue `B_tdd`.
+   - **`v4-clean-valid.jsonl`:** **`164` filas**, **`overlap = 0`**, **`exc_leaks = 0`** en train y valid.
+5. **Prompts RLVR `v4-mixed`:** `352` prompts (`176` `T1` + `176` solo código, **50 % contrato corto / 50 % prosa**, `0` muletas) listos para la Fase 4.
 
 ---
 
