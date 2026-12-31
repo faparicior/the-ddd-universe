@@ -11,10 +11,10 @@ sidebar:
 reviewStatus: reviewed
 reviewedAt: 2026-12-31
 questionnaire: na
-reviewNotes: "Parte 3 cerrada del diario de laboratorio (Ronda 1 RLVR iterativo sobre Qwen3.5-9B vo-v4a-final, Entradas 01–02)."
+reviewNotes: "Parte 3 cerrada del diario de laboratorio (Ronda 1 + Ronda 1B limpia de RLVR iterativo sobre Qwen3.5-9B vo-v4a-final, Entradas 01–03)."
 ---
 
-**Estado:** Cerrado · **Fechas:** 2026-12-31 · **Entradas:** 02
+**Estado:** Cerrado · **Fechas:** 2026-12-31 · **Entradas:** 03
 
 En la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) llegamos a una conclusión muy clara: **no es que nos falten más filas SFT, es que el SFT ya hizo su trabajo.** El modelo `Qwen3.5-9B` clava el **`100 %` de la estructura DDD**, pero se queda atrapado en la «manta corta» entre código limpio (`v4-a-final`) y tests TDD capaces de cazar bugs (`vo-v3-c`).
 
@@ -163,6 +163,67 @@ Antes de lanzar los `100` pasos de `GRPOTrainer`, ejecutamos un *smoke test* de 
 - **Decisión:** **cerramos RLVR en `9B`** (no lanzamos Ronda 2). Conservamos **`v4-a-rlvr-r1`** como campeón `9B` de solo código (`85,0 %` sellado, `33,3 s`), **`vo-v3-c`** como campeón `9B` de TDD (`85,0 %` `T1`, `17/40` completas), y llevamos **ambas lecciones** a **`Qwen4-35B-A3B`**:
   1. Subir `max_tokens` a **`4.096`** en cualquier futuro rollout `T1` y usar contratos con API fijada.
   2. Probar primero **`Qwen4-35B-A3B`** ([Parte 4](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)) con el **pack `v4` calibrado por tokens** para comprobar si una «manta más grande» reúne solo código y TDD en un único adaptador.
+
+---
+
+## Entrada 03 — 2026-12-31 · Ronda 1B limpia: eliminando los 4 fallos experimentales
+
+Al auditar la Ronda 1 detectamos **4 defectos experimentales** que ensuciaron la prueba en `T1`: (1) `44 %` de truncamientos a `2.048` tok; (2) prompts de `train` sin `Required public API:` fijada; (3) `15/23` pares *on-policy* `T1` con `rChosen = 0,50` (tests rotos reforzados como `chosen`); y (4) solo `7` pasos DPO (`train_loss = 0,698`).
+
+Los corregimos todos y repetimos la prueba limpia sobre **`vo-v4-a-merged`** con **`150` prompts × `G = 4` = `600` rollouts** en **`chappie` + `tars`** (`0` errores, `32m 48s`):
+
+1. **Inyección automática de `Required public API:`** extraída por AST de `originalCode` (sin cuerpos) + limpieza de frases contradictorias (*«no tests needed»*).
+2. **Penalización dura `0,0`** si se emite `File: src/exceptions/...` antes del Value Object (verificada `[1, 1, 0]`).
+3. **`max_tokens = 4096`** en lugar de `2048`.
+4. **Filtro estricto de calidad (`rChosen ≥ 0,80` en `T1`, `≥ 0,90` en solo código, `0` truncados) + `2` épocas DPO** (`grad_accum = 4`, `lr = 1e-5` → `40` pasos).
+
+### 1. Salto masivo en la calidad de los rollouts (`Ronda 1` → `Ronda 1B`)
+
+| Métrica | Ronda 1 (`400` rollouts) | **Ronda 1B limpia (`600` rollouts)** | Cambio |
+| --- | ---: | ---: | ---: |
+| Recompensa media (`0 → 1`) | `0,328` | **`0,582`** | **`+0,254` (+77 %)** |
+| Formato (`fmt`) | `69,3 %` | **`93,8 %`** | **`+24,5 pp`** |
+| Compilación (`tsc`) | `36,3 %` | **`84,8 %`** | **`+48,5 pp`** |
+| AST (`VO-000..008`) | `68,5 %` | **`93,2 %`** | **`+24,7 pp`** |
+| Contrato (`refVitest`) | `10,8 %` | **`28,5 %`** | **`2,6×`** |
+| **Truncamiento en `T1`** | `44,0 %` | **`8,5 %`** | **`5× menos`** |
+| **`T1` mata ≥1 mutante** | `4,1 %` | **`18,0 %`** | **`4,4×`** |
+| **Pares DPO limpios** | `50` (`15` con `0,50`) | **`77` (`58` *on-policy* + `19` rescate)** | **`100 %` `rChosen ≥ 0,80`** |
+
+*Detalle de los `77` pares:* `T1` (`60`: `19` perfectos `1,00`, `2` `0,94`, `1` `0,88`, `19` `0,80`, `19` rescate) y `code_only` (**`17/17` perfectos `1,00`**), con **`0` *chosen* truncados**.
+
+### 2. Convergencia DPO de libro (`vo-v4-a-rlvr-r1b`)
+
+- **`chappie` (1 GPU), `40/40` pasos (`2` épocas) en `1h 11m 06s`:** `train_loss = 0,599` (inicio `0,6931` → paso 20 `0,640` → pasos 36–38 `0,337–0,365`), `rewards/accuracies = 1,0` sostenido en los pasos `34–40` y márgenes de hasta **`+0,975`**.
+
+### 3. Evaluación sellada (`40` VOs + `10` negativos + `80` mutantes, `0` errores)
+
+#### Solo código (`0/40` tests no pedidos en todos los cortes RLVR)
+
+| Modelo | Total (40) | Fam. · OOD | `tsc` · AST | Neg. no-VO / `tsc` | Emparejado vs. `v4-a-final` | Latencia |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` | 31/40 (77,5 %) | 17/24 · **14/16** | 100 % · 100 % | 100 % / 80 % | *(ref.)* | 34,1 s |
+| **`v4-a-rlvr-r1`** (7 pasos) 🏆 | **34/40 (85,0 %)** | **20/24 · 14/16** | **100 % · 100 %** | 100 % / 80 % | **`+3 / 0`** (`008, 012, 013`) | **33,3 s** |
+| `v4-a-rlvr-r1b-ep1` (20 pasos) | 31/40 (77,5 %) | 18/24 · 13/16 | 97,5 % · 100 % | 100 % / 80 % | `+1 / -1` (`+013, -034`) | **33,3 s** |
+| **`v4-a-rlvr-r1b`** (40 pasos) | **33/40 (82,5 %)** | 19/24 · **14/16** | **100 % · 100 %** | 100 % / 80 % | **`+2 / 0`** (`012, 013`) | 33,5 s |
+
+#### TDD `T1` + `80` mutantes (bootstrap estratificado `10.000` vs. `v4-a-final`)
+
+| Run | `Contract@1` | Tests vál. (ref.) | Mut. eff. | **Entrega comp.** | `src/exc` 1º | `Contract@1` IC 95 % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sealed-t1-v3-c` *(ref. TDD)* | **34/40 (85,0 %)** | **17/40 (42,5 %)** | **40,0 %** | **17/40** | `0/40` | — |
+| `sealed-t1-v4-a` (final) | 28/40 (70,0 %) | 9/40 (22,5 %) | 20,0 % | 7/40 | `5/40` | *(ref.)* |
+| `sealed-t1-v4-a-rlvr-r1` | 24/40 (60,0 %) | 9/40 (22,5 %) | 20,0 % | 7/40 | `6/40` | -10,0 pp `[-20,0, -2,5]` |
+| `sealed-t1-v4-a-rlvr-r1b-ep1` | 27/40 (67,5 %) | **10/40 (25,0 %)** | **22,5 %** | 7/40 | `6/40` | -2,5 pp `[-10,0, +5,0]` |
+| `sealed-t1-v4-a-rlvr-r1b` (2 ep.) | 24/40 (60,0 %) | 9/40 (22,5 %) | 20,0 % | 6/40 | `6/40` | -10,0 pp `[-22,5, 0,0]` |
+
+*Nota:* en `r1b` frente a `v3-C`: `Contract@1 -25,0 pp [-42,5, -7,5]` y entrega completa **`-27,5 pp [-42,5, -12,5]`**.
+
+### 4. Conclusión definitiva (prueba 100 % limpia)
+
+1. **En solo código, RLVR es reproduciblemente positivo y sin regresiones:** incluso en dos ejecuciones independientes con prompts y épocas distintas, subió `v4-a-final` de **`77,5 %` (`31/40`)** a **`82,5 %` (`r1b`, `+2/0`)** y **`85,0 %` (`r1`, `+3/0`)**, arreglando sistemáticamente **`sealed-vo-012` y `sealed-vo-013`** con **`100 %` `tsc` / `100 %` AST / `33,3 s`**.
+2. **En `T1`, el límite no era la limpieza del test — es la política base de `v4-a-final`:** incluso con `600` rollouts limpios y `train_loss = 0,599`, **`r1b-ep1` solo rascó `+1` test válido (`9 → 10/40`)** y `2` épocas sobreajustaron `T1` (`70 % → 60 %`). **Por qué no desapareció `src/exceptions/` (`5/40 → 6/40`):** al añadir la frase explícita *«Do not emit a separate `src/exceptions/` block»* en `train`, casi ningún rollout `T1` lo cometió (`fmt = 93,8 %`), así que DPO **no tuvo ejemplos negativos de ese tic** para corregirlo cuando el prompt de `sealed` no incluye esa frase.
+3. **Lección general que nos llevamos a `Qwen4-35B-A3B`:** **RLVR / DPO con verificador *amplifica* habilidades que el checkpoint ya posee con frecuencia (`code_only`: `77,5 % → 85,0 %`), pero no fabrica de cero una habilidad debilitada (`T1` de `v4-a-final`) ni castiga un tic que el prompt de entrenamiento suprime.** Para el siguiente capítulo, **`Qwen4-35B-A3B`** ([Parte 4](/es/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)) es la prueba decisiva.
 
 ---
 

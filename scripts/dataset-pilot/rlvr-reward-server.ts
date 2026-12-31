@@ -10,8 +10,10 @@
  */
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type * as TS from 'typescript';
 import {
 	DEFAULT_VO_SPEC,
 	generateDatasetFilterScript,
@@ -27,6 +29,8 @@ const SYSTEM_PROMPT =
 
 const DEFAULT_OUT_DIR = path.resolve(process.cwd(), '../train-datasets-ddd/02-value-objects');
 const VALIDATOR_CACHE_DIR = path.join(process.cwd(), 'scripts/dataset-pilot/sandbox/.tmp');
+const SANDBOX_REQ = createRequire(path.join(process.cwd(), 'scripts/dataset-pilot/sandbox/package.json'));
+const ts = SANDBOX_REQ('typescript') as typeof TS;
 
 interface RawMutantRow {
 	id: string;
@@ -98,17 +102,87 @@ function stripThinking(text: string): string {
 
 function stripTrailingReturnInstruction(prompt: string): string {
 	return prompt
+		.replace(/\s*(?:Keep it simple[\s—–-]*)?(?:just|only)\s+the\s+(?:TypeScript\s+)?(?:implementation|production\s+code|code)[\s,.;—–-]*(?:no\s+(?:unit\s+)?tests?(?:\s+needed)?|skip\s+(?:unit\s+)?tests?|without\s+(?:unit\s+)?tests?)?\.?\s*$/i, '')
 		.replace(/\s*(?:Please\s+)?(?:also\s+)?(?:include|write|provide|add)\s+(?:a\s+|its\s+)?(?:Vitest\s+)?(?:unit\s+)?tests?[\s\S]*$/i, '')
+		.replace(/\s*(?:No\s+(?:unit\s+)?tests?\s+needed|Skip\s+(?:unit\s+)?tests?|Without\s+(?:unit\s+)?tests?)\.?\s*$/i, '')
 		.replace(/\s*Return\s+`File:\s*\\`[^`]*\\``\s+and\s+the\s+TypeScript\s+implementation\.?\s*$/i, '')
 		.trim();
 }
 
-function buildRlvrUserPrompt(basePrompt: string, mode: 't1' | 'code_only'): string {
-	const cleaned = stripTrailingReturnInstruction(basePrompt);
-	if (mode === 't1') {
-		return `${cleaned}\n\nUse TDD order in a single response: write the Vitest unit test suite FIRST (\`Tests:\` and a \`\`\`ts block) covering happy path, boundary cases, immutability, and value equality, and THEN write the TypeScript Value Object implementation (\`File: \`...\`\` and a \`\`\`ts block).`;
+function hasModifier(node: TS.Node, kind: TS.SyntaxKind): boolean {
+	if (!ts.canHaveModifiers(node)) return false;
+	const mods = ts.getModifiers(node);
+	return Boolean(mods?.some((m) => m.kind === kind));
+}
+
+function extractPublicApiContract(originalCode: string, filePath: string): string {
+	const sf = ts.createSourceFile(filePath, originalCode, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const lines: string[] = [`- File: \`${filePath}\``];
+
+	for (const stmt of sf.statements) {
+		if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+			const spec = stmt.moduleSpecifier.text;
+			if (/exceptions\//i.test(spec)) {
+				lines.push(`- Import exception: \`${stmt.getText(sf).trim()}\``);
+			}
+			continue;
+		}
+		if (
+			(ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt) || ts.isEnumDeclaration(stmt)) &&
+			hasModifier(stmt, ts.SyntaxKind.ExportKeyword)
+		) {
+			const compact = stmt.getText(sf).replace(/\s+/g, ' ').trim();
+			if (compact.length <= 240) {
+				lines.push(`- Exported type: \`${compact}\``);
+			} else {
+				lines.push(`- Exported ${ts.isInterfaceDeclaration(stmt) ? 'interface' : ts.isEnumDeclaration(stmt) ? 'enum' : 'type'}: \`${stmt.name.text}\``);
+			}
+			continue;
+		}
+		if (ts.isClassDeclaration(stmt) && stmt.name && hasModifier(stmt, ts.SyntaxKind.ExportKeyword)) {
+			lines.push(`- Class: \`export class ${stmt.name.text}\``);
+			for (const member of stmt.members) {
+				if (hasModifier(member, ts.SyntaxKind.PrivateKeyword) || hasModifier(member, ts.SyntaxKind.ProtectedKeyword)) {
+					continue;
+				}
+				if (ts.isConstructorDeclaration(member)) {
+					continue;
+				}
+				if (ts.isPropertyDeclaration(member) && hasModifier(member, ts.SyntaxKind.ReadonlyKeyword)) {
+					const raw = member.getText(sf).split('=')[0].replace(/;$/, '').replace(/\s+/g, ' ').trim();
+					lines.push(`- \`${raw}\``);
+				} else if (ts.isGetAccessorDeclaration(member)) {
+					const raw = member.body
+						? member.getText(sf).slice(0, member.body.getStart(sf) - member.getStart(sf)).replace(/\s+/g, ' ').trim()
+						: member.getText(sf).replace(/\s+/g, ' ').trim();
+					lines.push(`- \`${raw}\``);
+				} else if (ts.isMethodDeclaration(member)) {
+					const raw = member.body
+						? member.getText(sf).slice(0, member.body.getStart(sf) - member.getStart(sf)).replace(/\s+/g, ' ').trim()
+						: member.getText(sf).replace(/\s+/g, ' ').trim();
+					lines.push(`- \`${raw}\``);
+				}
+			}
+		}
 	}
-	return `${cleaned}\n\nReturn only the TypeScript Value Object implementation (\`File: \`...\`\` and a \`\`\`ts block). Do not include unit tests.`;
+
+	return lines.join('\n');
+}
+
+function buildRlvrUserPrompt(entry: VoBankEntry, mode: 't1' | 'code_only'): string {
+	const cleaned = stripTrailingReturnInstruction(entry.userPrompt);
+	const apiContract = extractPublicApiContract(entry.originalCode, entry.filePath);
+	if (mode === 't1') {
+		return (
+			`${cleaned}\n\nRequired public API:\n${apiContract}\n\n` +
+			`Use TDD order in a single response: write the Vitest unit test suite FIRST (\`Tests:\` and a \`\`\`ts block) covering happy path, boundary cases, immutability, and value equality, and THEN write the TypeScript Value Object implementation (\`File: \`${entry.filePath}\`\` and a \`\`\`ts block). ` +
+			`Do not emit a separate \`src/exceptions/\` file block — import domain exceptions directly from \`../exceptions/...\`.`
+		);
+	}
+	return (
+		`${cleaned}\n\nRequired public API:\n${apiContract}\n\n` +
+		`Return only the TypeScript Value Object implementation (\`File: \`${entry.filePath}\`\` and a \`\`\`ts block). Do not include unit tests. Do not emit a separate \`src/exceptions/\` file block.`
+	);
 }
 
 function loadMutantBank(outDir: string): { bank: Map<number, VoBankEntry>; mutantCount: number } {
@@ -148,8 +222,8 @@ function loadMutantBank(outDir: string): { bank: Map<number, VoBankEntry>; mutan
 	return { bank, mutantCount };
 }
 
-function buildPromptsFile(outDir: string, bank: Map<number, VoBankEntry>): string {
-	const outPath = path.join(outDir, 'rlvr-vo-train-prompts.jsonl');
+function buildPromptsFile(outDir: string, bank: Map<number, VoBankEntry>, promptsOut: string): string {
+	const outPath = path.isAbsolute(promptsOut) ? promptsOut : path.join(outDir, promptsOut);
 	const entries = [...bank.values()].sort((a, b) => a.sourceIndex - b.sourceIndex);
 	const rows: PromptRow[] = [];
 
@@ -160,7 +234,7 @@ function buildPromptsFile(outDir: string, bank: Map<number, VoBankEntry>): strin
 			sourceIndex: entry.sourceIndex,
 			mode: 't1',
 			systemPrompt: SYSTEM_PROMPT,
-			userPrompt: buildRlvrUserPrompt(entry.userPrompt, 't1'),
+			userPrompt: buildRlvrUserPrompt(entry, 't1'),
 		});
 		if (idx % 2 === 0) {
 			rows.push({
@@ -168,7 +242,7 @@ function buildPromptsFile(outDir: string, bank: Map<number, VoBankEntry>): strin
 				sourceIndex: entry.sourceIndex,
 				mode: 'code_only',
 				systemPrompt: SYSTEM_PROMPT,
-				userPrompt: buildRlvrUserPrompt(entry.userPrompt, 'code_only'),
+				userPrompt: buildRlvrUserPrompt(entry, 'code_only'),
 			});
 		}
 	});
@@ -287,14 +361,31 @@ async function scoreOne(
 	const parsed = parseCompletion(item.completion, entry.filePath);
 	const hasExceptionHeaderFirst = /(?:^|\/)exceptions\//i.test(parsed.firstFileHeader);
 
+	// Strictly match eval-model.ts: emitting a `File: src/exceptions/...` block before the VO is a hard 0.0 failure
+	if (hasExceptionHeaderFirst) {
+		return {
+			sourceIndex: item.sourceIndex,
+			mode: item.mode,
+			reward: 0,
+			format: 0,
+			compile: 0,
+			ast: 0,
+			refVitest: 0,
+			testsAndMutants: 0,
+			mutantsKilled: 0,
+			mutantsTotal: entry.mutants.length,
+			error: 'exceptions_header_first',
+		};
+	}
+
 	// 1. Format reward (+0.10)
 	let format = 0;
 	if (item.mode === 't1') {
-		if (parsed.testsFirst && parsed.tests.trim().length > 0 && !hasExceptionHeaderFirst) {
+		if (parsed.testsFirst && parsed.tests.trim().length > 0) {
 			format = 0.1;
 		}
 	} else {
-		if (parsed.startsWithFile && !parsed.tests.trim() && !hasExceptionHeaderFirst) {
+		if (parsed.startsWithFile && !parsed.tests.trim()) {
 			format = 0.1;
 		}
 	}
@@ -418,15 +509,16 @@ function readJsonBody(req: http.IncomingMessage): Promise<string> {
 
 async function main(): Promise<void> {
 	const outDir = path.resolve(getArg('--out-dir', DEFAULT_OUT_DIR));
+	const promptsOut = getArg('--prompts-out', 'rlvr-vo-train-prompts-v2.jsonl');
 	const host = getArg('--host', '0.0.0.0');
 	const port = Number(getArg('--port', '8765'));
 	const concurrency = Math.max(1, Number(getArg('--concurrency', '4')));
 	const buildOnly = process.argv.includes('--build-prompts');
 
 	const { bank, mutantCount } = loadMutantBank(outDir);
-	const promptsPath = path.join(outDir, 'rlvr-vo-train-prompts.jsonl');
+	const promptsPath = path.isAbsolute(promptsOut) ? promptsOut : path.join(outDir, promptsOut);
 	if (buildOnly || !fs.existsSync(promptsPath)) {
-		buildPromptsFile(outDir, bank);
+		buildPromptsFile(outDir, bank, promptsOut);
 	}
 	if (buildOnly) return;
 

@@ -11,10 +11,10 @@ sidebar:
 reviewStatus: reviewed
 reviewedAt: 2026-12-31
 questionnaire: na
-reviewNotes: "Closed Part 3 engineering diary (iterative RLVR Round 1 on Qwen3.5-9B vo-v4a-final, Entries 01–02)."
+reviewNotes: "Closed Part 3 engineering diary (Round 1 + clean Round 1B iterative RLVR on Qwen3.5-9B vo-v4a-final, Entries 01–03)."
 ---
 
-**Status:** Closed · **Dates:** 2026-12-31 · **Entries:** 02
+**Status:** Closed · **Dates:** 2026-12-31 · **Entries:** 03
 
 In [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) we reached a crisp conclusion: **we don't need more SFT rows — SFT has already done its job.** `Qwen3.5-9B` nails **`100%` DDD structure**, yet remains caught in the "short blanket" trade-off between clean code-only (`v4-a-final`) and bug-catching TDD tests (`vo-v3-c`).
 
@@ -163,6 +163,67 @@ Before launching `100` `GRPOTrainer` steps, we ran a `5`-step smoke test on `cha
 - **Decision:** **we close `9B` RLVR here** (no Round 2). We keep **`v4-a-rlvr-r1`** as our `9B` code-only champion (`85.0%` sealed, `33.3 s`), **`vo-v3-c`** as our `9B` TDD champion (`85.0%` `T1`, `17/40` complete), and carry **both lessons** into **`Qwen4-35B-A3B`**:
   1. Raise `max_tokens` to **`4,096`** for any future `T1` rollouts and lock public APIs on contract-scored train prompts.
   2. Test **`Qwen4-35B-A3B`** ([Part 4](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)) with the **token-calibrated `v4` pack** first to see whether a bigger blanket unifies code-only and TDD in one adapter.
+
+---
+
+## Entry 03 — 2026-12-31 · Clean Round 1B: fixing all 4 experimental defects
+
+Auditing Round 1 uncovered **4 experimental defects** that polluted `T1`: (1) `44%` truncation at `2,048` tokens; (2) open-API `train` prompts missing `Required public API:`; (3) `15/23` `T1` on-policy pairs reinforcing broken `rChosen = 0.50` outputs; and (4) only `7` DPO steps (`train_loss = 0.698`).
+
+We fixed all four and re-ran cleanly on **`vo-v4-a-merged`** with **`150` prompts × `G = 4` = `600` rollouts** across **`chappie` + `tars`** (`0` errors, `32m 48s`):
+
+1. **Automated `Required public API:` injection** via TypeScript AST on `originalCode` (zero bodies) + stripping contradictory *"no tests needed"* tails.
+2. **Hard `0.0` reward penalty** if `File: src/exceptions/...` appears before the Value Object (verified `[1, 1, 0]`).
+3. **`max_tokens = 4096`** instead of `2048`.
+4. **Strict quality filter (`rChosen ≥ 0.80` on `T1`, `≥ 0.90` on code-only, `0` truncated) + `2` DPO epochs** (`grad_accum = 4`, `lr = 1e-5` → `40` steps).
+
+### 1. Massive rollout quality jump (`Round 1` → `Clean Round 1B`)
+
+| Metric | Round 1 (`400` rollouts) | **Clean Round 1B (`600` rollouts)** | Delta |
+| --- | ---: | ---: | ---: |
+| Mean reward (`0 → 1`) | `0.328` | **`0.582`** | **`+0.254` (+77%)** |
+| Format (`fmt`) | `69.3%` | **`93.8%`** | **`+24.5 pp`** |
+| Compile (`tsc`) | `36.3%` | **`84.8%`** | **`+48.5 pp`** |
+| AST (`VO-000..008`) | `68.5%` | **`93.2%`** | **`+24.7 pp`** |
+| Reference contract (`refVitest`) | `10.8%` | **`28.5%`** | **`2.6×`** |
+| **`T1` truncation** | `44.0%` | **`8.5%`** | **`5× lower`** |
+| **`T1` kills ≥1 mutant** | `4.1%` | **`18.0%`** | **`4.4×`** |
+| **Clean DPO pairs** | `50` (`15` at `0.50`) | **`77` (`58` on-policy + `19` rescue)** | **`100%` `rChosen ≥ 0.80`** |
+
+*Pair breakdown (`77`):* `T1` (`60`: `19` perfect `1.00`, `2` `0.94`, `1` `0.88`, `19` `0.80`, `19` rescue) and `code_only` (**`17/17` perfect `1.00`**), **`0` truncated chosen**.
+
+### 2. Textbook DPO convergence (`vo-v4-a-rlvr-r1b`)
+
+- **`chappie` (1 GPU), `40/40` steps (`2` epochs) in `1h 11m 06s`:** `train_loss = 0.599` (start `0.6931` → step 20 `0.640` → steps 36–38 `0.337–0.365`), sustained `rewards/accuracies = 1.0` across steps `34–40`, and margins up to **`+0.975`**.
+
+### 3. Sealed evaluation (`40` VOs + `10` negatives + `80` mutants, `0` errors)
+
+#### Code-only (`0/40` unsolicited tests across every RLVR checkpoint)
+
+| Model | Total (40) | Fam. · OOD | `tsc` · AST | Neg. no-VO / `tsc` | Paired vs. `v4-a-final` | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` | 31/40 (77.5%) | 17/24 · **14/16** | 100% · 100% | 100% / 80% | *(ref.)* | 34.1 s |
+| **`v4-a-rlvr-r1`** (7 steps) 🏆 | **34/40 (85.0%)** | **20/24 · 14/16** | **100% · 100%** | 100% / 80% | **`+3 / 0`** (`008, 012, 013`) | **33.3 s** |
+| `v4-a-rlvr-r1b-ep1` (20 steps) | 31/40 (77.5%) | 18/24 · 13/16 | 97.5% · 100% | 100% / 80% | `+1 / -1` (`+013, -034`) | **33.3 s** |
+| **`v4-a-rlvr-r1b`** (40 steps) | **33/40 (82.5%)** | 19/24 · **14/16** | **100% · 100%** | 100% / 80% | **`+2 / 0`** (`012, 013`) | 33.5 s |
+
+#### TDD `T1` + `80` mutants (10,000 stratified bootstrap vs. `v4-a-final`)
+
+| Run | `Contract@1` | Valid tests (ref.) | Effective mut. | **Complete del.** | `src/exc` 1st | `Contract@1` 95% CI |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sealed-t1-v3-c` *(TDD ref.)* | **34/40 (85.0%)** | **17/40 (42.5%)** | **40.0%** | **17/40** | `0/40` | — |
+| `sealed-t1-v4-a` (final) | 28/40 (70.0%) | 9/40 (22.5%) | 20.0% | 7/40 | `5/40` | *(ref.)* |
+| `sealed-t1-v4-a-rlvr-r1` | 24/40 (60.0%) | 9/40 (22.5%) | 20.0% | 7/40 | `6/40` | -10.0 pp `[-20.0, -2.5]` |
+| `sealed-t1-v4-a-rlvr-r1b-ep1` | 27/40 (67.5%) | **10/40 (25.0%)** | **22.5%** | 7/40 | `6/40` | -2.5 pp `[-10.0, +5.0]` |
+| `sealed-t1-v4-a-rlvr-r1b` (2 ep.) | 24/40 (60.0%) | 9/40 (22.5%) | 20.0% | 6/40 | `6/40` | -10.0 pp `[-22.5, 0.0]` |
+
+*Note:* `r1b` vs. `v3-C`: `Contract@1 -25.0 pp [-42.5, -7.5]` and complete delivery **`-27.5 pp [-42.5, -12.5]`**.
+
+### 4. Final conclusion (100% clean test)
+
+1. **On code-only, RLVR is reproducibly positive with zero regressions:** across two independent runs with different prompts and epoch counts, it lifted `v4-a-final` from **`77.5%` (`31/40`)** to **`82.5%` (`r1b`, `+2/0`)** and **`85.0%` (`r1`, `+3/0`)**, consistently fixing **`sealed-vo-012` and `sealed-vo-013`** at **`100%` `tsc` / `100%` AST / `33.3 s`**.
+2. **On `T1`, the limit was not test hygiene — it was `v4-a-final`'s base policy:** even with `600` clean rollouts and `train_loss = 0.599`, **`r1b-ep1` gained only `+1` valid test (`9 → 10/40`)** while `2` epochs overfit `T1` (`70% → 60%`). **Why `src/exceptions/` stayed at `6/40`:** adding *"Do not emit a separate `src/exceptions/` block"* to the training prompt suppressed the error during rollouts (`fmt = 93.8%`), leaving DPO **zero negative examples of that tic** to fix when `sealed` omits the warning.
+3. **Key lesson carried into `Qwen4-35B-A3B`:** **verifier-guided RLVR / DPO amplifies skills a checkpoint already performs well (`code_only`: `77.5% → 85.0%`), but cannot conjure up a pruned skill (`v4-a-final`'s weak `T1`) or penalize a tic suppressed by the training prompt.** Next up: **`Qwen4-35B-A3B`** ([Part 4](/07-ai-ddd/fine-tuning/training-field-log-04-moe-35b/)).
 
 ---
 

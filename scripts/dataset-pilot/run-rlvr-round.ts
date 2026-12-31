@@ -195,13 +195,16 @@ async function main(): Promise<void> {
 	const limit = Number(getArg('--limit', '100'));
 	const n = Math.max(2, Number(getArg('--n', '4')));
 	const temperature = Number(getArg('--temperature', '0.8'));
-	const maxTokens = Number(getArg('--max-tokens', '2048'));
+	const maxTokens = Number(getArg('--max-tokens', '4096'));
+	const minT1Chosen = Number(getArg('--min-t1-chosen', '0.80'));
+	const minCoChosen = Number(getArg('--min-co-chosen', '0.90'));
 	const endpoints = getArg('--endpoints', 'http://chappie:8000/v1,http://tars:8000/v1')
 		.split(',')
 		.map((s) => s.trim())
 		.filter(Boolean);
 	const model = getArg('--model', 'vo-v4a-final');
 	const rewardUrl = getArg('--reward-url', 'http://127.0.0.1:8765/score');
+	const roundTag = getArg('--round-tag', `r${getArg('--round', '1')}`);
 	const round = Number(getArg('--round', '1'));
 	const concurrencyPerEndpoint = Math.max(1, Number(getArg('--concurrency', '8')));
 
@@ -217,9 +220,11 @@ async function main(): Promise<void> {
 	const t1Count = prompts.filter((p) => p.mode === 't1').length;
 	const coCount = prompts.length - t1Count;
 	console.log(
-		`→ RLVR Round ${round}: ${prompts.length} prompts (${t1Count} t1 + ${coCount} code_only) x G=${n} = ${prompts.length * n} rollouts`
+		`→ RLVR Round ${roundTag}: ${prompts.length} prompts (${t1Count} t1 + ${coCount} code_only) x G=${n} = ${prompts.length * n} rollouts`
 	);
-	console.log(`  Endpoints (${endpoints.length}): ${endpoints.join(', ')} | concurrency=${concurrencyPerEndpoint}/node | temp=${temperature} | max_tokens=${maxTokens}`);
+	console.log(
+		`  Endpoints (${endpoints.length}): ${endpoints.join(', ')} | concurrency=${concurrencyPerEndpoint}/node | temp=${temperature} | max_tokens=${maxTokens} | minT1=${minT1Chosen} | minCO=${minCoChosen}`
+	);
 
 	const tStart = Date.now();
 	const rollouts: RolloutRecord[] = [];
@@ -290,19 +295,32 @@ async function main(): Promise<void> {
 				];
 
 				let pairTag = 'skip';
-				if (rMax - rMin >= 0.15 && rMax >= 0.5 && completions[bestIdx] !== completions[worstIdx]) {
+				const isTrunc = (txt: string) => !txt.trim().endsWith('```');
+				// Prefer non-truncated chosen rollouts when ranking bestIdx
+				let cleanBestIdx = -1;
+				for (let k = 0; k < rewards.length; k++) {
+					if (isTrunc(completions[k])) continue;
+					if (cleanBestIdx === -1 || rewards[k] > rewards[cleanBestIdx]) cleanBestIdx = k;
+				}
+				const cIdx = cleanBestIdx !== -1 ? cleanBestIdx : bestIdx;
+				const rBest = rewards[cIdx];
+				const chosenOk = !isTrunc(completions[cIdx]);
+				const minChosen = p.mode === 't1' ? minT1Chosen : minCoChosen;
+				const minMargin = p.mode === 't1' ? 0.15 : 0.2;
+
+				if (chosenOk && rBest >= minChosen && rBest - rMin >= minMargin && completions[cIdx] !== completions[worstIdx]) {
 					onPolicyPairs.push({
 						prompt: msgsPrompt,
-						chosen: [{ role: 'assistant', content: completions[bestIdx] }],
+						chosen: [{ role: 'assistant', content: completions[cIdx] }],
 						rejected: [{ role: 'assistant', content: completions[worstIdx] }],
 						sourceIndex: p.sourceIndex,
 						mode: p.mode,
-						rChosen: rMax,
+						rChosen: rBest,
 						rRejected: rMin,
 						offPolicy: false,
 					});
-					pairTag = `PAIR(${rMax.toFixed(2)}>${rMin.toFixed(2)})`;
-				} else if (p.mode === 't1' && rMax < 0.7) {
+					pairTag = `PAIR(${rBest.toFixed(2)}>${rMin.toFixed(2)})`;
+				} else if (p.mode === 't1' && (!chosenOk || rBest < minT1Chosen)) {
 					const ref = refMap.get(p.sourceIndex);
 					if (ref && completions[worstIdx]) {
 						const refReply = `Tests:\n\n\`\`\`ts\n${ref.referenceTests}\n\`\`\`\n\nFile: \`${ref.filePath}\`\n\n\`\`\`ts\n${ref.originalCode}\n\`\`\``;
@@ -316,7 +334,7 @@ async function main(): Promise<void> {
 							rRejected: rMin,
 							offPolicy: true,
 						});
-						pairTag = `RESCUE-CAND(max=${rMax.toFixed(2)})`;
+						pairTag = `RESCUE-CAND(max=${rBest.toFixed(2)})`;
 					}
 				}
 
@@ -348,8 +366,8 @@ async function main(): Promise<void> {
 	const rescuePairs = rescueCandidates.slice(0, maxRescue);
 	const allPairs = [...onPolicyPairs, ...rescuePairs];
 
-	const rolloutsPath = path.join(outDir, `rlvr-r${round}-rollouts.jsonl`);
-	const dpoPath = path.join(outDir, `rlvr-r${round}-dpo-train.jsonl`);
+	const rolloutsPath = path.join(outDir, `rlvr-${roundTag}-rollouts.jsonl`);
+	const dpoPath = path.join(outDir, `rlvr-${roundTag}-dpo-train.jsonl`);
 	fs.writeFileSync(rolloutsPath, rollouts.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
 	fs.writeFileSync(dpoPath, allPairs.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
 
@@ -359,13 +377,18 @@ async function main(): Promise<void> {
 	const tscRate = totalR ? (100 * rollouts.filter((r) => r.detail.compile > 0).length) / totalR : 0;
 	const astRate = totalR ? (100 * rollouts.filter((r) => r.detail.ast > 0).length) / totalR : 0;
 	const refRate = totalR ? (100 * rollouts.filter((r) => r.detail.refVitest > 0).length) / totalR : 0;
+	const truncRate = totalR ? (100 * rollouts.filter((r) => !r.completion.trim().endsWith('```')).length) / totalR : 0;
 	const t1Rolls = rollouts.filter((r) => r.mode === 't1');
+	const t1TruncRate = t1Rolls.length
+		? (100 * t1Rolls.filter((r) => !r.completion.trim().endsWith('```')).length) / t1Rolls.length
+		: 0;
 	const t1MutRate = t1Rolls.length
 		? (100 * t1Rolls.filter((r) => r.detail.mutantsKilled > 0).length) / t1Rolls.length
 		: 0;
 	const elapsed = (Date.now() - tStart) / 1000;
 
 	const summary = {
+		roundTag,
 		round,
 		prompts: prompts.length,
 		groupsScored: totalGroupsScored,
@@ -377,13 +400,15 @@ async function main(): Promise<void> {
 		tscRate: Number(tscRate.toFixed(1)),
 		astRate: Number(astRate.toFixed(1)),
 		refRate: Number(refRate.toFixed(1)),
+		truncRate: Number(truncRate.toFixed(1)),
+		t1TruncRate: Number(t1TruncRate.toFixed(1)),
 		t1MutKillAnyRate: Number(t1MutRate.toFixed(1)),
 		onPolicyPairs: onPolicyPairs.length,
 		rescuePairs: rescuePairs.length,
 		totalPairs: allPairs.length,
 		elapsedSec: Number(elapsed.toFixed(1)),
 	};
-	const summaryPath = path.join(outDir, `rlvr-r${round}-summary.json`);
+	const summaryPath = path.join(outDir, `rlvr-${roundTag}-summary.json`);
 	fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
 
 	console.log('\n=== RLVR ROUND SUMMARY ===');
