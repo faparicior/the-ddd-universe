@@ -117,8 +117,8 @@ We already have audited **`v4-clean-train.jsonl`** (`2,633` rows, `0` leaks, `20
 
 | Option | What we run | GPU cost | Question answered / expected outcome |
 | --- | --- | ---: | --- |
-| **Path 1** *(Phase 5)* | Single SFT on **`v4-clean`** with uniformly shuffled `LoRA r=32` (`40% A_gen + 25% B_tdd`) | `~5 h` DDP | Does fixing the 22 leaks + terse contracts + `B_tdd` starvation hit **`0/40` `src/exc`**, `~82–85%` CO, and `~13–17/40` complete in one adapter? |
-| **Path 2** *(Phase 6)* | **`v4-clean`** with **Full Fine-Tuning BF16** (or `LoRA r=128`) | `~6–8 h` DDP | Definitive Biderman et al. test: was the remaining ceiling **`r=32` rank** or **`9B` capacity**? |
+| **Path 1** *(Phase 5 — done)* | Single SFT on **`v4-clean`**, uniformly shuffled `LoRA r=32` | `5:49 h` DDP | **`0/40` `src/exc` (`0/160` mentions)** · `ckpt-300`: **`75.0%` CO** (`6/40` unsol.), **`80.0%` `T1`**, **`14/40` comp. (`37.5%` mut.)** |
+| **Path 2** *(Phase 6 — done)* | **`v4-clean`** with **Full Fine-Tuning BF16** (`8.95B` params) | `11:04 h` DDP | **`0/40` unsol. & `0/40` `src/exc`**, but **forgetting regression** (`eval_loss 0.2375` vs `0.1795`, `CO 67.5%`, `T1 72.5%`, **`7/40` comp. `-15.0 pp`**). Confirms **Biderman et al.** |
 | **Path 3** *(Clean recipe on `9B`)* | Two clean SFT specialists on `v4-clean` + **BF16 merge** (+ targeted RLVR) | `~6 h` DDP (+ `3 h` if RLVR) | Replays the optimal recipe with zero task interference; expected **`0/40` `src/exc`**, `~84–86%` CO, `~87%+` `T1` |
 | **Path 4** *(Jump to Part 4)* | Carry **`v4-clean`** + full playbook straight to **`Qwen4-35B-A3B`** | `~1` MoE SFT run | Tests whether **4× total capacity** (`3B` active) fits everything in one model and breaks `88–95%` at `Best-of-1` |
 

@@ -117,8 +117,8 @@ Ahora mismo ya tenemos **`v4-clean-train.jsonl`** auditado (`2.633` filas, `0` f
 
 | Opción | Qué hacemos | Coste GPU | Qué pregunta responde / qué esperar |
 | --- | --- | ---: | --- |
-| **Camino 1** *(Fase 5)* | SFT único **`v4-clean`** con `LoRA r=32` mezclado homogéneo (`40 % A_gen + 25 % B_tdd`) | `~5 h` DDP | ¿Basta limpiar las 22 filas + contratos cortos + no ahogar `B_tdd` para llegar a **`0/40` `src/exc`**, `~82–85 %` CO y `~13–17/40` completas en un solo adaptador? |
-| **Camino 2** *(Fase 6)* | **`v4-clean`** con ***Full Fine-Tuning* BF16** (o `LoRA r=128`) | `~6–8 h` DDP | Prueba definitiva de Biderman et al.: ¿el techo restante era el **rango `r=32`** o el **tamaño `9B`**? |
+| **Camino 1** *(Fase 5 — hecho)* | SFT único **`v4-clean`** con `LoRA r=32` mezclado homogéneo | `5:49 h` DDP | **`0/40` `src/exc` (`0/160` menciones)** · `ckpt-300`: **`75,0 %` CO** (`6/40` unsol.), **`80,0 %` `T1`**, **`14/40` comp. (`37,5 %` mut.)** |
+| **Camino 2** *(Fase 6 — hecho)* | **`v4-clean`** con ***Full Fine-Tuning* BF16** (`8,95 B` params) | `11:04 h` DDP | **`0/40` unsol. y `0/40` `src/exc`**, pero **regresión por *forgetting*** (`eval_loss 0,2375` vs `0,1795`, `CO 67,5 %`, `T1 72,5 %`, **`7/40` comp. `-15,0 pp`**). Confirma **Biderman et al.** |
 | **Camino 3** *(Receta óptima en `9B`)* | Dos especialistas SFT limpios sobre `v4-clean` + **fusión BF16** (+ RLVR dirigido) | `~6 h` DDP (+ `3 h` si añadimos RLVR) | Reproduce la receta perfecta sin interferencia entre tareas; esperamos **`0/40` `src/exc`**, `~84–86 %` CO y `~87 %+` `T1` |
 | **Camino 4** *(Salto a Parte 4)* | Llevar **`v4-clean`** + todo el playbook directamente a **`Qwen4-35B-A3B`** | `~1` tanda SFT MoE | Comprobar si con **4× más capacidad** (`3B` activos) cabe todo junto en un único modelo y se rompe el techo del `88–95 %` en `Best-of-1` |
 

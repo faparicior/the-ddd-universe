@@ -8,15 +8,15 @@ estMinutes: 11
 sidebar:
   label: "Diario · Parte 3B: 9B Auditoría y Límite"
   order: 7
-reviewStatus: in-progress
-reviewedAt: 2026-12-31
+reviewStatus: reviewed
+reviewedAt: 2027-01-01
 questionnaire: na
-reviewNotes: "Documento vivo (Parte 3B): resumen ejecutivo, auditoría forense de dataset/currículo y ejecución de las estrategias #1–#3 + higiene v4-clean sobre Qwen3.5-9B antes de decidir el bloque largo (Fases 5–6)."
+reviewNotes: "Parte 3B cerrada (Fases 0–6 completas): auditoría forense, estrategias #1–#3, higiene v4-clean, Fase 5 (LoRA r=32 + comparación ckpt-300 vs 495) y Fase 6 (Full Fine-Tuning BF16, prueba empírica de Biderman et al.)."
 ---
 
 import Phase5TrainingCharts from '../../../../../components/Phase5TrainingCharts.astro';
 
-**Estado:** En curso (Bloque 2: Fase 5 cerrada, Fase 6 FFT BF16 en marcha) · **Fecha de inicio:** 2026-12-31
+**Estado:** Cerrado (Fases 0–6 completas) · **Inicio:** 2026-12-31 · **Cierre:** 2027-01-01
 
 Antes de saltar a `Qwen4-35B-A3B` hicimos una auditoría en frío de los dos primeros diarios, de los ficheros JSONL reales y de los fallos en `eval-contract-sealed.vo.jsonl`. Este post reúne **todo lo conseguido hasta ahora**, **los 5 huecos y errores reales que encontramos** (incluido por qué el tic de `src/exceptions/` lo introdujimos nosotros sin querer en el SFT), **cómo evitarlo a futuro** y el **marcador vivo de las 5 estrategias para exprimir el `9B`**.
 
@@ -258,6 +258,70 @@ Curva `eval_loss` estrictamente monótona hasta el final:
 
 1. **Tic `src/exceptions/` erradicado al 100 %:** **`0/40` menciones en solo código y `0/40` en `T1`** — confirma definitivamente que el tic venía de las `22` filas sucias de `train`.
 2. **Interferencia clásica de un único adaptador `LoRA r=32`:** mezclar `40 % A_gen + 25 % B_tdd` en solo `86,56 M` parámetros hace que `B_tdd` se filtre en **`19/40` prompts de solo código** (doblando la latencia `32 s → 66,8 s`) y limita el techo a `75 %` CO / `80 %` `T1`. Es exactamente la pregunta que responde la **Fase 6** (*Full Fine-Tuning* BF16 o `LoRA r=128`).
+
+### 4. Comparación extra: `checkpoint-300` (época `0,91`) frente a `checkpoint-495` (época `1,50`)
+
+Aunque `eval_loss` bajó ligeramente de `0,1817` (`297`) a `0,1795` (`495`), evaluar `checkpoint-300` confirmó la hipótesis de **sobre-afianzado de formato en la meseta**:
+
+| Checkpoint (`vo-v4-clean-r32`) | Solo código (`tsc` · AST) | Tests no pedidos | Lat. CO | `T1 Contract@1` (`tsc` · AST) | Tests vál. (ref.) | Mut. eff. (cond.) | **Entrega comp.** | `src/exc` 1º | Neg. CO / `T1` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`checkpoint-300`** *(ep `0,91`)* 🏆 | `30/40 (75,0 %)` (**`100 % · 100 %`**) | **`6/40`** | **`45,3 s`** | `32/40 (80,0 %)` (**`100 % · 100 %`**) | **`16/40 (40,0 %)`** | **`37,5 %` (`93,8 %`)** | **`14/40 (35,0 %)`** | **`0/40`** | `10/10 · 8/10` |
+| `checkpoint-495` *(ep `1,50`)* | `30/40 (75,0 %)` (`100 % · 97,5 %`) | `19/40` | `66,8 s` | `32/40 (80,0 %)` (`97,5 % · 97,5 %`) | `14/40 (35,0 %)` | `31,3 %` (`89,3 %`) | `13/40 (32,5 %)` | **`0/40`** | **`10/10 · 9/10`** |
+
+- **`checkpoint-300` ganó o empató prácticamente todo:** **`3,2×` menos tests no pedidos (`19 → 6/40`)**, **`-21,5 s`** en CO, **`100 %` `tsc` y `100 %` AST** en ambas suites, **`+6,2 pp`** en mutación efectiva (resolvió `sealed-vo-040` `UtmZone`) y todas sus mejoras en `T1` frente a `v4-a-final` son **estadísticamente significativas**: tests válidos **`+17,5 pp [+2,5, +32,5]`**, completas **`+17,5 pp [+5,0, +30,0]`**, mut. efectiva **`+17,5 pp [+3,8, +31,2]`**.
+
+---
+
+## Entrada 06 — 2027-01-01 · Fase 6: *Full Fine-Tuning* BF16 (`8,95 B` params) y cierre definitivo de `Qwen3.5-9B`
+
+Para zanjar definitivamente si el techo restante de `9B` venía del **rango `LoRA r=32`** o de la **capacidad intrínseca del modelo `9B`**, ejecutamos ***Full Fine-Tuning* BF16** (`8.953.803.264 / 9.409.813.744 = 95,15 %` entrenables, torre de visión congelada, `adamw_8bit`, `save_only_model: true`, `lr=1,5e-5` coseno, `eff_batch=8`, `1,5` épocas = `495` pasos) sobre el mismo **`v4-clean-train.jsonl`** (`2.633` filas) en 2× DGX Spark.
+
+### 1. *Smoke test* (5 pasos) y entrenamiento completo (`11:04:05`, `39.850 s`, `train_loss=0,1251`)
+
+- ***Smoke test* 5 pasos:** superó todos los criterios de seguridad — RAM UMA pico **`84 GiB / 121 GiB`** en ambos nodos (`36–37 GiB` libres), `grad_norm` `4,42 → 8,83 → 5,22 → 2,54`, `checkpoint-5` `18 GB`, `final_model` `18 GB` (guardado en `67 s`).
+- **Entrenamiento completo (`495` pasos):** RAM UMA `85 GiB` (`tars`) / `98 GiB` pico (`chappie`), `62 GB` de disco libres al finalizar. Curva `eval_loss` monótona, pero **claramente peor en generalización que `LoRA r=32`** pese a igualar `train_loss` (`0,1251` frente a `0,1262`):
+
+| Paso | Época | `eval_loss` FFT BF16 | `eval_loss` LoRA `r=32` (ref.) | Brecha (`FFT − LoRA`) |
+| ---: | ---: | ---: | ---: | ---: |
+| `5` | `0,02` | `0,3107` | — | — |
+| `124` (`99`) | `0,38` (`0,30`) | `0,2854` | `0,2061` | `+0,0793` |
+| `248` (`198`) | `0,75` (`0,60`) | `0,2644` | `0,1895` | `+0,0749` |
+| `372` (`297`) | `1,13` (`0,90`) | `0,2442` | `0,1817` | `+0,0625` |
+| **`495`** (`final_model`) | `1,50` | **`0,2375`** | **`0,1795`** | **`+0,0580`** |
+
+### 2. Resultados sellados y `human` de `vo-v4-clean-fft` (`0` errores)
+
+| Suite | Resultado `vo-v4-clean-fft` | `tsc` · AST | Tests vál. (ref.) | Mut. eff. (cond.) | **Entrega comp.** | `src/exc` 1º | Neg. no-VO / `tsc` | Tests no pedidos | Lat. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`sealed` solo código** | `27/40 (67,5 %)` (`Fam 15/24 · OOD 12/16`) | `97,5 %` · `97,5 %` | — | — | — | **`0/40`** | `10/10 · 7/10` | **`0/40`** | **`30,8 s`** |
+| **`sealed` `T1` + mut.** | `29/40 (72,5 %)` (`Fam 16/24 · OOD 13/16`) | `95,0 %` · `97,5 %` | `10/40 (25,0 %)` | `23,8 %` (**`95,0 %`**) | `7/40 (17,5 %)` | **`0/40`** | `10/10 · 7/10` | — | `103,8 s` |
+| **`human` (`max-repairs=1`)** | `15/25 (60,0 %)` (`T1 60 % → 60 %`, `+0`) | `88,0 %` · `92,0 %` | — | — | — | — | `5/5 ·` **`2/5 (40 %)`** | — | — |
+
+*Bootstrap pareado (`10.000` remuestreos):*
+- **`FFT` vs. `LoRA r=32` (`495`) en `T1`:** **entregas completas `-15,0 pp [-27,5, -2,5]` (regresión estadísticamente significativa)**, `Contract@1` `-7,5 pp [-20,0, +5,0]`, tests válidos `-10,0 pp [-27,5, +7,5]`, mut. efectiva `-7,5 pp [-23,8, +8,8]`.
+- **`FFT` vs. `LoRA r=32` (`ckpt-300`) en `T1`:** **entregas completas `-17,5 pp [-35,0, 0,0]`**, `Contract@1` `-7,5 pp`, tests válidos `-15,0 pp`, mut. efectiva `-13,8 pp`.
+
+### 3. Marcador final completo de `Qwen3.5-9B` (Fases 0–6, `40` VOs + `10` neg. + `80` mutantes)
+
+| Modelo / Fase | Solo código (`40`) | Tests no ped. | Lat. CO | `T1 Contract@1` | Tests vál. | Mut. eff. (cond.) | **Entrega comp.** | `src/exc` 1º | Neg. `T1` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `v4-a-final` *(SFT currículo)* | `31/40 (77,5 %)` | `0/40` | `34,1 s` | `28/40 (70,0 %)` | `9/40` | `20,0 % (88,9 %)` | `7/40` | `5/40` | `10/10 · 9/10` |
+| `v4-a-rlvr-r1` *(RLVR s/ `v4-A`)* | **`34/40 (85,0 %)`** | `0/40` | `33,3 s` | `24/40 (60,0 %)` | `9/40` | `20,0 % (88,9 %)` | `7/40` | `6/40` | — |
+| `vo-v3-c` *(SFT TDD)* | `23/40 (57,5 %)` | `0/40` | `32,3 s` | `34/40 (85,0 %)` | `17/40` | `40,0 % (94,1 %)` | **`17/40`** | **`0/40`** | `8/10 · 7/10` |
+| `vo-v3-c-rlvr-r1` *(Est. #2)* | `23/40 (57,5 %)` | `0/40` | `33,5 s` | `32/40 (80,0 %)` | `19/40` | `45,0 % (94,7 %)` | `16/40` | **`0/40`** | `10/10 · 9/10` |
+| **`vo-9b-merge-linear50`** *(Est. #1)* 🏆 | **`33/40 (82,5 %)`** | **`0/40`** | **`32,1 s`** | `34/40 (85,0 %)` | `13/40` | `30,0 % (92,3 %)` | `12/40` | `2/40` | `10/10 · 8/10` |
+| **`vo-9b-merge-ties50`** *(Est. #1)* 🏆 | **`33/40 (82,5 %)`** | `1/40` | `42,3 s` | **`35/40 (87,5 %)`** | `13/40` | `30,0 % (92,3 %)` | `11/40` | `2/40` | `10/10 · 8/10` |
+| **`v3-C` `T1` `Best-of-4`** *(Est. #3)* 🏆 | — | — | — | `34/40 (85,0 %)` | **`22/40 (55,0 %)`** | **`51,2 % (93,2 %)`** | **`18/40 (45,0 %)`** | **`0/40`** | `10/10 · 9/10` |
+| **`v4-clean r=32 (ckpt-300)`** *(Fase 5)* | `30/40 (75,0 %)` | `6/40` | `45,3 s` | `32/40 (80,0 %)` | `16/40` | `37,5 % (93,8 %)` | `14/40` | **`0/40`** | `10/10 · 8/10` |
+| `v4-clean r=32 (495 final)` *(Fase 5)* | `30/40 (75,0 %)` | `19/40` | `66,8 s` | `32/40 (80,0 %)` | `14/40` | `31,3 % (89,3 %)` | `13/40` | **`0/40`** | `10/10 · 9/10` |
+| `v4-clean FFT BF16` *(Fase 6)* | `27/40 (67,5 %)` | **`0/40`** | **`30,8 s`** | `29/40 (72,5 %)` | `10/40` | `23,8 %` (**`95,0 %`**) | `7/40` | **`0/40`** | `10/10 · 7/10` |
+
+### 4. Veredicto definitivo de `Qwen3.5-9B` (cerrando la serie)
+
+1. **Biderman et al. confirmado con números en la mano:** en `2.633` filas, multiplicar los parámetros entrenables por `103×` (`86,56 M → 8,95 B`) **eliminó el cruce de formato (`19/40 → 0/40` tests no pedidos en `30,8 s`)** pero **provocó *catastrophic forgetting* claro** (`eval_loss 0,1795 → 0,2375`, `CO -7,5 pp`, `T1 -7,5 pp`, **completas `-15,0 pp [-27,5, -2,5]`**, `human` neg. compilando `80 % → 40 %`). **El techo restante de `9B` no era el rango `r=32`.**
+2. **Higiene `v4-clean` 100 % probada:** **`0/160` menciones a `src/exceptions/`** en todas las ejecuciones `v4-clean` (`r=32` `495`, `r=32` `ckpt-300` y `FFT`, tanto en CO como en `T1`).
+3. **Evaluar checkpoints intermedios importa:** `ckpt-300` (ep `0,91`) superó al paso final `495` en nitidez (`6/40` vs `19/40` tests no pedidos), `tsc/AST` (`100/100 %`) y mutación (`37,5 %` vs `31,3 %`).
+4. **Arquitectura ganadora para producción en `9B`:** **`LoRA r=32`** en **2 especialistas limpios** (solo código + TDD `T1`) servidos con **Multi-LoRA** o **fusionados en BF16 (`linear50`/`ties50`)**, + **`Best-of-4` *no-leak*** en `T1` (`18/40` completas, `51,2 %` mutación). Para romper el techo hacia `90–95 %+` y abordar estaciones multi-archivo (`03`, `05`, `06`, `08`), el siguiente salto real es **`Qwen4-35B-A3B`**.
 
 ---
 

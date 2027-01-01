@@ -79,7 +79,9 @@ interface BenchRow {
 const benchRows: BenchRow[] = [
 	{ id: 'v4a', label: 'v4-a-final', co: 77.5, t1: 70.0, complete: 17.5, exc: '5/40', excClean: false },
 	{ id: 'v3c', label: 'vo-v3-c', co: 57.5, t1: 85.0, complete: 42.5, exc: '0/40', excClean: true },
-	{ id: 'p5', label: 'vo-v4-clean-r32', co: 75.0, t1: 80.0, complete: 32.5, exc: '0/40', excClean: true, highlight: true },
+	{ id: 'p5-300', label: 'r32 (ckpt-300)', co: 75.0, t1: 80.0, complete: 35.0, exc: '0/40', excClean: true, highlight: true },
+	{ id: 'p5', label: 'r32 (495 final)', co: 75.0, t1: 80.0, complete: 32.5, exc: '0/40', excClean: true },
+	{ id: 'p6', label: 'fft-bf16 (495)', co: 67.5, t1: 72.5, complete: 17.5, exc: '0/40', excClean: true },
 	{ id: 'lin50', label: 'linear50', co: 82.5, t1: 85.0, complete: 30.0, exc: '2/40', excClean: false },
 	{ id: 'ties50', label: 'ties50', co: 82.5, t1: 87.5, complete: 27.5, exc: '2/40', excClean: false },
 ];
@@ -184,8 +186,8 @@ const bxTicks = [0, 25, 50, 75, 100];
 			</strong>
 			<span class="p5c__sub">
 				{isEs
-					? 'Fase 5 erradica el tic src/exceptions/ (0/40) y sube +15 pp completas vs. v4-a-final, pero muestra interferencia de r=32 en solo código (19/40 tests no pedidos)'
-					: 'Phase 5 eradicates the src/exceptions/ tic (0/40) and lifts complete deliveries +15 pp vs. v4-a-final, while showing r=32 bleed on code-only (19/40 unsolicited tests)'}
+					? 'Tanto r=32 como FFT erradican src/exceptions/ (0/40). ckpt-300 (ep 0,91) supera a 495 (6/40 vs 19/40 tests no pedidos, 37,5 % mut.). FFT elimina los tests no pedidos (0/40) pero pierde por forgetting (Biderman et al.)'
+					: 'Both r=32 and FFT eradicate src/exceptions/ (0/40). ckpt-300 (ep 0.91) beats 495 (6/40 vs 19/40 unsol. tests, 37.5% mut.). FFT clears unsol. tests (0/40) but drops from forgetting (Biderman et al.)'}
 			</span>
 		</figcaption>
 
