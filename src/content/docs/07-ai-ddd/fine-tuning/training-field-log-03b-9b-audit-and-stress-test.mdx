@@ -221,6 +221,42 @@ We applied our rule *"RLVR amplifies strong skills"* directly to **`vo-v3-c-merg
 
 ---
 
+## Entry 05 — 2027-01-01 · Phase 5: Uniformly Shuffled `v4-clean` SFT (`LoRA r=32`, `0/40` leaks)
+
+Trained from scratch on `unsloth/Qwen3.5-9B` (no `init_adapter`) using **`v4-clean-train.jsonl`** (`2,633` rows, `0` `src/exceptions/` leaks, `200` terse contracts) and **`v4-clean-valid.jsonl`** (`164` rows), with **uniform shuffling (`sequential_train_order: false`)**, `LoRA r=32, alpha=64`, **`12` text+DeltaNet modules (`86.56M` trainable, `0` vision)**, cosine `lr=8e-5`, `1.5` epochs (`495` steps, `eff_batch=8`) over 2-node DDP (`chappie + tars`).
+
+### 1. Training (`5:49:29`, `20,970 s`, `train_loss=0.1262`)
+
+Strictly monotonic `eval_loss` all the way to the final checkpoint:
+
+| Step | Epoch | `eval_loss` | `Δ` vs. prev |
+| ---: | ---: | ---: | ---: |
+| `99` | `0.30` | `0.2061` | — |
+| `198` | `0.60` | `0.1895` | `-0.0166` |
+| `297` | `0.90` | `0.1817` | `-0.0078` |
+| `396` | `1.20` | `0.1812` | `-0.0005` |
+| **`495`** (`lora_adapter`) | `1.50` | **`0.1795`** | `-0.0017` |
+
+### 2. Sealed & `human` results (`0` errors)
+
+| Suite | `vo-v4-clean-r32` result | `tsc` · AST | Valid tests (ref.) | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st (mentions) | Neg. no-VO / `tsc` | Unsol. tests | Lat. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`sealed` code-only** | `30/40 (75.0%)` (`Fam 16/24 · OOD 14/16`) | **`100%` · `97.5%`** | — | — | — | **`0/40` (`0/40`)** | **`10/10 · 9/10`** | **`19/40`** | `66.8 s` |
+| **`sealed` `T1` + mut.** | `32/40 (80.0%)` (`Fam 18/24 · OOD 14/16`) | **`97.5%` · `97.5%`** | `14/40 (35.0%)` | `31.3%` (`89.3%`) | `13/40 (32.5%)` | **`0/40` (`0/40`)** | **`10/10 · 9/10`** | — | `108.4 s` |
+| **`human` (`max-repairs=1`)** | `15/25 (60.0%)` (`T1 52% → 60%`, `+2`) | **`96.0%` · `100%`** | — | — | — | — | **`5/5 · 4/5`** | — | — |
+
+*Paired stratified bootstrap (`10,000` resamples):*
+- **`T1` vs. `v4-a-final`:** `Contract@1` `+10.0 pp [-7.5, +27.5]`, valid tests `+12.5 pp [-2.5, +27.5]`, eff. mut `+11.2 pp [-2.5, +26.2]`, **complete deliveries `+15.0 pp [0.0, +30.0]`**, `tsc/AST` `85% → 97.5%`, **`src/exc` `5/40 → 0/40`**.
+- **Code-only vs. `vo-v3-c`:** **`+17.5 pp` (`both=23`, `onlyA=0`, `onlyB=7`, `neither=10`)** — zero regressions.
+- **`T1` vs. `vo-v3-c`:** `Contract@1` `-5.0 pp [-17.5, +7.5]`, complete `-10.0 pp [-22.5, +2.5]`, with stronger negatives (`10/10 · 9/10` vs. `8/10 · 7/10`).
+
+### 3. Scientific takeaway (setting up Phase 6)
+
+1. **`src/exceptions/` tic 100% eradicated:** **`0/40` mentions on code-only and `0/40` on `T1`** — confirms the tic came directly from the `22` dirty training rows.
+2. **Classic single-adapter `LoRA r=32` task interference:** mixing `40% A_gen + 25% B_tdd` inside `86.56M` trainable params causes `B_tdd` to bleed into **`19/40` code-only prompts** (doubling latency `32 s → 66.8 s`) and holds the ceiling at `75%` CO / `80%` `T1`. That sets up **Phase 6** (*Full Fine-Tuning* BF16 or `LoRA r=128`) cleanly.
+
+---
+
 ## Related guides
 
 - [Field Log · Part 1: `Qwen3.5-9B` (SFT v1, DPO & `<think>`)](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — first 11 entries through `vo-v1`, DPO, and `<think>`.

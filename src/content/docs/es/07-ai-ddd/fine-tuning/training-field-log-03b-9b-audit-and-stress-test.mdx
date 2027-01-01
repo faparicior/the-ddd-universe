@@ -221,6 +221,42 @@ Aplicamos nuestra regla *«RLVR amplifica habilidades fuertes»* directamente so
 
 ---
 
+## Entrada 05 — 2027-01-01 · Fase 5: SFT `v4-clean` barajado uniforme (`LoRA r=32`, `0/40` fugas)
+
+Entrenamiento desde cero sobre `unsloth/Qwen3.5-9B` (sin `init_adapter`) usando **`v4-clean-train.jsonl`** (`2.633` filas, `0` fugas `src/exceptions/`, `200` contratos cortos) y **`v4-clean-valid.jsonl`** (`164` filas), con **barajado uniforme (`sequential_train_order: false`)**, `LoRA r=32, alpha=64`, **`12` módulos texto+DeltaNet (`86,56 M` entrenables, `0` visión)**, `lr=8e-5` coseno, `1,5` épocas (`495` pasos, `eff_batch=8`) en DDP `chappie + tars`.
+
+### 1. Entrenamiento (`5:49:29`, `20.970 s`, `train_loss=0,1262`)
+
+Curva `eval_loss` estrictamente monótona hasta el final:
+
+| Paso | Época | `eval_loss` | `Δ` vs. anterior |
+| ---: | ---: | ---: | ---: |
+| `99` | `0,30` | `0,2061` | — |
+| `198` | `0,60` | `0,1895` | `-0,0166` |
+| `297` | `0,90` | `0,1817` | `-0,0078` |
+| `396` | `1,20` | `0,1812` | `-0,0005` |
+| **`495`** (`lora_adapter`) | `1,50` | **`0,1795`** | `-0,0017` |
+
+### 2. Resultados sellados y `human` (`0` errores)
+
+| Suite | Resultado `vo-v4-clean-r32` | `tsc` · AST | Tests vál. (ref.) | Mut. eff. (cond.) | **Entrega comp.** | `src/exc` 1º (menciones) | Neg. no-VO / `tsc` | Tests no pedidos | Lat. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`sealed` solo código** | `30/40 (75,0 %)` (`Fam 16/24 · OOD 14/16`) | **`100 %` · `97,5 %`** | — | — | — | **`0/40` (`0/40`)** | **`10/10 · 9/10`** | **`19/40`** | `66,8 s` |
+| **`sealed` `T1` + mut.** | `32/40 (80,0 %)` (`Fam 18/24 · OOD 14/16`) | **`97,5 %` · `97,5 %`** | `14/40 (35,0 %)` | `31,3 %` (`89,3 %`) | `13/40 (32,5 %)` | **`0/40` (`0/40`)** | **`10/10 · 9/10`** | — | `108,4 s` |
+| **`human` (`max-repairs=1`)** | `15/25 (60,0 %)` (`T1 52 % → 60 %`, `+2`) | **`96,0 %` · `100 %`** | — | — | — | — | **`5/5 · 4/5`** | — | — |
+
+*Bootstrap pareado (`10.000` remuestreos):*
+- **`T1` vs. `v4-a-final`:** `Contract@1` `+10,0 pp [-7,5, +27,5]`, tests válidos `+12,5 pp [-2,5, +27,5]`, mutación efectiva `+11,2 pp [-2,5, +26,2]`, **entregas completas `+15,0 pp [0,0, +30,0]`**, `tsc/AST` `85 % → 97,5 %`, **`src/exc` `5/40 → 0/40`**.
+- **Solo código vs. `vo-v3-c`:** **`+17,5 pp` (`both=23`, `onlyA=0`, `onlyB=7`, `neither=10`)** — domina sin una sola regresión.
+- **`T1` vs. `vo-v3-c`:** `Contract@1` `-5,0 pp [-17,5, +7,5]`, completas `-10,0 pp [-22,5, +2,5]`, pero con negativos superiores (`10/10 · 9/10` frente a `8/10 · 7/10`).
+
+### 3. Lectura científica (el escenario perfecto para la Fase 6)
+
+1. **Tic `src/exceptions/` erradicado al 100 %:** **`0/40` menciones en solo código y `0/40` en `T1`** — confirma definitivamente que el tic venía de las `22` filas sucias de `train`.
+2. **Interferencia clásica de un único adaptador `LoRA r=32`:** mezclar `40 % A_gen + 25 % B_tdd` en solo `86,56 M` parámetros hace que `B_tdd` se filtre en **`19/40` prompts de solo código** (doblando la latencia `32 s → 66,8 s`) y limita el techo a `75 %` CO / `80 %` `T1`. Es exactamente la pregunta que responde la **Fase 6** (*Full Fine-Tuning* BF16 o `LoRA r=128`).
+
+---
+
 ## Guías relacionadas
 
 - [Diario · Parte 1: `Qwen3.5-9B` (SFT v1, DPO y `<think>`)](/es/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/) — las 11 entradas iniciales hasta `vo-v1`, DPO y `<think>`.
