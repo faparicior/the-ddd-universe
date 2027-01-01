@@ -1,0 +1,355 @@
+---
+/**
+ * Phase5TrainingCharts — zero-JS, theme-aware bilingual SVG charts for Phase 5
+ * (vo-v4-clean-r32: LoRA r=32, 12 text+DeltaNet modules, uniformly shuffled v4-clean).
+ *   - Chart A: Exact 25-step binned train_loss + monotonic eval_loss (vo-v4-clean-r32-trainer-state.json).
+ *   - Chart B: Sealed benchmark comparison (40 VOs + 80 mutants) + src/exceptions/ 1st badge column.
+ */
+interface Props {
+	lang?: 'en' | 'es';
+}
+
+const { lang = 'en' } = Astro.props;
+const isEs = lang === 'es';
+
+// ── Chart A: Convergence curve (495 steps, 5:49:29) ──────────────────────────
+const trainBins: Array<[number, number]> = [
+	[13, 0.1925],
+	[38, 0.1574],
+	[63, 0.1154],
+	[88, 0.1159],
+	[113, 0.1558],
+	[138, 0.1452],
+	[163, 0.1615],
+	[188, 0.1228],
+	[213, 0.1514],
+	[238, 0.1182],
+	[263, 0.1260],
+	[288, 0.1211],
+	[313, 0.1353],
+	[338, 0.1024],
+	[363, 0.1023],
+	[388, 0.1127],
+	[413, 0.0940],
+	[438, 0.0939],
+	[463, 0.0793],
+	[488, 0.1201],
+];
+
+const evalPts: Array<[number, number, string]> = [
+	[99, 0.2061, '0.30'],
+	[198, 0.1895, '0.60'],
+	[297, 0.1817, '0.90'],
+	[396, 0.1812, '1.20'],
+	[495, 0.1795, '1.50'],
+];
+
+const CW = 700;
+const CH = 260;
+const CPAD = { top: 28, right: 28, bottom: 44, left: 54 };
+const CIW = CW - CPAD.left - CPAD.right;
+const CIH = CH - CPAD.top - CPAD.bottom;
+
+const X0 = 0;
+const X1 = 500;
+const Y0 = 0.06;
+const Y1 = 0.23;
+
+const cx = (step: number) => Number((CPAD.left + ((step - X0) / (X1 - X0)) * CIW).toFixed(1));
+const cy = (loss: number) => Number((CPAD.top + ((Y1 - loss) / (Y1 - Y0)) * CIH).toFixed(1));
+
+const trainPolyline = trainBins.map(([s, l]) => `${cx(s)},${cy(l)}`).join(' ');
+const evalPolyline = evalPts.map(([s, l]) => `${cx(s)},${cy(l)}`).join(' ');
+
+const cxTicks = [0, 100, 200, 300, 400, 495];
+const cyTicks = [0.06, 0.10, 0.14, 0.18, 0.22];
+
+// ── Chart B: Sealed benchmark comparison (40 VOs + 80 mutants) ───────────────
+interface BenchRow {
+	id: string;
+	label: string;
+	co: number;
+	t1: number;
+	complete: number;
+	exc: string;
+	excClean: boolean;
+	highlight?: boolean;
+}
+
+const benchRows: BenchRow[] = [
+	{ id: 'v4a', label: 'v4-a-final', co: 77.5, t1: 70.0, complete: 17.5, exc: '5/40', excClean: false },
+	{ id: 'v3c', label: 'vo-v3-c', co: 57.5, t1: 85.0, complete: 42.5, exc: '0/40', excClean: true },
+	{ id: 'p5', label: 'vo-v4-clean-r32', co: 75.0, t1: 80.0, complete: 32.5, exc: '0/40', excClean: true, highlight: true },
+	{ id: 'lin50', label: 'linear50', co: 82.5, t1: 85.0, complete: 30.0, exc: '2/40', excClean: false },
+	{ id: 'ties50', label: 'ties50', co: 82.5, t1: 87.5, complete: 27.5, exc: '2/40', excClean: false },
+];
+
+const BW = 700;
+const ROW_H = 54;
+const BTOP = 38;
+const BLEFT = 128;
+const BAR_MAX_W = 430;
+const BBADGE_X = BLEFT + BAR_MAX_W + 24;
+const BH = BTOP + benchRows.length * ROW_H + 34;
+
+const bw = (pct: number) => Number(((pct / 100) * BAR_MAX_W).toFixed(1));
+const bxTicks = [0, 25, 50, 75, 100];
+---
+
+<div class="p5c">
+	<!-- Chart A: Loss & Eval Convergence -->
+	<figure class="p5c__card">
+		<figcaption class="p5c__head">
+			<strong>
+				{isEs
+					? 'A. Convergencia de Fase 5 (vo-v4-clean-r32 · 495 pasos · 5:49:29)'
+					: 'A. Phase 5 Convergence (vo-v4-clean-r32 · 495 steps · 5:49:29)'}
+			</strong>
+			<span class="p5c__sub">
+				{isEs
+					? 'train_loss en tramos de 25 pasos vs. eval_loss estrictamente monótona (0,2061 → 0,1795) · grad_norm estable (0,42 → 0,23, sin picos)'
+					: '25-step binned train_loss vs. strictly monotonic eval_loss (0.2061 → 0.1795) · calm grad_norm (0.42 → 0.23, zero spikes)'}
+			</span>
+		</figcaption>
+
+		<div class="p5c__legend">
+			<span class="p5c__leg-item"><i class="p5c__swatch p5c__swatch--train"></i><code>train_loss</code> {isEs ? '(media 25 pasos)' : '(25-step avg)'}</span>
+			<span class="p5c__leg-item"><i class="p5c__swatch p5c__swatch--eval"></i><code>eval_loss</code> {isEs ? '(164 filas válidas)' : '(164 valid rows)'}</span>
+			<span class="p5c__leg-item p5c__leg-note"><code>grad_norm</code>: 0.42 → 0.23</span>
+		</div>
+
+		<svg viewBox={`0 0 ${CW} ${CH}`} class="p5c__svg" role="img" aria-label={isEs ? 'Curva de convergencia de entrenamiento de Fase 5' : 'Phase 5 training convergence curve'}>
+			{/* Grid lines */}
+			{cyTicks.map((t) => (
+				<g>
+					<line x1={CPAD.left} y1={cy(t)} x2={CW - CPAD.right} y2={cy(t)} stroke="var(--sl-color-hairline)" stroke-dasharray={t === 0.06 ? undefined : '3 3'} />
+					<text x={CPAD.left - 8} y={cy(t) + 4} text-anchor="end" fill="var(--sl-color-gray-3)" font-size="11">{t.toFixed(2)}</text>
+				</g>
+			))}
+			{cxTicks.map((t) => (
+				<g>
+					<line x1={cx(t)} y1={CPAD.top} x2={cx(t)} y2={CH - CPAD.bottom} stroke="var(--sl-color-hairline)" opacity="0.55" stroke-dasharray="2 4" />
+					<text x={cx(t)} y={CH - CPAD.bottom + 17} text-anchor="middle" fill="var(--sl-color-gray-3)" font-size="11">{t}</text>
+				</g>
+			))}
+
+			{/* Axis label */}
+			<text x={CPAD.left + CIW / 2} y={CH - 8} text-anchor="middle" fill="var(--sl-color-gray-2)" font-size="11" font-weight="600">
+				{isEs ? 'Paso de entrenamiento (1,5 épocas · eff_batch=8)' : 'Training step (1.5 epochs · eff_batch=8)'}
+			</text>
+
+			{/* Subtle dashed grad_norm stability reference line */}
+			<line x1={cx(13)} y1={CPAD.top + 6} x2={cx(488)} y2={CPAD.top + 6} stroke="var(--sl-color-gray-4)" stroke-dasharray="5 5" opacity="0.45" />
+			<text x={CW - CPAD.right - 2} y={CPAD.top - 8} text-anchor="end" fill="var(--sl-color-gray-3)" font-size="10">
+				{isEs ? 'grad_norm medio: 0,42 → 0,23 (estable)' : 'avg grad_norm: 0.42 → 0.23 (stable)'}
+			</text>
+
+			{/* Train loss curve */}
+			<polyline fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points={trainPolyline} opacity="0.9" />
+			{trainBins.map(([s, l]) => (
+				<circle cx={cx(s)} cy={cy(l)} r="2.6" fill="#3b82f6" opacity="0.85" />
+			))}
+
+			{/* Eval loss curve */}
+			<polyline fill="none" stroke="#10b981" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" points={evalPolyline} />
+			{evalPts.map(([s, l], i) => {
+				const isLast = i === evalPts.length - 1;
+				const labelY = cy(l) - (i === 0 ? 11 : i === 3 ? 12 : 10);
+				return (
+					<g>
+						<circle cx={cx(s)} cy={cy(l)} r={isLast ? 5.8 : 4.6} fill="#10b981" stroke="var(--sl-color-bg)" stroke-width="1.8" />
+						<text
+							x={isLast ? cx(s) - 4 : cx(s)}
+							y={labelY}
+							text-anchor={isLast ? 'end' : 'middle'}
+							fill="#059669"
+							font-size="10.5"
+							font-weight="700"
+						>
+							{l.toFixed(4)}
+						</text>
+					</g>
+				);
+			})}
+		</svg>
+	</figure>
+
+	<!-- Chart B: Sealed Benchmark Comparison -->
+	<figure class="p5c__card">
+		<figcaption class="p5c__head">
+			<strong>
+				{isEs
+					? 'B. Comparativa en examen sellado (40 VOs inéditos + 80 mutantes)'
+					: 'B. Sealed Benchmark Comparison (40 novel VOs + 80 mutants)'}
+			</strong>
+			<span class="p5c__sub">
+				{isEs
+					? 'Fase 5 erradica el tic src/exceptions/ (0/40) y sube +15 pp completas vs. v4-a-final, pero muestra interferencia de r=32 en solo código (19/40 tests no pedidos)'
+					: 'Phase 5 eradicates the src/exceptions/ tic (0/40) and lifts complete deliveries +15 pp vs. v4-a-final, while showing r=32 bleed on code-only (19/40 unsolicited tests)'}
+			</span>
+		</figcaption>
+
+		<div class="p5c__legend">
+			<span class="p5c__leg-item"><i class="p5c__swatch p5c__swatch--co"></i>{isEs ? 'Solo código %' : 'Code-only %'}</span>
+			<span class="p5c__leg-item"><i class="p5c__swatch p5c__swatch--t1"></i><code>T1 Contract@1 %</code></span>
+			<span class="p5c__leg-item"><i class="p5c__swatch p5c__swatch--comp"></i>{isEs ? 'Entregas completas %' : 'Complete deliveries %'}</span>
+		</div>
+
+		<svg viewBox={`0 0 ${BW} ${BH}`} class="p5c__svg" role="img" aria-label={isEs ? 'Comparativa de métricas en examen sellado incluyendo Fase 5' : 'Sealed benchmark metrics comparison including Phase 5'}>
+			{/* Column header for badge */}
+			<text x={BBADGE_X + 42} y="20" text-anchor="middle" fill="var(--sl-color-gray-2)" font-size="10.5" font-weight="700">
+				{isEs ? 'src/exc 1º' : 'src/exc 1st'}
+			</text>
+
+			{/* Vertical grid ticks */}
+			{bxTicks.map((t) => (
+				<g>
+					<line x1={BLEFT + bw(t)} y1={BTOP - 6} x2={BLEFT + bw(t)} y2={BH - 28} stroke="var(--sl-color-hairline)" stroke-dasharray={t === 0 ? undefined : '3 3'} />
+					<text x={BLEFT + bw(t)} y={BH - 10} text-anchor="middle" fill="var(--sl-color-gray-3)" font-size="10.5">{t}%</text>
+				</g>
+			))}
+
+			{benchRows.map((row, idx) => {
+				const ry = BTOP + idx * ROW_H;
+				return (
+					<g>
+						{row.highlight && (
+							<rect x="4" y={ry - 2} width={BW - 8} height={ROW_H - 6} rx="8" fill="rgba(16, 185, 129, 0.08)" stroke="rgba(16, 185, 129, 0.4)" stroke-width="1.2" />
+						)}
+						<text
+							x={BLEFT - 10}
+							y={ry + 25}
+							text-anchor="end"
+							fill={row.highlight ? '#059669' : 'var(--sl-color-text)'}
+							font-size="11.5"
+							font-weight={row.highlight ? '700' : '600'}
+						>
+							{row.label}
+						</text>
+
+						{/* Code-only bar */}
+						<rect x={BLEFT} y={ry + 4} width={bw(row.co)} height="10" rx="3" fill="#3b82f6" />
+						<text x={BLEFT + bw(row.co) + 5} y={ry + 12.5} fill="var(--sl-color-gray-2)" font-size="9.5" font-weight="600">{row.co.toFixed(1)}%</text>
+
+						{/* T1 Contract@1 bar */}
+						<rect x={BLEFT} y={ry + 17} width={bw(row.t1)} height="10" rx="3" fill="#8b5cf6" />
+						<text x={BLEFT + bw(row.t1) + 5} y={ry + 25.5} fill="var(--sl-color-gray-2)" font-size="9.5" font-weight="600">{row.t1.toFixed(1)}%</text>
+
+						{/* Complete deliveries bar */}
+						<rect x={BLEFT} y={ry + 30} width={bw(row.complete)} height="10" rx="3" fill="#10b981" />
+						<text x={BLEFT + bw(row.complete) + 5} y={ry + 38.5} fill="var(--sl-color-gray-2)" font-size="9.5" font-weight="600">{row.complete.toFixed(1)}%</text>
+
+						{/* src/exceptions/ 1st badge */}
+						<rect
+							x={BBADGE_X + 10}
+							y={ry + 11}
+							width="64"
+							height="22"
+							rx="11"
+							fill={row.excClean ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.12)'}
+							stroke={row.excClean ? 'rgba(16, 185, 129, 0.55)' : 'rgba(239, 68, 68, 0.45)'}
+							stroke-width="1"
+						/>
+						<text
+							x={BBADGE_X + 42}
+							y={ry + 26}
+							text-anchor="middle"
+							fill={row.excClean ? '#059669' : '#dc2626'}
+							font-size="11"
+							font-weight="700"
+						>
+							{row.exc}
+						</text>
+					</g>
+				);
+			})}
+		</svg>
+	</figure>
+</div>
+
+<style>
+	.p5c {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		margin: 1rem 0 1.25rem;
+	}
+
+	.p5c__card {
+		margin: 0;
+		padding: 0.9rem 1rem 0.75rem;
+		border-radius: 0.65rem;
+		border: 1px solid var(--sl-color-hairline);
+		background: var(--sl-color-bg-nav);
+	}
+
+	.p5c__head {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.p5c__head strong {
+		font-size: 0.9rem;
+		color: var(--sl-color-text);
+	}
+
+	.p5c__sub {
+		font-size: 0.76rem;
+		line-height: 1.35;
+		color: var(--sl-color-gray-3);
+	}
+
+	.p5c__legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.85rem;
+		align-items: center;
+		margin-bottom: 0.45rem;
+		font-size: 0.75rem;
+		color: var(--sl-color-gray-2);
+	}
+
+	.p5c__leg-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.p5c__leg-note {
+		margin-left: auto;
+		color: var(--sl-color-gray-3);
+	}
+
+	.p5c__swatch {
+		display: inline-block;
+		width: 11px;
+		height: 11px;
+		border-radius: 3px;
+	}
+
+	.p5c__swatch--train {
+		background: #3b82f6;
+		border-radius: 999px;
+		height: 4px;
+		width: 14px;
+	}
+
+	.p5c__swatch--eval {
+		background: #10b981;
+		border-radius: 999px;
+		height: 9px;
+		width: 9px;
+	}
+
+	.p5c__swatch--co { background: #3b82f6; }
+	.p5c__swatch--t1 { background: #8b5cf6; }
+	.p5c__swatch--comp { background: #10b981; }
+
+	.p5c__svg {
+		width: 100%;
+		height: auto;
+		display: block;
+	}
+</style>

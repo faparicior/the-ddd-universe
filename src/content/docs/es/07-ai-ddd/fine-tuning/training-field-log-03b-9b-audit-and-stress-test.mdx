@@ -14,7 +14,9 @@ questionnaire: na
 reviewNotes: "Documento vivo (Parte 3B): resumen ejecutivo, auditoría forense de dataset/currículo y ejecución de las estrategias #1–#3 + higiene v4-clean sobre Qwen3.5-9B antes de decidir el bloque largo (Fases 5–6)."
 ---
 
-**Estado:** En curso (Bloque 1: Fases 0–4) · **Fecha de inicio:** 2026-12-31
+import Phase5TrainingCharts from '../../../../../components/Phase5TrainingCharts.astro';
+
+**Estado:** En curso (Bloque 2: Fase 5 cerrada, Fase 6 FFT BF16 en marcha) · **Fecha de inicio:** 2026-12-31
 
 Antes de saltar a `Qwen4-35B-A3B` hicimos una auditoría en frío de los dos primeros diarios, de los ficheros JSONL reales y de los fallos en `eval-contract-sealed.vo.jsonl`. Este post reúne **todo lo conseguido hasta ahora**, **los 5 huecos y errores reales que encontramos** (incluido por qué el tic de `src/exceptions/` lo introdujimos nosotros sin querer en el SFT), **cómo evitarlo a futuro** y el **marcador vivo de las 5 estrategias para exprimir el `9B`**.
 
@@ -236,6 +238,8 @@ Curva `eval_loss` estrictamente monótona hasta el final:
 | `297` | `0,90` | `0,1817` | `-0,0078` |
 | `396` | `1,20` | `0,1812` | `-0,0005` |
 | **`495`** (`lora_adapter`) | `1,50` | **`0,1795`** | `-0,0017` |
+
+<Phase5TrainingCharts lang="es" />
 
 ### 2. Resultados sellados y `human` (`0` errores)
 
