@@ -15,6 +15,8 @@ reviewNotes: "Closed Part 2 engineering diary (Qwen3.5-9B v3/v4, TDD & mutants, 
 ---
 
 import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
+import LabScorecard from '../../../../components/LabScorecard.astro';
+import LabScorecardV4 from '../../../../components/LabScorecardV4.astro';
 
 **Status:** Closed (SFT) · **Dates:** 2026-12-28 → 2026-12-31 · **Entries:** 01–06
 
@@ -23,6 +25,8 @@ In [Part 1, Entry 11](/07-ai-ddd/fine-tuning/training-field-log-01-9b-sft-dpo/),
 That failure changed the question we took away from the **DGX Spark** lab. When the same model writes the solution and the exam, what exactly does our `56%` measure?
 
 > **`9B` SFT series closed (`2026-12-31`).** This chapter started as a plan to measure code, tests, and repair separately on `Qwen3.5-9B`, and grew into the complete `v3` + `v4` arc (`8` task families, sealed `40`-VO / `80`-mutant benchmark, `Mistral 5 Nano` teacher swap, and the `9B` Pareto frontier). Jump straight to [**Entry 06**](#entry-06--2026-12-31--v4-a-9b-results-and-final-closure-of-the-9b-sft-series) for the final verdict and a plain-language guide on which `9B` model to choose.
+
+<LabScorecardV4 lang="en" view="kpi-part2-v3v4" />
 
 ---
 
@@ -146,14 +150,7 @@ npm run dataset:vo:eval -- \
 
 All four runs saved their raw generated code alongside the report in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-baseline-*-contract.{json,outputs.jsonl}`).
 
-| Model (`Qwen3.5-9B`, `contract`, 25 VOs) | `tsc` | AST | Vitest | **All-Green** | ES · EN | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` *(no thinking)* | 40% | 0% | 8% | **0%** (0/25) | 0/13 · 0/12 | 129.0 s |
-| **`vo-v1`** 🏆 *(direct · 102M)* | 96% | **100%** | **92%** | **92%** (23/25) | **11/13 · 12/12** | **116.3 s** |
-| `vo-v2-thinking` · r1 *(58M)* | 96% | 96% | 76% | 76% (19/25) | 8/13 · 11/12 | 142.9 s |
-| `vo-v2-thinking` · r2 *(58M)* | **100%** | **100%** | 76% | 76% (19/25) | 9/13 · 10/12 | 144.9 s |
-
-*Note:* `base` is `unsloth/Qwen3.5-9B` (`--no-thinking`); `vo-v1` trains `all-linear` in direct mode (`--no-thinking`); both `vo-v2-thinking` runs use thinking ON. ES (13) · EN (12) breakdown: `vo-v1` 84.6% · 100%, `r1` 61.5% · 91.7%, `r2` 69.2% · 83.3%.
+<LabScorecard lang="en" view="step1-contract" />
 
 Four findings that reshape the whole roadmap:
 
@@ -193,15 +190,7 @@ We’ll build all four modes around the same requirements. Hidden tests will dif
 
 First we upgraded `scripts/dataset-pilot/eval-model.ts` with an order-agnostic code/test extractor, `--tdd-mode <t0|t1|t2|t3>`, and dual evaluation (scoring `code` against hidden external contract tests **and** scoring the student's own generated tests against the student's own code). All four runs are saved in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-v3-tdd-t{0,1,2,3}-contract.{json,outputs.jsonl}`).
 
-| Mode (`vo-v1`, `contract`) | Comp. | `tsc` | AST | External | Self-tests | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v3-en-v1` (ref., no tests asked) | 25/25 | 100% | 100% | **92.0%** (23/25) | — | 117.6 s |
-| `T0` (code → tests, 1 turn) | 25/25 | 92% | 100% | 88.0% (22/25) | 56% | 138.9 s |
-| `T1` (tests → code, 1 turn) | 24/25* | 88% | 92% | 83.3% (20/24)* | 52% | 143.0 s |
-| `T2` (2 turns: tests → code) | 24/25* | 96% | 96% | **91.7%** (22/24)* | 56% | 179.3 s |
-| `T3` (visible smoke + hidden tests) | 25/25 | 96% | 96% | 88.0% (22/25) | — | **99.9 s** |
-
-*\* 1 `fetch failed` on `contract-vo-003` — raw `/25` denominator: `T1` 80% (20/25), `T2` 88% (22/25). Student self-test presence: `T0` 100%, `T1` 96%, `T2` 96%.*
+<LabScorecard lang="en" view="step2-tdd" />
 
 Three findings that lock in Step 3 (`v3`):
 
@@ -252,32 +241,11 @@ Saved artifacts in `ddd-training-dataset`: `metrics-v3-a-*` / `eval-v3-a-*` (`5d
 
 Suites are reported separately (never merged), with both raw and completed denominators whenever transport `fetch failed` errors occurred:
 
-| Suite | `v3-en-v1` | `v3-A` | `v3-B` | `v3-C` |
-| --- | ---: | ---: | ---: | ---: |
-| `contract` (25) | **92.0%** (23/25) | 76.0% (19/25) | 80.0% (20/25) | 64.0% (16/25) |
-| `contract --tdd-mode t1` (25) | 83.3% (20/24)* | 83.3% (20/24)* | **84.0%** (21/25) | 72.0% (18/25) |
-| `human` (25 VO + 5 neg.) | **56.0%** (14/25) | 33.3% (8/24)* | 44.0% (11/25) | 40.0% (10/25) |
-| `human --max-repairs 1` | — | — | — | **52.0%** (13/25) |
-| `ood` (89) | **55.0%** (44/80)* | 38.7% (29/75)* | 37.1% (33/89) | 52.8% (47/89) |
-
-*\* Raw denominators & transport errors:* 0 `fetch failed` on `v3-B` and `v3-C`; on `v3-en-v1` (`T1`: 0/24 tests-first; `ood`: 49.4% raw with 9 errors) and `v3-A` (`T1`: 80.0% raw, 24/24 tests-first; `human`: 32.0% raw; `ood`: 32.6% raw with 14 errors). On `v3-B` `T1`: 25/25 tests-first and 60% self-tests.
-
-**`v3-C` breakdown by suite:**
-- `contract`: 88% `tsc`, 80% AST, 72% Vitest.
-- `contract --tdd-mode t1`: **25/25 tests-first**, 88% `tsc`, 92% AST, self-tests 32%.
-- `human`: **96% `tsc`, 92% AST**, **28/28 code-first**, 100% neg. no over-trigger.
-- `human --max-repairs 1`: **+12 pp (+3 repaired)**, **100% `tsc`, 96% AST**, neg. compile 40% → 80%.
-- `ood`: **94.4% AST, 85.4% `tsc`, 56.2% Vitest**, 89/89 completed.
+<LabScorecard lang="en" view="v3-suites" />
 
 ### Paired ID-by-ID comparisons (`0` fetch errors on `v3-B` / `v3-C`)
 
-| Comparison | Both pass | Neither | First only | Second only | Net |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `contract`: `v3-en-v1` → `v3-C` | 16 | 2 | 7 | 0 | **-7** |
-| `human`: `v3-en-v1` → `v3-C` | 9 | 10 | 5 | 1 | **-4** |
-| `human`: `v3-en-v1` → `v3-C + repair1` | 11 | 9 | 3 | 2 | **-1** |
-| `ood` (80 shared completed): `v3-en-v1` → `v3-C` | 32 | 24 | 12 | 12 | **0** |
-| `ood` (all 89): `v3-B` → `v3-C` | 27 | 36 | 6 | 20 | **+14** |
+<LabScorecard lang="en" view="v3-paired" />
 
 ### What we learned from the `9B` v3 series
 
@@ -319,19 +287,7 @@ After completing `v3-C`, we ran a rigorous audit before spending more GPU hours 
 
 ### 2. P0, P2/P3, and P4 checkpoint curve (`0` `EVAL-ERROR` across `269` prompts)
 
-| Experiment | VO % | T1 % | Rep. | `tsc` | AST | Tests % | Neg. (`tsc`) | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| P0 · `vo-v1` `contract` | **96.0%** | — | — | 96.0% | 100.0% | 96.0% | — | 117.5 s |
-| P0 · `vo-v1` `ood` (89/89) | 48.3% | — | — | 85.4% | 95.5% | 49.4% | — | 175.2 s |
-| P3 · `v1 → v1` `human` | **68.0%** | 64% | +1 | 100.0% | 100.0% | 68.0% | **100.0%** | 162.3 s |
-| P3 · `v1 → v3-C` `human` | **68.0%** | 60% | +2 | 100.0% | 100.0% | 68.0% | 80.0% | 171.6 s |
-| P3 · `v1 → v3-C` `contract` (*no-leak*) | **96.0%** | 96% | 0 | 100.0% | 100.0% | 96.0% | — | 167.0 s |
-| P4 · `v3-C` `ckpt-200` `contract` | **72.0%** | — | — | 92.0% | **96.0%** | 72.0% | — | **35.4 s** |
-| P4 · `v3-C` `ckpt-300` `contract` | **72.0%** | — | — | 92.0% | 92.0% | 76.0% | — | 118.8 s |
-| P4 · `v3-C` `ckpt-400` `contract` | 60.0% | — | — | 88.0% | 84.0% | 68.0% | — | 34.1 s |
-| *(ref.)* `v3-C` `ckpt-584` `contract` | 64.0% | — | — | 88.0% | 80.0% | 72.0% | — | — |
-
-*Note:* Paired P0 `n=89` OOD (rescored): `v1` 43/89 vs. `v3-C` 47/89 (`both=31`, `v1-only=12`, `v3c-only=16`, `neither=30`). On P3 `contract` (*no-leak*), only visible failures triggered repair (`9` triggered, `0` rejected, `tsc` 96% → 100%). On P4, `v3-C` loses -12 pp on `contract` between steps 300 and 400 (epoch 2).
+<LabScorecardV4 lang="en" view="part2-p0-p4" />
 
 ### 3. Sealed benchmark (`40` unseen VOs + `10` negatives + `80` mutants)
 
@@ -339,24 +295,11 @@ After completing `v3-C`, we ran a rigorous audit before spending more GPU hours 
 
 #### Code-only (`Contract@1` and clean negatives without `--tdd-mode`)
 
-| Model | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO | Neg. (`tsc`) | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`vo-v1`** | **31/40 (77.5%)** | **17/24** | **14/16** | 100.0% | 100.0% | **100.0%** | 80.0% | 100.6 s |
-| `vo-v3-b` | 28/40 (70.0%) | 15/24 | 13/16 | 100.0% | 95.0% | **100.0%** | 80.0% | 33.6 s |
-| `vo-v3-c` | 23/40 (57.5%) | 12/24 | 11/16 | 100.0% | 90.0% | **100.0%** | **90.0%** | **32.3 s** |
-
-*Note:* paired `v1` vs. `v3-C` (`n=40`): `both=23`, `v1-only=8`, `v3c-only=0`, `neither=9`. Paired `v1` vs. `v3-B`: `both=27`, `v1-only=4`, `v3b-only=1`, `neither=8`.
+<LabScorecardV4 lang="en" view="part2-sealed-code-e4" />
 
 #### Code + tests (`t0` / `t1` + scoring against `80` mutants)
 
-| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Valid tests (ref.) | Effective mut. (cond.) | **Complete del.** | T1 fmt | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `sealed-t0-v1` | 33/40 (82.5%) | 18/24 · **15/16** | 100% · 100% | 9/40 (22.5%) | 22.5% (100.0%) | 9/40 | 0/40 | 139.9 s |
-| `sealed-t1-v1`* | 30/40 (75.0%) | 17/24 · 13/16 | 95% · 95% | 12/40 (30.0%) | 28.7% (95.8%) | 11/40 | 0/38 | 132.8 s |
-| `sealed-t1-v3-b` | 33/40 (82.5%) | **20/24** · 13/16 | 100% · 95% | 11/40 (27.5%) | 25.0% (90.9%) | 8/40 | **40/40** | 134.3 s |
-| **`sealed-t1-v3-c`** 🏆 | **34/40 (85.0%)** | **20/24** · 14/16 | **100%** · 95% | **17/40 (42.5%)** | **40.0% (94.1%)** | **17/40** | **40/40** | 136.7 s |
-
-*\* `sealed-t1-v1` hit `2` 600 s timeouts (`sealed-vo-021`, `sealed-vo-028`). Negatives under `--tdd-mode` are excluded due to a now-fixed bug in `buildTddPrompt` (it appended Value Object TDD text to negative prompts); clean negative metrics are in the table above (100% no over-trigger across all three models). No prior historical run combined `--tdd-mode` with negatives.*
+<LabScorecardV4 lang="en" view="part2-sealed-tdd-e4" />
 
 **Stratified paired bootstrap (`10,000` resamples, `sealed-t0-v1` vs. `sealed-t1-v3-c`):**
 - `Contract@1`: **+2.5 pp** (95% CI [-10.0, +15.0]) — statistical tie.
@@ -416,12 +359,7 @@ We packaged [`sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4`](https://huggingface.
 
 `eval-model.ts` benchmark (`--suite contract --with-spec-prompt`, `25` VOs, `concurrency=4`):
 
-| Configuration | Turn 1 | Final (All-Green) | Repaired | Avg. latency | Total time (1 Spark) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `mistral-5-nano` (`high`, 6K, 0 rep.) | 24% | **24%** (6/25) | 0 | `77.3 s` | `8m 35s` |
-| `mistral-5-nano` (`high`, 16K + 1 rep.) | 68% | **100%** (25/25) | 8 | `116.2 s` | `14m 17s` |
-| **`mistral-5-nano` (`low`, 16K + 1 rep.)** | 52% | **96%** (24/25) | 11 | **`55.1 s`** | **`6m 41s`** |
-| `qwen-4-35b` baseline (6K, 0 rep.) | **88%** | **88%** (22/25) | 0 | `13.9 s` | — |
+<LabScorecardV4 lang="en" view="part2-mistral-bench" />
 
 What the failures actually were:
 - **`mistral-5-nano` at 6K:** `6/25` returned empty replies (`finish_reason=length`, `reasoning_tokens=6143/6144`). Of the `13` `TS-COMPILE` failures, **`11/13` passed AST cleanly** and failed **only** on `TS5097` (importing with `.ts` extensions).
@@ -470,13 +408,7 @@ We ran the full **`v4-A`** validation on **2 DGX Spark nodes (`chappie` + `tars`
 
 ### 2. Checkpoint sweep on `contract` (25 VOs) and Stage 1 → Stage 2 transition
 
-| Checkpoint | `contract` (25) | `tsc` | AST | Unsolicited tests | Avg. latency | Failures |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| **`v4-a-ckpt79`** | **92.0% (23/25)** | 96.0% | **100.0%** | 24/25 | 104.6 s | `018, 025` |
-| `v4-a-ckpt158` | 88.0% (22/25) | **100.0%** | **100.0%** | 25/25 | 121.4 s | `010, 017, 025` |
-| `v4-a-ckpt237` | 80.0% (20/25) | 96.0% | **100.0%** | **0/25** | **41.3 s** | `003, 010, 014, 024, 025` |
-| **`v4-a-final` (317)** | **84.0% (21/25)** | 96.0% | **100.0%** | **0/25** | **41.1 s** | `003, 014, 024, 025` |
-| *(ref.)* `v3-C` (`200→584`) | `72→72→60→64%` | — | `96→92→84→80%` | — | — | — |
+<LabScorecardV4 lang="en" view="part2-v4a-ckpt" />
 
 **Zero structural forgetting:** `AST` held at **`100.0%`** across all four checkpoints (`+20 pp` over `v3-C`'s final `80%`), and between 50% and 75% of training the adapter cleanly switched to **code-only** when tests are not requested (`24–25/25 → 0/25` unsolicited tests, cutting latency from `121.4 s` to `41.1 s`).
 
@@ -484,29 +416,11 @@ We ran the full **`v4-A`** validation on **2 DGX Spark nodes (`chappie` + `tars`
 
 #### Code-only (`Contract@1` and clean negatives without `--tdd-mode`)
 
-| Model | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO | Neg. (`tsc`) | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `vo-v1` | **31/40 (77.5%)** | **17/24** | **14/16** | 100.0% | 100.0% | **100.0%** | 80.0% | 100.6 s |
-| `vo-v3-b` | 28/40 (70.0%) | 15/24 | 13/16 | 100.0% | 95.0% | **100.0%** | 80.0% | 33.6 s |
-| `vo-v3-c` | 23/40 (57.5%) | 12/24 | 11/16 | 100.0% | 90.0% | **100.0%** | **90.0%** | **32.3 s** |
-| `v4-a-ckpt79` | 29/40 (72.5%) | 16/24 | 13/16 | 100.0% | **100.0%** | **100.0%** | **90.0%** | 83.9 s |
-| **`v4-a-final`** 🏆 | **31/40 (77.5%)** | **17/24** | **14/16** | **100.0%** | **100.0%** | **100.0%** | 80.0% | **34.1 s** |
-
-*Paired code-only (`n=40`):* `v4-a-final` vs. `vo-v1` (`both=29`, `v1-only=2`, `v4a-only=2`, `neither=7` — exact tie with `0/40` unsolicited tests and **3× faster**); `v4-a-final` vs. `v3-C` (`both=23`, `v3c-only=0`, **`v4a-only=+8`**, `neither=9`).
+<LabScorecardV4 lang="en" view="part2-sealed-code" />
 
 #### Code + tests (`t0` / `t1` + scoring against `80` mutants)
 
-| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Valid tests (ref.) | Effective mut. (cond.) | **Complete del.** | T1 fmt | Clean neg. | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `sealed-t0-v1` | 33/40 (82.5%) | 18/24 · **15/16** | 100% · 100% | 9/40 (22.5%) | 22.5% (100.0%) | 9/40 | 0/40 | — | 139.9 s |
-| `sealed-t1-v1`* | 30/40 (75.0%) | 17/24 · 13/16 | 95% · 95% | 12/40 (30.0%) | 28.7% (95.8%) | 11/40 | 0/38 | — | 132.8 s |
-| `sealed-t1-v3-b` | 33/40 (82.5%) | 20/24 · 13/16 | 100% · 95% | 11/40 (27.5%) | 25.0% (90.9%) | 8/40 | **40/40** | — | 134.3 s |
-| **`sealed-t1-v3-c`** 🏆 | **34/40 (85.0%)** | 20/24 · 14/16 | **100%** · 95% | **17/40 (42.5%)** | **40.0% (94.1%)** | **17/40** | **40/40** | — | 136.7 s |
-| `sealed-t1-v4-a-ckpt79` | 33/40 (82.5%) | **21/24** · 12/16 | 97.5% · 92.5% | 8/40 (20.0%) | 17.5% (87.5%) | 8/40 | **40/40** | 10/10 · 8/10 | **118.7 s** |
-| `sealed-t1-v4-a` (final)† | 28/40 (70.0%) | 16/24 · 12/16 | 85.0% · 85.0% | 9/40 (22.5%) | 20.0% (88.9%) | 7/40 | **40/40** | **10/10 · 9/10** | 125.1 s |
-
-*\* `sealed-t1-v1` hit `2` 600 s timeouts. Negatives for `v4-A` ran with the `buildTddPrompt` fix (no VO TDD suffix on negative prompts).*
-*† On `sealed-t1-v4-a`, **5 of the 6 AST/`tsc` failures** (`003, 012, 017, 018, 024`) came from emitting a preceding `File: src/exceptions/invalid-*-error.ts` block before the VO file (the extractor picks the first `File:` block). In addition, `26/31` invalid student suites compiled cleanly yet failed assertions against the reference VO (`UNIT-TEST`).*
+<LabScorecardV4 lang="en" view="part2-sealed-tdd" />
 
 **Stratified paired bootstrap (`10,000` resamples, `n = 40` VOs):**
 
@@ -519,12 +433,7 @@ We ran the full **`v4-A`** validation on **2 DGX Spark nodes (`chappie` + `tars`
 
 ### 4. `human --max-repairs 1` (25 VOs + 5 negatives, `0` errors)
 
-| Run | T1 % | Final VO % | Rep. | `tsc` | AST | Neg. no-VO / `tsc` | Format | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| P3 · `v1 → v1` | 64.0% | **68.0%** | +1 | **100.0%** | **100.0%** | **100% / 100%** | — | 162.3 s |
-| `v3-C + repair1` | 40.0% | 52.0% | +3 | **100.0%** | 96.0% | 100% / 80% | 28/28 code-1st | — |
-| `v4-a-ckpt79 + repair1` | 56.0% | 64.0% | +2 | 88.0% | **100.0%** | **100% / 100%** | 22/25 code-1st | 153.3 s |
-| **`v4-a-final + repair1`** 🏆 | 60.0% | **68.0%** | +2 | **100.0%** | **100.0%** | **100% / 100%** | **25/25 code-1st** | 171.1 s |
+<LabScorecardV4 lang="en" view="part2-human-repair" />
 
 ### 5. Final verdict and closure of the `9B` series
 

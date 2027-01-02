@@ -15,10 +15,13 @@ reviewNotes: "Synthesis document after closing Block 1 (Phases 0–4) of the Qwe
 ---
 
 import NineBRetrospectiveCharts from '../../../../components/NineBRetrospectiveCharts.astro';
+import LabScorecardV4 from '../../../../components/LabScorecardV4.astro';
 
 **Status:** Published (Block 1 complete · Phases 0–4) · **Date:** 2026-12-31
 
 If you don't want to read all 20+ lab diary entries, this page puts the entire **`Qwen3.5-9B`** arc on `02 · Value Objects` into **one readable synthesis**: **what worked, where we took detours or improvised, how we would build it cleanly from day one**, and **what concrete options we have next**.
+
+<LabScorecardV4 lang="en" view="kpi-retro" />
 
 ---
 
@@ -117,10 +120,10 @@ We already have audited **`v4-clean-train.jsonl`** (`2,633` rows, `0` leaks, `20
 
 | Option | What we run | GPU cost | Question answered / expected outcome |
 | --- | --- | ---: | --- |
-| **Path 1** *(Phase 5 — done)* | Single SFT on **`v4-clean`**, uniformly shuffled `LoRA r=32` | `5:49 h` DDP | **`0/40` `src/exc` (`0/160` mentions)** · `ckpt-300`: **`75.0%` CO** (`6/40` unsol.), **`80.0%` `T1`**, **`14/40` comp. (`37.5%` mut.)** |
-| **Path 2** *(Phase 6 — done)* | **`v4-clean`** with **Full Fine-Tuning BF16** (`8.95B` params) | `11:04 h` DDP | **`0/40` unsol. & `0/40` `src/exc`**, but **forgetting regression** (`eval_loss 0.2375` vs `0.1795`, `CO 67.5%`, `T1 72.5%`, **`7/40` comp. `-15.0 pp`**). Confirms **Biderman et al.** |
-| **Path 3** *(Clean recipe on `9B`)* | Two clean SFT specialists on `v4-clean` + **BF16 merge** (+ targeted RLVR) | `~6 h` DDP (+ `3 h` if RLVR) | Replays the optimal recipe with zero task interference; expected **`0/40` `src/exc`**, `~84–86%` CO, `~87%+` `T1` |
-| **Path 4** *(Jump to Part 4)* | Carry **`v4-clean`** + full playbook straight to **`Qwen4-35B-A3B`** | `~1` MoE SFT run | Tests whether **4× total capacity** (`3B` active) fits everything in one model and breaks `88–95%` at `Best-of-1` |
+| **Path 1** *(Phase 5 — done)* | Single SFT on **`v4-clean`**, uniformly shuffled `LoRA r=32` | 5:49 h DDP | **`0/40` `src/exc` (`0/160` mentions)** · `ckpt-300`: **75.0% CO** (`6/40` unsol.), **80.0% `T1`**, **14/40 comp. (37.5% mut.)** |
+| **Path 2** *(Phase 6 — done)* | **`v4-clean`** with **Full Fine-Tuning BF16** (`8.95B` params) | 11:04 h DDP | **`0/40` unsol. & `0/40` `src/exc`**, but **forgetting regression** (`eval_loss` 0.2375 vs 0.1795, CO 67.5%, `T1` 72.5%, **7/40 comp. -15.0 pp**). Confirms **Biderman et al.** |
+| **Path 3** *(Clean recipe on `9B`)* | Two clean SFT specialists on `v4-clean` + **BF16 merge** (+ targeted RLVR) | ~6 h DDP (+ 3 h if RLVR) | Replays the optimal recipe with zero task interference; expected **`0/40` `src/exc`**, ~84–86% CO, ~87%+ `T1` |
+| **Path 4** *(Jump to Part 4)* | Carry **`v4-clean`** + full playbook straight to **`Qwen4-35B-A3B`** | ~1 MoE SFT run | Tests whether **4× total capacity** (`3B` active) fits everything in one model and breaks 88–95% at `Best-of-1` |
 
 ### Realistic expectation
 

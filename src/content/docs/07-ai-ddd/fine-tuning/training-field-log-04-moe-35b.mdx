@@ -14,6 +14,8 @@ questionnaire: na
 reviewNotes: "Part 4 engineering diary (paused): Entries 01–02 recorded on 2026-12-28 with cluster readiness and complete 2×2 Prompting vs. LoRA baseline; LoRA training pending."
 ---
 
+import LabScorecard from '../../../../components/LabScorecard.astro';
+
 **Status:** Paused (baseline ready, training pending) · **Dates:** 2026-12-28 · **Entries:** 01–02
 
 > **Timeline note:** Entries 01–02 were recorded on **`2026-12-28`** to lock in cluster readiness and the `2×2` Prompting vs. LoRA baseline on `qwen-4-35b` base. Actual `35B-A3B` LoRA training was then **paused** while we completed the `9B` SFT `v3/v4` arc ([Part 2](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/)) and opened the `RLVR / GRPO` pilot ([Part 3](/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/)).
@@ -24,19 +26,15 @@ In [Part 1 (`Qwen3.5-9B`, Entries 01–11)](/07-ai-ddd/fine-tuning/training-fiel
 
 Then [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) measured the **exact same `9B` models against fixed external contract tests (`--suite contract`)**: **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)**, while `vo-v2-thinking` hit **`76%`**. That shifts the question for **Part 4**: instead of asking whether `35B` breaks a `56%` VO coding ceiling, we measure **how much `unsloth/Qwen4-35B-A3B` base already knows** vs. its LoRA and whether it writes **better tests and faster answers** (`3B` active params) on the same dataset.
 
+<LabScorecard lang="en" view="kpi-part2" />
+
 ---
 
 ## Entry 01 — 2026-12-28 · Experiment B Setup: `unsloth/Qwen4-35B-A3B`, Runtime Check & Pre-Training Rigor
 
 ### 1. Baseline to beat (plus the `25 VO × 5 valid LoRA` matrix)
 
-| `Qwen3.5-9B` run (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `vo-v1` (direct SFT, no thinking) 🏆 | 92% | 96% | **56%** | **56%** | 80% | **99.2 s** |
-| `vo-v2-thinking` (*one-shot*, thinking ON) | **100%** | 96% | 52% | 52% | **100%** | 136.2 s |
-| `vo-v2-thinking-repair1` (+1 repair, thinking ON) | 96%† | 96%† | **56%** | **56%†** | **100%** | 223.5 s |
-
-*†One transient `fetch failed` on `human-vo-012` in Turn 1 — across the `24` completed VOs, `vo-v2-thinking-repair1` scored **`100%` `tsc`, `100%` AST, and `58.3%` All-Green (`14/24`)**.*
+<LabScorecard lang="en" view="part2-baseline" />
 
 **External contract bar (`--suite contract`, 25 VOs, initial `13 ES / 12 EN` revision — now standardized to `100%` English):** `base` **`0%`**, `vo-v2-thinking` **`76%`** (`19/25` in both `r1` and `r2`), **`vo-v1` `92%` (`23/25`, `100%` AST, `12/12` EN)**. Full breakdown in [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/).
 
@@ -109,18 +107,7 @@ We ran the full **`2×2` Prompting vs. LoRA matrix** against **`--suite contract
 
 All artifacts are saved in [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-base-35b-contract.*`, `eval-base-35b-spec-prompt-contract.*`, `eval-v3-en-v1-contract.*`, `eval-base-9b-spec-prompt-contract.*`, and `eval-base-9b-spec-prompt-freeze-contract.*`).
 
-| Model / Config | Prompt | Suite | `tsc` | AST | Vitest | **All-Green** | Latency |
-| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `base-9b` (`Qwen3.5-9B`, short) | ~65 tok | 13 ES / 12 EN | 40% | 0% | 8% (2/25) | **0%** | 129.0 s |
-| `base-9b-spec-prompt` (no `objectFreeze`) | ~590 tok | 25 EN | 84% | 96% | 0% (0/25)* | **0%** | 33.4 s |
-| `base-9b-spec-prompt-freeze` (+freeze) | ~601 tok | 25 EN | 80% | **100%** | 56% (14/25) | **56%** | 34.0 s |
-| `vo-v2-thinking` (9B LoRA, 58M, r1 / r2) | ~65 tok | 13 ES / 12 EN | 96 / 100% | 96 / 100% | 76% (19/25) | 76% | 142.9–144.9 s |
-| `vo-v1` (9B LoRA, 102M, bilingual rev.) | ~65 tok | 13 ES / 12 EN | 96% | **100%** | **92%** (23/25) | **92%** | 116.3 s |
-| **`v3-en-v1` (9B LoRA, 102M, pure EN)** 🏆 | **~65 tok** | **25 EN** | **100%** | **100%** | **92%** (23/25) | **92%** | 117.6 s |
-| `base-35b` (`qwen-4-35b`, short) | ~65 tok | 25 EN | 60% | 0% | 60% (15/25) | **0%** | 40.4 s |
-| **`base-35b-spec-prompt`** (35B + Spec) | **~590 tok** | **25 EN** | 92% | 92% | 88% (22/25) | **88%** | **13.9 s** |
-
-*\*19/21 Vitest (external) failures were solely missing `Object.freeze(this)` because `DEFAULT_VO_SPEC.objectFreeze` is `false` (see Finding 3 below); AST column measures `VO-000..008`.*
+<LabScorecard lang="en" view="part2-matrix-2x2" />
 
 > **Latency note (precision + active parameters + output length):** the `13.9 s` vs. `117.6 s` gap is **not** purely a MoE speedup. On memory-bandwidth-bound DGX Spark (GB10) decode, three factors multiply: (1) **precision** — `qwen-4-35b` ran in **NVFP4 + FP8 attention** (`~0.5 B/param`), whereas all `Qwen3.5-9B` runs used **BF16** (`2 B/param`); (2) **active parameters** — `3B` active (`~1.5–2 GB` read/token in NVFP4) vs. `9.47B` dense (`~19 GB` read/token in BF16, roughly `~10×` less memory traffic); and (3) **output length** — the cleanest apples-to-apples pure-VO comparison (no unsolicited unit tests) is **`base-9b-spec-prompt` (`33.4–34.0 s` in BF16) vs. `base-35b-spec-prompt` (`13.9 s` in NVFP4 — `2.4×` faster)**, whereas `v3-en-v1` (`117.6 s`) also generated full Vitest suites on every item. For a fair production latency comparison, both models should be quantized to 4-bit (GGUF / MLX / NVFP4), where the `9B` also drops `~3.5–4×` and `35B-A3B` stays `~2–3×` faster.
 

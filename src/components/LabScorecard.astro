@@ -1,0 +1,2399 @@
+---
+/**
+ * LabScorecard — zero-JS, theme-aware, bilingual scorecard & diverging-bar
+ * component for dense benchmark result tables in training-field-log-9b-v3.
+ *
+ * Views:
+ *   - "step1-contract":   Step 1 bilingual contract baseline (4 runs, 25 VOs)
+ *   - "step2-tdd":        Step 2 T0–T3 mode isolation on vo-v1 (code vs. self-tests)
+ *   - "v3-suites":        Section 06 suite-by-suite heatmap (v3-en-v1 vs. v3-A/B/C)
+ *   - "v3-paired":        Section 06 paired ID-by-ID diverging bar chart
+ *   - "kpi-part1":        Part 1 executive 4-card KPI strip
+ *   - "kpi-v3":           Interlude 9B v3 executive 4-card KPI strip
+ *   - "kpi-part2":        Part 2 35B-A3B executive 4-card KPI strip
+ *   - "part1-teachers":   Part 1 Entry 02.7 Qwen vs. GLM (no thinking)
+ *   - "part1-base-vs-v1": Part 1 Entry 04.2 Base vs. LoRA v1 (eval-human)
+ *   - "part1-eval-3way":  Part 1 Entry 05.3 3-way eval-human ladder
+ *   - "part1-eval-4way":  Part 1 Entry 06.2 4-way eval-human ladder
+ *   - "part1-eval-5way":  Part 1 Entry 08.1 5-way eval-human ladder
+ *   - "part1-eval-6way":  Part 1 Entry 10.2 6-way eval-human ladder
+ *   - "part1-eval-7way":  Part 1 Entry 11.2 7-way eval-human summary
+ *   - "part2-baseline":   Part 2 Entry 01.1 9B baseline to beat
+ *   - "part1-smoke":      Part 1 Entry 01.6 Smoke #1 vs. Smoke #2
+ *   - "part1-run1-vs-run2": Part 1 Entry 02.1 Run #1 vs. Run #2 static AST audit
+ *   - "part1-dpo-steps":  Part 1 Entry 07.3 DPO on-policy step progression
+ *   - "part2-matrix-2x2": Part 2 Entry 02 2×2 Prompting vs. LoRA matrix
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	view:
+		| 'step1-contract'
+		| 'step2-tdd'
+		| 'v3-suites'
+		| 'v3-paired'
+		| 'kpi-part1'
+		| 'kpi-v3'
+		| 'kpi-part2'
+		| 'part1-teachers'
+		| 'part1-base-vs-v1'
+		| 'part1-eval-3way'
+		| 'part1-eval-4way'
+		| 'part1-eval-5way'
+		| 'part1-eval-6way'
+		| 'part1-eval-7way'
+		| 'part2-baseline'
+		| 'part1-smoke'
+		| 'part1-run1-vs-run2'
+		| 'part1-dpo-steps'
+		| 'part2-matrix-2x2';
+}
+
+const { lang = 'en', view } = Astro.props;
+const isEs = lang === 'es';
+const pctFmt = (v: number, dec = 0) => {
+	const num = v.toFixed(dec);
+	return isEs ? `${num.replace('.', ',')} %` : `${num}%`;
+};
+const secFmt = (v: number) => (isEs ? `${v.toFixed(1).replace('.', ',')} s` : `${v.toFixed(1)} s`);
+
+// ── View 1: Step 1 bilingual contract baseline ──────────────────────────────
+const step1Rows = [
+	{
+		model: 'base',
+		sub: isEs ? 'sin thinking' : 'no thinking',
+		champ: false,
+		tsc: 40,
+		ast: 0,
+		vitest: 8,
+		allGreen: 0,
+		allFrac: '0/25',
+		esFrac: '0/13',
+		enFrac: '0/12',
+		langPct: '0 % · 0 %',
+		latency: 129.0,
+		fastest: false,
+	},
+	{
+		model: 'vo-v1',
+		sub: isEs ? 'directo · 102M' : 'direct · 102M',
+		champ: true,
+		tsc: 96,
+		ast: 100,
+		vitest: 92,
+		allGreen: 92,
+		allFrac: '23/25',
+		esFrac: '11/13',
+		enFrac: '12/12',
+		langPct: isEs ? '84,6 % · 100 %' : '84.6% · 100%',
+		latency: 116.3,
+		fastest: true,
+	},
+	{
+		model: 'vo-v2-thinking · r1',
+		sub: isEs ? 'thinking ON · 58M' : 'thinking ON · 58M',
+		champ: false,
+		tsc: 96,
+		ast: 96,
+		vitest: 76,
+		allGreen: 76,
+		allFrac: '19/25',
+		esFrac: '8/13',
+		enFrac: '11/12',
+		langPct: isEs ? '61,5 % · 91,7 %' : '61.5% · 91.7%',
+		latency: 142.9,
+		fastest: false,
+	},
+	{
+		model: 'vo-v2-thinking · r2',
+		sub: isEs ? 'thinking ON · 58M' : 'thinking ON · 58M',
+		champ: false,
+		tsc: 100,
+		ast: 100,
+		vitest: 76,
+		allGreen: 76,
+		allFrac: '19/25',
+		esFrac: '9/13',
+		enFrac: '10/12',
+		langPct: isEs ? '69,2 % · 83,3 %' : '69.2% · 83.3%',
+		latency: 144.9,
+		fastest: false,
+	},
+];
+
+// ── View 2: Step 2 T0–T3 mode isolation ─────────────────────────────────────
+const step2Rows = [
+	{
+		mode: 'v3-en-v1',
+		sub: isEs ? 'ref. · sin pedir tests' : 'ref. · no tests asked',
+		highlight: true,
+		comp: '25/25',
+		tsc: 100,
+		ast: 100,
+		extPct: 92.0,
+		extFrac: '23/25',
+		extTone: 'good' as const,
+		selfPct: null as number | null,
+		selfSub: '',
+		latency: 117.6,
+		fastest: false,
+	},
+	{
+		mode: 'T0',
+		sub: isEs ? 'código → tests · 1 turno' : 'code → tests · 1 turn',
+		highlight: false,
+		comp: '25/25',
+		tsc: 92,
+		ast: 100,
+		extPct: 88.0,
+		extFrac: '22/25',
+		extTone: 'good' as const,
+		selfPct: 56,
+		selfSub: isEs ? '100 % pres.' : '100% pres.',
+		latency: 138.9,
+		fastest: false,
+	},
+	{
+		mode: 'T1',
+		sub: isEs ? 'tests → código · 1 turno' : 'tests → code · 1 turn',
+		highlight: false,
+		comp: '24/25*',
+		tsc: 88,
+		ast: 92,
+		extPct: 83.3,
+		extFrac: '20/24*',
+		extTone: 'mid' as const,
+		selfPct: 52,
+		selfSub: isEs ? '96 % pres.' : '96% pres.',
+		latency: 143.0,
+		fastest: false,
+	},
+	{
+		mode: 'T2',
+		sub: isEs ? '2 turnos: tests → código' : '2 turns: tests → code',
+		highlight: false,
+		comp: '24/25*',
+		tsc: 96,
+		ast: 96,
+		extPct: 91.7,
+		extFrac: '22/24*',
+		extTone: 'good' as const,
+		selfPct: 56,
+		selfSub: isEs ? '96 % pres.' : '96% pres.',
+		latency: 179.3,
+		fastest: false,
+	},
+	{
+		mode: 'T3',
+		sub: isEs ? 'smoke visible + ocultos' : 'visible smoke + hidden',
+		highlight: false,
+		comp: '25/25',
+		tsc: 96,
+		ast: 96,
+		extPct: 88.0,
+		extFrac: '22/25',
+		extTone: 'good' as const,
+		selfPct: null as number | null,
+		selfSub: '',
+		latency: 99.9,
+		fastest: true,
+	},
+];
+
+// ── View 3: Section 06 suite-by-suite heatmap ───────────────────────────────
+interface SuiteCell {
+	val: string;
+	frac: string;
+	tone: 'best' | 'good' | 'mid' | 'warn' | 'empty';
+	badge?: { text: string; tone: 'good' | 'warn' };
+}
+
+const v3SuiteRows: {
+	suite: string;
+	sub: string;
+	cells: SuiteCell[];
+}[] = [
+	{
+		suite: 'contract (25)',
+		sub: isEs ? 'Contratos externos fijos' : 'Fixed external contracts',
+		cells: [
+			{ val: pctFmt(92.0, 1), frac: '23/25', tone: 'best' },
+			{ val: pctFmt(76.0, 1), frac: '19/25', tone: 'mid' },
+			{ val: pctFmt(80.0, 1), frac: '20/25', tone: 'good' },
+			{ val: pctFmt(64.0, 1), frac: '16/25', tone: 'mid' },
+		],
+	},
+	{
+		suite: 'contract --tdd-mode t1',
+		sub: isEs ? 'Tests primero (25 VOs)' : 'Tests-first (25 VOs)',
+		cells: [
+			{
+				val: pctFmt(83.3, 1),
+				frac: '20/24*',
+				tone: 'mid',
+				badge: { text: isEs ? '0/24 tests-1º' : '0/24 tests-1st', tone: 'warn' },
+			},
+			{
+				val: pctFmt(83.3, 1),
+				frac: '20/24*',
+				tone: 'mid',
+				badge: { text: isEs ? '24/24 tests-1º' : '24/24 tests-1st', tone: 'good' },
+			},
+			{
+				val: pctFmt(84.0, 1),
+				frac: '21/25',
+				tone: 'best',
+				badge: { text: isEs ? '25/25 tests-1º' : '25/25 tests-1st', tone: 'good' },
+			},
+			{
+				val: pctFmt(72.0, 1),
+				frac: '18/25',
+				tone: 'mid',
+				badge: { text: isEs ? '25/25 tests-1º' : '25/25 tests-1st', tone: 'good' },
+			},
+		],
+	},
+	{
+		suite: 'human (25 VO + 5 neg.)',
+		sub: isEs ? 'Tests autoescritos · EN' : 'Self-written tests · EN',
+		cells: [
+			{ val: pctFmt(56.0, 1), frac: '14/25', tone: 'best' },
+			{ val: pctFmt(33.3, 1), frac: '8/24*', tone: 'warn' },
+			{ val: pctFmt(44.0, 1), frac: '11/25', tone: 'mid' },
+			{ val: pctFmt(40.0, 1), frac: '10/25', tone: 'mid' },
+		],
+	},
+	{
+		suite: 'human --max-repairs 1',
+		sub: isEs ? '1 turno de reparación' : '1 self-repair turn',
+		cells: [
+			{ val: '—', frac: '', tone: 'empty' },
+			{ val: '—', frac: '', tone: 'empty' },
+			{ val: '—', frac: '', tone: 'empty' },
+			{
+				val: pctFmt(52.0, 1),
+				frac: '13/25',
+				tone: 'best',
+				badge: { text: '+12 pp', tone: 'good' },
+			},
+		],
+	},
+	{
+		suite: 'ood (89)',
+		sub: isEs ? '4 dominios inéditos' : '4 unseen domains',
+		cells: [
+			{ val: pctFmt(55.0, 1), frac: '44/80*', tone: 'best' },
+			{ val: pctFmt(38.7, 1), frac: '29/75*', tone: 'warn' },
+			{ val: pctFmt(37.1, 1), frac: '33/89', tone: 'warn' },
+			{ val: pctFmt(52.8, 1), frac: '47/89', tone: 'good' },
+		],
+	},
+];
+
+const v3CStrip = isEs
+	? [
+			{ suite: 'contract', detail: '88 % tsc · 80 % AST · 72 % Vitest' },
+			{ suite: 'tdd-t1', detail: '25/25 tests-1º · 88 % tsc · 92 % AST · autotests 32 %' },
+			{ suite: 'human', detail: '96 % tsc · 92 % AST · 28/28 código-1º · 100 % neg. OK' },
+			{ suite: 'repair1', detail: '+12 pp (+3) · 100 % tsc · 96 % AST · neg. compile 40 → 80 %' },
+			{ suite: 'ood', detail: '94,4 % AST · 85,4 % tsc · 56,2 % Vitest · 89/89 comp.' },
+		]
+	: [
+			{ suite: 'contract', detail: '88% tsc · 80% AST · 72% Vitest' },
+			{ suite: 'tdd-t1', detail: '25/25 tests-1st · 88% tsc · 92% AST · self-tests 32%' },
+			{ suite: 'human', detail: '96% tsc · 92% AST · 28/28 code-1st · 100% neg. OK' },
+			{ suite: 'repair1', detail: '+12 pp (+3) · 100% tsc · 96% AST · neg. compile 40 → 80%' },
+			{ suite: 'ood', detail: '94.4% AST · 85.4% tsc · 56.2% Vitest · 89/89 comp.' },
+		];
+
+// ── View 4: Section 06 paired ID-by-ID diverging bars ───────────────────────
+const MAX_NET = 16; // symmetric scale [-16, +16] -> +14 fills 87.5% of right half
+const pairedRows = [
+	{
+		suite: 'contract',
+		pair: 'v3-en-v1 → v3-C',
+		both: 16,
+		neither: 2,
+		firstOnly: 7,
+		secondOnly: 0,
+		net: -7,
+	},
+	{
+		suite: 'human',
+		pair: 'v3-en-v1 → v3-C',
+		both: 9,
+		neither: 10,
+		firstOnly: 5,
+		secondOnly: 1,
+		net: -4,
+	},
+	{
+		suite: 'human',
+		pair: 'v3-en-v1 → v3-C + repair1',
+		both: 11,
+		neither: 9,
+		firstOnly: 3,
+		secondOnly: 2,
+		net: -1,
+	},
+	{
+		suite: isEs ? 'ood (80 comp.)' : 'ood (80 shared)',
+		pair: 'v3-en-v1 → v3-C',
+		both: 32,
+		neither: 24,
+		firstOnly: 12,
+		secondOnly: 12,
+		net: 0,
+	},
+	{
+		suite: isEs ? 'ood (89 total)' : 'ood (all 89)',
+		pair: 'v3-B → v3-C',
+		both: 27,
+		neither: 36,
+		firstOnly: 6,
+		secondOnly: 20,
+		net: 14,
+	},
+];
+
+const scoreTone = (v: number): 'good' | 'mid' | 'warn' => {
+	if (v >= 85) return 'good';
+	if (v >= 50) return 'mid';
+	return 'warn';
+};
+
+// ── Option 3: Executive 4-card KPI strips ───────────────────────────────────
+interface KpiItem {
+	value: string;
+	label: string;
+	sub: string;
+	tone: 'good' | 'mid' | 'neutral';
+}
+
+const kpiData: Record<'kpi-part1' | 'kpi-v3' | 'kpi-part2', KpiItem[]> = {
+	'kpi-part1': [
+		{
+			value: pctFmt(100),
+			label: 'tsc & AST (24/24)',
+			sub: 'vo-v2-thinking + repair1',
+			tone: 'good',
+		},
+		{
+			value: pctFmt(56),
+			label: 'eval-human (self-tests)',
+			sub: isEs ? 'techo común de 7 runs 9B' : 'shared ceiling (7 9B runs)',
+			tone: 'mid',
+		},
+		{
+			value: pctFmt(92),
+			label: isEs ? 'contract (tests fijos)' : 'contract (fixed tests)',
+			sub: isEs ? 'vo-v1 · 0 % → 92 % (posdata)' : 'vo-v1 · 0% → 92% (postscript)',
+			tone: 'good',
+		},
+		{
+			value: isEs ? '0,44 €' : '€0.44',
+			label: isEs ? 'coste eléctrico total' : 'total local power cost',
+			sub: isEs ? '1.069 muestras + SFT 8,5 h' : '1,069 rows + 8.5h SFT',
+			tone: 'neutral',
+		},
+	],
+	'kpi-v3': [
+		{
+			value: pctFmt(92.0, 1),
+			label: 'contract (vo-v1)',
+			sub: isEs ? '23/25 · 100 % tsc y AST' : '23/25 · 100% tsc & AST',
+			tone: 'good',
+		},
+		{
+			value: '25 / 25',
+			label: isEs ? 'cambio de tarea TDD' : 'TDD task switching',
+			sub: isEs ? '0/24 → 25/25 tests primero' : '0/24 → 25/25 tests-first',
+			tone: 'good',
+		},
+		{
+			value: '+12 pp',
+			label: 'repair1 (-100 mask)',
+			sub: isEs ? '40 % → 52 % · 100 % tsc' : '40% → 52% · 100% tsc',
+			tone: 'good',
+		},
+		{
+			value: '+14',
+			label: isEs ? 'neto OOD (v3-B → v3-C)' : 'net OOD (v3-B → v3-C)',
+			sub: isEs ? '47/89 · 94,4 % AST · 0 errs' : '47/89 · 94.4% AST · 0 errs',
+			tone: 'good',
+		},
+	],
+	'kpi-part2': [
+		{
+			value: '9 – 0',
+			label: '9B LoRA vs. Prompting',
+			sub: isEs ? '92 % (~65 tok) vs. 56 % (~601)' : '92% (~65 tok) vs. 56% (~601)',
+			tone: 'good',
+		},
+		{
+			value: pctFmt(88),
+			label: '35B Base + Spec',
+			sub: isEs ? '0 % → 88 % (22/25) sin LoRA' : '0% → 88% (22/25) zero LoRA',
+			tone: 'good',
+		},
+		{
+			value: secFmt(13.9),
+			label: isEs ? 'latencia 35B NVFP4' : '35B NVFP4 latency',
+			sub: isEs ? '3B activos · 2,4× más rápido' : '3B active · 2.4× faster',
+			tone: 'good',
+		},
+		{
+			value: isEs ? '2.333' : '2,333',
+			label: isEs ? 'dataset v3-C listo' : 'v3-C dataset ready',
+			sub: isEs ? '8 familias · router congelado' : '8 families · frozen router',
+			tone: 'neutral',
+		},
+	],
+};
+
+// ── Part 1 Entry 02.7: Qwen vs. GLM (no thinking) ───────────────────────────
+const teacherRows = [
+	{
+		label: isEs ? 'Obediencia AST (1ª pasada)' : 'AST first-pass adherence',
+		sub: 'VO-000..008',
+		qwen: pctFmt(83.5, 1),
+		qwenSub: '',
+		qwenWin: false,
+		glm: pctFmt(97.7, 1),
+		glmSub: isEs ? '7/298 fallos AST' : '7/298 AST fails',
+		glmWin: true,
+	},
+	{
+		label: isEs ? 'Aprobación final' : 'Final pass rate',
+		sub: isEs ? 'coherencia código ↔ Vitest' : 'code ↔ Vitest coherence',
+		qwen: pctFmt(85.7, 1),
+		qwenSub: '750/875',
+		qwenWin: true,
+		glm: pctFmt(68.5, 1),
+		glmSub: isEs ? '204/298 · 78/94 Vitest' : '204/298 · 78/94 Vitest',
+		glmWin: false,
+	},
+	{
+		label: isEs ? 'Rescate en self-repair' : 'Self-repair rescue rate',
+		sub: isEs ? 'sin thinking' : 'no thinking',
+		qwen: isEs ? '~60 %' : '~60%',
+		qwenSub: '',
+		qwenWin: true,
+		glm: pctFmt(26),
+		glmSub: isEs ? '33/127 train · 1/15 ood' : '33/127 train · 1/15 ood',
+		glmWin: false,
+	},
+	{
+		label: isEs ? 'Tiempo real de generación' : 'Generation wall-clock time',
+		sub: isEs ? 'generación del split' : 'split generation',
+		qwen: '~1h 42m',
+		qwenSub: isEs ? '75 %, 2 nodos' : '75%, 2 nodes',
+		qwenWin: true,
+		glm: '4h 03m',
+		glmSub: isEs ? '+1h 01m verify/pack · 1 endpoint' : '+1h 01m verify/pack · 1 endpoint',
+		glmWin: false,
+	},
+];
+
+// ── Part 1 Entry 04.2: Base vs. LoRA v1 ─────────────────────────────────────
+const baseVsV1Rows = [
+	{
+		metric: 'VO Compile (tsc --noEmit)',
+		base: 12,
+		v1: 92,
+		delta: isEs ? '+80 %' : '+80%',
+		deltaTone: 'good' as const,
+		highlight: false,
+	},
+	{
+		metric: 'VO AST Pass (VO-000..008)',
+		base: 0,
+		v1: 96,
+		delta: isEs ? '+96 %' : '+96%',
+		deltaTone: 'good' as const,
+		highlight: false,
+	},
+	{
+		metric: 'VO Unit Tests (vitest)',
+		base: 4,
+		v1: 56,
+		delta: isEs ? '+52 %' : '+52%',
+		deltaTone: 'good' as const,
+		highlight: false,
+	},
+	{
+		metric: 'VO All-Green (Compile + AST + Tests)',
+		base: 0,
+		v1: 56,
+		delta: isEs ? '+56 %' : '+56%',
+		deltaTone: 'good' as const,
+		highlight: true,
+	},
+	{
+		metric: isEs ? 'Negativos: Sin sobre-disparo VO' : 'Negatives: No VO Over-Trigger',
+		base: 100,
+		v1: 100,
+		delta: isEs ? '0 %' : '0%',
+		deltaTone: 'mid' as const,
+		highlight: false,
+	},
+	{
+		metric: isEs ? 'Negativos: Compile (tsc)' : 'Negatives: Compile (tsc)',
+		base: 20,
+		v1: 80,
+		delta: isEs ? '+60 %' : '+60%',
+		deltaTone: 'good' as const,
+		highlight: false,
+	},
+];
+
+// ── Part 1 Entry 11.2: 7-way eval-human summary ─────────────────────────────
+const eval7Rows = [
+	{
+		name: 'base',
+		sub: isEs ? 'Qwen3.5-9B · sin thinking' : 'Qwen3.5-9B · no thinking',
+		rowCls: '',
+		champ: false,
+		compile: pctFmt(12),
+		ast: pctFmt(0),
+		vitest: pctFmt(4),
+		green: pctFmt(0),
+		greenSub: '0/25',
+		greenTone: 'warn' as const,
+		neg: pctFmt(20),
+		latency: '—',
+		fastest: false,
+		boldCompile: false,
+		boldAst: false,
+		boldNeg: false,
+	},
+	{
+		name: 'lora-v1',
+		sub: isEs ? 'vo-v1 · sin thinking' : 'vo-v1 · no thinking',
+		rowCls: 'is-winner',
+		champ: true,
+		compile: pctFmt(92),
+		ast: pctFmt(96),
+		vitest: pctFmt(56),
+		green: pctFmt(56),
+		greenSub: '14/25',
+		greenTone: 'good' as const,
+		neg: pctFmt(80),
+		latency: secFmt(99.2),
+		fastest: true,
+		boldCompile: false,
+		boldAst: true,
+		boldNeg: false,
+	},
+	{
+		name: 'lora-v1-dpo',
+		sub: isEs ? 'off-policy · sin thinking' : 'off-policy · no thinking',
+		rowCls: '',
+		champ: false,
+		compile: pctFmt(88),
+		ast: pctFmt(96),
+		vitest: pctFmt(52),
+		green: pctFmt(52),
+		greenSub: '13/25',
+		greenTone: 'mid' as const,
+		neg: `${pctFmt(60)}*`,
+		latency: secFmt(107.1),
+		fastest: false,
+		boldCompile: false,
+		boldAst: true,
+		boldNeg: false,
+	},
+	{
+		name: 'lora-v1-dpo-onpolicy',
+		sub: isEs ? 'on-policy · sin thinking' : 'on-policy · no thinking',
+		rowCls: '',
+		champ: false,
+		compile: pctFmt(92),
+		ast: pctFmt(96),
+		vitest: pctFmt(52),
+		green: pctFmt(52),
+		greenSub: '13/25',
+		greenTone: 'mid' as const,
+		neg: pctFmt(80),
+		latency: secFmt(106.1),
+		fastest: false,
+		boldCompile: false,
+		boldAst: true,
+		boldNeg: false,
+	},
+	{
+		name: 'lora-v1-dpo-thinking',
+		sub: isEs ? 'desajuste: thinking ON' : 'mismatch: thinking ON',
+		rowCls: 'is-danger',
+		champ: false,
+		compile: pctFmt(84),
+		ast: pctFmt(92),
+		vitest: pctFmt(28),
+		green: pctFmt(28),
+		greenSub: '7/25',
+		greenTone: 'warn' as const,
+		neg: pctFmt(60),
+		latency: secFmt(159.6),
+		fastest: false,
+		boldCompile: false,
+		boldAst: false,
+		boldNeg: false,
+	},
+	{
+		name: 'lora-v2-thinking',
+		sub: isEs ? 'one-shot · thinking ON' : 'one-shot · thinking ON',
+		rowCls: '',
+		champ: false,
+		compile: pctFmt(100),
+		ast: pctFmt(96),
+		vitest: pctFmt(52),
+		green: pctFmt(52),
+		greenSub: '13/25',
+		greenTone: 'mid' as const,
+		neg: pctFmt(100),
+		latency: secFmt(136.2),
+		fastest: false,
+		boldCompile: true,
+		boldAst: true,
+		boldNeg: true,
+	},
+	{
+		name: 'lora-v2-thinking-repair1',
+		sub: isEs ? '+1 repair · thinking ON' : '+1 repair · thinking ON',
+		rowCls: '',
+		champ: false,
+		compile: `${pctFmt(96)}†`,
+		ast: `${pctFmt(96)}†`,
+		vitest: pctFmt(56),
+		green: `${pctFmt(56)}†`,
+		greenSub: isEs ? '58,3 % comp.' : '58.3% comp.',
+		greenTone: 'good' as const,
+		neg: pctFmt(100),
+		latency: secFmt(223.5),
+		fastest: false,
+		boldCompile: false,
+		boldAst: false,
+		boldNeg: true,
+	},
+];
+
+// ── Shared progressive eval-human ladder (3 / 4 / 5 / 6 / 7-way & Part 2) ──
+type EvalLadderKey =
+	| 'part1-eval-3way'
+	| 'part1-eval-4way'
+	| 'part1-eval-5way'
+	| 'part1-eval-6way'
+	| 'part1-eval-7way'
+	| 'part2-baseline';
+
+const evalByName = (name: string) => eval7Rows.find((r) => r.name === name)!;
+
+const evalLadderConfig: Record<
+	EvalLadderKey,
+	{
+		title: string;
+		meta: string;
+		showLatency: boolean;
+		rows: typeof eval7Rows;
+		foot: string;
+	}
+> = {
+	'part1-eval-3way': {
+		title: isEs
+			? 'Comparativa a 3 bandas · eval-human (Base vs. SFT vs. DPO)'
+			: '3-way eval-human comparison (Base vs. SFT vs. DPO)',
+		meta: '25 VOs + 5 neg.',
+		showLatency: false,
+		rows: ['base', 'lora-v1', 'lora-v1-dpo'].map(evalByName),
+		foot: isEs
+			? '* human-neg-004 falló por un corte puntual de red (EVAL-ERROR: fetch failed); sin ese incidente, Negativos Compile empata en 80 % (4/5). Negativos: 100 % sin sobre-disparo en las 3 pasadas.'
+			: '* human-neg-004 failed on a transient fetch failed error; excluding that hiccup, Negatives Compile is an 80% (4/5) tie. Negatives held 100% no over-trigger across all 3 runs.',
+	},
+	'part1-eval-4way': {
+		title: isEs ? 'Resultados a 4 bandas · eval-human' : '4-way eval-human results',
+		meta: '25 VOs + 5 neg.',
+		showLatency: true,
+		rows: ['base', 'lora-v1', 'lora-v1-dpo', 'lora-v1-dpo-thinking'].map(evalByName),
+		foot: isEs
+			? '* Un fetch failed puntual en human-neg-004 (lora-v1-dpo sin thinking). Negativos: 100 % sin sobre-disparo en las 4 pasadas.'
+			: '* One transient fetch failed on human-neg-004 (lora-v1-dpo without thinking). Negatives held 100% no over-trigger across all runs.',
+	},
+	'part1-eval-5way': {
+		title: isEs
+			? 'Comparativa a 5 bandas · eval-human (+ DPO on-policy)'
+			: '5-way eval-human comparison (+ on-policy DPO)',
+		meta: '25 VOs + 5 neg.',
+		showLatency: false,
+		rows: ['base', 'lora-v1', 'lora-v1-dpo', 'lora-v1-dpo-onpolicy', 'lora-v1-dpo-thinking'].map(evalByName),
+		foot: isEs
+			? '* Un fetch failed puntual en human-neg-004 (lora-v1-dpo). Negativos: 100 % sin sobre-disparo en las 5 pasadas.'
+			: '* One transient fetch failed on human-neg-004 (lora-v1-dpo). Negatives held 100% no over-trigger across all 5 runs.',
+	},
+	'part1-eval-6way': {
+		title: isEs
+			? 'Comparativa a 6 bandas · eval-human (+ SFT v2 <think>)'
+			: '6-way eval-human comparison (+ SFT v2 <think>)',
+		meta: '25 VOs + 5 neg.',
+		showLatency: true,
+		rows: [
+			'base',
+			'lora-v1',
+			'lora-v1-dpo',
+			'lora-v1-dpo-onpolicy',
+			'lora-v1-dpo-thinking',
+			'lora-v2-thinking',
+		].map(evalByName),
+		foot: isEs
+			? '* Un fetch failed puntual en human-neg-004 (lora-v1-dpo). Negativos: 100 % sin sobre-disparo en las 6 pasadas.'
+			: '* One transient fetch failed on human-neg-004 (lora-v1-dpo). Negatives held 100% no over-trigger across all 6 runs.',
+	},
+	'part1-eval-7way': {
+		title: isEs ? 'Resumen a 7 bandas · eval-human (cierre 9B)' : '7-way eval-human summary (closing 9B)',
+		meta: '25 VOs + 5 neg.',
+		showLatency: true,
+		rows: eval7Rows,
+		foot: isEs
+			? '* Un fetch failed puntual en human-neg-004 (lora-v1-dpo). † Un fetch failed en human-vo-012 en Turno 1: sobre 24 VOs completados, repair1 logró 100 % tsc (24/24), 100 % AST (24/24) y 58,3 % All-Green (14/24). Negativos: 100 % sin sobre-disparo en las 7 pasadas y 60 % All-Green (3/5, +2 reparados: human-neg-003, 005).'
+			: '* One transient fetch failed on human-neg-004 (lora-v1-dpo). † One fetch failed on human-vo-012 in Turn 1: across 24 completed VOs, repair1 scored 100% tsc (24/24), 100% AST (24/24), and 58.3% All-Green (14/24). Negatives held 100% no over-trigger across all 7 runs and reached 60% All-Green (3/5, +2 repaired: human-neg-003, 005).',
+	},
+	'part2-baseline': {
+		title: isEs
+			? 'Listón 9B a batir · eval-human (30 prompts)'
+			: '9B baseline to beat · eval-human (30 prompts)',
+		meta: 'Qwen3.5-9B',
+		showLatency: true,
+		rows: [
+			{
+				...evalByName('lora-v1'),
+				name: 'vo-v1',
+				sub: isEs ? 'SFT directo · sin thinking' : 'direct SFT · no thinking',
+			},
+			{
+				...evalByName('lora-v2-thinking'),
+				name: 'vo-v2-thinking',
+				sub: isEs ? 'one-shot · thinking ON' : 'one-shot · thinking ON',
+			},
+			{
+				...evalByName('lora-v2-thinking-repair1'),
+				name: 'vo-v2-thinking-repair1',
+				sub: isEs ? '+1 repair · thinking ON' : '+1 repair · thinking ON',
+			},
+		],
+		foot: isEs
+			? '† Un fetch failed puntual en human-vo-012 en Turno 1 — sobre los 24 VOs completados, vo-v2-thinking-repair1 marcó 100 % tsc, 100 % AST y 58,3 % All-Green (14/24).'
+			: '† One transient fetch failed on human-vo-012 in Turn 1 — across the 24 completed VOs, vo-v2-thinking-repair1 scored 100% tsc, 100% AST, and 58.3% All-Green (14/24).',
+	},
+};
+
+const isEvalLadder = (v: Props['view']): v is EvalLadderKey => v in evalLadderConfig;
+
+// ── Part 1 Entry 01.6: Smoke #1 vs. Smoke #2 ────────────────────────────────
+const smokeRows = [
+	{
+		metric: isEs ? 'Verificados en 1ª pasada' : 'First-pass verified',
+		s1: isEs ? '7/10 (70 %)' : '7/10 (70%)',
+		s2: isEs ? '9/10 (90 %)' : '9/10 (90%)',
+		s2Tone: 'good' as const,
+	},
+	{
+		metric: isEs ? 'Violaciones AST (VO-000..008)' : 'AST violations (VO-000..008)',
+		s1: '0',
+		s2: '0',
+		s2Tone: 'neutral' as const,
+	},
+	{
+		metric: isEs ? 'Fallos vitest' : 'vitest failures',
+		s1: '3',
+		s2: '0',
+		s2Tone: 'good' as const,
+	},
+	{
+		metric: isEs ? 'Fallos tsc' : 'tsc failures',
+		s1: '0',
+		s2: '1 (node:crypto)',
+		s2Tone: 'mid' as const,
+	},
+	{
+		metric: isEs ? 'Fugas Result / branded en prompts' : 'Result / branded prompt leaks',
+		s1: '3/10',
+		s2: '0/10',
+		s2Tone: 'good' as const,
+	},
+	{
+		metric: isEs
+			? 'Rutas uniformes src/<ctx>/domain/value-objects/'
+			: 'Uniform src/<ctx>/domain/value-objects/ paths',
+		s1: '10/10',
+		s2: '10/10',
+		s2Tone: 'neutral' as const,
+	},
+	{
+		metric: isEs ? 'Compuestos con fromData() → create()' : 'Composites with fromData() → create()',
+		s1: '2/2',
+		s2: '2/2',
+		s2Tone: 'neutral' as const,
+	},
+];
+
+// ── Part 1 Entry 02.1: Run #1 vs. Run #2 static AST audit ───────────────────
+const runAuditRows = [
+	{
+		metric: isEs ? 'Pasan AST (train)' : 'Pass AST (train)',
+		r1: '—',
+		r1Sub: isEs ? 'AST con puntos ciegos' : 'AST had blind spots',
+		r2: isEs ? '731 / 875 (83,5 %)' : '731 / 875 (83.5%)',
+		r2Sub: isEs ? '144 fallan (16,5 %)' : '144 fail (16.5%)',
+		win: false,
+	},
+	{
+		metric: isEs ? 'Pasan AST (eval_ood)' : 'Pass AST (eval_ood)',
+		r1: '—',
+		r1Sub: '',
+		r2: isEs ? '75 / 88 (85,2 %)' : '75 / 88 (85.2%)',
+		r2Sub: isEs ? '13 fallan (14,8 %)' : '13 fail (14.8%)',
+		win: false,
+	},
+	{
+		metric: isEs ? 'Colisión TS2300 (campo = get)' : 'TS2300 field/getter collision',
+		r1: '32 / 899',
+		r1Sub: '',
+		r2: '0 / 963',
+		r2Sub: '',
+		win: true,
+	},
+	{
+		metric: isEs ? 'Rutas filePath fuera de estándar' : 'Non-standard filePath',
+		r1: '~380 / 899',
+		r1Sub: '',
+		r2: '0 / 963',
+		r2Sub: '',
+		win: true,
+	},
+	{
+		metric: isEs ? 'Compuestos con fromData()' : 'Composites with fromData()',
+		r1: isEs ? '8 / 899 (0,9 %)' : '8 / 899 (0.9%)',
+		r1Sub: '',
+		r2: isEs ? '182 / 194 (93,8 %)' : '182 / 194 (93.8%)',
+		r2Sub: '',
+		win: true,
+	},
+	{
+		metric: isEs ? 'VOs boolean con múltiples campos' : 'Multi-field boolean VOs',
+		r1: isEs ? '29 / 48 (60,4 %)' : '29 / 48 (60.4%)',
+		r1Sub: '',
+		r2: isEs ? '3 / 52 (5,8 %)' : '3 / 52 (5.8%)',
+		r2Sub: '',
+		win: true,
+	},
+	{
+		metric: isEs ? 'Prompts mencionando branded types' : 'Prompts mentioning branded types',
+		r1: isEs ? '131 / 899 (14,6 %)' : '131 / 899 (14.6%)',
+		r1Sub: '',
+		r2: isEs ? '5 / 963 (0,5 %)' : '5 / 963 (0.5%)',
+		r2Sub: '',
+		win: true,
+	},
+	{
+		metric: isEs ? 'Rechazos VO-CLASS' : 'VO-CLASS rejections',
+		r1: '27 / 899',
+		r1Sub: '',
+		r2: '1 / 963',
+		r2Sub: '',
+		win: true,
+	},
+	{
+		metric: isEs ? 'Rechazos VO-002 (factory)' : 'VO-002 wrong factory name',
+		r1: '64 / 899',
+		r1Sub: '',
+		r2: '6 / 963',
+		r2Sub: '',
+		win: true,
+	},
+	{
+		metric: isEs ? 'PROMPT-LEAK / imports node:' : 'PROMPT-LEAK / node: runtime imports',
+		r1: '—',
+		r1Sub: '',
+		r2: '0 / 963',
+		r2Sub: '',
+		win: true,
+	},
+];
+
+// ── Part 1 Entry 07.3: DPO on-policy step progression ───────────────────────
+const dpoStepRows = [
+	{
+		metric: 'eval_loss',
+		s10: isEs ? '0,5347' : '0.5347',
+		s20: isEs ? '0,4391' : '0.4391',
+		s30: isEs ? '0,4371' : '0.4371',
+		s30Sub: '',
+		off: isEs ? '0,5375' : '0.5375',
+	},
+	{
+		metric: 'eval_rewards/accuracies',
+		s10: isEs ? '100 % (10/10)' : '100% (10/10)',
+		s20: isEs ? '100 % (10/10)' : '100% (10/10)',
+		s30: isEs ? '100 %' : '100%',
+		s30Sub: '10/10',
+		off: isEs ? '93,8 %' : '93.8%',
+	},
+	{
+		metric: 'eval_rewards/margins',
+		s10: isEs ? '+0,360' : '+0.360',
+		s20: isEs ? '+0,645' : '+0.645',
+		s30: isEs ? '+0,651' : '+0.651',
+		s30Sub: '',
+		off: isEs ? '+0,366' : '+0.366',
+	},
+	{
+		metric: 'eval_logps/chosen',
+		s10: isEs ? '-145,2' : '-145.2',
+		s20: isEs ? '-145,9' : '-145.9',
+		s30: isEs ? '-146,5' : '-146.5',
+		s30Sub: isEs ? '97,7 % acc' : '97.7% acc',
+		off: isEs ? 'Plano y sano' : 'Flat & healthy',
+	},
+];
+
+// ── Part 2 Entry 02: 2×2 Prompting vs. LoRA matrix ──────────────────────────
+const matrix2x2Rows = [
+	{
+		group: '9b' as const,
+		name: 'base-9b',
+		sub: isEs ? 'Qwen3.5-9B · corto' : 'Qwen3.5-9B · short',
+		rowCls: '',
+		champ: false,
+		prompt: '~65 tok',
+		suite: '13 ES · 12 EN',
+		tsc: pctFmt(40),
+		ast: pctFmt(0),
+		vitest: pctFmt(8),
+		vitestFrac: '2/25',
+		green: 0,
+		greenTone: 'warn' as const,
+		latency: secFmt(129.0),
+		fastest: false,
+		boldTsc: false,
+		boldAst: false,
+	},
+	{
+		group: '9b' as const,
+		name: 'base-9b-spec-prompt',
+		sub: isEs ? 'sin objectFreeze' : 'no objectFreeze',
+		rowCls: '',
+		champ: false,
+		prompt: '~590 tok',
+		suite: '25 EN',
+		tsc: pctFmt(84),
+		ast: pctFmt(96),
+		vitest: `${pctFmt(0)}*`,
+		vitestFrac: '0/25*',
+		green: 0,
+		greenTone: 'warn' as const,
+		latency: secFmt(33.4),
+		fastest: false,
+		boldTsc: false,
+		boldAst: false,
+	},
+	{
+		group: '9b' as const,
+		name: 'base-9b-spec-prompt-freeze',
+		sub: '+objectFreeze',
+		rowCls: '',
+		champ: false,
+		prompt: '~601 tok',
+		suite: '25 EN',
+		tsc: pctFmt(80),
+		ast: pctFmt(100),
+		vitest: pctFmt(56),
+		vitestFrac: '14/25',
+		green: 56,
+		greenTone: 'mid' as const,
+		latency: secFmt(34.0),
+		fastest: false,
+		boldTsc: false,
+		boldAst: true,
+	},
+	{
+		group: '9b' as const,
+		name: 'vo-v2-thinking',
+		sub: isEs ? '9B LoRA · 58M · r1/r2' : '9B LoRA · 58M · r1/r2',
+		rowCls: '',
+		champ: false,
+		prompt: '~65 tok',
+		suite: '13 ES · 12 EN',
+		tsc: isEs ? '96 / 100 %' : '96 / 100%',
+		ast: isEs ? '96 / 100 %' : '96 / 100%',
+		vitest: pctFmt(76),
+		vitestFrac: '19/25',
+		green: 76,
+		greenTone: 'mid' as const,
+		latency: isEs ? '142,9–144,9 s' : '142.9–144.9 s',
+		fastest: false,
+		boldTsc: false,
+		boldAst: false,
+	},
+	{
+		group: '9b' as const,
+		name: 'vo-v1',
+		sub: isEs ? '9B LoRA · 102M · bilingüe' : '9B LoRA · 102M · bilingual',
+		rowCls: '',
+		champ: false,
+		prompt: '~65 tok',
+		suite: '13 ES · 12 EN',
+		tsc: pctFmt(96),
+		ast: pctFmt(100),
+		vitest: pctFmt(92),
+		vitestFrac: '23/25',
+		green: 92,
+		greenTone: 'good' as const,
+		latency: secFmt(116.3),
+		fastest: false,
+		boldTsc: false,
+		boldAst: true,
+	},
+	{
+		group: '9b' as const,
+		name: 'v3-en-v1',
+		sub: isEs ? '9B LoRA · 102M · EN puro' : '9B LoRA · 102M · pure EN',
+		rowCls: 'is-winner',
+		champ: true,
+		prompt: '~65 tok',
+		suite: '25 EN',
+		tsc: pctFmt(100),
+		ast: pctFmt(100),
+		vitest: pctFmt(92),
+		vitestFrac: '23/25',
+		green: 92,
+		greenTone: 'good' as const,
+		latency: secFmt(117.6),
+		fastest: false,
+		boldTsc: true,
+		boldAst: true,
+	},
+	{
+		group: '35b' as const,
+		name: 'base-35b',
+		sub: isEs ? 'qwen-4-35b · corto' : 'qwen-4-35b · short',
+		rowCls: 'is-group-start',
+		champ: false,
+		prompt: '~65 tok',
+		suite: '25 EN',
+		tsc: pctFmt(60),
+		ast: pctFmt(0),
+		vitest: pctFmt(60),
+		vitestFrac: '15/25',
+		green: 0,
+		greenTone: 'warn' as const,
+		latency: secFmt(40.4),
+		fastest: false,
+		boldTsc: false,
+		boldAst: false,
+	},
+	{
+		group: '35b' as const,
+		name: 'base-35b-spec-prompt',
+		sub: isEs ? '35B MoE + Spec · NVFP4' : '35B MoE + Spec · NVFP4',
+		rowCls: 'is-accent',
+		champ: false,
+		prompt: '~590 tok',
+		suite: '25 EN',
+		tsc: pctFmt(92),
+		ast: pctFmt(92),
+		vitest: pctFmt(88),
+		vitestFrac: '22/25',
+		green: 88,
+		greenTone: 'good' as const,
+		latency: secFmt(13.9),
+		fastest: true,
+		boldTsc: false,
+		boldAst: false,
+	},
+];
+---
+
+<div class="lsc not-content">
+	{view === 'step1-contract' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Paso 1 · Línea base --suite contract (bilingüe)' : 'Step 1 · --suite contract baseline (bilingual)'}
+				</span>
+				<span class="lsc__meta">Qwen3.5-9B · n = 25 VOs</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modelo' : 'Model'}</th>
+							<th class="is-num">tsc</th>
+							<th class="is-num">AST</th>
+							<th class="is-num">Vitest</th>
+							<th class="is-num">All-Green</th>
+							<th class="is-num">ES · EN</th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{step1Rows.map((r) => (
+							<tr class:list={[{ 'is-winner': r.champ }]}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											{r.champ && <span aria-hidden="true">🏆 </span>}
+											<code>{r.model}</code>
+										</span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.tsc === 100 }]}>{pctFmt(r.tsc)}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.ast === 100, 'is-muted': r.ast === 0 }]}>
+										{pctFmt(r.ast)}
+									</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.vitest >= 90, 'is-muted': r.vitest < 10 }]}>
+										{pctFmt(r.vitest)}
+									</span>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${scoreTone(r.allGreen)}`]}>
+											{pctFmt(r.allGreen)}
+										</span>
+										<span class="lsc__sub">{r.allFrac}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class="lsc__num">{r.esFrac} · {r.enFrac}</span>
+										<span class="lsc__sub">{r.langPct}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>
+										{secFmt(r.latency)}
+									</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'base: unsloth/Qwen3.5-9B (--no-thinking). vo-v1 entrena all-linear en modo directo (--no-thinking). Ambas pasadas de vo-v2-thinking usan thinking ON.'
+					: 'base: unsloth/Qwen3.5-9B (--no-thinking). vo-v1 trains all-linear in direct mode (--no-thinking). Both vo-v2-thinking runs use thinking ON.'}
+			</p>
+		</div>
+	)}
+
+	{view === 'step2-tdd' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Paso 2 · Aislamiento TDD (vo-v1 · contract EN)' : 'Step 2 · TDD isolation (vo-v1 · contract EN)'}
+				</span>
+				<span class="lsc__meta">{isEs ? 'Externo vs. tests propios' : 'External vs. self-tests'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modo' : 'Mode'}</th>
+							<th class="is-num">Comp.</th>
+							<th class="is-num">tsc</th>
+							<th class="is-num">AST</th>
+							<th class="is-num">{isEs ? 'Externo' : 'External'}</th>
+							<th class="is-num">{isEs ? 'Tests propios' : 'Self-tests'}</th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{step2Rows.map((r) => (
+							<tr class:list={[{ 'is-winner': r.highlight }]}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name"><code>{r.mode}</code></span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.comp}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.tsc === 100 }]}>{pctFmt(r.tsc)}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.ast === 100 }]}>{pctFmt(r.ast)}</span>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.extTone}`]}>
+											{pctFmt(r.extPct, 1)}
+										</span>
+										<span class="lsc__sub">{r.extFrac}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									{r.selfPct !== null ? (
+										<div class="lsc__cell-stack">
+											<span class="lsc__pill lsc__pill--warn">{pctFmt(r.selfPct)}</span>
+											<span class="lsc__sub">{r.selfSub}</span>
+										</div>
+									) : (
+										<span class="lsc__sub">—</span>
+									)}
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>
+										{secFmt(r.latency)}
+									</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? '* 1 fetch failed en contract-vo-003 — denominador bruto /25: T1 80 % (20/25), T2 88 % (22/25). La columna «Tests propios» expone visualmente la brecha de ~35 pp frente al contrato externo.'
+					: '* 1 fetch failed on contract-vo-003 — raw /25 denominator: T1 80% (20/25), T2 88% (22/25). Self-tests expose the ~35 pp gap against the external contract.'}
+			</p>
+		</div>
+	)}
+
+	{view === 'v3-suites' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Evaluación por suite separada · mapa de calor' : 'Suite-by-suite evaluation · heatmap'}
+				</span>
+				<span class="lsc__meta">
+					{isEs ? 'Verde = mejor de la fila · Coral = caída acusada' : 'Mint = row best · Coral = sharp drop'}
+				</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table lsc__table--heat">
+					<thead>
+						<tr>
+							<th>Suite</th>
+							<th class="is-num">
+								<span class="lsc__th-model">v3-en-v1</span>
+								<span class="lsc__th-sub">vo-v1 · 100% EN</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">v3-A</span>
+								<span class="lsc__th-sub">conc=16</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">v3-B</span>
+								<span class="lsc__th-sub lsc__th-ok">0 errs</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">v3-C</span>
+								<span class="lsc__th-sub lsc__th-ok">0 errs</span>
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{v3SuiteRows.map((row) => (
+							<tr>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name"><code>{row.suite}</code></span>
+										<span class="lsc__sub">{row.sub}</span>
+									</div>
+								</td>
+								{row.cells.map((cell) => (
+									<td class:list={['is-num', 'lsc__heat', `lsc__heat--${cell.tone}`]}>
+										{cell.tone === 'empty' ? (
+											<span class="lsc__sub">—</span>
+										) : (
+											<div class="lsc__cell-stack">
+												<span class:list={['lsc__heat-val', { 'is-best': cell.tone === 'best' }]}>
+													{cell.val}
+												</span>
+												<span class="lsc__sub">{cell.frac}</span>
+												{cell.badge && (
+													<span class:list={['lsc__micro', `lsc__micro--${cell.badge.tone}`]}>
+														{cell.badge.text}
+													</span>
+												)}
+											</div>
+										)}
+									</td>
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<div class="lsc__breakdown">
+				<span class="lsc__breakdown-label">
+					{isEs ? 'Desglose de v3-C por suite' : 'v3-C breakdown by suite'}
+				</span>
+				<div class="lsc__strip">
+					{v3CStrip.map((item) => (
+						<div class="lsc__strip-item">
+							<code>{item.suite}</code>
+							<span>{item.detail}</span>
+						</div>
+					))}
+				</div>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? '* Denominadores brutos: v3-en-v1 ood 49,4 % (9 fetch failed); v3-A T1 80,0 %, human 32,0 %, ood 32,6 % (14 fetch failed). En v3-B T1: 60 % en tests propios.'
+					: '* Raw denominators: v3-en-v1 ood 49.4% (9 fetch failed); v3-A T1 80.0%, human 32.0%, ood 32.6% (14 fetch failed). v3-B T1 self-tests: 60%.'}
+			</p>
+		</div>
+	)}
+
+	{view === 'v3-paired' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Comparativas pareadas ID a ID · efecto neto' : 'Paired ID-by-ID comparisons · net delta'}
+				</span>
+				<span class="lsc__legend">
+					<span class="lsc__leg-item"><i class="lsc__dot lsc__dot--neg" />{isEs ? 'Solo 1º (regresión)' : '1st only (loss)'}</span>
+					<span class="lsc__leg-item"><i class="lsc__dot lsc__dot--pos" />{isEs ? 'Solo 2º (mejora)' : '2nd only (gain)'}</span>
+				</span>
+			</div>
+			<div class="lsc__paired">
+				{pairedRows.map((r) => {
+					const widthPct = (Math.abs(r.net) / MAX_NET) * 100;
+					const netStr = r.net > 0 ? `+${r.net}` : `${r.net}`;
+					const tone = r.net > 0 ? 'good' : r.net < 0 ? 'warn' : 'mid';
+					return (
+						<div class="lsc__paired-row">
+							<div class="lsc__paired-meta">
+								<span class="lsc__paired-name">
+									<code>{r.suite}</code> · {r.pair}
+								</span>
+								<span class="lsc__sub">
+									{isEs
+										? `${r.both} ambos · ${r.neither} ninguno · ${r.firstOnly} vs ${r.secondOnly}`
+										: `${r.both} both · ${r.neither} neither · ${r.firstOnly} vs ${r.secondOnly}`}
+								</span>
+							</div>
+							<div class="lsc__axis-track" aria-label={`Net ${netStr}`}>
+								<div class="lsc__half lsc__half--neg">
+									{r.net < 0 && (
+										<span
+											class="lsc__div-bar lsc__div-bar--neg"
+											style={`width: ${widthPct.toFixed(1)}%`}
+										/>
+									)}
+								</div>
+								<span class="lsc__zero-line" aria-hidden="true" />
+								<div class="lsc__half lsc__half--pos">
+									{r.net > 0 && (
+										<span
+											class="lsc__div-bar lsc__div-bar--pos"
+											style={`width: ${widthPct.toFixed(1)}%`}
+										/>
+									)}
+									{r.net === 0 && <span class="lsc__zero-dot" aria-hidden="true" />}
+								</div>
+							</div>
+							<div class="lsc__paired-net">
+								<span class:list={['lsc__pill', `lsc__pill--${tone}`]}>{netStr}</span>
+							</div>
+						</div>
+					);
+				})}
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'Escala simétrica ±16 casos. 0 errores fetch failed en v3-B y v3-C; ood (80) solo incluye IDs completados en ambos runs.'
+					: 'Symmetric ±16-case scale. 0 fetch failed errors on v3-B and v3-C; ood (80) covers IDs completed in both runs.'}
+			</p>
+		</div>
+	)}
+
+	{(view === 'kpi-part1' || view === 'kpi-v3' || view === 'kpi-part2') && (
+		<div class="lsc__kpis">
+			{kpiData[view].map((item) => (
+				<div class:list={['lsc__kpi', `lsc__kpi--${item.tone}`]}>
+					<span class="lsc__kpi-val">{item.value}</span>
+					<span class="lsc__kpi-label">{item.label}</span>
+					<span class="lsc__kpi-sub">{item.sub}</span>
+				</div>
+			))}
+		</div>
+	)}
+
+	{view === 'part1-teachers' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Comparativa de teachers · sin thinking' : 'Teacher comparison · no thinking'}
+				</span>
+				<span class="lsc__meta">
+					{isEs ? 'Verde = mejor de la fila' : 'Mint = row winner'}
+				</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table lsc__table--heat">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Dimensión' : 'Dimension'}</th>
+							<th class="is-num">
+								<span class="lsc__th-model">qwen-4-35b</span>
+								<span class="lsc__th-sub">875 train</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">glm-5.3-flash</span>
+								<span class="lsc__th-sub">298 train</span>
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{teacherRows.map((r) => (
+							<tr>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">{r.label}</span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class:list={['is-num', 'lsc__heat', { 'lsc__heat--best': r.qwenWin }]}>
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__heat-val', { 'is-best': r.qwenWin }]}>{r.qwen}</span>
+										{r.qwenSub && <span class="lsc__sub">{r.qwenSub}</span>}
+									</div>
+								</td>
+								<td class:list={['is-num', 'lsc__heat', { 'lsc__heat--best': r.glmWin }]}>
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__heat-val', { 'is-best': r.glmWin }]}>{r.glm}</span>
+										{r.glmSub && <span class="lsc__sub">{r.glmSub}</span>}
+									</div>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part1-base-vs-v1' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Base vs. LoRA v1 · eval-human (0 skill DDD)' : 'Base vs. LoRA v1 · eval-human (0 DDD skill)'}
+				</span>
+				<span class="lsc__meta">25 VOs + 5 neg.</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Métrica' : 'Metric'}</th>
+							<th class="is-num">
+								<span class="lsc__th-model">base</span>
+								<span class="lsc__th-sub">unsloth/Qwen3.5-9B</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">lora-v1</span>
+								<span class="lsc__th-sub">vo-v1</span>
+							</th>
+							<th class="is-num">Delta</th>
+						</tr>
+					</thead>
+					<tbody>
+						{baseVsV1Rows.map((r) => (
+							<tr class:list={[{ 'is-winner': r.highlight }]}>
+								<td>
+									<span class:list={['lsc__num', { 'is-bold': r.highlight }]}>{r.metric}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-muted': r.base < 20 }]}>{pctFmt(r.base)}</span>
+								</td>
+								<td class="is-num">
+									<span class="lsc__num is-bold">{pctFmt(r.v1)}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__pill', `lsc__pill--${r.deltaTone}`]}>{r.delta}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'Solo 1 prompt del modelo base falló por fetch failed; los 30 prompts de lora-v1 terminaron limpios.'
+					: 'Only 1 Base prompt errored with fetch failed; all 30 lora-v1 prompts completed cleanly.'}
+			</p>
+		</div>
+	)}
+
+	{isEvalLadder(view) && (() => {
+		const cfg = evalLadderConfig[view];
+		return (
+			<div class="lsc__card">
+				<div class="lsc__head">
+					<span class="lsc__title">{cfg.title}</span>
+					<span class="lsc__meta">{cfg.meta}</span>
+				</div>
+				<div class="lsc__scroll">
+					<table class="lsc__table">
+						<thead>
+							<tr>
+								<th>{isEs ? 'Configuración' : 'Configuration'}</th>
+								<th class="is-num">Compile</th>
+								<th class="is-num">AST</th>
+								<th class="is-num">Vitest</th>
+								<th class="is-num">All-Green</th>
+								<th class="is-num">Neg. tsc</th>
+								{cfg.showLatency && <th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>}
+							</tr>
+						</thead>
+						<tbody>
+							{cfg.rows.map((r) => (
+								<tr class:list={[r.rowCls]}>
+									<td>
+										<div class="lsc__model">
+											<span class="lsc__model-name">
+												{r.champ && <span aria-hidden="true">🏆 </span>}
+												<code>{r.name}</code>
+											</span>
+											<span class="lsc__sub">{r.sub}</span>
+										</div>
+									</td>
+									<td class="is-num">
+										<span class:list={['lsc__num', { 'is-bold': r.boldCompile, 'is-muted': r.name === 'base' }]}>
+											{r.compile}
+										</span>
+									</td>
+									<td class="is-num">
+										<span class:list={['lsc__num', { 'is-bold': r.boldAst, 'is-muted': r.name === 'base' }]}>
+											{r.ast}
+										</span>
+									</td>
+									<td class="is-num">
+										<span class:list={['lsc__num', { 'is-muted': r.name === 'base' }]}>{r.vitest}</span>
+									</td>
+									<td class="is-num">
+										<div class="lsc__cell-stack">
+											<span class:list={['lsc__pill', `lsc__pill--${r.greenTone}`]}>{r.green}</span>
+											<span class="lsc__sub">{r.greenSub}</span>
+										</div>
+									</td>
+									<td class="is-num">
+										<span class:list={['lsc__num', { 'is-bold': r.boldNeg }]}>{r.neg}</span>
+									</td>
+									{cfg.showLatency && (
+										<td class="is-num">
+											<span class:list={['lsc__num', { 'lsc__best-text': r.fastest, 'is-muted': r.latency === '—' }]}>
+												{r.latency}
+											</span>
+										</td>
+									)}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				<p class="lsc__foot">{cfg.foot}</p>
+			</div>
+		);
+	})()}
+
+	{view === 'part1-smoke' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Smoke #1 vs. Smoke #2 (sin self-repair)' : 'Smoke #1 vs. Smoke #2 (no self-repair)'}
+				</span>
+				<span class="lsc__meta">{isEs ? '10 semillas · qwen-4-35b' : '10 seeds · qwen-4-35b'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Métrica' : 'Metric'}</th>
+							<th class="is-num">Smoke #1</th>
+							<th class="is-num">Smoke #2</th>
+						</tr>
+					</thead>
+					<tbody>
+						{smokeRows.map((r) => (
+							<tr>
+								<td><span class="lsc__num">{r.metric}</span></td>
+								<td class="is-num"><span class="lsc__num is-muted">{r.s1}</span></td>
+								<td class="is-num">
+									{r.s2Tone === 'neutral' ? (
+										<span class="lsc__num is-bold">{r.s2}</span>
+									) : (
+										<span class:list={['lsc__pill', `lsc__pill--${r.s2Tone}`]}>{r.s2}</span>
+									)}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part1-run1-vs-run2' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Ejecución #1 vs. Ejecución #2 · auditoría estática AST' : 'Run #1 vs. Run #2 · static AST audit'}
+				</span>
+				<span class="lsc__meta">{isEs ? '963 VOs en crudo (Qwen)' : '963 raw Qwen VOs'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table lsc__table--heat">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Métrica' : 'Metric'}</th>
+							<th class="is-num">
+								<span class="lsc__th-model">{isEs ? 'Ejecución #1' : 'Run #1'}</span>
+								<span class="lsc__th-sub">{isEs ? 'antes' : 'before'}</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">{isEs ? 'Ejecución #2' : 'Run #2'}</span>
+								<span class="lsc__th-sub">{isEs ? 'Pasada 1 Qwen' : 'Qwen Pass 1'}</span>
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{runAuditRows.map((r) => (
+							<tr>
+								<td><span class="lsc__num">{r.metric}</span></td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class="lsc__num is-muted">{r.r1}</span>
+										{r.r1Sub && <span class="lsc__sub">{r.r1Sub}</span>}
+									</div>
+								</td>
+								<td class:list={['is-num', 'lsc__heat', { 'lsc__heat--best': r.win }]}>
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__heat-val', { 'is-best': r.win }]}>{r.r2}</span>
+										{r.r2Sub && <span class="lsc__sub">{r.r2Sub}</span>}
+									</div>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part1-dpo-steps' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Progresión DPO on-policy (vo-v1-dpo-onpolicy)' : 'On-policy DPO progression (vo-v1-dpo-onpolicy)'}
+				</span>
+				<span class="lsc__meta">2 epochs · 30 steps · β = 0.1</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table lsc__table--heat">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Métrica' : 'Metric'}</th>
+							<th class="is-num">
+								<span class="lsc__th-model">{isEs ? 'Paso 10' : 'Step 10'}</span>
+								<span class="lsc__th-sub">0.67 ep</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">{isEs ? 'Paso 20' : 'Step 20'}</span>
+								<span class="lsc__th-sub">1.34 ep</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">{isEs ? 'Paso 30 (final)' : 'Step 30 (final)'}</span>
+								<span class="lsc__th-sub">2.0 ep</span>
+							</th>
+							<th class="is-num">
+								<span class="lsc__th-model">vs. off-policy</span>
+								<span class="lsc__th-sub">{isEs ? 'referencia' : 'reference'}</span>
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{dpoStepRows.map((r) => (
+							<tr>
+								<td><span class="lsc__model-name"><code>{r.metric}</code></span></td>
+								<td class="is-num"><span class="lsc__num is-muted">{r.s10}</span></td>
+								<td class="is-num"><span class="lsc__num">{r.s20}</span></td>
+								<td class="is-num lsc__heat lsc__heat--best">
+									<div class="lsc__cell-stack">
+										<span class="lsc__heat-val is-best">{r.s30}</span>
+										{r.s30Sub && <span class="lsc__sub">{r.s30Sub}</span>}
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num is-muted">{r.off}</span></td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part2-matrix-2x2' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Matriz 2×2 · Prompting vs. LoRA (9B vs. 35B-A3B)' : '2×2 Matrix · Prompting vs. LoRA (9B vs. 35B-A3B)'}
+				</span>
+				<span class="lsc__meta">--suite contract · n = 25 VOs</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modelo / Config' : 'Model / Config'}</th>
+							<th class="is-num">Prompt</th>
+							<th class="is-num">tsc</th>
+							<th class="is-num">AST</th>
+							<th class="is-num">Vitest</th>
+							<th class="is-num">All-Green</th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{matrix2x2Rows.map((r) => (
+							<tr class:list={[r.rowCls]}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											{r.champ && <span aria-hidden="true">🏆 </span>}
+											<code>{r.name}</code>
+										</span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class="lsc__num">{r.prompt}</span>
+										<span class="lsc__sub">{r.suite}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.boldTsc }]}>{r.tsc}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.boldAst, 'is-muted': r.ast === pctFmt(0) }]}>
+										{r.ast}
+									</span>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class="lsc__num">{r.vitest}</span>
+										<span class="lsc__sub">{r.vitestFrac}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__pill', `lsc__pill--${r.greenTone}`]}>{pctFmt(r.green)}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{r.latency}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? '* 19/21 fallos de Vitest (tests externos) fueron únicamente por faltar Object.freeze(this) porque DEFAULT_VO_SPEC.objectFreeze vale false (ver hallazgo 3); AST mide VO-000..008. La línea horizontal separa Qwen3.5-9B (BF16 denso) de Qwen4-35B-A3B (NVFP4 MoE).'
+					: '* 19/21 Vitest (external) failures were solely missing Object.freeze(this) because DEFAULT_VO_SPEC.objectFreeze is false (see Finding 3); AST measures VO-000..008. Divider separates Qwen3.5-9B (dense BF16) from Qwen4-35B-A3B (MoE NVFP4).'}
+			</p>
+		</div>
+	)}
+</div>
+
+<style>
+	.lsc {
+		margin: 1.25rem 0 1.5rem;
+		font-family: var(--dddu-font-sans);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.lsc__card {
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: hidden;
+	}
+
+	.lsc__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.45rem 0.85rem;
+		padding: 0.65rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: color-mix(in srgb, var(--dddu-surface-strong) 75%, var(--dddu-surface));
+	}
+
+	.lsc__title {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.055em;
+		color: var(--dddu-text);
+	}
+
+	.lsc__meta {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		color: var(--dddu-soft);
+	}
+
+	.lsc__scroll {
+		overflow-x: auto;
+	}
+
+	.lsc__table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.84rem;
+		line-height: 1.35;
+		background: var(--dddu-bg);
+	}
+
+	.lsc__table thead th {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.055em;
+		color: var(--dddu-soft);
+		background: var(--dddu-surface);
+		padding: 0.55rem 0.75rem;
+		border-bottom: 1px solid var(--dddu-border);
+		text-align: left;
+		white-space: nowrap;
+		vertical-align: bottom;
+	}
+
+	.lsc__table th.is-num,
+	.lsc__table td.is-num {
+		text-align: right;
+	}
+
+	.lsc__table tbody td {
+		padding: 0.62rem 0.75rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--dddu-border) 75%, transparent);
+		vertical-align: middle;
+	}
+
+	.lsc__table tbody tr:last-child td {
+		border-bottom: 0;
+	}
+
+	.lsc__table tbody tr:hover td {
+		background: color-mix(in srgb, var(--dddu-surface) 65%, transparent);
+	}
+
+	.lsc__table tbody tr.is-winner td {
+		background: rgba(16, 185, 129, 0.075);
+	}
+
+	.lsc__table tbody tr.is-winner td:first-child {
+		box-shadow: inset 3px 0 0 #10b981;
+	}
+
+	.lsc__model {
+		display: flex;
+		flex-direction: column;
+		gap: 0.14rem;
+	}
+
+	.lsc__model-name {
+		color: var(--dddu-text);
+		font-weight: 560;
+		white-space: nowrap;
+	}
+
+	.lsc__model-name code,
+	.lsc__paired-name code,
+	.lsc__strip-item code {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		background: transparent;
+		padding: 0;
+		border: 0;
+		color: var(--dddu-text);
+		font-weight: 600;
+	}
+
+	.lsc__sub {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.69rem;
+		color: var(--dddu-soft);
+		white-space: nowrap;
+	}
+
+	.lsc__cell-stack {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.16rem;
+	}
+
+	.lsc__num {
+		font-size: 0.85rem;
+		color: var(--dddu-prose);
+		white-space: nowrap;
+	}
+
+	.lsc__num.is-bold {
+		font-weight: 680;
+		color: var(--dddu-text);
+	}
+
+	.lsc__num.is-muted {
+		color: var(--dddu-soft);
+	}
+
+	.lsc__best-text {
+		color: #10b981;
+		font-weight: 680;
+	}
+
+	:global([data-theme='light']) .lsc__best-text {
+		color: #047857;
+	}
+
+	/* Semantic score pills */
+	.lsc__pill {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.12rem 0.45rem;
+		border-radius: 3px;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		font-weight: 700;
+		line-height: 1.3;
+		white-space: nowrap;
+		border: 1px solid transparent;
+	}
+
+	.lsc__pill--good {
+		background: rgba(16, 185, 129, 0.14);
+		border-color: rgba(16, 185, 129, 0.36);
+		color: #34d399;
+	}
+
+	.lsc__pill--mid {
+		background: rgba(245, 158, 11, 0.12);
+		border-color: rgba(245, 158, 11, 0.32);
+		color: #fbbf24;
+	}
+
+	.lsc__pill--warn {
+		background: rgba(239, 68, 68, 0.12);
+		border-color: rgba(239, 68, 68, 0.32);
+		color: #f87171;
+	}
+
+	:global([data-theme='light']) .lsc__pill--good {
+		background: #d1fae5;
+		border-color: #6ee7b7;
+		color: #065f46;
+	}
+
+	:global([data-theme='light']) .lsc__pill--mid {
+		background: #fef3c7;
+		border-color: #fcd34d;
+		color: #92400e;
+	}
+
+	:global([data-theme='light']) .lsc__pill--warn {
+		background: #fee2e2;
+		border-color: #fca5a5;
+		color: #991b1b;
+	}
+
+	/* Heatmap table (View 3) */
+	.lsc__th-model {
+		display: block;
+		color: var(--dddu-text);
+		text-transform: none;
+		letter-spacing: 0;
+		font-size: 0.76rem;
+	}
+
+	.lsc__th-sub {
+		display: block;
+		font-size: 0.63rem;
+		font-weight: 500;
+		text-transform: none;
+		letter-spacing: 0;
+		color: var(--dddu-soft);
+		margin-top: 0.1rem;
+	}
+
+	.lsc__th-ok {
+		color: #10b981;
+	}
+
+	:global([data-theme='light']) .lsc__th-ok {
+		color: #047857;
+	}
+
+	.lsc__heat {
+		border-inline-start: 1px solid color-mix(in srgb, var(--dddu-border) 55%, transparent);
+	}
+
+	.lsc__heat--best {
+		background: rgba(16, 185, 129, 0.13);
+		box-shadow: inset 0 -2px 0 rgba(16, 185, 129, 0.65);
+	}
+
+	.lsc__heat--good {
+		background: rgba(16, 185, 129, 0.055);
+	}
+
+	.lsc__heat--warn {
+		background: rgba(239, 68, 68, 0.08);
+	}
+
+	.lsc__heat-val {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.88rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+		white-space: nowrap;
+	}
+
+	.lsc__heat-val.is-best {
+		font-weight: 760;
+		color: #34d399;
+	}
+
+	:global([data-theme='light']) .lsc__heat-val.is-best {
+		color: #065f46;
+	}
+
+	.lsc__micro {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.63rem;
+		font-weight: 600;
+		padding: 0.06rem 0.35rem;
+		border-radius: 2px;
+		white-space: nowrap;
+	}
+
+	.lsc__micro--good {
+		background: rgba(16, 185, 129, 0.18);
+		color: #34d399;
+	}
+
+	.lsc__micro--warn {
+		background: rgba(239, 68, 68, 0.16);
+		color: #f87171;
+	}
+
+	:global([data-theme='light']) .lsc__micro--good {
+		background: #d1fae5;
+		color: #065f46;
+	}
+
+	:global([data-theme='light']) .lsc__micro--warn {
+		background: #fee2e2;
+		color: #991b1b;
+	}
+
+	.lsc__breakdown {
+		padding: 0.65rem 0.9rem;
+		border-top: 1px solid var(--dddu-border);
+		background: color-mix(in srgb, var(--dddu-surface) 85%, var(--dddu-bg));
+	}
+
+	.lsc__breakdown-label {
+		display: block;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.65rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--dddu-soft);
+		margin-bottom: 0.45rem;
+	}
+
+	.lsc__strip {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 0.35rem 0.85rem;
+	}
+
+	.lsc__strip-item {
+		display: flex;
+		align-items: baseline;
+		gap: 0.45rem;
+		font-size: 0.74rem;
+		line-height: 1.35;
+		color: var(--dddu-muted);
+	}
+
+	.lsc__strip-item code {
+		font-size: 0.68rem;
+		color: var(--dddu-accent);
+		flex-shrink: 0;
+	}
+
+	/* Paired diverging bars (View 4) */
+	.lsc__legend {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.66rem;
+		color: var(--dddu-muted);
+	}
+
+	.lsc__leg-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+	}
+
+	.lsc__dot {
+		display: inline-block;
+		width: 0.55rem;
+		height: 0.55rem;
+		border-radius: 2px;
+	}
+
+	.lsc__dot--neg {
+		background: #ef4444;
+	}
+
+	.lsc__dot--pos {
+		background: #10b981;
+	}
+
+	.lsc__paired {
+		background: var(--dddu-bg);
+	}
+
+	.lsc__paired-row {
+		display: grid;
+		grid-template-columns: minmax(195px, 1.35fr) minmax(140px, 1fr) 3.4rem;
+		align-items: center;
+		gap: 0.85rem;
+		padding: 0.68rem 0.9rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--dddu-border) 75%, transparent);
+	}
+
+	.lsc__paired-row:last-child {
+		border-bottom: 0;
+	}
+
+	.lsc__paired-row:hover {
+		background: color-mix(in srgb, var(--dddu-surface) 60%, transparent);
+	}
+
+	.lsc__paired-meta {
+		display: flex;
+		flex-direction: column;
+		gap: 0.14rem;
+		min-width: 0;
+	}
+
+	.lsc__paired-name {
+		font-size: 0.82rem;
+		color: var(--dddu-prose);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.lsc__axis-track {
+		display: grid;
+		grid-template-columns: 1fr 2px 1fr;
+		align-items: center;
+		height: 1.35rem;
+		background: color-mix(in srgb, var(--dddu-surface) 65%, transparent);
+		border-radius: 3px;
+		padding-inline: 0.25rem;
+	}
+
+	.lsc__half {
+		display: flex;
+		align-items: center;
+		height: 0.68rem;
+	}
+
+	.lsc__half--neg {
+		justify-content: flex-end;
+	}
+
+	.lsc__half--pos {
+		justify-content: flex-start;
+	}
+
+	.lsc__zero-line {
+		width: 2px;
+		height: 100%;
+		background: var(--dddu-soft);
+		opacity: 0.7;
+	}
+
+	.lsc__div-bar {
+		display: block;
+		height: 100%;
+		min-width: 4px;
+	}
+
+	.lsc__div-bar--neg {
+		background: linear-gradient(to left, #ef4444, rgba(239, 68, 68, 0.7));
+		border-radius: 2px 0 0 2px;
+	}
+
+	.lsc__div-bar--pos {
+		background: linear-gradient(to right, #10b981, rgba(16, 185, 129, 0.75));
+		border-radius: 0 2px 2px 0;
+	}
+
+	.lsc__zero-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--dddu-soft);
+		margin-inline-start: -4px;
+	}
+
+	.lsc__paired-net {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.lsc__foot {
+		margin: 0;
+		padding: 0.55rem 0.9rem;
+		border-top: 1px solid var(--dddu-border);
+		font-size: 0.74rem;
+		line-height: 1.45;
+		color: var(--dddu-muted);
+		background: var(--dddu-surface);
+	}
+
+	@media (max-width: 640px) {
+		.lsc__paired-row {
+			grid-template-columns: 1fr auto;
+			gap: 0.45rem 0.75rem;
+		}
+		.lsc__axis-track {
+			grid-column: 1 / -1;
+			order: 3;
+		}
+	}
+
+	/* Option 3: Executive 4-card KPI strip */
+	.lsc__kpis {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.65rem;
+	}
+
+	.lsc__kpi {
+		display: flex;
+		flex-direction: column;
+		gap: 0.22rem;
+		padding: 0.75rem 0.85rem;
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-top-width: 2px;
+		border-radius: 4px;
+	}
+
+	.lsc__kpi--good {
+		border-top-color: #10b981;
+	}
+
+	.lsc__kpi--mid {
+		border-top-color: #f59e0b;
+	}
+
+	.lsc__kpi--neutral {
+		border-top-color: var(--dddu-soft);
+	}
+
+	.lsc__kpi-val {
+		font-family: var(--dddu-font-mono);
+		font-size: 1.32rem;
+		font-weight: 720;
+		line-height: 1.15;
+		color: var(--dddu-text);
+		letter-spacing: -0.02em;
+	}
+
+	.lsc__kpi--good .lsc__kpi-val {
+		color: #34d399;
+	}
+
+	.lsc__kpi--mid .lsc__kpi-val {
+		color: #fbbf24;
+	}
+
+	:global([data-theme='light']) .lsc__kpi--good .lsc__kpi-val {
+		color: #065f46;
+	}
+
+	:global([data-theme='light']) .lsc__kpi--mid .lsc__kpi-val {
+		color: #92400e;
+	}
+
+	.lsc__kpi-label {
+		font-size: 0.76rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+		line-height: 1.25;
+	}
+
+	.lsc__kpi-sub {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.65rem;
+		color: var(--dddu-soft);
+		line-height: 1.3;
+	}
+
+	@media (max-width: 720px) {
+		.lsc__kpis {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 420px) {
+		.lsc__kpis {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	/* Additional row states for Part 1 7-way & Part 2 2x2 matrix */
+	.lsc__table tbody tr.is-danger td {
+		background: rgba(239, 68, 68, 0.065);
+	}
+
+	.lsc__table tbody tr.is-danger td:first-child {
+		box-shadow: inset 3px 0 0 #ef4444;
+	}
+
+	.lsc__table tbody tr.is-group-start td {
+		border-top: 2px solid var(--dddu-border);
+	}
+
+	.lsc__table tbody tr.is-accent td {
+		background: rgba(59, 130, 246, 0.075);
+	}
+
+	.lsc__table tbody tr.is-accent td:first-child {
+		box-shadow: inset 3px 0 0 #3b82f6;
+	}
+</style>

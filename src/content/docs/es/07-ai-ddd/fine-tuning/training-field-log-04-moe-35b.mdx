@@ -14,6 +14,8 @@ questionnaire: na
 reviewNotes: "Parte 4 del diario de laboratorio (en pausa): Entradas 01–02 registradas el 2026-12-28 con chequeo del clúster y matriz baseline 2×2 Prompting vs. LoRA; entrenamiento LoRA pendiente."
 ---
 
+import LabScorecard from '../../../../../components/LabScorecard.astro';
+
 **Estado:** En pausa (baseline listo, entrenamiento pendiente) · **Fechas:** 2026-12-28 · **Entradas:** 01–02
 
 > **Nota cronológica:** las Entradas 01–02 se registraron el **`2026-12-28`** para dejar verificado el clúster y cerrar la matriz baseline `2×2` Prompting frente a LoRA sobre `qwen-4-35b` base. El entrenamiento LoRA del `35B-A3B` quedó **en pausa** mientras terminábamos el arco SFT `v3/v4` del `9B` ([Parte 2](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/)) y abríamos el piloto `RLVR / GRPO` ([Parte 3](/es/07-ai-ddd/fine-tuning/training-field-log-03-9b-rlvr-grpo/)).
@@ -24,19 +26,15 @@ En la [Parte 1 (`Qwen3.5-9B`, Entradas 01–11)](/es/07-ai-ddd/fine-tuning/train
 
 Después, la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) midió exactamente **los mismos modelos `9B` contra tests externos fijos de contrato (`--suite contract`)**: **`vo-v1` saltó del `0 %` (base) al `92 %` (`23/25`, `100 %` AST, `12/12` en inglés)**, y `vo-v2-thinking` marcó **`76 %`**. Eso redefine la pregunta de la **Parte 4**: en vez de preguntar si el `35B` rompe un techo del `56 %` programando VOs, medimos **cuánto sabe ya `unsloth/Qwen4-35B-A3B` base** frente a su LoRA y si escribe **mejores tests y respuestas más rápidas** (`3B` activos) con el mismo dataset.
 
+<LabScorecard lang="es" view="kpi-part2" />
+
 ---
 
 ## Entrada 01 — 2026-12-28 · Preparación del Experimento B: `unsloth/Qwen4-35B-A3B`, chequeo de entorno y rigor metodológico
 
 ### 1. Listón a batir (y la matriz real `25 VO × 5 LoRAs válidos`)
 
-| Ejecución `Qwen3.5-9B` (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latencia |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `vo-v1` (SFT directo, sin *thinking*) 🏆 | 92 % | 96 % | **56 %** | **56 %** | 80 % | **99,2 s** |
-| `vo-v2-thinking` (*one-shot*, *thinking* ON) | **100 %** | 96 % | 52 % | 52 % | **100 %** | 136,2 s |
-| `vo-v2-thinking-repair1` (+1 *repair*, *thinking* ON) | 96 %† | 96 %† | **56 %** | **56 %†** | **100 %** | 223,5 s |
-
-*†Un `fetch failed` puntual en `human-vo-012` en el Turno 1 — sobre los `24` VOs completados, `vo-v2-thinking-repair1` marcó **`100 %` `tsc`, `100 %` AST y `58,3 %` All-Green (`14/24`)**.*
+<LabScorecard lang="es" view="part2-baseline" />
 
 **Listón en contratos externos (`--suite contract`, 25 VOs, revisión inicial `13 ES / 12 EN` — ya estandarizada `100 %` en inglés):** `base` **`0 %`**, `vo-v2-thinking` **`76 %`** (`19/25` tanto en `r1` como en `r2`), **`vo-v1` `92 %` (`23/25`, `100 %` AST, `12/12` EN)**. Desglose completo en la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/).
 
@@ -109,18 +107,7 @@ Ejecutamos la **matriz completa `2×2` de Prompting frente a LoRA** contra **`--
 
 Todos los artefactos están en [`ddd-training-dataset/02-value-objects`](https://github.com/faparicior/ddd-training-dataset/tree/main/02-value-objects) (`eval-base-35b-contract.*`, `eval-base-35b-spec-prompt-contract.*`, `eval-v3-en-v1-contract.*`, `eval-base-9b-spec-prompt-contract.*` y `eval-base-9b-spec-prompt-freeze-contract.*`).
 
-| Modelo / Config | Prompt | Suite | `tsc` | AST | Vitest | **All-Green** | Latencia |
-| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `base-9b` (`Qwen3.5-9B`, corto) | ~65 tok | 13 ES / 12 EN | 40 % | 0 % | 8 % (2/25) | **0 %** | 129,0 s |
-| `base-9b-spec-prompt` (sin `objectFreeze`) | ~590 tok | 25 EN | 84 % | 96 % | 0 % (0/25)* | **0 %** | 33,4 s |
-| `base-9b-spec-prompt-freeze` (+freeze) | ~601 tok | 25 EN | 80 % | **100 %** | 56 % (14/25) | **56 %** | 34,0 s |
-| `vo-v2-thinking` (9B LoRA, 58M, r1 / r2) | ~65 tok | 13 ES / 12 EN | 96 / 100 % | 96 / 100 % | 76 % (19/25) | 76 % | 142,9–144,9 s |
-| `vo-v1` (9B LoRA, 102M, rev. bilingüe) | ~65 tok | 13 ES / 12 EN | 96 % | **100 %** | **92 %** (23/25) | **92 %** | 116,3 s |
-| **`v3-en-v1` (9B LoRA, 102M, EN puro)** 🏆 | **~65 tok** | **25 EN** | **100 %** | **100 %** | **92 %** (23/25) | **92 %** | 117,6 s |
-| `base-35b` (`qwen-4-35b`, corto) | ~65 tok | 25 EN | 60 % | 0 % | 60 % (15/25) | **0 %** | 40,4 s |
-| **`base-35b-spec-prompt`** (35B + Spec) | **~590 tok** | **25 EN** | 92 % | 92 % | 88 % (22/25) | **88 %** | **13,9 s** |
-
-*\*19/21 fallos de Vitest (tests externos) fueron únicamente por faltar `Object.freeze(this)` porque `DEFAULT_VO_SPEC.objectFreeze` vale `false` (ver hallazgo 3); la columna AST mide `VO-000..008`.*
+<LabScorecard lang="es" view="part2-matrix-2x2" />
 
 > **Nota de latencia (precisión + parámetros activos + longitud de salida):** la brecha de `13,9 s` frente a `117,6 s` **no** es solo mérito del MoE. Al decodificar en DGX Spark (GB10, limitado por ancho de banda de memoria), se multiplican tres factores: (1) **precisión** — `qwen-4-35b` se sirvió en **NVFP4 + atención FP8** (`~0,5 B/parám.`), mientras que todas las ejecuciones de `Qwen3.5-9B` iban en **BF16** (`2 B/parám.`); (2) **parámetros activos** — `3B` activos (`~1,5–2 GB` leídos por token en NVFP4) frente a `9,47B` densos (`~19 GB` leídos por token en BF16, alrededor de `~10×` menos tráfico de memoria); y (3) **longitud de salida** — la comparativa más limpia de generación pura de VO (sin tests no pedidos) es **`base-9b-spec-prompt` (`33,4–34,0 s` en BF16) frente a `base-35b-spec-prompt` (`13,9 s` en NVFP4 — `2,4×` más rápido)**, mientras que `v3-en-v1` (`117,6 s`) también generó la suite completa de Vitest. Para una comparativa justa en producción conviene cuantizar ambos a 4 bits (GGUF / MLX / NVFP4), donde el `9B` también acelera `~3,5–4×` y el `35B-A3B` sigue siendo `~2–3×` más rápido.
 

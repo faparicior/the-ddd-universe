@@ -14,6 +14,8 @@ questionnaire: na
 reviewNotes: "Parte 3 cerrada del diario de laboratorio (Rondas 1, 1B y 1C sin muleta de RLVR iterativo sobre Qwen3.5-9B vo-v4a-final, Entradas 01–04)."
 ---
 
+import LabScorecardV4 from '../../../../../components/LabScorecardV4.astro';
+
 **Estado:** Cerrado · **Fechas:** 2026-12-31 · **Entradas:** 04
 
 En la [Parte 2 (`9B` v3/v4)](/es/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/) llegamos a una conclusión muy clara: **no es que nos falten más filas SFT, es que el SFT ya hizo su trabajo.** El modelo `Qwen3.5-9B` clava el **`100 %` de la estructura DDD**, pero se queda atrapado en la «manta corta» entre código limpio (`v4-a-final`) y tests TDD capaces de cazar bugs (`vo-v3-c`).
@@ -24,6 +26,8 @@ Este nuevo capítulo abre una vía distinta: **Aprendizaje por Refuerzo con Reco
 > - **SFT** (`vo-v1`, `v3-C`, `v4-A`) es **copiar los apuntes del profesor**: genial para aprender el formato y las reglas DDD (`0 % → 100 %` AST).
 > - **DPO** es **elegir entre dos respuestas ya escritas** (una buena y una mala) sin volver a probar nada por sí mismo.
 > - **RL con verificador (RLVR / GRPO)** es **practicar resolviendo exámenes reales donde un programa corrige cada intento**: el modelo prueba `4` soluciones distintas, nuestro *sandbox* (`AST + tsc + Vitest + mutantes`) les pone una nota objetiva y el modelo refuerza sus propios aciertos.
+
+<LabScorecardV4 lang="es" view="kpi-part3" />
 
 ---
 
@@ -46,11 +50,11 @@ En lugar de puntuar con opiniones subjetivas o con otro LLM juez, usamos una rec
 
 | Componente | Peso | Qué comprueba exactamente |
 | --- | ---: | --- |
-| **Formato y orden** | **`+0,10`** | Respeta el modo pedido (`Tests:` antes de `File:` en `T1`; solo código cuando no se piden tests) y **no** antepone `File: src/exceptions/...` antes del Value Object. |
-| **Compilación (`tsc`)** | **`+0,20`** | `tsc --noEmit` limpio en TypeScript estricto (sin extensiones `.ts` en `import`). |
-| **Arquitectura DDD (AST)** | **`+0,20`** | Pasa las reglas `VO-000..008` del verificador de `02 · Value Objects`. |
-| **Contrato (`vitest`)** | **`+0,30`** | Pasa los tests de referencia reales (`originalCode` / contrato externo de `train`). |
-| **Tests propios + mutantes** | **`+0,20`** | *(En prompts con tests/TDD)* sus tests pasan en el VO correcto **y** matan los mutantes verificados del ejercicio. |
+| **Formato y orden** | **+0,10** | Respeta el modo pedido (`Tests:` antes de `File:` en `T1`; solo código cuando no se piden tests) y **no** antepone `File: src/exceptions/...` antes del Value Object. |
+| **Compilación (`tsc`)** | **+0,20** | `tsc --noEmit` limpio en TypeScript estricto (sin extensiones `.ts` en `import`). |
+| **Arquitectura DDD (AST)** | **+0,20** | Pasa las reglas `VO-000..008` del verificador de `02 · Value Objects`. |
+| **Contrato (`vitest`)** | **+0,30** | Pasa los tests de referencia reales (`originalCode` / contrato externo de `train`). |
+| **Tests propios + mutantes** | **+0,20** | *(En prompts con tests/TDD)* sus tests pasan en el VO correcto **y** matan los mutantes verificados del ejercicio. |
 
 **Defensas contra *reward hacking* (atajos):**
 - Cualquier suite vacía, omitida (`skip`/`todo`) o sin `expect()` reales puntúa **`0`** en el bloque de tests.
@@ -71,10 +75,10 @@ Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR 
 
 | Fase | Con `fast_inference` (vLLM integrado) | Fallback sin vLLM (`generate` PyTorch) |
 | --- | ---: | ---: |
-| Preparación de script + *smoke test* de `5` pasos | `~30–45 min` | `~30–45 min` |
-| **`100` pasos GRPO** (`G=4`, ~2K tok/salida) | **`~1h 40m – 2h 30m`** (`60–90 s/paso`)* | `~4h – 6h` (`2,5–3,5 min/paso`) |
-| Evaluación final (`sealed` + `80` mutantes + `human`) | `~25–30 min` | `~25–30 min` |
-| **Total del piloto** | **`~2h 35m – 3h 45m`** | **`~5h – 7h`** |
+| Preparación de script + *smoke test* de `5` pasos | ~30–45 min | ~30–45 min |
+| **100 pasos GRPO** (`G=4`, ~2K tok/salida) | **~1h 40m – 2h 30m** (60–90 s/paso)* | ~4h – 6h (2,5–3,5 min/paso) |
+| Evaluación final (`sealed` + `80` mutantes + `human`) | ~25–30 min | ~25–30 min |
+| **Total del piloto** | **~2h 35m – 3h 45m** | **~5h – 7h** |
 
 *\*Desglose aproximado por paso con vLLM en 1 Spark (`chappie`): `30–45 s` generando los `4` rollouts + `5–8 s` corriendo `AST + tsc + vitest` en paralelo en CPU + `25–35 s` del paso backward GRPO.*
 
@@ -82,10 +86,10 @@ Arrancamos con un **piloto corto y medible** antes de decidir si escalamos RLVR 
 
 | Métrica | Punto de partida (`v4-a-final`) | Objetivo mínimo para validar RLVR |
 | --- | ---: | ---: |
-| Solo código (`Contract@1`) | `31/40 (77,5 %)` | **`≥ 30/40 (75,0 %)`** (sin regresión real) |
-| AST en solo código | `100,0 %` | **`100,0 %`** |
-| Fallos de cabecera `src/exceptions/` en `T1` | `5/40` | **`0/40`** |
-| Entrega completa `T1` (tests válidos + mutantes) | `7/40 (17,5 %)` | **`≥ 14/40 (35,0 %)`** *(+7 casos netos)* |
+| Solo código (`Contract@1`) | 31/40 (77,5 %) | **≥ 30/40 (75,0 %)** (sin regresión real) |
+| AST en solo código | 100,0 % | **100,0 %** |
+| Fallos de cabecera `src/exceptions/` en `T1` | 5/40 | **0/40** |
+| Entrega completa `T1` (tests válidos + mutantes) | 7/40 (17,5 %) | **≥ 14/40 (35,0 %)** *(+7 casos netos)* |
 
 ---
 
@@ -115,14 +119,14 @@ Antes de lanzar los `100` pasos de `GRPOTrainer`, ejecutamos un *smoke test* de 
 
 | Métrica de los `400` rollouts | Valor | Nota |
 | --- | ---: | --- |
-| Recompensa media (`0 → 1`) | **`0,328`** | `zeroVarGroups = 46/100` |
-| Formato correcto (`fmt`) | `69,3 %` | |
-| AST (`VO-000..008`) | `68,5 %` | `co = 131/132`, `t1 = 143/268` |
-| Compilación (`tsc`) | `36,3 %` | `co = 71/132`, `t1 = 74/268` |
-| Contrato (`refVitest`) | `10,8 %` | `co = 23/132`, `t1 = 20/268` (prompts `train` sin firma cerrada) |
-| Mata ≥1 mutante (`T1`) | `4,1 %` | `11/268` |
-| **Truncamiento a `2.048` tok** | **`T1`: `118/268 (44 %)`** | **`code_only`: `1/132 (0,8 %)`** |
-| **Pares DPO construidos** | **`50` pares** | `38` *on-policy* + `12` rescate *off-policy* (`35` `T1` + `15` `co`; **`0` *chosen* truncados, `13` *rejected* truncados**) |
+| Recompensa media (0 → 1) | **0,328** | `zeroVarGroups = 46/100` |
+| Formato correcto (`fmt`) | 69,3 % | |
+| AST (`VO-000..008`) | 68,5 % | `co = 131/132`, `t1 = 143/268` |
+| Compilación (`tsc`) | 36,3 % | `co = 71/132`, `t1 = 74/268` |
+| Contrato (`refVitest`) | 10,8 % | `co = 23/132`, `t1 = 20/268` (prompts `train` sin firma cerrada) |
+| Mata ≥1 mutante (`T1`) | 4,1 % | 11/268 |
+| **Truncamiento a 2.048 tok** | **T1: 118/268 (44 %)** | **code_only: 1/132 (0,8 %)** |
+| **Pares DPO construidos** | **50 pares** | 38 *on-policy* + 12 rescate *off-policy* (35 `T1` + 15 `co`; **0 *chosen* truncados, 13 *rejected* truncados**) |
 
 ### 3. Entrenamiento DPO *on-policy* (`vo-v4-a-rlvr-r1`)
 
@@ -132,12 +136,7 @@ Antes de lanzar los `100` pasos de `GRPOTrainer`, ejecutamos un *smoke test* de 
 
 #### Solo código (`Contract@1` y negativos limpios)
 
-| Modelo | Total (40) | Fam. (24) | OOD (16) | `tsc` | AST | Neg. no-VO / `tsc` | Latencia |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `vo-v1` | 31/40 (77,5 %) | 17/24 | **14/16** | 100 % | 100 % | 100 % / 80 % | 100,6 s |
-| `vo-v3-c` | 23/40 (57,5 %) | 12/24 | 11/16 | 100 % | 90 % | 100 % / **90 %** | **32,3 s** |
-| `v4-a-final` | 31/40 (77,5 %) | 17/24 | **14/16** | 100 % | 100 % | 100 % / 80 % | 34,1 s |
-| **`v4-a-rlvr-r1`** 🏆 | **34/40 (85,0 %)** | **20/24** | **14/16** | **100 %** | **100 %** | **100 % / 80 %** | **33,3 s** |
+<LabScorecardV4 lang="es" view="part3-r1-code" />
 
 *Emparejados solo código (`n=40`, **`0/40` tests no pedidos**):*
 - `v4-a-final` → `v4-a-rlvr-r1`: **`both=31`, `v4a-only=0`, `rlvr-only=+3`, `neither=6`** (cero regresiones; gana `sealed-vo-008`, `012`, `013`).
@@ -146,11 +145,7 @@ Antes de lanzar los `100` pasos de `GRPOTrainer`, ejecutamos un *smoke test* de 
 
 #### TDD `T1` + puntuación contra `80` mutantes
 
-| Run | `Contract@1` | Fam. · OOD | AST · `tsc` | Tests vál. (ref.) | Mutación eff. | **Entrega comp.** | `src/exc` 1º | Neg. limpios |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `sealed-t1-v3-c` 🏆 | **34/40 (85,0 %)** | 20/24 · **14/16** | **100 %** · 95 % | **17/40 (42,5 %)** | **40,0 %** | **17/40** | `0/40` | — |
-| `sealed-t1-v4-a` (final) | 28/40 (70,0 %) | 16/24 · 12/16 | 85,0 % · 85,0 % | 9/40 (22,5 %) | 20,0 % | 7/40 | `5/40` | 10/10 · 9/10 |
-| `sealed-t1-v4-a-rlvr-r1` | 24/40 (60,0 %) | 15/24 · 9/16 | 82,5 % · 82,5 % | 9/40 (22,5 %) | 20,0 % | 7/40 | `6/40` | 10/10 · 8/10 |
+<LabScorecardV4 lang="es" view="part3-r1-tdd" />
 
 **Bootstrap pareado estratificado (`10.000` remuestreos, `n=40`):**
 - `v4-a-final` → `rlvr-r1`: **`Contract@1` -10,0 pp** (IC 95 % `[-20,0, -2,5]`), tests válidos `0,0 pp [0, 0]`, entrega completa `0,0 pp [0, 0]`, mutación efectiva `0,0 pp [0, 0]`.
@@ -179,18 +174,7 @@ Los corregimos todos y repetimos la prueba limpia sobre **`vo-v4-a-merged`** con
 
 ### 1. Salto masivo en la calidad de los rollouts (`Ronda 1` → `Ronda 1B`)
 
-| Métrica | Ronda 1 (`400` rollouts) | **Ronda 1B limpia (`600` rollouts)** | Cambio |
-| --- | ---: | ---: | ---: |
-| Recompensa media (`0 → 1`) | `0,328` | **`0,582`** | **`+0,254` (+77 %)** |
-| Formato (`fmt`) | `69,3 %` | **`93,8 %`** | **`+24,5 pp`** |
-| Compilación (`tsc`) | `36,3 %` | **`84,8 %`** | **`+48,5 pp`** |
-| AST (`VO-000..008`) | `68,5 %` | **`93,2 %`** | **`+24,7 pp`** |
-| Contrato (`refVitest`) | `10,8 %` | **`28,5 %`** | **`2,6×`** |
-| **Truncamiento en `T1`** | `44,0 %` | **`8,5 %`** | **`5× menos`** |
-| **`T1` mata ≥1 mutante** | `4,1 %` | **`18,0 %`** | **`4,4×`** |
-| **Pares DPO limpios** | `50` (`15` con `0,50`) | **`77` (`58` *on-policy* + `19` rescate)** | **`100 %` `rChosen ≥ 0,80`** |
-
-*Detalle de los `77` pares:* `T1` (`60`: `19` perfectos `1,00`, `2` `0,94`, `1` `0,88`, `19` `0,80`, `19` rescate) y `code_only` (**`17/17` perfectos `1,00`**), con **`0` *chosen* truncados**.
+<LabScorecardV4 lang="es" view="part3-r1-vs-r1b" />
 
 ### 2. Convergencia DPO de libro (`vo-v4-a-rlvr-r1b`)
 
@@ -241,16 +225,7 @@ Incluso **sin ninguna muleta en el prompt**, en la prosa familiar de `train` el 
 
 ### 2. Comparativa final A/B de las cuatro corridas RLVR en `sealed` (`40+10` + `80` mutantes)
 
-| Checkpoint | Solo código (`40`) | Vs. `v4-a-final` | `T1 Contract@1` | Tests vál. | Mut. eff. | **Entrega comp.** | `src/exc` 1º |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v4-a-final` *(base)* | 31/40 (77,5 %) | *(ref.)* | 28/40 (70,0 %) | 9/40 | 20,0 % | 7/40 | `5/40` |
-| **`v4-a-rlvr-r1`** (7 pasos) 🏆 | **34/40 (85,0 %)** | **`+3 / 0`** (`008,012,013`) | 24/40 (60,0 %) | 9/40 | 20,0 % | 7/40 | `6/40` |
-| `v4-a-rlvr-r1b-ep1` (20 pasos, muleta) | 31/40 (77,5 %) | `+1 / -1` (`+013,-034`) | 27/40 (67,5 %) | **10/40** | **22,5 %** | 7/40 | `6/40` |
-| **`v4-a-rlvr-r1b`** (40 pasos, muleta) | **33/40 (82,5 %)** | **`+2 / 0`** (`012,013`) | 24/40 (60,0 %) | 9/40 | 20,0 % | 6/40 | `6/40` |
-| `v4-a-rlvr-r1c` (12 pasos, **sin muleta**) | **32/40 (80,0 %)** | **`+2 / -1`** (`+012,+013,-034`) | 21/40 (52,5 %) | 9/40 | 20,0 % | 7/40 | **`5/40`** |
-| *`vo-v3-c` (ref. TDD)* | *23/40 (57,5 %)* | *`0 / -8`* | ***34/40 (85,0 %)*** | ***17/40*** | ***40,0 %*** | ***17/40*** | *`0/40`* |
-
-*Bootstrap pareado (`10.000`) de `r1c`:* frente a `v4-a-final`, `T1 Contract@1 -17,5 pp [-30,0, -7,5]` y entrega completa `0,0 pp [-7,5, +7,5]`; frente a `r1b-ep1`, `Contract@1 -15,0 pp [-27,5, -5,0]`. En solo código, **`0/40` tests no pedidos**, **`100 %` `tsc` / `100 %` AST / `33,5 s`**.
+<LabScorecardV4 lang="es" view="part3-rlvr-ab" />
 
 ### 3. Reglas limpias que nos llevamos a `Qwen4-35B-A3B`
 

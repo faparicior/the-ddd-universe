@@ -15,12 +15,15 @@ reviewNotes: "Closed Part 1 engineering diary (Qwen3.5-9B SFT v1, DPO & <think>,
 ---
 
 import DpoLabCharts from '../../../../components/DpoLabCharts.astro';
+import LabScorecard from '../../../../components/LabScorecard.astro';
 
 **Status:** Closed · **Dates:** 2026-12-23 → 2026-12-28 · **Entries:** 01–11
 
 This is **Part 1 (closed)** of our **NVIDIA DGX Spark (GB10 · 128 GB UMA)** lab diary, documenting Entries 01–11 across the initial **`Qwen3.5-9B`** series on `02 · Value Objects`. Every entry captures real numbers, unexpected failure modes, root causes, and concrete fixes.
 
 > **Series closed at Entry 11.** The `56%` ceiling on `eval-human` measured **code and model-written tests together**. When later scored against fixed external contract tests in [Part 2 (`9B` v3/v4)](/07-ai-ddd/fine-tuning/training-field-log-02-9b-v3-v4/), **`vo-v1` jumped from `0%` (base) to `92%` (`23/25`, `100%` AST, `12/12` in English)** — see the **Postscript** at the end of Entry 11.
+
+<LabScorecard lang="en" view="kpi-part1" />
 
 ---
 
@@ -114,15 +117,7 @@ Before launching Run #2, we settled one core DDD rule and ran two 10-seed smoke 
 - **Step 2A vs. Step 2B contradiction (Smoke #1, `2 / 10` seeds):** Prompt-Gen (without seeing AST rules) invented a `Result`-union method (`tryParse()` / `tryCreate()`), clashing directly with Step 2B's `errorHandling: 'domain-error'` contract. That created two equally bad failure modes: in `ScacCode` (`vo-ts-train-0002`), Code-Gen obeyed the user and slipped a `ParseResult` (`{ success: true | false }`) past `VO-007`; in `PlanCode` (`vo-ts-train-0006`), Code-Gen obeyed the contract and silently ignored `tryCreate()`, teaching the student to ignore user requirements.
 - **Negative-prompt echoing ("pink elephant" effect):** writing `"Do not ask for branded types or unique symbols"` in `prompt-gen-template.ts` made the teacher copy *"don't use branded types or unique symbols"* verbatim into a developer prompt (`vo-ts-train-0013`). Rewording it to *"Never mention or ask for..."* and explicitly forbidding `Result`/`Either`/`tryParse`/`tryCreate` requests eliminated both issues immediately.
 
-| Metric (10 seeds, no self-repair) | Smoke #1 | Smoke #2 |
-| --- | ---: | ---: |
-| **First-pass verified** | 7/10 (70%) | **9/10 (90%)** |
-| **AST violations (`VO-000..008`)** | 0 | **0** |
-| **`vitest` failures** | 3 | **0** |
-| **`tsc` failures** | 0 | **1** (`node:crypto`) |
-| **`Result` / `branded` prompt leaks** | 3/10 | **0/10** |
-| **Uniform `src/<ctx>/domain/value-objects/` paths** | 10/10 | **10/10** |
-| **Composites with `fromData()` → `create()`** | 2/2 | **2/2** |
+<LabScorecard lang="en" view="part1-smoke" />
 
 The single rejection in Smoke #2 (`vo-ts-train-0013`, `PropertyValuation`) imported `randomUUID` from `'node:crypto'`. Keeping the verification sandbox without `@types/node` acts as a natural filter against Node runtime imports leaking into pure domain Value Objects.
 
@@ -153,18 +148,7 @@ Even though the 899 Qwen samples were usable for a quick throwaway test, stackin
 
 Before running `tsc` + `vitest`, we ran the hardened AST validator (`VO-000..008`) and static checks read-only over all `963` raw Qwen samples (`875` `train` + `88` `eval_ood`):
 
-| Metric | Run #1 (before) | Run #2 (Qwen Pass 1) |
-| --- | ---: | ---: |
-| **Pass AST (`train`)** | — *(AST had blind spots)* | **731 / 875 (83.5%)** · 144 fail (16.5%) |
-| **Pass AST (`eval_ood`)** | — | **75 / 88 (85.2%)** · 13 fail (14.8%) |
-| **`TS2300` field/getter collision** | 32 / 899 | **0 / 963** |
-| **Non-standard `filePath`** | ~380 / 899 | **0 / 963** |
-| **Composites with `fromData()`** | 8 / 899 (0.9%) | **182 / 194 (93.8%)** |
-| **Multi-field `boolean` VOs** | 29 / 48 (60.4%) | **3 / 52 (5.8%)** |
-| **Prompts mentioning `branded types`** | 131 / 899 (14.6%) | **5 / 963 (0.5%)** |
-| **`VO-CLASS` rejections** | 27 / 899 | **1 / 963** |
-| **`VO-002` wrong factory name** | 64 / 899 | **6 / 963** |
-| **`PROMPT-LEAK` / `node:` runtime imports** | — | **0 / 963** |
+<LabScorecard lang="en" view="part1-run1-vs-run2" />
 
 ### 2. Why the `144` `train` files fail AST (zero false positives)
 
@@ -239,12 +223,7 @@ Running `--retry-rejected` with `TZ=UTC` and Vitest `--reporter=json` lifted Qwe
 
 With `glm-5.3-flash` running `enable_thinking: false` + `json_schema` (`concurrency=2` on `chappie`), the thinking leak dropped from **`98.3%` in Run #1 to `0.0%` (`0 / 328`)**, and **`REAL-CLOCK` dropped to `0`**.
 
-| Dimension (both `thinking: false`) | `qwen-4-35b` (875 train) | `glm-5.3-flash` (298 train) |
-| --- | ---: | ---: |
-| **AST first-pass adherence (`VO-000..008`)** | 83.5% | **97.7%** *(only 7 / 298 AST failures)* |
-| **Final pass rate (code ↔ Vitest coherence)** | **85.7%** (750 / 875) | 68.5% (204 / 298; 78 / 94 rejections = Vitest) |
-| **Self-repair rescue rate (no thinking)** | **~60%** | 26% (33 / 127 train, 1 / 15 `eval_ood`) |
-| **Generation wall-clock time** | **~1h 42m** *(75%, 2 nodes)* | 4h 03m *(25%, 1 endpoint)* + 1h 01m verify/pack |
+<LabScorecard lang="en" view="part1-teachers" />
 
 **Key takeaway for stations `03`–`10`:** `GLM-5.3-Flash` is a *reasoning-first* model—disabling thinking keeps architectural rule adherence stellar (`97.7%`), but weakens mental verification of 20–30 Vitest assertions and self-repair. Keeping `codeGen: thinking=false` while enabling `selfRepair: thinking=true` (or repairing GLM failures with Qwen) captures the best of both worlds.
 
@@ -645,16 +624,7 @@ With SFT v1 finished, we extracted the LoRA adapter from the `unsloth` Docker vo
 
 ### 2. Side-by-side results (`eval-human`: 25 VOs + 5 non-VO negatives, ZERO DDD skill in prompt)
 
-| Metric | `base` (`unsloth/Qwen3.5-9B`) | `lora-v1` (`vo-v1`) | Delta |
-| --- | ---: | ---: | ---: |
-| VO Compile (`tsc --noEmit`) | 12% | **92%** | **+80%** |
-| VO AST Pass (`VO-000..008`) | 0% | **96%** | **+96%** |
-| VO Unit Tests (`vitest`) | 4% | **56%** | **+52%** |
-| **VO All-Green (Compile + AST + Tests)** | **0%** | **56%** | **+56%** |
-| Negatives: No VO Over-Trigger | 100% | **100%** | 0% |
-| Negatives: Compile (`tsc`) | 20% | **80%** | **+60%** |
-
-*(Only `1` Base prompt errored with `fetch failed`; all `30` `lora-v1` prompts completed cleanly.)*
+<LabScorecard lang="en" view="part1-base-vs-v1" />
 
 ### 3. Root-cause breakdown of `lora-v1` failures (`14 / 30`)
 
@@ -697,16 +667,7 @@ From the outside, the DPO training curves looked like a textbook success:
 
 We then ran the exact same blind holdout (`eval-human`: 25 VOs + 5 non-VO negatives, zero DDD skill in prompt, `--no-thinking`, `--concurrency 4`) against `vo-v1-dpo`:
 
-| Metric | `base` (`Qwen3.5-9B`) | `lora-v1` (`vo-v1`) | `lora-v1-dpo` (`vo-v1-dpo`) |
-| --- | ---: | ---: | ---: |
-| VO Compile (`tsc --noEmit`) | 12% | **92%** | 88% |
-| VO AST Pass (`VO-000..008`) | 0% | **96%** | **96%** |
-| VO Unit Tests (`vitest`) | 4% | **56%** | 52% |
-| **VO All-Green (Compile + AST + Tests)** | **0%** | **56%** | 52% |
-| Negatives: No VO Over-Trigger | 100% | **100%** | **100%** |
-| Negatives: Compile (`tsc`) | 20% | **80%** | 60%* |
-
-*\*`human-neg-004` failed due to a transient `fetch failed` network error (`EVAL-ERROR`); excluding that network hiccup, Negatives Compile is an **`80%` (`4/5`) tie**.*
+<LabScorecard lang="en" view="part1-eval-3way" />
 
 On the 25 Value Objects, **only 3 cases changed** between `vo-v1` and `vo-v1-dpo`:
 
@@ -735,14 +696,7 @@ Since `10 / 11` remaining VO failures in direct mode were small arithmetic/count
 
 ### 2. 4-way `eval-human` results
 
-| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% | — |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **92%** | **96%** | **56%** | **56%** | **80%** | 99.2 s |
-| `lora-v1-dpo` (`vo-v1-dpo`, no thinking) | 88% | 96% | 52% | 52% | 60%* | 107.1 s |
-| `lora-v1-dpo-thinking` (**with thinking**) | 84% | 92% | 28% | **28%** | 60% | 159.6 s |
-
-*\*One `fetch failed` error on `human-neg-004` in `lora-v1-dpo` without thinking. Negatives stayed at **`100%` no over-trigger** across every run.*
+<LabScorecard lang="en" view="part1-eval-4way" />
 
 Enabling thinking **cut All-Green in half (`52% → 28%`)** and increased average latency by **`+49%`** vs. `vo-v1-dpo` (`+61%` vs. `vo-v1`).
 
@@ -787,12 +741,7 @@ To attack `vo-v1`'s real remaining bottleneck (`56%` Vitest, `92%` compile — *
 
 We ran `2 epochs` (`30` steps, `LR = 5e-6`, `beta = 0.1`, `batch = 1 × grad_accum = 8`, `1.27M` tokens) directly on top of `vo-v1` on `chappie` — **our cleanest DPO curves yet**:
 
-| Metric | Step 10 (0.67 ep) | Step 20 (1.34 ep) | **Step 30 (final, 2.0 ep)** | vs. *off-policy* |
-| --- | ---: | ---: | ---: | ---: |
-| **`eval_loss`** | 0.5347 | 0.4391 | **0.4371** | 0.5375 |
-| **`eval_rewards/accuracies`** | 100% (10/10) | 100% (10/10) | **100%** (10/10) | 93.8% |
-| **`eval_rewards/margins`** | +0.360 | +0.645 | **+0.651** | +0.366 |
-| **`eval_logps/chosen`** | -145.2 | -145.9 | **-146.5** (97.7% acc) | Flat & healthy |
+<LabScorecard lang="en" view="part1-dpo-steps" />
 
 - **Why the signal was so much sharper:** at step 1, `logps/rejected` (`-74` to `-92`) was far closer to `0` than `logps/chosen` (`-144` to `-184`). Unlike *off-policy* (where both were nearly equal), **`vo-v1` genuinely rated its own bugs more probable than the verified fix** — giving DPO clear, actionable gradient signal.
 
@@ -808,15 +757,7 @@ We ran `2 epochs` (`30` steps, `LR = 5e-6`, `beta = 0.1`, `batch = 1 × grad_acc
 
 We ran the exact same blind holdout (`eval-human`: 25 VOs + 5 non-VO negatives, zero DDD skill in prompt, `--no-thinking`, `--concurrency 8`) against `vo-v1-dpo-onpolicy`:
 
-| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | **92%** | **96%** | **56%** | **56%** | **80%** |
-| `lora-v1-dpo` (*off-policy*, no thinking) | 88% | 96% | 52% | 52% | 60%* |
-| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | **92%** | **96%** | 52% | 52% | **80%** |
-| `lora-v1-dpo-thinking` (**with thinking**) | 84% | 92% | 28% | 28% | 60% |
-
-*\*One transient `fetch failed` error on `human-neg-004`. Negatives held **`100%` no over-trigger** across all 5 runs.*
+<LabScorecard lang="en" view="part1-eval-5way" />
 
 ### 2. Case-by-case delta (`vo-v1` → `vo-v1-dpo-onpolicy`)
 
@@ -914,16 +855,7 @@ Adapter saved cleanly at `/home/fernando/ai/unsloth/vo-v2-thinking/lora_adapter/
 
 Respecting strict train/serve parity, we evaluated `vo-v2-thinking` **with thinking enabled** (omitting `--no-thinking`, `--concurrency 8`, `--timeout-ms 600000`). Full raw results: [`eval-lora-v2-thinking-human.json`](https://github.com/faparicior/ddd-training-dataset/blob/main/02-value-objects/eval-lora-v2-thinking-human.json).
 
-| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% | — |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | 92% | **96%** | **56%** | **56%** | 80% | **99.2 s** |
-| `lora-v1-dpo` (*off-policy*, no thinking) | 88% | **96%** | 52% | 52% | 60%* | 107.1 s |
-| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | 92% | **96%** | 52% | 52% | 80% | 106.1 s |
-| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | 84% | 92% | 28% | 28% | 60% | 159.6 s |
-| **`lora-v2-thinking` (`vo-v2-thinking`, thinking ON)** | **100%** | **96%** | 52% | 52% | **100%** | 136.2 s |
-
-*\*One transient `fetch failed` error on `human-neg-004` in `lora-v1-dpo`. Negatives held **`100%` no over-trigger** across all 6 runs.*
+<LabScorecard lang="en" view="part1-eval-6way" />
 
 Two huge findings stand out immediately:
 
@@ -965,17 +897,7 @@ To test whether a `9B` model breaks past `56%` once given "pen and paper" (real 
 
 Raw output: [`eval-lora-v2-thinking-repair1-human.json`](https://github.com/faparicior/ddd-training-dataset/blob/main/02-value-objects/eval-lora-v2-thinking-repair1-human.json).
 
-| Configuration (`eval-human`, 30 prompts) | VO Compile | VO AST | VO Vitest | **VO All-Green** | Neg. Compile | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `base` (`Qwen3.5-9B`, no thinking) | 12% | 0% | 4% | **0%** | 20% | — |
-| **`lora-v1` (`vo-v1`, no thinking)** 🏆 | 92% | **96%** | **56%** | **56%** | 80% | **99.2 s** |
-| `lora-v1-dpo` (*off-policy*, no thinking) | 88% | **96%** | 52% | 52% | 60%* | 107.1 s |
-| `lora-v1-dpo-onpolicy` (*on-policy*, no thinking) | 92% | **96%** | 52% | 52% | 80% | 106.1 s |
-| `lora-v1-dpo-thinking` (**mismatch: thinking ON**) | 84% | 92% | 28% | 28% | 60% | 159.6 s |
-| `lora-v2-thinking` (*one-shot*, thinking ON) | **100%** | **96%** | 52% | 52% | **100%** | 136.2 s |
-| **`lora-v2-thinking-repair1` (+1 repair, thinking ON)** | 96%† | 96%† | **56%** | **56%†** | **100%** | 223.5 s |
-
-*\*One transient `fetch failed` on `human-neg-004` in `lora-v1-dpo`. †One transient `fetch failed` on `human-vo-012` in Turn 1 — on the **`24` completed VOs**, `vo-v2-thinking-repair1` scored **`100%` `tsc` (`24/24`), `100%` AST (`24/24`), and `58.3%` All-Green (`14/24`)**! Negatives held **`100%` no over-trigger** across all 7 runs and jumped to **`60%` All-Green (`3/5`, `+2` repaired: `human-neg-003`, `005`)**.*
+<LabScorecard lang="en" view="part1-eval-7way" />
 
 <DpoLabCharts lang="en" view="eval-bars" />
 

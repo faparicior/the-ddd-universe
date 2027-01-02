@@ -1,0 +1,2704 @@
+---
+/**
+ * LabScorecardV4 — sibling of LabScorecard using the identical zero-JS,
+ * theme-aware, bilingual `.lsc` design system for the v4 / RLVR / Audit &
+ * Stress-Test / 9B Retrospective field logs.
+ *
+ * Views:
+ *   KPI strips:
+ *     - "kpi-part2-v3v4"         Part 2 (9B v3/v4, TDD & Mutants)
+ *     - "kpi-part3"              Part 3 (9B RLVR, Closed)
+ *     - "kpi-part3b"             Part 3B (9B Audit & Stress-Test)
+ *     - "kpi-retro"              9B Retrospective & Playbook
+ *   Part 2 (02-9b-v3-v4):
+ *     - "part2-p0-p4"            Entry 04.2 P0, P3, P4 checkpoint curve
+ *     - "part2-sealed-code-e4"   Entry 04.3 sealed code-only (3 models)
+ *     - "part2-sealed-tdd-e4"    Entry 04.3 sealed TDD + 80 mutants (4 runs)
+ *     - "part2-mistral-bench"    Entry 05.2 Mistral 5 Nano vs. Qwen 35B
+ *     - "part2-v4a-ckpt"         Entry 06.2 v4-A checkpoint sweep on contract
+ *     - "part2-sealed-code"      Entry 06.3 sealed code-only (5 models)
+ *     - "part2-sealed-tdd"       Entry 06.3 sealed TDD + 80 mutants (6 runs)
+ *     - "part2-human-repair"     Entry 06.4 human --max-repairs 1 (4 runs)
+ *   Part 3 (03-9b-rlvr-grpo):
+ *     - "part3-r1-code"          Entry 02.4 Round 1 sealed code-only (4 models)
+ *     - "part3-r1-tdd"           Entry 02.4 Round 1 sealed TDD T1 (3 runs)
+ *     - "part3-r1-vs-r1b"        Entry 03.1 Round 1 vs. Clean Round 1B rollouts
+ *     - "part3-rlvr-ab"          Entry 04.2 Final A/B across all 4 RLVR runs
+ *   Part 3B (03b-9b-audit-and-stress-test):
+ *     - "part3b-merge"           Entry 01 Strategy #1 BF16 weight merge (5 models)
+ *     - "part3b-bestof4"         Entry 02.2 Strategy #3 no-leak Best-of-4 (2 rows)
+ *     - "part3b-ckpt300-vs-495"  Entry 05.4 ckpt-300 vs. ckpt-495 ablation
+ *     - "part3b-final-scoreboard" Entry 06.3 Complete Phase 0–6 9B scoreboard (10 rows)
+ */
+interface Props {
+	lang?: 'en' | 'es';
+	view:
+		| 'kpi-part2-v3v4'
+		| 'kpi-part3'
+		| 'kpi-part3b'
+		| 'kpi-retro'
+		| 'part2-p0-p4'
+		| 'part2-sealed-code-e4'
+		| 'part2-sealed-tdd-e4'
+		| 'part2-mistral-bench'
+		| 'part2-v4a-ckpt'
+		| 'part2-sealed-code'
+		| 'part2-sealed-tdd'
+		| 'part2-human-repair'
+		| 'part3-r1-code'
+		| 'part3-r1-tdd'
+		| 'part3-r1-vs-r1b'
+		| 'part3-rlvr-ab'
+		| 'part3b-merge'
+		| 'part3b-bestof4'
+		| 'part3b-ckpt300-vs-495'
+		| 'part3b-final-scoreboard';
+}
+
+const { lang = 'en', view } = Astro.props;
+const isEs = lang === 'es';
+const pct = (v: number, dec = 1) => {
+	const num = v.toFixed(dec);
+	return isEs ? `${num.replace('.', ',')} %` : `${num}%`;
+};
+const sec = (v: number) => (isEs ? `${v.toFixed(1).replace('.', ',')} s` : `${v.toFixed(1)} s`);
+const comma = (s: string) => (isEs ? s.replaceAll('.', ',').replaceAll('%', ' %') : s);
+
+// ── KPI strips ──────────────────────────────────────────────────────────────
+type KpiItem = { val: string; label: string; sub: string; tone: 'good' | 'mid' | 'neutral' };
+const kpiConfigs: Record<string, KpiItem[]> = {
+	'kpi-part2-v3v4': [
+		{
+			val: isEs ? '92 %' : '92%',
+			label: isEs ? 'vo-v1 en contract' : 'vo-v1 on contract',
+			sub: isEs ? '23/25 · 100 % AST · EN' : '23/25 · 100% AST · EN',
+			tone: 'good',
+		},
+		{
+			val: isEs ? '85,0 %' : '85.0%',
+			label: isEs ? 'vo-v3-c T1 sellado' : 'vo-v3-c T1 sealed',
+			sub: isEs ? '17/40 comp. · 40,0 % mut.' : '17/40 comp. · 40.0% mut.',
+			tone: 'good',
+		},
+		{
+			val: isEs ? '77,5 %' : '77.5%',
+			label: isEs ? 'v4-a-final solo código' : 'v4-a-final code-only',
+			sub: isEs ? '34,1 s · 100 % AST' : '34.1 s · 100% AST',
+			tone: 'mid',
+		},
+		{
+			val: isEs ? '96–100 %' : '96–100%',
+			label: 'Mistral 5 Nano',
+			sub: isEs ? 'low: 6m 41s · ~3,5–4 h ahorr.' : 'low: 6m 41s · ~3.5–4h saved',
+			tone: 'neutral',
+		},
+	],
+	'kpi-part3': [
+		{
+			val: isEs ? '85,0 %' : '85.0%',
+			label: isEs ? 'v4-a-rlvr-r1 solo código' : 'v4-a-rlvr-r1 code-only',
+			sub: isEs ? '34/40 · +3/0 · 33,3 s' : '34/40 · +3/0 · 33.3 s',
+			tone: 'good',
+		},
+		{
+			val: isEs ? '1.500' : '1,500',
+			label: isEs ? 'Rollouts RLVR' : 'RLVR rollouts',
+			sub: 'R1 400 + 1B 600 + 1C 500',
+			tone: 'neutral',
+		},
+		{
+			val: '50×',
+			label: isEs ? 'Disparo src/exceptions/' : 'src/exceptions/ trigger',
+			sub: isEs ? '5/40 cortos vs. 1/400 prosa' : '5/40 terse vs. 1/400 prose',
+			tone: 'mid',
+		},
+		{
+			val: isEs ? '+0 a +7,5 pp' : '+0 to +7.5 pp',
+			label: isEs ? 'Mejora en solo código' : 'Code-only RLVR lift',
+			sub: isEs ? '4/4 corridas ≥ base' : '4/4 runs matched or beat',
+			tone: 'good',
+		},
+	],
+	'kpi-part3b': [
+		{
+			val: isEs ? '87,5 %' : '87.5%',
+			label: isEs ? 'Récord T1 (ties50)' : 'T1 record (ties50)',
+			sub: isEs ? '35/40 · 82,5 % CO · 0 entreno' : '35/40 · 82.5% CO · 0 train',
+			tone: 'good',
+		},
+		{
+			val: isEs ? '51,2 %' : '51.2%',
+			label: isEs ? 'Mutación Best-of-4' : 'Best-of-4 eff. mut.',
+			sub: isEs ? '22/40 vál. · 18/40 comp.' : '22/40 valid · 18/40 comp.',
+			tone: 'good',
+		},
+		{
+			val: '0/160',
+			label: isEs ? 'Menciones src/exc (v4-clean)' : 'src/exc mentions (v4-clean)',
+			sub: isEs ? '22 filas sucias limpiadas' : '22 leaked rows removed',
+			tone: 'good',
+		},
+		{
+			val: isEs ? '95,0 %' : '95.0%',
+			label: isEs ? 'Oráculo combinado (∪)' : 'Oracle union (∪)',
+			sub: isEs ? '38/40 · r1 ∪ v3-C' : '38/40 · r1 ∪ v3-C',
+			tone: 'neutral',
+		},
+	],
+	'kpi-retro': [
+		{
+			val: isEs ? '0 → 87,5 %' : '0 → 87.5%',
+			label: isEs ? 'Salto T1 sellado' : 'T1 sealed jump',
+			sub: isEs ? 'base → ties50 (0 entreno)' : 'base → ties50 (0 train)',
+			tone: 'good',
+		},
+		{
+			val: isEs ? '85,0 %' : '85.0%',
+			label: isEs ? 'Récord solo código' : 'Code-only record',
+			sub: isEs ? 'v4-a-rlvr-r1 · 33,3 s' : 'v4-a-rlvr-r1 · 33.3 s',
+			tone: 'good',
+		},
+		{
+			val: isEs ? '51,2 %' : '51.2%',
+			label: isEs ? 'Mutantes Best-of-4' : 'Best-of-4 mutants',
+			sub: isEs ? '18/40 comp. · 132,8 s' : '18/40 comp. · 132.8 s',
+			tone: 'mid',
+		},
+		{
+			val: isEs ? '~8–9 h' : '~8–9 hrs',
+			label: isEs ? 'Receta óptima GPU' : 'Optimal recipe GPU',
+			sub: isEs ? 'frente a >30 h exploración' : 'vs. >30 hrs exploration',
+			tone: 'neutral',
+		},
+	],
+};
+
+// ── Part 2 · Entry 04.2: P0, P3 & P4 checkpoint curve ───────────────────────
+const p0p4Rows = [
+	{
+		name: 'P0 · vo-v1',
+		suite: 'contract',
+		vo: 96.0,
+		voTone: 'good',
+		t1: '—',
+		rep: '—',
+		tsc: '96.0%',
+		ast: '100.0%',
+		tests: '96.0%',
+		neg: '—',
+		lat: '117.5 s',
+		state: 'winner',
+	},
+	{
+		name: 'P0 · vo-v1',
+		suite: 'ood (89/89)',
+		vo: 48.3,
+		voTone: 'warn',
+		t1: '—',
+		rep: '—',
+		tsc: '85.4%',
+		ast: '95.5%',
+		tests: '49.4%',
+		neg: '—',
+		lat: '175.2 s',
+		state: 'normal',
+	},
+	{
+		name: 'P3 · v1 → v1',
+		suite: 'human',
+		vo: 68.0,
+		voTone: 'mid',
+		t1: '64%',
+		rep: '+1',
+		tsc: '100.0%',
+		ast: '100.0%',
+		tests: '68.0%',
+		neg: '100.0%',
+		lat: '162.3 s',
+		state: 'group',
+	},
+	{
+		name: 'P3 · v1 → v3-C',
+		suite: 'human',
+		vo: 68.0,
+		voTone: 'mid',
+		t1: '60%',
+		rep: '+2',
+		tsc: '100.0%',
+		ast: '100.0%',
+		tests: '68.0%',
+		neg: '80.0%',
+		lat: '171.6 s',
+		state: 'normal',
+	},
+	{
+		name: 'P3 · v1 → v3-C',
+		suite: isEs ? 'contract (no-leak)' : 'contract (no-leak)',
+		vo: 96.0,
+		voTone: 'good',
+		t1: '96%',
+		rep: '0',
+		tsc: '100.0%',
+		ast: '100.0%',
+		tests: '96.0%',
+		neg: '—',
+		lat: '167.0 s',
+		state: 'winner',
+	},
+	{
+		name: 'P4 · v3-C ckpt-200',
+		suite: 'contract',
+		vo: 72.0,
+		voTone: 'mid',
+		t1: '—',
+		rep: '—',
+		tsc: '92.0%',
+		ast: '96.0%',
+		tests: '72.0%',
+		neg: '—',
+		lat: '35.4 s',
+		state: 'group',
+		fastest: true,
+	},
+	{
+		name: 'P4 · v3-C ckpt-300',
+		suite: 'contract',
+		vo: 72.0,
+		voTone: 'mid',
+		t1: '—',
+		rep: '—',
+		tsc: '92.0%',
+		ast: '92.0%',
+		tests: '76.0%',
+		neg: '—',
+		lat: '118.8 s',
+		state: 'normal',
+	},
+	{
+		name: 'P4 · v3-C ckpt-400',
+		suite: 'contract',
+		vo: 60.0,
+		voTone: 'warn',
+		t1: '—',
+		rep: '—',
+		tsc: '88.0%',
+		ast: '84.0%',
+		tests: '68.0%',
+		neg: '—',
+		lat: '34.1 s',
+		state: 'danger',
+		fastest: true,
+	},
+	{
+		name: isEs ? '(ref.) v3-C ckpt-584' : '(ref.) v3-C ckpt-584',
+		suite: 'contract',
+		vo: 64.0,
+		voTone: 'warn',
+		t1: '—',
+		rep: '—',
+		tsc: '88.0%',
+		ast: '80.0%',
+		tests: '72.0%',
+		neg: '—',
+		lat: '—',
+		state: 'normal',
+	},
+];
+
+// ── Part 2 · Sealed code-only (shared by Entry 04.3 & Entry 06.3) ───────────
+type SealedCodeRow = {
+	model: string;
+	sub?: string;
+	champ?: boolean;
+	totalFrac: string;
+	totalPct: number;
+	fam: string;
+	ood: string;
+	tsc: string;
+	ast: string;
+	negNoVo: string;
+	negTsc: string;
+	lat: string;
+	fastest?: boolean;
+	tone: 'good' | 'mid' | 'warn';
+	boldFam?: boolean;
+	boldOod?: boolean;
+	boldNegTsc?: boolean;
+};
+
+const sealedCodeAll: SealedCodeRow[] = [
+	{
+		model: 'vo-v1',
+		totalFrac: '31/40',
+		totalPct: 77.5,
+		fam: '17/24',
+		ood: '14/16',
+		tsc: '100.0%',
+		ast: '100.0%',
+		negNoVo: '100.0%',
+		negTsc: '80.0%',
+		lat: '100.6 s',
+		tone: 'good',
+		boldFam: true,
+		boldOod: true,
+	},
+	{
+		model: 'vo-v3-b',
+		totalFrac: '28/40',
+		totalPct: 70.0,
+		fam: '15/24',
+		ood: '13/16',
+		tsc: '100.0%',
+		ast: '95.0%',
+		negNoVo: '100.0%',
+		negTsc: '80.0%',
+		lat: '33.6 s',
+		tone: 'mid',
+	},
+	{
+		model: 'vo-v3-c',
+		totalFrac: '23/40',
+		totalPct: 57.5,
+		fam: '12/24',
+		ood: '11/16',
+		tsc: '100.0%',
+		ast: '90.0%',
+		negNoVo: '100.0%',
+		negTsc: '90.0%',
+		lat: '32.3 s',
+		fastest: true,
+		tone: 'warn',
+		boldNegTsc: true,
+	},
+	{
+		model: 'v4-a-ckpt79',
+		totalFrac: '29/40',
+		totalPct: 72.5,
+		fam: '16/24',
+		ood: '13/16',
+		tsc: '100.0%',
+		ast: '100.0%',
+		negNoVo: '100.0%',
+		negTsc: '90.0%',
+		lat: '83.9 s',
+		tone: 'mid',
+		boldNegTsc: true,
+	},
+	{
+		model: 'v4-a-final',
+		sub: isEs ? 'pack v4 · 50 % A_gen' : 'v4 pack · 50% A_gen',
+		champ: true,
+		totalFrac: '31/40',
+		totalPct: 77.5,
+		fam: '17/24',
+		ood: '14/16',
+		tsc: '100.0%',
+		ast: '100.0%',
+		negNoVo: '100.0%',
+		negTsc: '80.0%',
+		lat: '34.1 s',
+		tone: 'good',
+		boldFam: true,
+		boldOod: true,
+	},
+];
+const sealedCodeRows =
+	view === 'part2-sealed-code-e4'
+		? sealedCodeAll.slice(0, 3).map((r, i) => ({ ...r, champ: i === 0 }))
+		: sealedCodeAll;
+
+// ── Part 2 · Sealed TDD + 80 mutants (shared by Entry 04.3 & Entry 06.3) ────
+type SealedTddRow = {
+	run: string;
+	sub?: string;
+	champ?: boolean;
+	star?: string;
+	c1Frac: string;
+	c1Pct: number;
+	c1Tone: 'good' | 'mid' | 'warn';
+	famOod: string;
+	astTsc: string;
+	validFrac: string;
+	validPct: string;
+	mutEff: string;
+	mutCond: string;
+	comp: string;
+	compBest?: boolean;
+	fmt: string;
+	neg: string;
+	lat: string;
+	fastest?: boolean;
+};
+
+const sealedTddAll: SealedTddRow[] = [
+	{
+		run: 'sealed-t0-v1',
+		c1Frac: '33/40',
+		c1Pct: 82.5,
+		c1Tone: 'good',
+		famOod: '18/24 · 15/16',
+		astTsc: '100% · 100%',
+		validFrac: '9/40',
+		validPct: '22.5%',
+		mutEff: '22.5%',
+		mutCond: '(100.0%)',
+		comp: '9/40',
+		fmt: '0/40',
+		neg: '—',
+		lat: '139.9 s',
+	},
+	{
+		run: 'sealed-t1-v1',
+		star: '*',
+		c1Frac: '30/40',
+		c1Pct: 75.0,
+		c1Tone: 'mid',
+		famOod: '17/24 · 13/16',
+		astTsc: '95% · 95%',
+		validFrac: '12/40',
+		validPct: '30.0%',
+		mutEff: '28.7%',
+		mutCond: '(95.8%)',
+		comp: '11/40',
+		fmt: '0/38',
+		neg: '—',
+		lat: '132.8 s',
+	},
+	{
+		run: 'sealed-t1-v3-b',
+		c1Frac: '33/40',
+		c1Pct: 82.5,
+		c1Tone: 'good',
+		famOod: '20/24 · 13/16',
+		astTsc: '100% · 95%',
+		validFrac: '11/40',
+		validPct: '27.5%',
+		mutEff: '25.0%',
+		mutCond: '(90.9%)',
+		comp: '8/40',
+		fmt: '40/40',
+		neg: '—',
+		lat: '134.3 s',
+	},
+	{
+		run: 'sealed-t1-v3-c',
+		sub: isEs ? 'campeón TDD 9B' : '9B TDD champ',
+		champ: true,
+		c1Frac: '34/40',
+		c1Pct: 85.0,
+		c1Tone: 'good',
+		famOod: '20/24 · 14/16',
+		astTsc: '100% · 95%',
+		validFrac: '17/40',
+		validPct: '42.5%',
+		mutEff: '40.0%',
+		mutCond: '(94.1%)',
+		comp: '17/40',
+		compBest: true,
+		fmt: '40/40',
+		neg: '—',
+		lat: '136.7 s',
+	},
+	{
+		run: 'sealed-t1-v4-a-ckpt79',
+		c1Frac: '33/40',
+		c1Pct: 82.5,
+		c1Tone: 'good',
+		famOod: '21/24 · 12/16',
+		astTsc: '97.5% · 92.5%',
+		validFrac: '8/40',
+		validPct: '20.0%',
+		mutEff: '17.5%',
+		mutCond: '(87.5%)',
+		comp: '8/40',
+		fmt: '40/40',
+		neg: '10/10 · 8/10',
+		lat: '118.7 s',
+		fastest: true,
+	},
+	{
+		run: 'sealed-t1-v4-a (final)',
+		star: '†',
+		c1Frac: '28/40',
+		c1Pct: 70.0,
+		c1Tone: 'mid',
+		famOod: '16/24 · 12/16',
+		astTsc: '85.0% · 85.0%',
+		validFrac: '9/40',
+		validPct: '22.5%',
+		mutEff: '20.0%',
+		mutCond: '(88.9%)',
+		comp: '7/40',
+		fmt: '40/40',
+		neg: '10/10 · 9/10',
+		lat: '125.1 s',
+	},
+];
+const sealedTddRows = view === 'part2-sealed-tdd-e4' ? sealedTddAll.slice(0, 4) : sealedTddAll;
+const showNegCol = view === 'part2-sealed-tdd';
+
+// ── Part 2 · Entry 05.2: Mistral 5 Nano vs. Qwen 35B ────────────────────────
+const mistralRows = [
+	{
+		cfg: 'mistral-5-nano',
+		sub: isEs ? 'high · 6K · 0 rep.' : 'high · 6K · 0 rep.',
+		t1: '24%',
+		finalPct: 24,
+		finalFrac: '6/25',
+		tone: 'warn',
+		rep: '0',
+		lat: '77.3 s',
+		total: '8m 35s',
+		state: 'danger',
+	},
+	{
+		cfg: 'mistral-5-nano',
+		sub: isEs ? 'high · 16K + 1 rep.' : 'high · 16K + 1 rep.',
+		t1: '68%',
+		finalPct: 100,
+		finalFrac: '25/25',
+		tone: 'good',
+		rep: '8',
+		lat: '116.2 s',
+		total: '14m 17s',
+		state: 'normal',
+	},
+	{
+		cfg: 'mistral-5-nano',
+		sub: isEs ? 'low · 16K + 1 rep.' : 'low · 16K + 1 rep.',
+		t1: '52%',
+		finalPct: 96,
+		finalFrac: '24/25',
+		tone: 'good',
+		rep: '11',
+		lat: '55.1 s',
+		total: '6m 41s',
+		state: 'winner',
+		fastest: true,
+	},
+	{
+		cfg: 'qwen-4-35b',
+		sub: isEs ? 'baseline · 6K · 0 rep.' : 'baseline · 6K · 0 rep.',
+		t1: '88%',
+		finalPct: 88,
+		finalFrac: '22/25',
+		tone: 'good',
+		rep: '0',
+		lat: '13.9 s',
+		total: '—',
+		state: 'group',
+	},
+];
+
+// ── Part 2 · Entry 06.2: v4-A checkpoint sweep ──────────────────────────────
+const v4aCkptRows = [
+	{
+		ckpt: 'v4-a-ckpt79',
+		pct: 92.0,
+		frac: '23/25',
+		tone: 'good',
+		tsc: '96.0%',
+		ast: '100.0%',
+		unsol: '24/25',
+		lat: '104.6 s',
+		fail: '018, 025',
+		state: 'winner',
+	},
+	{
+		ckpt: 'v4-a-ckpt158',
+		pct: 88.0,
+		frac: '22/25',
+		tone: 'good',
+		tsc: '100.0%',
+		ast: '100.0%',
+		unsol: '25/25',
+		lat: '121.4 s',
+		fail: '010, 017, 025',
+		state: 'normal',
+	},
+	{
+		ckpt: 'v4-a-ckpt237',
+		pct: 80.0,
+		frac: '20/25',
+		tone: 'good',
+		tsc: '96.0%',
+		ast: '100.0%',
+		unsol: '0/25',
+		lat: '41.3 s',
+		fail: '003, 010, 014, 024, 025',
+		state: 'normal',
+	},
+	{
+		ckpt: 'v4-a-final (317)',
+		pct: 84.0,
+		frac: '21/25',
+		tone: 'good',
+		tsc: '96.0%',
+		ast: '100.0%',
+		unsol: '0/25',
+		lat: '41.1 s',
+		fail: '003, 014, 024, 025',
+		state: 'winner',
+		fastest: true,
+	},
+	{
+		ckpt: isEs ? '(ref.) v3-C (200→584)' : '(ref.) v3-C (200→584)',
+		pct: -1,
+		frac: '72→72→60→64%',
+		tone: 'warn',
+		tsc: '—',
+		ast: '96→92→84→80%',
+		unsol: '—',
+		lat: '—',
+		fail: '—',
+		state: 'group',
+	},
+];
+
+// ── Part 2 · Entry 06.4: human --max-repairs 1 ──────────────────────────────
+const humanRepairRows = [
+	{
+		run: 'P3 · v1 → v1',
+		t1: '64.0%',
+		finalPct: 68.0,
+		rep: '+1',
+		tsc: '100.0%',
+		ast: '100.0%',
+		neg: '100% / 100%',
+		fmt: '—',
+		lat: '162.3 s',
+		winner: false,
+	},
+	{
+		run: 'v3-C + repair1',
+		t1: '40.0%',
+		finalPct: 52.0,
+		rep: '+3',
+		tsc: '100.0%',
+		ast: '96.0%',
+		neg: '100% / 80%',
+		fmt: isEs ? '28/28 código-1º' : '28/28 code-1st',
+		lat: '—',
+		winner: false,
+	},
+	{
+		run: 'v4-a-ckpt79 + repair1',
+		t1: '56.0%',
+		finalPct: 64.0,
+		rep: '+2',
+		tsc: '88.0%',
+		ast: '100.0%',
+		neg: '100% / 100%',
+		fmt: isEs ? '22/25 código-1º' : '22/25 code-1st',
+		lat: '153.3 s',
+		winner: false,
+		fastest: true,
+	},
+	{
+		run: 'v4-a-final + repair1',
+		t1: '60.0%',
+		finalPct: 68.0,
+		rep: '+2',
+		tsc: '100.0%',
+		ast: '100.0%',
+		neg: '100% / 100%',
+		fmt: isEs ? '25/25 código-1º' : '25/25 code-1st',
+		lat: '171.1 s',
+		winner: true,
+	},
+];
+
+// ── Part 3 · Entry 02.4: Round 1 sealed code-only & TDD T1 ──────────────────
+const r1CodeRows = [
+	{
+		model: 'vo-v1',
+		totalFrac: '31/40',
+		totalPct: 77.5,
+		fam: '17/24',
+		ood: '14/16',
+		tsc: '100%',
+		ast: '100%',
+		neg: '100% / 80%',
+		lat: '100.6 s',
+		tone: 'good',
+		state: 'normal',
+	},
+	{
+		model: 'vo-v3-c',
+		totalFrac: '23/40',
+		totalPct: 57.5,
+		fam: '12/24',
+		ood: '11/16',
+		tsc: '100%',
+		ast: '90%',
+		neg: '100% / 90%',
+		lat: '32.3 s',
+		tone: 'warn',
+		state: 'normal',
+		fastest: true,
+	},
+	{
+		model: 'v4-a-final',
+		totalFrac: '31/40',
+		totalPct: 77.5,
+		fam: '17/24',
+		ood: '14/16',
+		tsc: '100%',
+		ast: '100%',
+		neg: '100% / 80%',
+		lat: '34.1 s',
+		tone: 'good',
+		state: 'normal',
+	},
+	{
+		model: 'v4-a-rlvr-r1',
+		sub: isEs ? '7 pasos DPO · récord 9B' : '7 DPO steps · 9B record',
+		totalFrac: '34/40',
+		totalPct: 85.0,
+		fam: '20/24',
+		ood: '14/16',
+		tsc: '100%',
+		ast: '100%',
+		neg: '100% / 80%',
+		lat: '33.3 s',
+		tone: 'good',
+		state: 'winner',
+	},
+];
+
+const r1TddRows = [
+	{
+		run: 'sealed-t1-v3-c',
+		c1Frac: '34/40',
+		c1Pct: 85.0,
+		tone: 'good',
+		famOod: '20/24 · 14/16',
+		astTsc: '100% · 95%',
+		validFrac: '17/40',
+		validPct: '42.5%',
+		mutEff: '40.0%',
+		comp: '17/40',
+		exc: '0/40',
+		neg: '—',
+		state: 'winner',
+	},
+	{
+		run: 'sealed-t1-v4-a (final)',
+		c1Frac: '28/40',
+		c1Pct: 70.0,
+		tone: 'mid',
+		famOod: '16/24 · 12/16',
+		astTsc: '85.0% · 85.0%',
+		validFrac: '9/40',
+		validPct: '22.5%',
+		mutEff: '20.0%',
+		comp: '7/40',
+		exc: '5/40',
+		neg: '10/10 · 9/10',
+		state: 'normal',
+	},
+	{
+		run: 'sealed-t1-v4-a-rlvr-r1',
+		c1Frac: '24/40',
+		c1Pct: 60.0,
+		tone: 'warn',
+		famOod: '15/24 · 9/16',
+		astTsc: '82.5% · 82.5%',
+		validFrac: '9/40',
+		validPct: '22.5%',
+		mutEff: '20.0%',
+		comp: '7/40',
+		exc: '6/40',
+		neg: '10/10 · 8/10',
+		state: 'danger',
+	},
+];
+
+// ── Part 3 · Entry 03.1: Round 1 vs. Clean Round 1B rollouts ────────────────
+const r1VsR1bRows = [
+	{
+		metric: isEs ? 'Recompensa media (0 → 1)' : 'Mean reward (0 → 1)',
+		r1: '0.328',
+		r1b: '0.582',
+		delta: isEs ? '+0,254 (+77 %)' : '+0.254 (+77%)',
+	},
+	{
+		metric: isEs ? 'Formato (fmt)' : 'Format (fmt)',
+		r1: '69.3%',
+		r1b: '93.8%',
+		delta: isEs ? '+24,5 pp' : '+24.5 pp',
+	},
+	{
+		metric: isEs ? 'Compilación (tsc)' : 'Compile (tsc)',
+		r1: '36.3%',
+		r1b: '84.8%',
+		delta: isEs ? '+48,5 pp' : '+48.5 pp',
+	},
+	{
+		metric: 'AST (VO-000..008)',
+		r1: '68.5%',
+		r1b: '93.2%',
+		delta: isEs ? '+24,7 pp' : '+24.7 pp',
+	},
+	{
+		metric: isEs ? 'Contrato (refVitest)' : 'Reference contract (refVitest)',
+		r1: '10.8%',
+		r1b: '28.5%',
+		delta: '2.6×',
+	},
+	{
+		metric: isEs ? 'Truncamiento en T1' : 'T1 truncation',
+		r1: '44.0%',
+		r1b: '8.5%',
+		delta: isEs ? '5× menos' : '5× lower',
+		hi: true,
+	},
+	{
+		metric: isEs ? 'T1 mata ≥1 mutante' : 'T1 kills ≥1 mutant',
+		r1: '4.1%',
+		r1b: '18.0%',
+		delta: '4.4×',
+	},
+	{
+		metric: isEs ? 'Pares DPO limpios' : 'Clean DPO pairs',
+		r1: isEs ? '50 (15 con 0,50)' : '50 (15 at 0.50)',
+		r1b: isEs ? '77 (58 on-policy + 19 rescate)' : '77 (58 on-policy + 19 rescue)',
+		delta: isEs ? '100 % rChosen ≥ 0,80' : '100% rChosen ≥ 0.80',
+		hi: true,
+	},
+];
+
+// ── Part 3 · Entry 04.2: Final A/B across all 4 RLVR runs ───────────────────
+const rlvrAbRows = [
+	{
+		ckpt: 'v4-a-final',
+		sub: isEs ? 'base' : 'base',
+		coFrac: '31/40',
+		coPct: 77.5,
+		coTone: 'good',
+		vs: isEs ? '(ref.)' : '(ref.)',
+		t1Frac: '28/40',
+		t1Pct: 70.0,
+		t1Tone: 'mid',
+		valid: '9/40',
+		mut: '20.0%',
+		comp: '7/40',
+		exc: '5/40',
+		state: 'normal',
+	},
+	{
+		ckpt: 'v4-a-rlvr-r1',
+		sub: isEs ? '7 pasos' : '7 steps',
+		coFrac: '34/40',
+		coPct: 85.0,
+		coTone: 'good',
+		vs: '+3 / 0 (008,012,013)',
+		t1Frac: '24/40',
+		t1Pct: 60.0,
+		t1Tone: 'warn',
+		valid: '9/40',
+		mut: '20.0%',
+		comp: '7/40',
+		exc: '6/40',
+		state: 'winner',
+	},
+	{
+		ckpt: 'v4-a-rlvr-r1b-ep1',
+		sub: isEs ? '20 pasos, muleta' : '20 steps, crutch',
+		coFrac: '31/40',
+		coPct: 77.5,
+		coTone: 'good',
+		vs: '+1 / -1 (+013,-034)',
+		t1Frac: '27/40',
+		t1Pct: 67.5,
+		t1Tone: 'mid',
+		valid: '10/40',
+		mut: '22.5%',
+		comp: '7/40',
+		exc: '6/40',
+		state: 'normal',
+	},
+	{
+		ckpt: 'v4-a-rlvr-r1b',
+		sub: isEs ? '40 pasos, muleta' : '40 steps, crutch',
+		coFrac: '33/40',
+		coPct: 82.5,
+		coTone: 'good',
+		vs: '+2 / 0 (012,013)',
+		t1Frac: '24/40',
+		t1Pct: 60.0,
+		t1Tone: 'warn',
+		valid: '9/40',
+		mut: '20.0%',
+		comp: '6/40',
+		exc: '6/40',
+		state: 'normal',
+	},
+	{
+		ckpt: 'v4-a-rlvr-r1c',
+		sub: isEs ? '12 pasos, sin muleta' : '12 steps, no crutch',
+		coFrac: '32/40',
+		coPct: 80.0,
+		coTone: 'good',
+		vs: '+2 / -1 (+012,+013,-034)',
+		t1Frac: '21/40',
+		t1Pct: 52.5,
+		t1Tone: 'warn',
+		valid: '9/40',
+		mut: '20.0%',
+		comp: '7/40',
+		exc: '5/40',
+		state: 'normal',
+	},
+	{
+		ckpt: 'vo-v3-c',
+		sub: isEs ? 'ref. TDD' : 'TDD ref.',
+		coFrac: '23/40',
+		coPct: 57.5,
+		coTone: 'warn',
+		vs: '0 / -8',
+		t1Frac: '34/40',
+		t1Pct: 85.0,
+		t1Tone: 'good',
+		valid: '17/40',
+		mut: '40.0%',
+		comp: '17/40',
+		exc: '0/40',
+		state: 'group',
+	},
+];
+
+// ── Part 3B · Entry 01: Strategy #1 BF16 weight merge ───────────────────────
+const mergeRows = [
+	{
+		model: 'v4-a-final',
+		sub: isEs ? 'ref. SFT' : 'SFT ref.',
+		coFrac: '31/40',
+		coPct: 77.5,
+		coTone: 'good',
+		tscAst: '100% · 100%',
+		lat: '34.1 s',
+		t1Frac: '28/40',
+		t1Pct: 70.0,
+		t1Tone: 'mid',
+		famOod: '16/24 · 12/16',
+		valid: '9/40',
+		mut: '20.0%',
+		mutCond: '(88.9%)',
+		comp: '7/40',
+		exc: '5/40',
+		state: 'normal',
+	},
+	{
+		model: 'v4-a-rlvr-r1',
+		sub: isEs ? 'campeón CO' : 'CO champ',
+		coFrac: '34/40',
+		coPct: 85.0,
+		coTone: 'good',
+		tscAst: '100% · 100%',
+		lat: '33.3 s',
+		t1Frac: '24/40',
+		t1Pct: 60.0,
+		t1Tone: 'warn',
+		famOod: '15/24 · 9/16',
+		valid: '9/40',
+		mut: '20.0%',
+		mutCond: '(88.9%)',
+		comp: '7/40',
+		exc: '6/40',
+		state: 'normal',
+	},
+	{
+		model: 'vo-v3-c',
+		sub: isEs ? 'campeón TDD' : 'TDD champ',
+		coFrac: '23/40',
+		coPct: 57.5,
+		coTone: 'warn',
+		tscAst: '100% · 90%',
+		lat: '32.3 s',
+		t1Frac: '34/40',
+		t1Pct: 85.0,
+		t1Tone: 'good',
+		famOod: '20/24 · 14/16',
+		valid: '17/40',
+		mut: '40.0%',
+		mutCond: '(94.1%)',
+		comp: '17/40',
+		exc: '0/40',
+		state: 'normal',
+	},
+	{
+		model: 'vo-9b-merge-linear50',
+		sub: isEs ? '0 entreno · todo-terreno' : '0 train · all-rounder',
+		coFrac: '33/40',
+		coPct: 82.5,
+		coTone: 'good',
+		tscAst: '100% · 100%',
+		lat: '32.1 s',
+		fastest: true,
+		t1Frac: '34/40',
+		t1Pct: 85.0,
+		t1Tone: 'good',
+		famOod: '19/24 · 15/16',
+		valid: '13/40',
+		mut: '30.0%',
+		mutCond: '(92.3%)',
+		comp: '12/40',
+		exc: '2/40',
+		state: 'winner',
+	},
+	{
+		model: 'vo-9b-merge-ties50',
+		sub: isEs ? '0 entreno · récord T1' : '0 train · T1 record',
+		coFrac: '33/40',
+		coPct: 82.5,
+		coTone: 'good',
+		tscAst: '97.5% · 97.5%',
+		lat: '42.3 s',
+		t1Frac: '35/40',
+		t1Pct: 87.5,
+		t1Tone: 'good',
+		famOod: '21/24 · 14/16',
+		valid: '13/40',
+		mut: '30.0%',
+		mutCond: '(92.3%)',
+		comp: '11/40',
+		exc: '2/40',
+		state: 'winner',
+	},
+];
+
+// ── Part 3B · Entry 06.3: Complete Final Phase 0–6 9B Scoreboard ────────────
+const finalScoreboardRows = [
+	{
+		model: 'v4-a-final',
+		sub: isEs ? 'SFT currículo' : 'curriculum SFT',
+		coFrac: '31/40',
+		coPct: 77.5,
+		coTone: 'good',
+		unsol: '0/40',
+		lat: '34.1 s',
+		t1Frac: '28/40',
+		t1Pct: 70.0,
+		t1Tone: 'mid',
+		valid: '9/40',
+		mut: '20.0%',
+		mutCond: '(88.9%)',
+		comp: '7/40',
+		exc: '5/40',
+		neg: '10/10 · 9/10',
+		state: 'normal',
+	},
+	{
+		model: 'v4-a-rlvr-r1',
+		sub: isEs ? 'RLVR s/ v4-A · récord CO' : 'RLVR on v4-A · CO record',
+		coFrac: '34/40',
+		coPct: 85.0,
+		coTone: 'good',
+		coBest: true,
+		unsol: '0/40',
+		lat: '33.3 s',
+		t1Frac: '24/40',
+		t1Pct: 60.0,
+		t1Tone: 'warn',
+		valid: '9/40',
+		mut: '20.0%',
+		mutCond: '(88.9%)',
+		comp: '7/40',
+		exc: '6/40',
+		neg: '—',
+		state: 'accent',
+	},
+	{
+		model: 'vo-v3-c',
+		sub: 'SFT TDD',
+		coFrac: '23/40',
+		coPct: 57.5,
+		coTone: 'warn',
+		unsol: '0/40',
+		lat: '32.3 s',
+		t1Frac: '34/40',
+		t1Pct: 85.0,
+		t1Tone: 'good',
+		valid: '17/40',
+		mut: '40.0%',
+		mutCond: '(94.1%)',
+		comp: '17/40',
+		exc: '0/40',
+		excZero: true,
+		neg: '8/10 · 7/10',
+		state: 'normal',
+	},
+	{
+		model: 'vo-v3-c-rlvr-r1',
+		sub: isEs ? 'Est. #2 · RLVR s/ v3-C' : 'Str. #2 · RLVR on v3-C',
+		coFrac: '23/40',
+		coPct: 57.5,
+		coTone: 'warn',
+		unsol: '0/40',
+		lat: '33.5 s',
+		t1Frac: '32/40',
+		t1Pct: 80.0,
+		t1Tone: 'good',
+		valid: '19/40',
+		mut: '45.0%',
+		mutCond: '(94.7%)',
+		comp: '16/40',
+		exc: '0/40',
+		excZero: true,
+		neg: '10/10 · 9/10',
+		state: 'normal',
+	},
+	{
+		model: 'vo-9b-merge-linear50',
+		sub: isEs ? 'Est. #1 · todo-terreno' : 'Str. #1 · all-rounder',
+		coFrac: '33/40',
+		coPct: 82.5,
+		coTone: 'good',
+		unsol: '0/40',
+		lat: '32.1 s',
+		t1Frac: '34/40',
+		t1Pct: 85.0,
+		t1Tone: 'good',
+		valid: '13/40',
+		mut: '30.0%',
+		mutCond: '(92.3%)',
+		comp: '12/40',
+		exc: '2/40',
+		neg: '10/10 · 8/10',
+		state: 'winner',
+	},
+	{
+		model: 'vo-9b-merge-ties50',
+		sub: isEs ? 'Est. #1 · récord T1' : 'Str. #1 · T1 record',
+		coFrac: '33/40',
+		coPct: 82.5,
+		coTone: 'good',
+		unsol: '1/40',
+		lat: '42.3 s',
+		t1Frac: '35/40',
+		t1Pct: 87.5,
+		t1Tone: 'good',
+		t1Best: true,
+		valid: '13/40',
+		mut: '30.0%',
+		mutCond: '(92.3%)',
+		comp: '11/40',
+		exc: '2/40',
+		neg: '10/10 · 8/10',
+		state: 'winner',
+	},
+	{
+		model: 'v3-C T1 Best-of-4',
+		sub: isEs ? 'Est. #3 · récord mut./comp.' : 'Str. #3 · mut./comp. record',
+		coFrac: '—',
+		coPct: -1,
+		coTone: 'mid',
+		unsol: '—',
+		lat: '—',
+		t1Frac: '34/40',
+		t1Pct: 85.0,
+		t1Tone: 'good',
+		valid: '22/40 (55.0%)',
+		mut: '51.2%',
+		mutCond: '(93.2%)',
+		mutBest: true,
+		comp: '18/40 (45.0%)',
+		compBest: true,
+		exc: '0/40',
+		excZero: true,
+		neg: '10/10 · 9/10',
+		state: 'winner',
+	},
+	{
+		model: 'v4-clean r=32 (ckpt-300)',
+		sub: isEs ? 'Fase 5 · ep 0,91' : 'Phase 5 · ep 0.91',
+		coFrac: '30/40',
+		coPct: 75.0,
+		coTone: 'mid',
+		unsol: '6/40',
+		lat: '45.3 s',
+		t1Frac: '32/40',
+		t1Pct: 80.0,
+		t1Tone: 'good',
+		valid: '16/40',
+		mut: '37.5%',
+		mutCond: '(93.8%)',
+		comp: '14/40',
+		exc: '0/40',
+		excZero: true,
+		neg: '10/10 · 8/10',
+		state: 'group',
+	},
+	{
+		model: 'v4-clean r=32 (495 final)',
+		sub: isEs ? 'Fase 5 · ep 1,50' : 'Phase 5 · ep 1.50',
+		coFrac: '30/40',
+		coPct: 75.0,
+		coTone: 'mid',
+		unsol: '19/40',
+		lat: '66.8 s',
+		t1Frac: '32/40',
+		t1Pct: 80.0,
+		t1Tone: 'good',
+		valid: '14/40',
+		mut: '31.3%',
+		mutCond: '(89.3%)',
+		comp: '13/40',
+		exc: '0/40',
+		excZero: true,
+		neg: '10/10 · 9/10',
+		state: 'normal',
+	},
+	{
+		model: 'v4-clean FFT BF16',
+		sub: isEs ? 'Fase 6 · forgetting −15 pp' : 'Phase 6 · forgetting −15 pp',
+		coFrac: '27/40',
+		coPct: 67.5,
+		coTone: 'warn',
+		unsol: '0/40',
+		lat: '30.8 s',
+		fastest: true,
+		t1Frac: '29/40',
+		t1Pct: 72.5,
+		t1Tone: 'mid',
+		valid: '10/40',
+		mut: '23.8%',
+		mutCond: '(95.0%)',
+		comp: '7/40',
+		exc: '0/40',
+		excZero: true,
+		neg: '10/10 · 7/10',
+		state: 'danger',
+	},
+];
+---
+
+<div class="lsc not-content">
+	{view in kpiConfigs && (
+		<div class="lsc__kpis">
+			{kpiConfigs[view].map((k) => (
+				<div class:list={['lsc__kpi', `lsc__kpi--${k.tone}`]}>
+					<span class="lsc__kpi-val">{k.val}</span>
+					<span class="lsc__kpi-label">{k.label}</span>
+					<span class="lsc__kpi-sub">{k.sub}</span>
+				</div>
+			))}
+		</div>
+	)}
+
+	{view === 'part2-p0-p4' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'P0 · P3 · P4 — Reproducción, reparación y curva de checkpoints'
+						: 'P0 · P3 · P4 — Reproduction, repair & checkpoint curve'}
+				</span>
+				<span class="lsc__meta">
+					{isEs ? '0 EVAL-ERROR en 269 prompts' : '0 EVAL-ERROR across 269 prompts'}
+				</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Experimento' : 'Experiment'}</th>
+							<th class="is-num">VO %</th>
+							<th class="is-num">T1 %</th>
+							<th class="is-num">Rep.</th>
+							<th class="is-num"><code>tsc</code></th>
+							<th class="is-num">AST</th>
+							<th class="is-num">{isEs ? 'Tests %' : 'Tests %'}</th>
+							<th class="is-num">Neg. (<code>tsc</code>)</th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{p0p4Rows.map((r) => (
+							<tr
+								class:list={{
+									'is-winner': r.state === 'winner',
+									'is-danger': r.state === 'danger',
+									'is-group-start': r.state === 'group',
+								}}
+							>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">{r.name}</span>
+										<span class="lsc__sub">{r.suite}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__pill', `lsc__pill--${r.voTone}`]}>{pct(r.vo)}</span>
+								</td>
+								<td class="is-num"><span class="lsc__num">{comma(r.t1)}</span></td>
+								<td class="is-num"><span class="lsc__num">{r.rep}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.tsc === '100.0%' }]}>{comma(r.tsc)}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'is-bold': r.ast === '100.0%' }]}>{comma(r.ast)}</span>
+								</td>
+								<td class="is-num"><span class="lsc__num">{comma(r.tests)}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(r.neg)}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'Nota: P0 n=89 OOD pareado (repuntuado): v1 43/89 frente a v3-C 47/89 (both=31, v1-only=12, v3c-only=16, neither=30). En P3 contract (no-leak), solo los fallos visibles dispararon reparación (9, 0 rechazados, tsc 96 % → 100 %). En P4, v3-C pierde −12 pp entre los pasos 300 y 400 (época 2).'
+					: 'Note: Paired P0 n=89 OOD (rescored): v1 43/89 vs. v3-C 47/89 (both=31, v1-only=12, v3c-only=16, neither=30). On P3 contract (no-leak), only visible failures triggered repair (9 triggered, 0 rejected, tsc 96% → 100%). On P4, v3-C loses −12 pp on contract between steps 300 and 400 (epoch 2).'}
+			</p>
+		</div>
+	)}
+
+	{(view === 'part2-sealed-code-e4' || view === 'part2-sealed-code') && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Benchmark sellado · Solo código (Contract@1 y negativos)'
+						: 'Sealed benchmark · Code-only (Contract@1 & clean negatives)'}
+				</span>
+				<span class="lsc__meta">
+					{isEs ? '40 VOs inéditos + 10 neg. · sin --tdd-mode' : '40 unseen VOs + 10 neg. · no --tdd-mode'}
+				</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modelo' : 'Model'}</th>
+							<th class="is-num">{isEs ? 'Total (40)' : 'Total (40)'}</th>
+							<th class="is-num">Fam. · OOD</th>
+							<th class="is-num"><code>tsc</code> · AST</th>
+							<th class="is-num">Neg. no-VO / <code>tsc</code></th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{sealedCodeRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.champ }}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											<code>{r.model}</code>
+											{r.champ && ' 🏆'}
+										</span>
+										{r.sub && <span class="lsc__sub">{r.sub}</span>}
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.tone}`]}>{pct(r.totalPct)}</span>
+										<span class="lsc__sub">{r.totalFrac}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class="lsc__num">
+										<strong class:list={{ 'is-bold': r.boldFam }}>{r.fam}</strong> ·{' '}
+										<span class:list={{ 'is-bold': r.boldOod }}>{r.ood}</span>
+									</span>
+								</td>
+								<td class="is-num">
+									<span class="lsc__num">{comma(`${r.tsc} · ${r.ast}`)}</span>
+								</td>
+								<td class="is-num">
+									<span class="lsc__num">
+										{comma(r.negNoVo)} /{' '}
+										<span class:list={{ 'is-bold': r.boldNegTsc }}>{comma(r.negTsc)}</span>
+									</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{view === 'part2-sealed-code-e4'
+					? isEs
+						? 'Pareado v1 vs. v3-C (n=40): both=23, v1-only=8, v3c-only=0, neither=9. Pareado v1 vs. v3-B: both=27, v1-only=4, v3b-only=1, neither=8.'
+						: 'Paired v1 vs. v3-C (n=40): both=23, v1-only=8, v3c-only=0, neither=9. Paired v1 vs. v3-B: both=27, v1-only=4, v3b-only=1, neither=8.'
+					: isEs
+						? 'Pareado solo código (n=40): v4-a-final vs. vo-v1 (both=29, v1-only=2, v4a-only=2, neither=7 — empate exacto, 0/40 tests sin pedir y 3× más rápido); v4-a-final vs. v3-C (both=23, v3c-only=0, v4a-only=+8, neither=9).'
+						: 'Paired code-only (n=40): v4-a-final vs. vo-v1 (both=29, v1-only=2, v4a-only=2, neither=7 — exact tie with 0/40 unsolicited tests and 3× faster); v4-a-final vs. v3-C (both=23, v3c-only=0, v4a-only=+8, neither=9).'}
+			</p>
+		</div>
+	)}
+
+	{(view === 'part2-sealed-tdd-e4' || view === 'part2-sealed-tdd') && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Benchmark sellado · Código + tests (t0 / t1 + 80 mutantes)'
+						: 'Sealed benchmark · Code + tests (t0 / t1 + 80 mutants)'}
+				</span>
+				<span class="lsc__meta">
+					{isEs ? '40 VOs + 80 mutantes verificados' : '40 VOs + 80 verified mutants'}
+				</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>Run</th>
+							<th class="is-num">Contract@1</th>
+							<th class="is-num">Fam. · OOD</th>
+							<th class="is-num">AST · <code>tsc</code></th>
+							<th class="is-num">{isEs ? 'Tests vál.' : 'Valid tests'}</th>
+							<th class="is-num">{isEs ? 'Mut. eff. (cond.)' : 'Mut. eff. (cond.)'}</th>
+							<th class="is-num">{isEs ? 'Entrega comp.' : 'Complete del.'}</th>
+							<th class="is-num">T1 fmt</th>
+							{showNegCol && <th class="is-num">{isEs ? 'Neg. limpios' : 'Clean neg.'}</th>}
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{sealedTddRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.champ }}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											<code>{r.run}</code>
+											{r.star && <span>{r.star}</span>}
+											{r.champ && ' 🏆'}
+										</span>
+										{r.sub && <span class="lsc__sub">{r.sub}</span>}
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.c1Tone}`]}>{pct(r.c1Pct)}</span>
+										<span class="lsc__sub">{r.c1Frac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.famOod}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(r.astTsc)}</span></td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__num', { 'lsc__best-text': r.compBest }]}>{r.validFrac}</span>
+										<span class="lsc__sub">{comma(r.validPct)}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__num', { 'lsc__best-text': r.compBest }]}>{comma(r.mutEff)}</span>
+										<span class="lsc__sub">{comma(r.mutCond)}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.compBest, 'is-bold': r.compBest }]}>
+										{r.comp}
+									</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fmt === '40/40' }]}>{r.fmt}</span>
+								</td>
+								{showNegCol && (
+									<td class="is-num"><span class="lsc__num">{r.neg}</span></td>
+								)}
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{view === 'part2-sealed-tdd-e4'
+					? isEs
+						? '* sealed-t1-v1 tuvo 2 timeouts de 600 s (sealed-vo-021, sealed-vo-028). Negativos bajo --tdd-mode excluidos por un bug ya corregido en buildTddPrompt (añadía coletilla VO a prompts negativos); métricas limpias arriba (100 % sin sobre-disparo).'
+						: '* sealed-t1-v1 hit 2 600 s timeouts (sealed-vo-021, sealed-vo-028). Negatives under --tdd-mode are excluded due to a now-fixed bug in buildTddPrompt; clean negative metrics are shown above (100% no over-trigger across all three models).'
+					: isEs
+						? '* sealed-t1-v1 tuvo 2 timeouts de 600 s. Los negativos de v4-A ya incluyen el fix de buildTddPrompt. † En sealed-t1-v4-a, 5 de los 6 fallos AST/tsc (003, 012, 017, 018, 024) fueron por emitir un bloque previo File: src/exceptions/invalid-*-error.ts antes del VO; 26/31 tests inválidos compilaron pero fallaron aserciones frente a la referencia (UNIT-TEST).'
+						: '* sealed-t1-v1 hit 2 600 s timeouts. Negatives for v4-A ran with the buildTddPrompt fix. † On sealed-t1-v4-a, 5 of the 6 AST/tsc failures (003, 012, 017, 018, 024) emitted a preceding File: src/exceptions/invalid-*-error.ts block before the VO; 26/31 invalid student suites compiled cleanly yet failed assertions against the reference VO (UNIT-TEST).'}
+			</p>
+		</div>
+	)}
+
+	{view === 'part2-mistral-bench' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Benchmark contract — Mistral 5 Nano (95B NVFP4) vs. Qwen 35B'
+						: 'Contract benchmark — Mistral 5 Nano (95B NVFP4) vs. Qwen 35B'}
+				</span>
+				<span class="lsc__meta">--suite contract --with-spec-prompt · 25 VOs · c=4</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Configuración' : 'Configuration'}</th>
+							<th class="is-num">{isEs ? 'Turno 1' : 'Turn 1'}</th>
+							<th class="is-num">{isEs ? 'Final (All-Green)' : 'Final (All-Green)'}</th>
+							<th class="is-num">{isEs ? 'Reparados' : 'Repaired'}</th>
+							<th class="is-num">{isEs ? 'Lat. media' : 'Avg. latency'}</th>
+							<th class="is-num">{isEs ? 'Total (1 Spark)' : 'Total (1 Spark)'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{mistralRows.map((r) => (
+							<tr
+								class:list={{
+									'is-winner': r.state === 'winner',
+									'is-danger': r.state === 'danger',
+									'is-group-start': r.state === 'group',
+								}}
+							>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name"><code>{r.cfg}</code></span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{comma(r.t1)}</span></td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.tone}`]}>{pct(r.finalPct, 0)}</span>
+										<span class="lsc__sub">{r.finalFrac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.rep}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{r.total}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'mistral-5-nano (low, 16K + 1 rep.) redujo el tiempo total en más de la mitad (14m 17s → 6m 41s) aprobando 24/24 casos sin bucle; solo contract-vo-020 entró en bucle de razonamiento (16.383 / 16.384 tokens).'
+					: 'mistral-5-nano (low, 16K + 1 rep.) cut wall-clock time by more than half (14m 17s → 6m 41s) while passing 24/24 non-looping items; only contract-vo-020 hit a runaway reasoning loop (16,383 / 16,384 reasoning tokens).'}
+			</p>
+		</div>
+	)}
+
+	{view === 'part2-v4a-ckpt' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Barrido de checkpoints v4-A en contract (Etapa 1 → Etapa 2)'
+						: 'v4-A checkpoint sweep on contract (Stage 1 → Stage 2)'}
+				</span>
+				<span class="lsc__meta">{isEs ? '25 VOs · 0 olvido estructural' : '25 VOs · zero structural forgetting'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Corte' : 'Checkpoint'}</th>
+							<th class="is-num"><code>contract</code> (25)</th>
+							<th class="is-num"><code>tsc</code></th>
+							<th class="is-num">AST</th>
+							<th class="is-num">{isEs ? 'Tests sin pedir' : 'Unsol. tests'}</th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Avg. latency'}</th>
+							<th>{isEs ? 'Fallos' : 'Failures'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{v4aCkptRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.state === 'winner', 'is-group-start': r.state === 'group' }}>
+								<td>
+									<span class="lsc__model-name">
+										{r.pct >= 0 ? <code>{r.ckpt}</code> : r.ckpt}
+									</span>
+								</td>
+								<td class="is-num">
+									{r.pct >= 0 ? (
+										<div class="lsc__cell-stack">
+											<span class:list={['lsc__pill', `lsc__pill--${r.tone}`]}>{pct(r.pct)}</span>
+											<span class="lsc__sub">{r.frac}</span>
+										</div>
+									) : (
+										<span class="lsc__num is-muted">{comma(r.frac)}</span>
+									)}
+								</td>
+								<td class="is-num"><span class="lsc__num">{comma(r.tsc)}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.ast === '100.0%' }]}>{comma(r.ast)}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.unsol === '0/25' }]}>{r.unsol}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+								<td><span class="lsc__sub">{r.fail}</span></td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'AST se mantuvo al 100,0 % en los cuatro cortes de v4-A (+20 pp sobre el 80 % final de v3-C), y entre el 50 % y el 75 % del run dejó de emitir tests no solicitados (24–25/25 → 0/25, bajando de 121,4 s a 41,1 s).'
+					: 'AST held at 100.0% across all four v4-A checkpoints (+20 pp over v3-C final 80%), and between 50% and 75% of training the adapter cleanly switched to code-only (24–25/25 → 0/25 unsolicited tests, cutting latency from 121.4 s to 41.1 s).'}
+			</p>
+		</div>
+	)}
+
+	{view === 'part2-human-repair' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'human --max-repairs 1 (25 VOs + 5 negativos)' : 'human --max-repairs 1 (25 VOs + 5 negatives)'}
+				</span>
+				<span class="lsc__meta">{isEs ? '0 errores de transporte' : '0 transport errors'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>Run</th>
+							<th class="is-num">T1 %</th>
+							<th class="is-num">Final VO %</th>
+							<th class="is-num">Rep.</th>
+							<th class="is-num"><code>tsc</code> · AST</th>
+							<th class="is-num">Neg. no-VO / <code>tsc</code></th>
+							<th class="is-num">{isEs ? 'Formato' : 'Format'}</th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{humanRepairRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.winner }}>
+								<td>
+									<span class="lsc__model-name">
+										<code>{r.run}</code>
+										{r.winner && ' 🏆'}
+									</span>
+								</td>
+								<td class="is-num"><span class="lsc__num">{comma(r.t1)}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__pill', r.finalPct >= 68 ? 'lsc__pill--good' : 'lsc__pill--mid']}>
+										{pct(r.finalPct)}
+									</span>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.rep}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(`${r.tsc} · ${r.ast}`)}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(r.neg)}</span></td>
+								<td class="is-num"><span class="lsc__num">{r.fmt}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part3-r1-code' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Ronda 1 RLVR · Solo código en sealed (40 VOs)' : 'RLVR Round 1 · Sealed code-only (40 VOs)'}
+				</span>
+				<span class="lsc__meta">{isEs ? '0/40 tests no pedidos · 0 errores' : '0/40 unsolicited tests · 0 errors'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modelo' : 'Model'}</th>
+							<th class="is-num">Total (40)</th>
+							<th class="is-num">Fam. · OOD</th>
+							<th class="is-num"><code>tsc</code> · AST</th>
+							<th class="is-num">Neg. no-VO / <code>tsc</code></th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{r1CodeRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.state === 'winner' }}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											<code>{r.model}</code>
+											{r.state === 'winner' && ' 🏆'}
+										</span>
+										{r.sub && <span class="lsc__sub">{r.sub}</span>}
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.tone}`]}>{pct(r.totalPct)}</span>
+										<span class="lsc__sub">{r.totalFrac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{`${r.fam} · ${r.ood}`}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(`${r.tsc} · ${r.ast}`)}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(r.neg)}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part3-r1-tdd' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs ? 'Ronda 1 RLVR · TDD T1 + 80 mutantes' : 'RLVR Round 1 · TDD T1 + 80 mutants'}
+				</span>
+				<span class="lsc__meta">{isEs ? 'sealed (40 VOs + 10 neg.)' : 'sealed (40 VOs + 10 neg.)'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>Run</th>
+							<th class="is-num">Contract@1</th>
+							<th class="is-num">Fam. · OOD</th>
+							<th class="is-num">AST · <code>tsc</code></th>
+							<th class="is-num">{isEs ? 'Tests vál.' : 'Valid tests'}</th>
+							<th class="is-num">Mut. eff.</th>
+							<th class="is-num">{isEs ? 'Entrega comp.' : 'Complete del.'}</th>
+							<th class="is-num"><code>src/exc</code> 1º</th>
+							<th class="is-num">{isEs ? 'Neg. limpios' : 'Clean neg.'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{r1TddRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.state === 'winner', 'is-danger': r.state === 'danger' }}>
+								<td>
+									<span class="lsc__model-name">
+										<code>{r.run}</code>
+										{r.state === 'winner' && ' 🏆'}
+									</span>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.tone}`]}>{pct(r.c1Pct)}</span>
+										<span class="lsc__sub">{r.c1Frac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.famOod}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(r.astTsc)}</span></td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class="lsc__num">{r.validFrac}</span>
+										<span class="lsc__sub">{comma(r.validPct)}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{comma(r.mutEff)}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.state === 'winner' }]}>{r.comp}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__micro', r.exc === '0/40' ? 'lsc__micro--good' : 'lsc__micro--warn']}>
+										{r.exc}
+									</span>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.neg}</span></td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part3-r1-vs-r1b' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Salto en calidad de rollouts — Ronda 1 → Ronda 1B limpia'
+						: 'Rollout quality jump — Round 1 → Clean Round 1B'}
+				</span>
+				<span class="lsc__meta">400 → 600 rollouts · chappie + tars</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Métrica' : 'Metric'}</th>
+							<th class="is-num">{isEs ? 'Ronda 1 (400)' : 'Round 1 (400)'}</th>
+							<th class="is-num">{isEs ? 'Ronda 1B limpia (600)' : 'Clean Round 1B (600)'}</th>
+							<th class="is-num">{isEs ? 'Cambio' : 'Delta'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{r1VsR1bRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.hi }}>
+								<td><span class="lsc__model-name">{r.metric}</span></td>
+								<td class="is-num"><span class="lsc__num is-muted">{comma(r.r1)}</span></td>
+								<td class="is-num"><span class="lsc__num is-bold">{comma(r.r1b)}</span></td>
+								<td class="is-num"><span class="lsc__pill lsc__pill--good">{r.delta}</span></td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'Detalle de los 77 pares: T1 (60: 19 perfectos 1,00, 2 de 0,94, 1 de 0,88, 19 de 0,80, 19 rescate) y code_only (17/17 perfectos 1,00), con 0 chosen truncados.'
+					: 'Pair breakdown (77): T1 (60: 19 perfect 1.00, 2 0.94, 1 0.88, 19 0.80, 19 rescue) and code_only (17/17 perfect 1.00), 0 truncated chosen.'}
+			</p>
+		</div>
+	)}
+
+	{view === 'part3-rlvr-ab' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Comparativa final A/B de las 4 corridas RLVR en sealed'
+						: 'Final A/B comparison across all 4 RLVR runs on sealed'}
+				</span>
+				<span class="lsc__meta">40 VOs + 10 neg. + 80 mutantes</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>Checkpoint</th>
+							<th class="is-num">{isEs ? 'Solo código (40)' : 'Code-only (40)'}</th>
+							<th class="is-num">Vs. <code>v4-a-final</code></th>
+							<th class="is-num"><code>T1 Contract@1</code></th>
+							<th class="is-num">{isEs ? 'Tests vál.' : 'Valid tests'}</th>
+							<th class="is-num">Mut. eff.</th>
+							<th class="is-num">{isEs ? 'Entrega comp.' : 'Complete del.'}</th>
+							<th class="is-num"><code>src/exc</code> 1º</th>
+						</tr>
+					</thead>
+					<tbody>
+						{rlvrAbRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.state === 'winner', 'is-group-start': r.state === 'group' }}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											<code>{r.ckpt}</code>
+											{r.state === 'winner' && ' 🏆'}
+										</span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.coTone}`]}>{pct(r.coPct)}</span>
+										<span class="lsc__sub">{r.coFrac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__sub">{r.vs}</span></td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.t1Tone}`]}>{pct(r.t1Pct)}</span>
+										<span class="lsc__sub">{r.t1Frac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.valid}</span></td>
+								<td class="is-num"><span class="lsc__num">{comma(r.mut)}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.comp === '17/40' }]}>{r.comp}</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__micro', r.exc === '0/40' ? 'lsc__micro--good' : 'lsc__micro--warn']}>
+										{r.exc}
+									</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'Bootstrap pareado (10.000) de r1c: vs. v4-a-final, T1 Contract@1 −17,5 pp [−30,0, −7,5] y entrega completa 0,0 pp [−7,5, +7,5]; vs. r1b-ep1, Contract@1 −15,0 pp [−27,5, −5,0]. En solo código: 0/40 tests no pedidos, 100 % tsc / 100 % AST / 33,5 s.'
+					: 'Paired bootstrap (10,000) for r1c: vs. v4-a-final, T1 Contract@1 −17.5 pp [−30.0, −7.5] and complete delivery 0.0 pp [−7.5, +7.5]; vs. r1b-ep1, Contract@1 −15.0 pp [−27.5, −5.0]. Code-only: 0/40 unsolicited tests, 100% tsc / 100% AST / 33.5 s.'}
+			</p>
+		</div>
+	)}
+
+	{view === 'part3b-merge' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Estrategia #1 · Fusión BF16 en sealed (linear50 y ties50)'
+						: 'Strategy #1 · BF16 weight merge on sealed (linear50 & ties50)'}
+				</span>
+				<span class="lsc__meta">
+					{isEs ? '40 VOs + 10 neg. + 80 mutantes · 0 pasos' : '40 VOs + 10 neg. + 80 mutants · 0 train steps'}
+				</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modelo' : 'Model'}</th>
+							<th class="is-num">{isEs ? 'Solo cód. (40)' : 'Code-only (40)'}</th>
+							<th class="is-num"><code>tsc</code> · AST</th>
+							<th class="is-num">{isEs ? 'Lat. CO' : 'CO lat.'}</th>
+							<th class="is-num"><code>T1 Contract@1</code></th>
+							<th class="is-num">Fam. · OOD</th>
+							<th class="is-num">{isEs ? 'Tests vál.' : 'Valid tests'}</th>
+							<th class="is-num">Mut. eff. (cond.)</th>
+							<th class="is-num">{isEs ? 'Entrega' : 'Complete'}</th>
+							<th class="is-num"><code>src/exc</code> 1º</th>
+						</tr>
+					</thead>
+					<tbody>
+						{mergeRows.map((r) => (
+							<tr class:list={{ 'is-winner': r.state === 'winner' }}>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											<code>{r.model}</code>
+											{r.state === 'winner' && ' 🏆'}
+										</span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.coTone}`]}>{pct(r.coPct)}</span>
+										<span class="lsc__sub">{r.coFrac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{comma(r.tscAst)}</span></td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest }]}>{comma(r.lat)}</span>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.t1Tone}`]}>{pct(r.t1Pct)}</span>
+										<span class="lsc__sub">{r.t1Frac}</span>
+									</div>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.famOod}</span></td>
+								<td class="is-num"><span class="lsc__num">{r.valid}</span></td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class="lsc__num">{comma(r.mut)}</span>
+										<span class="lsc__sub">{comma(r.mutCond)}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.comp === '17/40' || r.comp === '12/40' }]}>
+										{r.comp}
+									</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__micro', r.exc === '0/40' ? 'lsc__micro--good' : 'lsc__micro--warn']}>
+										{r.exc}
+									</span>
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'Negativos limpios: ambos merges mantienen 10/10 (100 %) sin sobre-disparo y 8/10 (80 %) compilan en solo código y T1.'
+					: 'Clean negatives: both merges held 10/10 (100%) no over-trigger and 8/10 (80%) compile in both code-only and T1.'}
+			</p>
+		</div>
+	)}
+
+	{view === 'part3b-bestof4' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Estrategia #3 · Best-of-4 sin fugas (temp=0 / 0,6)'
+						: 'Strategy #3 · Zero-leak Best-of-4 (temp=0 / 0.6)'}
+				</span>
+				<span class="lsc__meta">
+					{isEs ? 'Rankings solo con AST + tsc + tests propios' : 'Ranked strictly by AST + tsc + self-tests'}
+				</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modelo / Modo' : 'Model / Mode'}</th>
+							<th class="is-num">Best-of-1 → Best-of-4</th>
+							<th class="is-num"><code>tsc</code> · AST</th>
+							<th class="is-num">{isEs ? 'Tests vál. (ref.)' : 'Valid tests (ref.)'}</th>
+							<th class="is-num">Mut. eff. (cond.)</th>
+							<th class="is-num">{isEs ? 'Entrega comp.' : 'Complete del.'}</th>
+							<th class="is-num">Neg. no-VO / <code>tsc</code></th>
+							<th>{isEs ? 'Elegido' : 'Chosen'}</th>
+							<th class="is-num">{isEs ? 'Latencia' : 'Latency'}</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>
+								<div class="lsc__model">
+									<span class="lsc__model-name"><code>v4-a-rlvr-r1</code></span>
+									<span class="lsc__sub">{isEs ? 'solo código' : 'code-only'}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__pill lsc__pill--good">{isEs ? '82,5 %' : '82.5%'}</span>
+									<span class="lsc__sub">34/40 → 33/40*</span>
+								</div>
+							</td>
+							<td class="is-num"><span class="lsc__num is-bold">100% · 100%</span></td>
+							<td class="is-num"><span class="lsc__num is-muted">—</span></td>
+							<td class="is-num"><span class="lsc__num is-muted">—</span></td>
+							<td class="is-num"><span class="lsc__num is-muted">—</span></td>
+							<td class="is-num"><span class="lsc__num is-bold">10/10 · 10/10 (100%)</span></td>
+							<td><span class="lsc__sub">{isEs ? 'VO {0:40} · Neg {0:8,2:1,3:1}' : 'VO {0:40} · Neg {0:8,2:1,3:1}'}</span></td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num">{comma('42.2 s')}</span>
+									<span class="lsc__sub">{comma('+8.9 s')}</span>
+								</div>
+							</td>
+						</tr>
+						<tr class="is-winner">
+							<td>
+								<div class="lsc__model">
+									<span class="lsc__model-name"><code>vo-v3-c</code> 🏆</span>
+									<span class="lsc__sub">T1 + {isEs ? 'mutantes' : 'mutants'}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__pill lsc__pill--good">{isEs ? '85,0 %' : '85.0%'}</span>
+									<span class="lsc__sub">34/40 → 34/40</span>
+								</div>
+							</td>
+							<td class="is-num"><span class="lsc__num is-bold">100% · 100%</span></td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__best-text">22/40 ({comma('55.0%')})</span>
+									<span class="lsc__sub">17/40 → 22/40</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__best-text">{comma('51.2%')} ({comma('93.2%')})</span>
+									<span class="lsc__sub">{comma('40.0% → 51.2%')}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__best-text">18/40 ({comma('45.0%')})</span>
+									<span class="lsc__sub">17/40 → 18/40</span>
+								</div>
+							</td>
+							<td class="is-num"><span class="lsc__num">10/10 · 9/10 (90%)</span></td>
+							<td><span class="lsc__sub">{isEs ? 'VO {0:30,1:4,2:2,3:4} · Neg {0:10}' : 'VO {0:30,1:4,2:2,3:4} · Neg {0:10}'}</span></td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__best-text">{comma('132.8 s')}</span>
+									<span class="lsc__sub">{comma('-3.9 s')}</span>
+								</div>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? '* La diferencia de 1 caso (sealed-vo-013) entre r1-merged y LoRA r1 proviene del redondeo BF16 al fusionar; dentro de r1-merged, cand#0 ganó 40/40 VOs.'
+					: '* The 1-case diff (sealed-vo-013) between r1-merged and LoRA r1 comes from BF16 merge rounding; inside r1-merged, cand#0 won 40/40 VOs.'}
+			</p>
+		</div>
+	)}
+
+	{view === 'part3b-ckpt300-vs-495' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Ablación v4-clean r=32 — checkpoint-300 vs. checkpoint-495'
+						: 'v4-clean r=32 ablation — checkpoint-300 vs. checkpoint-495'}
+				</span>
+				<span class="lsc__meta">{isEs ? 'época 0,91 frente a época 1,50' : 'epoch 0.91 vs. epoch 1.50'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>Checkpoint</th>
+							<th class="is-num">{isEs ? 'Solo cód. (tsc · AST)' : 'Code-only (tsc · AST)'}</th>
+							<th class="is-num">{isEs ? 'Sin pedir' : 'Unsol.'}</th>
+							<th class="is-num">{isEs ? 'Lat. CO' : 'CO lat.'}</th>
+							<th class="is-num"><code>T1 Contract@1</code></th>
+							<th class="is-num">{isEs ? 'Tests vál.' : 'Valid tests'}</th>
+							<th class="is-num">Mut. eff. (cond.)</th>
+							<th class="is-num">{isEs ? 'Entrega' : 'Complete'}</th>
+							<th class="is-num"><code>src/exc</code></th>
+							<th class="is-num">Neg. CO / T1</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr class="is-winner">
+							<td>
+								<div class="lsc__model">
+									<span class="lsc__model-name"><code>checkpoint-300</code> 🏆</span>
+									<span class="lsc__sub">{isEs ? 'ep 0,91' : 'ep 0.91'}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num is-bold">30/40 ({comma('75.0%')})</span>
+									<span class="lsc__sub lsc__best-text">100% · 100%</span>
+								</div>
+							</td>
+							<td class="is-num"><span class="lsc__pill lsc__pill--good">6/40</span></td>
+							<td class="is-num"><span class="lsc__best-text">{comma('45.3 s')}</span></td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num is-bold">32/40 ({comma('80.0%')})</span>
+									<span class="lsc__sub lsc__best-text">100% · 100%</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__best-text">16/40</span>
+									<span class="lsc__sub">{comma('40.0%')}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__best-text">{comma('37.5%')}</span>
+									<span class="lsc__sub">{comma('(93.8%)')}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__best-text">14/40</span>
+									<span class="lsc__sub">{comma('35.0%')}</span>
+								</div>
+							</td>
+							<td class="is-num"><span class="lsc__micro lsc__micro--good">0/40</span></td>
+							<td class="is-num"><span class="lsc__num">10/10 · 8/10</span></td>
+						</tr>
+						<tr>
+							<td>
+								<div class="lsc__model">
+									<span class="lsc__model-name"><code>checkpoint-495</code></span>
+									<span class="lsc__sub">{isEs ? 'ep 1,50' : 'ep 1.50'}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num">30/40 ({comma('75.0%')})</span>
+									<span class="lsc__sub">{comma('100% · 97.5%')}</span>
+								</div>
+							</td>
+							<td class="is-num"><span class="lsc__pill lsc__pill--warn">19/40</span></td>
+							<td class="is-num"><span class="lsc__num">{comma('66.8 s')}</span></td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num">32/40 ({comma('80.0%')})</span>
+									<span class="lsc__sub">{comma('97.5% · 97.5%')}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num">14/40</span>
+									<span class="lsc__sub">{comma('35.0%')}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num">{comma('31.3%')}</span>
+									<span class="lsc__sub">{comma('(89.3%)')}</span>
+								</div>
+							</td>
+							<td class="is-num">
+								<div class="lsc__cell-stack">
+									<span class="lsc__num">13/40</span>
+									<span class="lsc__sub">{comma('32.5%')}</span>
+								</div>
+							</td>
+							<td class="is-num"><span class="lsc__micro lsc__micro--good">0/40</span></td>
+							<td class="is-num"><span class="lsc__num is-bold">10/10 · 9/10</span></td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	)}
+
+	{view === 'part3b-final-scoreboard' && (
+		<div class="lsc__card">
+			<div class="lsc__head">
+				<span class="lsc__title">
+					{isEs
+						? 'Marcador final completo Qwen3.5-9B (Fases 0–6)'
+						: 'Complete final Qwen3.5-9B scoreboard (Phases 0–6)'}
+				</span>
+				<span class="lsc__meta">40 VOs + 10 neg. + 80 {isEs ? 'mutantes' : 'mutants'}</span>
+			</div>
+			<div class="lsc__scroll">
+				<table class="lsc__table">
+					<thead>
+						<tr>
+							<th>{isEs ? 'Modelo / Fase' : 'Model / Phase'}</th>
+							<th class="is-num">{isEs ? 'Solo cód. (40)' : 'Code-only (40)'}</th>
+							<th class="is-num">{isEs ? 'Sin pedir' : 'Unsol.'}</th>
+							<th class="is-num">{isEs ? 'Lat. CO' : 'CO lat.'}</th>
+							<th class="is-num"><code>T1 Contract@1</code></th>
+							<th class="is-num">{isEs ? 'Tests vál.' : 'Valid tests'}</th>
+							<th class="is-num">Mut. eff. (cond.)</th>
+							<th class="is-num">{isEs ? 'Entrega' : 'Complete'}</th>
+							<th class="is-num"><code>src/exc</code></th>
+							<th class="is-num">Neg. T1</th>
+						</tr>
+					</thead>
+					<tbody>
+						{finalScoreboardRows.map((r) => (
+							<tr
+								class:list={{
+									'is-winner': r.state === 'winner',
+									'is-accent': r.state === 'accent',
+									'is-danger': r.state === 'danger',
+									'is-group-start': r.state === 'group',
+								}}
+							>
+								<td>
+									<div class="lsc__model">
+										<span class="lsc__model-name">
+											<code>{r.model}</code>
+											{r.state === 'winner' && ' 🏆'}
+										</span>
+										<span class="lsc__sub">{r.sub}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									{r.coPct >= 0 ? (
+										<div class="lsc__cell-stack">
+											<span class:list={['lsc__pill', `lsc__pill--${r.coTone}`]}>{pct(r.coPct)}</span>
+											<span class:list={['lsc__sub', { 'lsc__best-text': r.coBest }]}>{r.coFrac}</span>
+										</div>
+									) : (
+										<span class="lsc__num is-muted">—</span>
+									)}
+								</td>
+								<td class="is-num">
+									<span
+										class:list={[
+											'lsc__num',
+											{
+												'lsc__best-text': r.unsol === '0/40',
+												'is-muted': r.unsol === '—',
+											},
+										]}
+									>
+										{r.unsol}
+									</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.fastest, 'is-muted': r.lat === '—' }]}>
+										{comma(r.lat)}
+									</span>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__pill', `lsc__pill--${r.t1Tone}`]}>{pct(r.t1Pct)}</span>
+										<span class:list={['lsc__sub', { 'lsc__best-text': r.t1Best }]}>{r.t1Frac}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.compBest }]}>{comma(r.valid)}</span>
+								</td>
+								<td class="is-num">
+									<div class="lsc__cell-stack">
+										<span class:list={['lsc__num', { 'lsc__best-text': r.mutBest }]}>{comma(r.mut)}</span>
+										<span class="lsc__sub">{comma(r.mutCond)}</span>
+									</div>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__num', { 'lsc__best-text': r.compBest, 'is-bold': r.compBest }]}>
+										{comma(r.comp)}
+									</span>
+								</td>
+								<td class="is-num">
+									<span class:list={['lsc__micro', r.excZero ? 'lsc__micro--good' : 'lsc__micro--warn']}>
+										{r.exc}
+									</span>
+								</td>
+								<td class="is-num"><span class="lsc__num">{r.neg}</span></td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p class="lsc__foot">
+				{isEs
+					? 'Fila azul = récord solo código (v4-a-rlvr-r1, 85,0 %). Filas verdes = mejores todo-terreno y récords T1 / mutación (linear50, ties50, Best-of-4). Fila roja = regresión significativa de FFT BF16 (−15,0 pp en entregas completas frente a LoRA r=32).'
+					: 'Blue row = code-only record (v4-a-rlvr-r1, 85.0%). Emerald rows = best all-rounders & T1 / mutation records (linear50, ties50, Best-of-4). Coral row = significant FFT BF16 regression (−15.0 pp complete deliveries vs. LoRA r=32).'}
+			</p>
+		</div>
+	)}
+</div>
+
+<style>
+	.lsc {
+		margin: 1.25rem 0 1.5rem;
+		font-family: var(--dddu-font-sans);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.lsc__card {
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-radius: 4px;
+		overflow: hidden;
+	}
+
+	.lsc__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.45rem 0.85rem;
+		padding: 0.65rem 0.9rem;
+		border-bottom: 1px solid var(--dddu-border);
+		background: color-mix(in srgb, var(--dddu-surface-strong) 75%, var(--dddu-surface));
+	}
+
+	.lsc__title {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.72rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.055em;
+		color: var(--dddu-text);
+	}
+
+	.lsc__meta {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		color: var(--dddu-soft);
+	}
+
+	.lsc__scroll {
+		overflow-x: auto;
+	}
+
+	.lsc__table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.84rem;
+		line-height: 1.35;
+		background: var(--dddu-bg);
+	}
+
+	.lsc__table thead th {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.68rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.055em;
+		color: var(--dddu-soft);
+		background: var(--dddu-surface);
+		padding: 0.55rem 0.75rem;
+		border-bottom: 1px solid var(--dddu-border);
+		text-align: left;
+		white-space: nowrap;
+		vertical-align: bottom;
+	}
+
+	.lsc__table th.is-num,
+	.lsc__table td.is-num {
+		text-align: right;
+	}
+
+	.lsc__table tbody td {
+		padding: 0.62rem 0.75rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--dddu-border) 75%, transparent);
+		vertical-align: middle;
+	}
+
+	.lsc__table tbody tr:last-child td {
+		border-bottom: 0;
+	}
+
+	.lsc__table tbody tr:hover td {
+		background: color-mix(in srgb, var(--dddu-surface) 65%, transparent);
+	}
+
+	.lsc__table tbody tr.is-winner td {
+		background: rgba(16, 185, 129, 0.075);
+	}
+
+	.lsc__table tbody tr.is-winner td:first-child {
+		box-shadow: inset 3px 0 0 #10b981;
+	}
+
+	.lsc__table tbody tr.is-danger td {
+		background: rgba(239, 68, 68, 0.065);
+	}
+
+	.lsc__table tbody tr.is-danger td:first-child {
+		box-shadow: inset 3px 0 0 #ef4444;
+	}
+
+	.lsc__table tbody tr.is-accent td {
+		background: rgba(59, 130, 246, 0.075);
+	}
+
+	.lsc__table tbody tr.is-accent td:first-child {
+		box-shadow: inset 3px 0 0 #3b82f6;
+	}
+
+	.lsc__table tbody tr.is-group-start td {
+		border-top: 2px solid var(--dddu-border);
+	}
+
+	.lsc__model {
+		display: flex;
+		flex-direction: column;
+		gap: 0.14rem;
+	}
+
+	.lsc__model-name {
+		color: var(--dddu-text);
+		font-weight: 560;
+		white-space: nowrap;
+	}
+
+	.lsc__model-name code {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.78rem;
+		background: transparent;
+		padding: 0;
+		border: 0;
+		color: var(--dddu-text);
+		font-weight: 600;
+	}
+
+	.lsc__sub {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.69rem;
+		color: var(--dddu-soft);
+		white-space: nowrap;
+	}
+
+	.lsc__cell-stack {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.16rem;
+	}
+
+	.lsc__num {
+		font-size: 0.85rem;
+		color: var(--dddu-prose);
+		white-space: nowrap;
+	}
+
+	.lsc__num.is-bold {
+		font-weight: 680;
+		color: var(--dddu-text);
+	}
+
+	.lsc__num.is-muted {
+		color: var(--dddu-soft);
+	}
+
+	.lsc__best-text {
+		color: #10b981;
+		font-weight: 680;
+	}
+
+	:global([data-theme='light']) .lsc__best-text {
+		color: #047857;
+	}
+
+	.lsc__pill {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.12rem 0.45rem;
+		border-radius: 3px;
+		font-family: var(--dddu-font-mono);
+		font-size: 0.76rem;
+		font-weight: 700;
+		line-height: 1.3;
+		white-space: nowrap;
+		border: 1px solid transparent;
+	}
+
+	.lsc__pill--good {
+		background: rgba(16, 185, 129, 0.14);
+		border-color: rgba(16, 185, 129, 0.36);
+		color: #34d399;
+	}
+
+	.lsc__pill--mid {
+		background: rgba(245, 158, 11, 0.12);
+		border-color: rgba(245, 158, 11, 0.32);
+		color: #fbbf24;
+	}
+
+	.lsc__pill--warn {
+		background: rgba(239, 68, 68, 0.12);
+		border-color: rgba(239, 68, 68, 0.32);
+		color: #f87171;
+	}
+
+	:global([data-theme='light']) .lsc__pill--good {
+		background: #d1fae5;
+		border-color: #6ee7b7;
+		color: #065f46;
+	}
+
+	:global([data-theme='light']) .lsc__pill--mid {
+		background: #fef3c7;
+		border-color: #fcd34d;
+		color: #92400e;
+	}
+
+	:global([data-theme='light']) .lsc__pill--warn {
+		background: #fee2e2;
+		border-color: #fca5a5;
+		color: #991b1b;
+	}
+
+	.lsc__micro {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.63rem;
+		font-weight: 600;
+		padding: 0.06rem 0.35rem;
+		border-radius: 2px;
+		white-space: nowrap;
+	}
+
+	.lsc__micro--good {
+		background: rgba(16, 185, 129, 0.18);
+		color: #34d399;
+	}
+
+	.lsc__micro--warn {
+		background: rgba(239, 68, 68, 0.16);
+		color: #f87171;
+	}
+
+	:global([data-theme='light']) .lsc__micro--good {
+		background: #d1fae5;
+		color: #065f46;
+	}
+
+	:global([data-theme='light']) .lsc__micro--warn {
+		background: #fee2e2;
+		color: #991b1b;
+	}
+
+	.lsc__foot {
+		margin: 0;
+		padding: 0.55rem 0.9rem;
+		border-top: 1px solid var(--dddu-border);
+		font-size: 0.74rem;
+		line-height: 1.45;
+		color: var(--dddu-muted);
+		background: var(--dddu-surface);
+	}
+
+	.lsc__kpis {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.65rem;
+	}
+
+	.lsc__kpi {
+		display: flex;
+		flex-direction: column;
+		gap: 0.22rem;
+		padding: 0.75rem 0.85rem;
+		background: var(--dddu-surface);
+		border: 1px solid var(--dddu-border);
+		border-top-width: 2px;
+		border-radius: 4px;
+	}
+
+	.lsc__kpi--good {
+		border-top-color: #10b981;
+	}
+
+	.lsc__kpi--mid {
+		border-top-color: #f59e0b;
+	}
+
+	.lsc__kpi--neutral {
+		border-top-color: var(--dddu-soft);
+	}
+
+	.lsc__kpi-val {
+		font-family: var(--dddu-font-mono);
+		font-size: 1.32rem;
+		font-weight: 720;
+		line-height: 1.15;
+		color: var(--dddu-text);
+		letter-spacing: -0.02em;
+	}
+
+	.lsc__kpi--good .lsc__kpi-val {
+		color: #34d399;
+	}
+
+	.lsc__kpi--mid .lsc__kpi-val {
+		color: #fbbf24;
+	}
+
+	:global([data-theme='light']) .lsc__kpi--good .lsc__kpi-val {
+		color: #065f46;
+	}
+
+	:global([data-theme='light']) .lsc__kpi--mid .lsc__kpi-val {
+		color: #92400e;
+	}
+
+	.lsc__kpi-label {
+		font-size: 0.76rem;
+		font-weight: 600;
+		color: var(--dddu-text);
+		line-height: 1.25;
+	}
+
+	.lsc__kpi-sub {
+		font-family: var(--dddu-font-mono);
+		font-size: 0.65rem;
+		color: var(--dddu-soft);
+		line-height: 1.3;
+	}
+
+	@media (max-width: 720px) {
+		.lsc__kpis {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 420px) {
+		.lsc__kpis {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

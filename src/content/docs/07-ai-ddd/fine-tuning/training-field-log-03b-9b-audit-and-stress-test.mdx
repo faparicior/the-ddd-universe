@@ -15,10 +15,13 @@ reviewNotes: "Part 3B closed (Phases 0–6 complete): forensic audit, strategies
 ---
 
 import Phase5TrainingCharts from '../../../../components/Phase5TrainingCharts.astro';
+import LabScorecardV4 from '../../../../components/LabScorecardV4.astro';
 
 **Status:** Closed (Phases 0–6 complete) · **Started:** 2026-12-31 · **Closed:** 2027-01-01
 
 Before jumping to `Qwen4-35B-A3B`, we ran a cold forensic audit across the first two field logs, the actual JSONL training datasets, and the failure records in `eval-contract-sealed.vo.jsonl`. This post captures **everything achieved so far**, **the 5 real gaps and bugs we uncovered** (including why we accidentally taught the `src/exceptions/` tic ourselves inside SFT), **how to prevent them going forward**, and the **live scoreboard for the 5 `9B` stress-test strategies**.
+
+<LabScorecardV4 lang="en" view="kpi-part3b" />
 
 ---
 
@@ -46,9 +49,9 @@ The model **did not invent the `src/exceptions/` tic**: we accidentally taught i
 
 | Dataset | Rows with commented-out `src/.../exceptions/...` block | Is it the 1st `File:` path? |
 | --- | ---: | ---: |
-| `vo-train-final.jsonl` (`1,016`) | **`22` rows** | `0` |
-| `v3-c-train.jsonl` (`2,333`) | **`22` rows** | `0` |
-| `v4-a-train.jsonl` (`2,534`) | **`22` rows** | `0` |
+| `vo-train-final.jsonl` (1,016) | **22 rows** | 0 |
+| `v3-c-train.jsonl` (2,333) | **22 rows** | 0 |
+| `v4-a-train.jsonl` (2,534) | **22 rows** | 0 |
 
 By source shard: `v3-family-a-gen` (`22/904`), `v3-family-b-tdd` (`22/879`), `v3-family-e-existing-tests` (`21/879`), `v3-family-f-repair` (`13/364`), and `valid` (`4` rows across `A/B/E/G`). Concrete examples: `positive-weight-kg.ts` + `invalid-weight-error.ts`, `lead-time-days.ts` + `invalid-lead-time-days-error.ts`, `seat-accessibility.ts` + 2 commented exceptions, and `evidence-window.ts` with the exception on line 0.
 
@@ -118,15 +121,7 @@ Mandatory rules before training any future model (including stations `03`–`10`
 
 ### Sealed results (`40` VOs + `10` negatives + `80` mutants, `0` errors)
 
-| Model | Code-only (`40`) | `tsc` · AST | CO lat. | `T1 Contract@1` | Fam. · OOD | Valid tests | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v4-a-final` *(SFT ref.)* | 31/40 (77.5%) | 100% · 100% | 34.1 s | 28/40 (70.0%) | 16/24 · 12/16 | 9/40 | 20.0% (88.9%) | 7/40 | `5/40` |
-| `v4-a-rlvr-r1` *(CO champ)* | **34/40 (85.0%)** | 100% · 100% | 33.3 s | 24/40 (60.0%) | 15/24 · 9/16 | 9/40 | 20.0% (88.9%) | 7/40 | `6/40` |
-| `vo-v3-c` *(TDD champ)* | 23/40 (57.5%) | 100% · 90% | 32.3 s | 34/40 (85.0%) | 20/24 · 14/16 | **17/40** | **40.0% (94.1%)** | **17/40** | **`0/40`** |
-| **`vo-9b-merge-linear50`** 🏆 | **33/40 (82.5%)** | **100% · 100%** | **32.1 s** | 34/40 (85.0%) | 19/24 · **15/16** | 13/40 | 30.0% (92.3%) | **12/40** | `2/40` |
-| **`vo-9b-merge-ties50`** 🏆 | **33/40 (82.5%)** | 97.5% · 97.5% | 42.3 s | **35/40 (87.5%)** | **21/24** · 14/16 | 13/40 | 30.0% (92.3%) | 11/40 | `2/40` |
-
-*Clean negatives:* both merges held **`10/10` (`100%`) no over-trigger** and **`8/10` (`80%`) compile** in both code-only and `T1`. *(Note: in raw `eval-model.ts` logs, `non_vo` items under `--tdd-mode t1` showed cosmetic `✗` due to a 1-line bug in `promptRequestsTests()` that did not affect any `VO` or negative metric; now fixed in `eval-model.ts`.)*
+<LabScorecardV4 lang="en" view="part3b-merge" />
 
 ### Paired diffs & stratified bootstrap (`10,000` resamples)
 
@@ -150,12 +145,7 @@ Verified on `chappie` (`vllm-node:latest`, `--enable-lora --max-lora-rank 32 --g
 
 Candidate `0` is always **greedy (`temp=0.0`)** while candidates `1..3` sample in parallel (`temp=0.6`). Candidate selection uses **only** `evaluateVisibleOnly` (`AST + tsc +` the model's own Vitest suite — **zero access to hidden `externalTests`**).
 
-| Model / Mode | `Best-of-1` → `Best-of-4` | `tsc` · AST | Valid tests (ref.) | Mut. eff. (cond.) | **Complete del.** | Neg. no-VO / `tsc` | Chosen candidates | Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| `v4-a-rlvr-r1` code-only | `34/40` → **`33/40 (82.5%)`*** | **100% · 100%** | — | — | — | **10/10 · 10/10 (100%)** | VO `{0:40}` · Neg `{0:8, 2:1, 3:1}` | `42.2 s` (`+8.9 s`) |
-| **`vo-v3-c` `T1` + mutants** 🏆 | `34/40` → **`34/40 (85.0%)`** | **100% · 100%** | `17/40` → **`22/40 (55.0%)`** | `40.0%` → **`51.2%`** (`93.2%`) | `17/40` → **`18/40 (45.0%)`** | **10/10 · 9/10 (90%)** | VO `{0:30, 1:4, 2:2, 3:4}` · Neg `{0:10}` | **`132.8 s`** (`-3.9 s`) |
-
-*\*The 1-case diff (`sealed-vo-013`) between `r1-merged` and LoRA `r1` comes from BF16 merge rounding; inside `r1-merged`, `cand#0` won `40/40` VOs.*
+<LabScorecardV4 lang="en" view="part3b-bestof4" />
 
 ### 3. Why `Best-of-4` behaved so cleanly
 
@@ -233,11 +223,11 @@ Strictly monotonic `eval_loss` all the way to the final checkpoint:
 
 | Step | Epoch | `eval_loss` | `Δ` vs. prev |
 | ---: | ---: | ---: | ---: |
-| `99` | `0.30` | `0.2061` | — |
-| `198` | `0.60` | `0.1895` | `-0.0166` |
-| `297` | `0.90` | `0.1817` | `-0.0078` |
-| `396` | `1.20` | `0.1812` | `-0.0005` |
-| **`495`** (`lora_adapter`) | `1.50` | **`0.1795`** | `-0.0017` |
+| 99 | 0.30 | 0.2061 | — |
+| 198 | 0.60 | 0.1895 | -0.0166 |
+| 297 | 0.90 | 0.1817 | -0.0078 |
+| 396 | 1.20 | 0.1812 | -0.0005 |
+| **495** (`lora_adapter`) | 1.50 | **0.1795** | -0.0017 |
 
 <Phase5TrainingCharts lang="en" />
 
@@ -245,9 +235,9 @@ Strictly monotonic `eval_loss` all the way to the final checkpoint:
 
 | Suite | `vo-v4-clean-r32` result | `tsc` · AST | Valid tests (ref.) | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st (mentions) | Neg. no-VO / `tsc` | Unsol. tests | Lat. |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`sealed` code-only** | `30/40 (75.0%)` (`Fam 16/24 · OOD 14/16`) | **`100%` · `97.5%`** | — | — | — | **`0/40` (`0/40`)** | **`10/10 · 9/10`** | **`19/40`** | `66.8 s` |
-| **`sealed` `T1` + mut.** | `32/40 (80.0%)` (`Fam 18/24 · OOD 14/16`) | **`97.5%` · `97.5%`** | `14/40 (35.0%)` | `31.3%` (`89.3%`) | `13/40 (32.5%)` | **`0/40` (`0/40`)** | **`10/10 · 9/10`** | — | `108.4 s` |
-| **`human` (`max-repairs=1`)** | `15/25 (60.0%)` (`T1 52% → 60%`, `+2`) | **`96.0%` · `100%`** | — | — | — | — | **`5/5 · 4/5`** | — | — |
+| **`sealed` code-only** | 30/40 (75.0%) (Fam 16/24 · OOD 14/16) | **100% · 97.5%** | — | — | — | **0/40 (0/40)** | **10/10 · 9/10** | **19/40** | 66.8 s |
+| **`sealed` `T1` + mut.** | 32/40 (80.0%) (Fam 18/24 · OOD 14/16) | **97.5% · 97.5%** | 14/40 (35.0%) | 31.3% (89.3%) | 13/40 (32.5%) | **0/40 (0/40)** | **10/10 · 9/10** | — | 108.4 s |
+| **`human` (`max-repairs=1`)** | 15/25 (60.0%) (`T1` 52% → 60%, +2) | **96.0% · 100%** | — | — | — | — | **5/5 · 4/5** | — | — |
 
 *Paired stratified bootstrap (`10,000` resamples):*
 - **`T1` vs. `v4-a-final`:** `Contract@1` `+10.0 pp [-7.5, +27.5]`, valid tests `+12.5 pp [-2.5, +27.5]`, eff. mut `+11.2 pp [-2.5, +26.2]`, **complete deliveries `+15.0 pp [0.0, +30.0]`**, `tsc/AST` `85% → 97.5%`, **`src/exc` `5/40 → 0/40`**.
@@ -263,10 +253,7 @@ Strictly monotonic `eval_loss` all the way to the final checkpoint:
 
 Although `eval_loss` edged down from `0.1817` (`297`) to `0.1795` (`495`), evaluating `checkpoint-300` confirmed our hypothesis about **format habit over-anchoring on the validation plateau**:
 
-| Checkpoint (`vo-v4-clean-r32`) | Code-only (`tsc` · AST) | Unsol. tests | CO lat. | `T1 Contract@1` (`tsc` · AST) | Valid tests (ref.) | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st | Neg. CO / `T1` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`checkpoint-300`** *(ep `0.91`)* 🏆 | `30/40 (75.0%)` (**`100% · 100%`**) | **`6/40`** | **`45.3 s`** | `32/40 (80.0%)` (**`100% · 100%`**) | **`16/40 (40.0%)`** | **`37.5%` (`93.8%`)** | **`14/40 (35.0%)`** | **`0/40`** | `10/10 · 8/10` |
-| `checkpoint-495` *(ep `1.50`)* | `30/40 (75.0%)` (`100% · 97.5%`) | `19/40` | `66.8 s` | `32/40 (80.0%)` (`97.5% · 97.5%`) | `14/40 (35.0%)` | `31.3%` (`89.3%`) | `13/40 (32.5%)` | **`0/40`** | **`10/10 · 9/10`** |
+<LabScorecardV4 lang="en" view="part3b-ckpt300-vs-495" />
 
 - **`checkpoint-300` won or tied nearly every metric:** **`3.2×` fewer unsolicited tests (`19 → 6/40`)**, **`-21.5 s`** faster CO, **`100%` `tsc` & `100%` AST** on both suites, **`+6.2 pp`** effective mutation (solved `sealed-vo-040` `UtmZone`), and every `T1` gain vs. `v4-a-final` is **statistically significant**: valid tests **`+17.5 pp [+2.5, +32.5]`**, complete **`+17.5 pp [+5.0, +30.0]`**, eff. mut **`+17.5 pp [+3.8, +31.2]`**.
 
@@ -283,19 +270,19 @@ To definitively test whether the remaining `9B` ceiling came from **`LoRA r=32` 
 
 | Step | Epoch | `eval_loss` FFT BF16 | `eval_loss` LoRA `r=32` (ref.) | Gap (`FFT − LoRA`) |
 | ---: | ---: | ---: | ---: | ---: |
-| `5` | `0.02` | `0.3107` | — | — |
-| `124` (`99`) | `0.38` (`0.30`) | `0.2854` | `0.2061` | `+0.0793` |
-| `248` (`198`) | `0.75` (`0.60`) | `0.2644` | `0.1895` | `+0.0749` |
-| `372` (`297`) | `1.13` (`0.90`) | `0.2442` | `0.1817` | `+0.0625` |
-| **`495`** (`final_model`) | `1.50` | **`0.2375`** | **`0.1795`** | **`+0.0580`** |
+| 5 | 0.02 | 0.3107 | — | — |
+| 124 (99) | 0.38 (0.30) | 0.2854 | 0.2061 | +0.0793 |
+| 248 (198) | 0.75 (0.60) | 0.2644 | 0.1895 | +0.0749 |
+| 372 (297) | 1.13 (0.90) | 0.2442 | 0.1817 | +0.0625 |
+| **495** (`final_model`) | 1.50 | **0.2375** | **0.1795** | **+0.0580** |
 
 ### 2. Sealed & `human` results for `vo-v4-clean-fft` (`0` errors)
 
 | Suite | `vo-v4-clean-fft` result | `tsc` · AST | Valid tests (ref.) | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st | Neg. no-VO / `tsc` | Unsol. tests | Lat. |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`sealed` code-only** | `27/40 (67.5%)` (`Fam 15/24 · OOD 12/16`) | `97.5%` · `97.5%` | — | — | — | **`0/40`** | `10/10 · 7/10` | **`0/40`** | **`30.8 s`** |
-| **`sealed` `T1` + mut.** | `29/40 (72.5%)` (`Fam 16/24 · OOD 13/16`) | `95.0%` · `97.5%` | `10/40 (25.0%)` | `23.8%` (**`95.0%`**) | `7/40 (17.5%)` | **`0/40`** | `10/10 · 7/10` | — | `103.8 s` |
-| **`human` (`max-repairs=1`)** | `15/25 (60.0%)` (`T1 60% → 60%`, `+0`) | `88.0%` · `92.0%` | — | — | — | — | `5/5 ·` **`2/5 (40%)`** | — | — |
+| **`sealed` code-only** | 27/40 (67.5%) (Fam 15/24 · OOD 12/16) | 97.5% · 97.5% | — | — | — | **0/40** | 10/10 · 7/10 | **0/40** | **30.8 s** |
+| **`sealed` `T1` + mut.** | 29/40 (72.5%) (Fam 16/24 · OOD 13/16) | 95.0% · 97.5% | 10/40 (25.0%) | 23.8% (**95.0%**) | 7/40 (17.5%) | **0/40** | 10/10 · 7/10 | — | 103.8 s |
+| **`human` (`max-repairs=1`)** | 15/25 (60.0%) (`T1` 60% → 60%, +0) | 88.0% · 92.0% | — | — | — | — | 5/5 · **2/5 (40%)** | — | — |
 
 *Paired stratified bootstrap (`10,000` resamples):*
 - **`FFT` vs. `LoRA r=32` (`495`) on `T1`:** **complete deliveries `-15.0 pp [-27.5, -2.5]` (statistically significant regression)**, `Contract@1` `-7.5 pp [-20.0, +5.0]`, valid tests `-10.0 pp [-27.5, +7.5]`, eff. mut `-7.5 pp [-23.8, +8.8]`.
@@ -303,18 +290,7 @@ To definitively test whether the remaining `9B` ceiling came from **`LoRA r=32` 
 
 ### 3. Complete Final `Qwen3.5-9B` Scoreboard (Phases 0–6, `40` VOs + `10` neg. + `80` mutants)
 
-| Model / Phase | Code-only (`40`) | Unsol. tests | CO lat. | `T1 Contract@1` | Valid tests | Mut. eff. (cond.) | **Complete del.** | `src/exc` 1st | Neg. `T1` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v4-a-final` *(curriculum SFT)* | `31/40 (77.5%)` | `0/40` | `34.1 s` | `28/40 (70.0%)` | `9/40` | `20.0% (88.9%)` | `7/40` | `5/40` | `10/10 · 9/10` |
-| `v4-a-rlvr-r1` *(RLVR on `v4-A`)* | **`34/40 (85.0%)`** | `0/40` | `33.3 s` | `24/40 (60.0%)` | `9/40` | `20.0% (88.9%)` | `7/40` | `6/40` | — |
-| `vo-v3-c` *(TDD SFT)* | `23/40 (57.5%)` | `0/40` | `32.3 s` | `34/40 (85.0%)` | `17/40` | `40.0% (94.1%)` | **`17/40`** | **`0/40`** | `8/10 · 7/10` |
-| `vo-v3-c-rlvr-r1` *(Str. #2)* | `23/40 (57.5%)` | `0/40` | `33.5 s` | `32/40 (80.0%)` | `19/40` | `45.0% (94.7%)` | `16/40` | **`0/40`** | `10/10 · 9/10` |
-| **`vo-9b-merge-linear50`** *(Str. #1)* 🏆 | **`33/40 (82.5%)`** | **`0/40`** | **`32.1 s`** | `34/40 (85.0%)` | `13/40` | `30.0% (92.3%)` | `12/40` | `2/40` | `10/10 · 8/10` |
-| **`vo-9b-merge-ties50`** *(Str. #1)* 🏆 | **`33/40 (82.5%)`** | `1/40` | `42.3 s` | **`35/40 (87.5%)`** | `13/40` | `30.0% (92.3%)` | `11/40` | `2/40` | `10/10 · 8/10` |
-| **`v3-C` `T1` `Best-of-4`** *(Str. #3)* 🏆 | — | — | — | `34/40 (85.0%)` | **`22/40 (55.0%)`** | **`51.2% (93.2%)`** | **`18/40 (45.0%)`** | **`0/40`** | `10/10 · 9/10` |
-| **`v4-clean r=32 (ckpt-300)`** *(Phase 5)* | `30/40 (75.0%)` | `6/40` | `45.3 s` | `32/40 (80.0%)` | `16/40` | `37.5% (93.8%)` | `14/40` | **`0/40`** | `10/10 · 8/10` |
-| `v4-clean r=32 (495 final)` *(Phase 5)* | `30/40 (75.0%)` | `19/40` | `66.8 s` | `32/40 (80.0%)` | `14/40` | `31.3% (89.3%)` | `13/40` | **`0/40`** | `10/10 · 9/10` |
-| `v4-clean FFT BF16` *(Phase 6)* | `27/40 (67.5%)` | **`0/40`** | **`30.8 s`** | `29/40 (72.5%)` | `10/40` | `23.8%` (**`95.0%`**) | `7/40` | **`0/40`** | `10/10 · 7/10` |
+<LabScorecardV4 lang="en" view="part3b-final-scoreboard" />
 
 ### 4. Definitive `Qwen3.5-9B` verdict (closing the series)
 
